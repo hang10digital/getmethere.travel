@@ -18,23 +18,28 @@ export function YearInTravelBanner({ trips }: { trips: Trip[] }) {
   return (
     <Link href={`/year/${year}?play=1`} asChild>
       <Pressable accessibilityRole="link" style={styles.banner}>
-        <ThemedText style={{ fontSize: 26 }}>✨</ThemedText>
-        <View style={{ flex: 1 }}>
-          <ThemedText type="smallBold" style={{ color: '#fff', fontSize: 17 }}>
-            Your {year} in travel is ready
+        {/* Two columns, not three: the icon, then the words with the link under them, so the text gets the
+            whole width on phones instead of being squeezed between the icon and a "See it" column. */}
+        <View style={styles.icon}>
+          <ThemedText style={{ fontSize: 20, lineHeight: 24 }}>✨</ThemedText>
+        </View>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <ThemedText type="smallBold" style={{ color: '#fff', fontSize: 16, lineHeight: 21 }}>
+            Your {year} in travel
           </ThemedText>
-          <ThemedText type="small" style={{ color: '#b9c8c4' }}>
-            Every trip, country and mile of the year, with a picture to share.
+          <ThemedText type="small" style={{ color: '#b9c8c4' }} numberOfLines={2}>
+            Every trip, country and mile, with a picture to share.
+          </ThemedText>
+          <ThemedText type="smallBold" style={{ color: Accent, marginTop: 4 }}>
+            See your year →
           </ThemedText>
         </View>
-        <ThemedText type="smallBold" style={{ color: Accent }}>
-          See it →
-        </ThemedText>
       </Pressable>
     </Link>
   );
 }
 
 const styles = StyleSheet.create({
-  banner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 16, padding: Spacing.three, paddingHorizontal: Spacing.four, backgroundColor: '#0f1a1d' },
+  banner: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three, borderRadius: 16, padding: Spacing.three, backgroundColor: '#0f1a1d' },
+  icon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' },
 });

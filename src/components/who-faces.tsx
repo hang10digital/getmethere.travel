@@ -17,7 +17,7 @@ const selectTrips = (s: State) => s.trips;
  * on a trip with just one person. `column` is for List rows: label then faces, a fixed width, so the faces
  * of every row end at the same right edge.
  */
-export function WhoFaces({ item, light, column }: { item: ItineraryItem; light?: boolean; column?: boolean }) {
+export function WhoFaces({ item, light, column, notEveryone }: { item: ItineraryItem; light?: boolean; column?: boolean; /** Show nothing when it's everyone (tight rows on phones). */ notEveryone?: boolean }) {
   const users = useStore(selectUsers);
   const trips = useStore(selectTrips);
   const trip = trips.find((t) => t.id === item.tripId);
@@ -26,7 +26,7 @@ export function WhoFaces({ item, light, column }: { item: ItineraryItem; light?:
   // Everyone ticked is the same as Everyone.
   const all = !picked.length || (!!trip && picked.length >= everyoneIds.length);
   // Ideas aren't on the plan yet, so "everyone" says nothing there.
-  if (all && (everyoneIds.length < 2 || !item.day)) return null;
+  if (all && (everyoneIds.length < 2 || !item.day || notEveryone)) return null;
   const ids = all ? everyoneIds : picked;
   const people = ids.map((id) => users.find((u) => u.id === id)).filter((u): u is User => !!u);
   if (!people.length) return null;

@@ -73,7 +73,7 @@ export function Shelf({
     <View style={{ gap: Spacing.two }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {title || link || arrows ? (
         <View style={styles.head}>
-          <View style={{ flexShrink: 1, gap: 2 }}>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             {title ? (
               <ThemedText type="smallBold" style={{ fontSize: 18, lineHeight: 24 }}>
                 {title}
@@ -136,7 +136,8 @@ export function Shelf({
 
 const styles = StyleSheet.create({
   row: { gap: Spacing.three, paddingBottom: Spacing.one },
-  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: Spacing.three },
+  // The title side shrinks (its hint cuts off with …) so the link and arrows always stay on the page.
+  head: { width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: Spacing.three },
   end: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexShrink: 0 },
   arrows: { flexDirection: 'row', gap: Spacing.two },
   arrow: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

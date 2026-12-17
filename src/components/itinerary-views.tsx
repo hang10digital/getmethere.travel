@@ -182,6 +182,8 @@ export function CompactRow({
   selected?: boolean;
 }) {
   const theme = useTheme();
+  // Phones: the title gets two lines and the who column only shows when it's not everyone.
+  const narrow = useWindowDimensions().width < 560;
   // The time has its own column; the type leads the facts, since a row has no type line.
   const facts = planFacts(item, usePlanExtras(item), { label: true, when: false });
   const when = item.category === 'stay' ? (item.time ? formatTime(item.time) : 'Stay') : formatTime(item.time);
@@ -201,8 +203,8 @@ export function CompactRow({
       <View style={styles.compactIcon}>
         <ItemIcon item={item} size={15} />
       </View>
-      <View style={{ flex: 1 }}>
-        <ThemedText type="smallBold" numberOfLines={1}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <ThemedText type="smallBold" numberOfLines={narrow ? 2 : 1}>
           {item.title}
         </ThemedText>
         {facts.length ? (
@@ -211,7 +213,7 @@ export function CompactRow({
           </ThemedText>
         ) : null}
       </View>
-      <WhoFaces item={item} column />
+      <WhoFaces item={item} column={!narrow} notEveryone={narrow} />
     </Pressable>
     {onSchedule && !item.day ? <MoveToItinerary onPress={onSchedule} label="Move" /> : null}
     </View>

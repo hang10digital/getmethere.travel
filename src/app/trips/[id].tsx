@@ -2244,8 +2244,9 @@ const styles = StyleSheet.create({
   tabsScroll: { flexGrow: 0, borderBottomWidth: 1 },
   tabs: { flexDirection: 'row', gap: Spacing.four },
   tab: { paddingVertical: Spacing.two, borderBottomWidth: 3, borderColor: 'transparent' },
-  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, zIndex: 10 },
-  toolbarRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginLeft: 'auto', zIndex: 10 },
+  // Wraps onto a second line on phones instead of running off the right edge.
+  toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: Spacing.three, rowGap: Spacing.two, zIndex: 10 },
+  toolbarRight: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', columnGap: Spacing.three, rowGap: Spacing.two, marginLeft: 'auto', flexShrink: 1, zIndex: 10 },
   addButton: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 8, paddingHorizontal: Spacing.two + 4, paddingVertical: 6 },
   dayActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   dayAdd: { width: 28, height: 28, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
