@@ -355,7 +355,7 @@ export const AIRPORT_DETAILS: AirportDetail[] = [
     passengers: '73.7 million (2025)',
     toCentre: '30–60 min by car',
     terminals: [
-      { name: 'Terminal 1', airlines: 'Southwest, Frontier, JetBlue, Sun Country, Viva, Cayman Airways, Norse' },
+      { name: 'Terminal 1', airlines: 'Southwest, Frontier, JetBlue, Sun Country, Viva, Cayman Airways' },
       { name: 'Terminal 2', airlines: 'WestJet, Virgin Atlantic, LATAM' },
       { name: 'Terminal 3', airlines: 'Delta, Aeroméxico' },
       { name: 'Terminal 4', airlines: 'American, British Airways, Japan Airlines, Contour' },
@@ -365,7 +365,7 @@ export const AIRPORT_DETAILS: AirportDetail[] = [
       { name: 'Tom Bradley International (B)', airlines: 'Most international airlines, from Air New Zealand to Zipair', note: 'Plus the West Gates' },
     ],
     terminalNote: 'Most terminals are joined after security, but not all: if you change terminals, check the signs before you leave the secure area.',
-    airlines: list('Aer Lingus, Aeroméxico, Air Canada, Air China, Air France, Air New Zealand, Air Premia, Air Tahiti Nui, Alaska Airlines, All Nippon Airways, American Airlines, Asiana Airlines, Avianca, Breeze Airways, British Airways, Cathay Pacific, Cayman Airways, China Airlines, China Eastern, China Southern, Contour Airlines, Copa Airlines, Delta Air Lines, EgyptAir, El Al, Emirates, EVA Air, Fiji Airways, Finnair, Flair Airlines, Frontier Airlines, Hawaiian Airlines, Iberia, ITA Airways, Japan Airlines, JetBlue, JSX, KLM, Korean Air, LATAM, LOT Polish Airlines, Lufthansa, Norse Atlantic, Philippine Airlines, Porter Airlines, Qantas, Qatar Airways, Royal Air Maroc, SAS, Saudia, Sichuan Airlines, Singapore Airlines, Southwest Airlines, Starlux, Sun Country Airlines, Swiss, TAP Air Portugal, Turkish Airlines, United Airlines, Virgin Atlantic, Viva, Volaris, WestJet, XiamenAir, Zipair'),
+    airlines: list('Aer Lingus, Aeroméxico, Air Canada, Air China, Air France, Air New Zealand, Air Premia, Air Tahiti Nui, Alaska Airlines, All Nippon Airways, American Airlines, Asiana Airlines, Avianca, Breeze Airways, British Airways, Cathay Pacific, Cayman Airways, China Airlines, China Eastern, China Southern, Contour Airlines, Copa Airlines, Delta Air Lines, EgyptAir, El Al, Emirates, EVA Air, Fiji Airways, Finnair, Flair Airlines, Frontier Airlines, Hawaiian Airlines, Iberia, ITA Airways, Japan Airlines, JetBlue, JSX, KLM, Korean Air, LATAM, LOT Polish Airlines, Lufthansa, Philippine Airlines, Porter Airlines, Qantas, Qatar Airways, Royal Air Maroc, SAS, Saudia, Sichuan Airlines, Singapore Airlines, Southwest Airlines, Starlux, Sun Country Airlines, Swiss, TAP Air Portugal, Turkish Airlines, United Airlines, Virgin Atlantic, Viva, Volaris, WestJet, XiamenAir, Zipair'),
     seasonal: list('Austrian Airlines, Condor, French Bee, Level'),
     ways: [
       { icon: 'bus', title: 'FlyAway bus', text: 'Nonstop buses from the arrivals level of every terminal to Union Station downtown (and Van Nuys).', time: '40–60 min', cost: 'About $10' },
@@ -409,11 +409,11 @@ export const AIRPORT_DETAILS: AirportDetail[] = [
       { name: 'Terminal 1', airlines: 'Lufthansa, Swiss, Austrian, Brussels, Air France, Korean Air, Turkish and others', note: 'Being replaced by the New Terminal One (2027)' },
       { name: 'Terminal 4', airlines: 'Delta, KLM, Virgin Atlantic, Emirates, Etihad, Singapore Airlines, El Al, Air India and others' },
       { name: 'Terminal 5', airlines: 'JetBlue, Cape Air, Sun Country', note: 'TWA Hotel next door' },
-      { name: 'Terminal 6 (new)', airlines: 'Aer Lingus, ANA, Condor, Ethiopian, Icelandair; Cathay Pacific from 15 Dec 2026', note: 'Opened 3 Dec 2026' },
+      { name: 'Terminal 6 (new)', airlines: 'Aer Lingus, ANA, Cathay Pacific (since 15 Dec 2026), Condor, Ethiopian, Icelandair', note: 'Opened 3 Dec 2026; Avianca and TAP early 2027' },
       { name: 'Terminal 8', airlines: 'American, British Airways, Qatar, Japan Airlines, Qantas, Iberia and other oneworld airlines' },
     ],
     terminalNote: 'Terminal 7 closed on 3 December 2026, and more airlines move to Terminal 6 in 2027 (Lufthansa group in spring). Always check your terminal the day before.',
-    airlines: list('Aer Lingus, Aeroméxico, Air China, Air Europa, Air France, Air India, Air New Zealand, Air Serbia, Alaska Airlines, All Nippon Airways, American Airlines, Asiana Airlines, Austrian Airlines, Avianca, Azores Airlines, British Airways, Brussels Airlines, Cape Air, Caribbean Airlines, Cathay Pacific, Cayman Airways, China Airlines, China Eastern, China Southern, Condor, Copa Airlines, Delta Air Lines, EgyptAir, El Al, Emirates, Ethiopian Airlines, Etihad Airways, EVA Air, Finnair, Frontier Airlines, Gol, Gulf Air, Hawaiian Airlines, Iberia, Icelandair, ITA Airways, Japan Airlines, JetBlue, Kenya Airways, KLM, Korean Air, Kuwait Airways, LATAM, Level, LOT Polish Airlines, Lufthansa, Neos, Norse Atlantic, Philippine Airlines, Qantas, Qatar Airways, Royal Air Maroc, Royal Jordanian, Saudia, SAS, Singapore Airlines, Sun Country Airlines, Swiss, TAP Air Portugal, Turkish Airlines, Uzbekistan Airways, Virgin Atlantic, Viva, WestJet, XiamenAir'),
+    airlines: list('Aer Lingus, Aeroméxico, Air China, Air Europa, Air France, Air India, Air New Zealand, Air Serbia, Alaska Airlines, All Nippon Airways, American Airlines, Asiana Airlines, Austrian Airlines, Avianca, Azores Airlines, British Airways, Brussels Airlines, Cape Air, Caribbean Airlines, Cathay Pacific, Cayman Airways, China Airlines, China Eastern, China Southern, Condor, Copa Airlines, Delta Air Lines, EgyptAir, El Al, Emirates, Ethiopian Airlines, Etihad Airways, EVA Air, Finnair, Frontier Airlines, Gol, Gulf Air, Hawaiian Airlines, Iberia, Icelandair, ITA Airways, Japan Airlines, JetBlue, Kenya Airways, KLM, Korean Air, Kuwait Airways, LATAM, Level, LOT Polish Airlines, Lufthansa, Neos, Philippine Airlines, Qantas, Qatar Airways, Royal Air Maroc, Royal Jordanian, Saudia, SAS, Singapore Airlines, Sun Country Airlines, Swiss, TAP Air Portugal, Turkish Airlines, Uzbekistan Airways, Virgin Atlantic, Viva, WestJet, XiamenAir'),
     ways: [
       { icon: 'train', title: 'AirTrain + LIRR', text: 'AirTrain to Jamaica, then the Long Island Rail Road to Penn Station or Grand Central.', time: '45–50 min', cost: 'AirTrain ~$8.50 + LIRR' },
       { icon: 'train', title: 'AirTrain + subway', text: 'AirTrain to Jamaica (E, J, Z trains) or Howard Beach (A train). Cheapest way into Manhattan.', time: '60–75 min', cost: 'AirTrain ~$8.50 + $2.90' },
@@ -501,7 +501,7 @@ export const AIRPORT_DETAILS: AirportDetail[] = [
       { name: 'Terminal C (gates 230–254)', airlines: 'JetBlue and most international airlines', note: 'Brightline station' },
     ],
     terminalNote: 'Terminals A and B share one building; the Terminal Link train joins them to Terminal C.',
-    airlines: list('Aer Lingus, Aeroméxico, Air Canada, Air France, Alaska Airlines, Allegiant Air, American Airlines, Avelo Airlines, Avianca, Azul, Bahamasair, Breeze Airways, British Airways, Caribbean Airlines, Copa Airlines, Delta Air Lines, Discover Airlines, Emirates, Frontier Airlines, Gol, Iberia, Icelandair, JetBlue, LATAM, Norse Atlantic, Porter Airlines, Southwest Airlines, Sun Country Airlines, TAP Air Portugal, United Airlines, Virgin Atlantic, Viva, Volaris, WestJet'),
+    airlines: list('Aer Lingus, Aeroméxico, Air Canada, Air France, Alaska Airlines, Allegiant Air, American Airlines, Avelo Airlines, Avianca, Azul, Bahamasair, Breeze Airways, British Airways, Caribbean Airlines, Copa Airlines, Delta Air Lines, Discover Airlines, Emirates, Frontier Airlines, Gol, Iberia, Icelandair, JetBlue, LATAM, Porter Airlines, Southwest Airlines, Sun Country Airlines, TAP Air Portugal, United Airlines, Virgin Atlantic, Viva, Volaris, WestJet'),
     seasonal: list('Flair Airlines'),
     ways: [
       { icon: 'train', title: 'Brightline', text: 'Fast trains from Terminal C to West Palm Beach, Fort Lauderdale and Miami.', time: '3.5 hours to Miami' },
@@ -794,7 +794,7 @@ export const AIRPORT_DETAILS: AirportDetail[] = [
     toCentre: '30–45 min by car',
     terminals: [
       { name: 'Terminal A', airlines: 'Most non-United US airlines (Alaska, American, Delta, Frontier, JetBlue)' },
-      { name: 'Terminal B', airlines: 'United Express' },
+      { name: 'Terminal B', airlines: 'United Express and some United flights', note: 'New North concourse (22 gates, big United Club) opened October 2026' },
       { name: 'Terminal C', airlines: 'United' },
       { name: 'Terminal D', airlines: 'International airlines other than United', note: 'Being rebuilt as the new international terminal' },
       { name: 'Terminal E', airlines: 'United, including international flights', note: 'All international check-in since March 2026' },

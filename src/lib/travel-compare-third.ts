@@ -118,7 +118,7 @@ export const THIRD_COMPARES: TravelHowto[] = [
       {
         heading: 'Long-haul and international',
         blocks: [
-          { kind: 'p', text: 'On long international flights in economy, the big airlines include one or two meals, soft drinks, and usually beer and wine. Low-cost long-haul airlines (Norse, French bee, Zipair and others) sell meals separately or in a bundle.' },
+          { kind: 'p', text: 'On long international flights in economy, the big airlines include one or two meals, soft drinks, and usually beer and wine. Low-cost long-haul airlines (French bee, Zipair, Level and others) sell meals separately or in a bundle.' },
           { kind: 'tip', title: 'Special meals', text: 'Vegetarian, vegan, gluten-free, kosher, halal and children’s meals can be ordered free in “Manage booking”, usually at least 24–48 hours before the flight. They’re often served first.' },
           { kind: 'note', title: 'Bring your own', text: 'Solid food is fine through US security. Drinks over 3.4 oz (100 ml) aren’t, so bring an empty bottle to fill after security. Some countries won’t let fresh fruit, meat or dairy in: eat it on board.' },
         ],
