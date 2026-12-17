@@ -11,7 +11,7 @@ import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'reac
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { copyTrip, PlanLimitError, toggleHeart } from '@/lib/api';
+import { copyTrip, loadTrip, PlanLimitError, toggleHeart } from '@/lib/api';
 import { voteSharePoll } from '@/lib/share-polls';
 import { useAskBubbleLift } from '@/lib/ask-bubble';
 import {
@@ -25,6 +25,7 @@ import {
   type PersistedAction,
 } from '@/lib/join-prompt';
 import { askHref } from '@/lib/ask-href';
+import { takePlan } from '@/lib/take-plan';
 import { getState, selectCurrentUser, selectHearted, useStore } from '@/lib/store';
 
 import { useTabBarSpace } from './main-nav';
@@ -70,6 +71,12 @@ async function runPersisted(a: PersistedAction) {
     } else if (a.kind === 'copy-trip') {
       const id = await copyTrip(a.tripId);
       router.replace(`/trips/${id}`);
+    } else if (a.kind === 'take-plan') {
+      // One plan from someone else's trip: the trip is loaded again if this is a fresh tab.
+      const find = () => getState().items.find((i) => i.id === a.itemId && i.tripId === a.tripId);
+      if (!find()) await loadTrip(a.tripId);
+      const item = find();
+      if (item) takePlan(item);
     } else if (a.kind === 'ask') {
       router.push(askHref(a.q) as never);
     } else if (a.kind === 'poll-vote') {
