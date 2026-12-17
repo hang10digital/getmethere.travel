@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Modal, PixelRatio, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { Image } from '@/components/image';
 import { Accent, Spacing } from '@/constants/theme';
+import { sizedPhotoUrl } from '@/lib/photo-size';
 import type { ReelSlide } from '@/lib/trip-recap';
 
 import { ThemedText } from './themed-text';
@@ -12,6 +13,23 @@ const noRing = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : un
 
 /** How long each screen stays up unless it says otherwise. */
 const SLIDE_MS = 4000;
+/** The longest a screen waits for its photo before it starts anyway (a slow connection still moves on). */
+const WAIT_MS = 3500;
+/** Photos fetched ahead of the one showing. */
+const AHEAD = 2;
+
+/** Downloads and decodes a photo before its screen comes up; resolves false when it won't load. */
+function preload(url: string): Promise<boolean> {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const img = new window.Image();
+    img.src = url;
+    return img.decode().then(
+      () => true,
+      () => img.complete && img.naturalWidth > 0,
+    );
+  }
+  return ExpoImage.prefetch(url).catch(() => false);
+}
 
 /** One screen of a story: an optional photo behind it (slowly zooming) and what's on it. */
 export type StorySlide = {
@@ -56,17 +74,61 @@ export function StoryPlayer({
   const left = useRef(slideMs);
   const { width, height } = useWindowDimensions();
   const native = Platform.OS !== 'web';
+  const stageW = frame ? Math.min(width, Math.round((height * 9) / 16)) : width;
+
+  // The list can still grow while playing (the trip's photos arrive one by one, and new ones can land before
+  // the screen showing): stay on the same screen instead of jumping to whatever now sits at this number.
+  const shownKey = useRef<string | undefined>(slides[start]?.key);
+  const lastSlides = useRef(slides);
+  useLayoutEffect(() => {
+    const changed = lastSlides.current !== slides;
+    lastSlides.current = slides;
+    const i = changed && shownKey.current ? slides.findIndex((s) => s.key === shownKey.current) : -1;
+    if (i >= 0 && i !== at) setAt(i);
+    else shownKey.current = slides[at]?.key;
+  }, [slides, at]);
+
+  // Photos at the size they are drawn (the same URL the stage asks for, so the preloaded copy is used),
+  // fetched a couple of screens ahead. A screen's timer waits for its photo, so nothing pops in or skips.
+  const sized = (u: string) => (Platform.OS === 'web' ? sizedPhotoUrl(u, Math.ceil(stageW * Math.min(2, PixelRatio.get() || 1))) : u);
+  const [loaded, setLoaded] = useState<Record<string, boolean>>({});
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    for (const s of slides.slice(at, at + 1 + AHEAD)) {
+      if (!s.photo) continue;
+      const u = sized(s.photo);
+      if (asked.current.has(u)) continue;
+      asked.current.add(u);
+      void preload(u).then((ok) => setLoaded((m) => ({ ...m, [u]: ok })));
+    }
+    // sized only depends on the stage width.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slides, at, stageW]);
+  const photo = slide?.photo ? sized(slide.photo) : undefined;
+  const [waited, setWaited] = useState<string | null>(null);
+  useEffect(() => {
+    if (!photo || photo in loaded) return;
+    const t = setTimeout(() => setWaited(photo), WAIT_MS);
+    return () => clearTimeout(t);
+  }, [photo, loaded]);
+  const ready = done || !photo || photo in loaded || waited === photo;
+  // A photo that won't load: the screen shows its words on black rather than a blank or the last photo.
+  const showPhoto = !!photo && loaded[photo] !== false;
 
   useEffect(() => {
     left.current = slideMs;
     progress.setValue(0);
     zoom.setValue(1);
     fade.setValue(0);
-    Animated.timing(fade, { toValue: 1, duration: 450, useNativeDriver: native }).start();
-  }, [at, slideMs, progress, zoom, fade, native]);
+  }, [at, slideMs, progress, zoom, fade]);
 
   useEffect(() => {
-    if (done || paused) return;
+    if (!ready) return;
+    Animated.timing(fade, { toValue: 1, duration: 450, useNativeDriver: native }).start();
+  }, [at, ready, fade, native]);
+
+  useEffect(() => {
+    if (done || paused || !ready) return;
     const ms = left.current;
     const run = Animated.parallel([
       Animated.timing(progress, { toValue: 1, duration: ms, easing: Easing.linear, useNativeDriver: false }),
@@ -80,7 +142,7 @@ export function StoryPlayer({
       run.stop();
       left.current = Math.max(0, ms - (Date.now() - started));
     };
-  }, [at, paused, done, progress, zoom, native]);
+  }, [at, paused, done, ready, progress, zoom, native]);
 
   // Keyboard on the web: arrows to move, space to pause, Escape to close.
   useEffect(() => {
@@ -97,9 +159,6 @@ export function StoryPlayer({
     return () => window.removeEventListener('keydown', onKey);
   }, [slides.length, onClose]);
 
-  // The next photo loads hidden, so moving on doesn't flash.
-  const next = slides[at + 1]?.photo;
-  const stageW = frame ? Math.min(width, Math.round((height * 9) / 16)) : width;
 
   return (
     <Modal animationType="fade" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
@@ -109,12 +168,12 @@ export function StoryPlayer({
             <View style={styles.end}>{end}</View>
           ) : (
             <>
-              {slide.photo ? (
+              {showPhoto && ready ? (
                 <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade, transform: [{ scale: zoom }] }]}>
-                  <Image source={{ uri: slide.photo }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+                  {/* Already sized: plain expo-image so it asks for exactly the preloaded URL. */}
+                  <ExpoImage source={{ uri: photo }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={0} />
                 </Animated.View>
               ) : null}
-              {next ? <Image source={{ uri: next }} style={styles.preload} /> : null}
               {slide.photo ? <View style={[styles.shade, slide.dim && styles.shadeDim]} pointerEvents="none" /> : null}
               <Animated.View
                 style={[StyleSheet.absoluteFill, { opacity: fade, transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }]}
@@ -217,7 +276,6 @@ const shadeWeb = (stops: string) => (Platform.OS === 'web' ? ({ backgroundImage:
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: '#000', alignItems: 'center' },
   stage: { flex: 1, overflow: 'hidden' },
-  preload: { position: 'absolute', width: 1, height: 1, opacity: 0 },
   shade: {
     ...StyleSheet.absoluteFill,
     backgroundColor: Platform.OS === 'web' ? 'transparent' : 'rgba(0,0,0,0.3)',
