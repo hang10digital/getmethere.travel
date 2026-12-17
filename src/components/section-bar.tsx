@@ -20,6 +20,7 @@ const SECTION_OF: Record<string, ExploreTab> = {
   resources: 'resources',
   'how-to': 'resources',
   news: 'resources',
+  questions: 'world',
 };
 
 /** Which Discover section a page sits in (a tab page or a detail page like a city or an airport), or null. */

@@ -56,6 +56,8 @@ export function subTabsFor(pathname: string): { tabs: Tab[]; active: string } | 
       return { tabs: WORLD_TABS, active: 'countries' };
     case 'lists':
       return { tabs: WORLD_TABS, active: 'lists' };
+    case 'questions':
+      return { tabs: WORLD_TABS, active: 'questions' };
     case 'hotel-brands':
       return { tabs: HOTEL_TABS, active: 'brands' };
     case 'how-to':

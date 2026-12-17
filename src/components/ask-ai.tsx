@@ -1,6 +1,7 @@
 import { Image } from '@/components/image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link, router, type Href } from 'expo-router';
+import { citySlug } from '@/lib/discover';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 
@@ -487,6 +488,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
                   retrying={busy}
                   extra={<ShareAnswerLink question={questionOf(m)} answer={m} />}
                 />
+                {m.id === lastAnswerId ? <AskTravellersLink question={questionOf(m)} cityKey={m.cards.map((c) => ('cityKey' in c ? (c as { cityKey?: string }).cityKey : undefined)).find(Boolean)} /> : null}
               </View>
             ) : null}
           </View>
@@ -1666,3 +1668,21 @@ const styles = StyleSheet.create({
   iconBtn: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   bookBtn: { backgroundColor: Accent, borderRadius: Radius.button, paddingHorizontal: Spacing.three, paddingVertical: 8, alignItems: 'center' },
 });
+
+/**
+ * Under Ask AI's latest answer: when the AI isn't enough, ask people who've been. Opens Explore → Questions
+ * with the question typed in (and the city of the answer's cards picked, when there is one). Nothing posts
+ * until they press Post, and asking still needs a paid plan.
+ */
+function AskTravellersLink({ question, cityKey }: { question: string; cityKey?: string }) {
+  const q = question.trim().slice(0, 300);
+  if (q.length < 10) return null;
+  const href = `/world/questions?ask=${encodeURIComponent(q)}${cityKey ? `&city=${encodeURIComponent(citySlug(cityKey))}` : ''}`;
+  return (
+    <Pressable onPress={() => router.push(href as Href)} accessibilityRole="link" hitSlop={6} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
+      <ThemedText type="small" themeColor="textSecondary">
+        No good answer? <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>Ask travellers who’ve been →</ThemedText>
+      </ThemedText>
+    </Pressable>
+  );
+}

@@ -1,0 +1,172 @@
+import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { ItemSheet } from '@/components/itinerary-views';
+import { FilterBar, SearchBox, SearchDrop, ShowMore, SingleSelect } from '@/components/explore-ui';
+import { usePagedSearch } from '@/components/library-ui';
+import { AskSheet, QA_TAGLINE, QuestionList } from '@/components/qa-ui';
+import { ThemedText } from '@/components/themed-text';
+import { Button, ErrorText, Screen } from '@/components/ui';
+import { WorldTabs } from '@/components/world-tabs';
+import { Spacing } from '@/constants/theme';
+import { useDebounced } from '@/hooks/use-debounced';
+import { useTheme } from '@/hooks/use-theme';
+import { findCities } from '@/lib/api';
+import { citySlug } from '@/lib/discover';
+import { askToJoin } from '@/lib/join-prompt';
+import { usePageMeta } from '@/lib/page-meta';
+import { loadQaCities, loadQuestions, questionHref, type QaAbout, type QaQuestion, type QaSort } from '@/lib/qa';
+import { selectCurrentUser, useStore } from '@/lib/store';
+
+const SORTS: { value: QaSort; label: string }[] = [
+  { value: 'new', label: 'Newest' },
+  { value: 'active', label: 'Recently answered' },
+  { value: 'unanswered', label: 'Unanswered' },
+];
+const ALL = '';
+
+/**
+ * Explore → Questions: every traveller question, newest first, with a city filter (?city=<slug>), a search
+ * and sorts, so people who've been somewhere can find questions to answer. Ask opens the ask sheet for the
+ * picked city, or a city search first. ?ask=<text> (from Ask AI's "Ask travellers who've been") starts the
+ * ask sheet with that question typed in.
+ */
+export default function QuestionsScreen() {
+  usePageMeta({ title: 'Travel questions answered by travellers', description: 'Ask about any city, neighbourhood or place and get answers from people who’ve been.' });
+  const params = useLocalSearchParams<{ city?: string; ask?: string }>();
+  const user = useStore(selectCurrentUser);
+  const [cities, setCities] = useState<{ key: string; name: string; questions: number }[]>([]);
+  const [city, setCity] = useState<string>(ALL);
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<QaSort>('new');
+  const [asking, setAsking] = useState<{ start: string } | null>(params.ask ? { start: String(params.ask) } : null);
+  const [version, setVersion] = useState(0);
+  const q = useDebounced(query);
+
+  useEffect(() => {
+    let live = true;
+    loadQaCities().then((c) => {
+      if (!live) return;
+      setCities(c);
+      const wanted = String(params.city ?? '');
+      const hit = c.find((x) => citySlug(x.key) === wanted || x.key === wanted.toLowerCase().replace(/-/g, ' '));
+      if (hit) setCity(hit.key);
+      else if (wanted) setCity(decodeURIComponent(wanted).replace(/-/g, ' ').toLowerCase());
+    });
+    return () => {
+      live = false;
+    };
+  }, [params.city]);
+
+  const key = JSON.stringify({ city, q, sort, version });
+  const found = usePagedSearch<QaQuestion>(key, async (offset, limit) => {
+    const r = await loadQuestions({ city: city || undefined, query: q, sort, offset, limit });
+    return { rows: r.list, total: r.total };
+  });
+  const cityName = cities.find((c) => c.key === city)?.name ?? (city ? city.replace(/\b\w/g, (m) => m.toUpperCase()) : '');
+  const options = useMemo(() => [{ value: ALL, label: 'Everywhere' }, ...cities.map((c) => ({ value: c.key, label: `${c.name} (${c.questions})` }))], [cities]);
+  const ask = () => (user ? setAsking({ start: '' }) : askToJoin({ reason: 'qanda', resume: () => setAsking({ start: '' }) }));
+
+  return (
+    <Screen>
+      <WorldTabs active="questions" />
+      <View style={styles.head}>
+        <View style={{ flexShrink: 1, gap: 2 }}>
+          <ThemedText type="subtitle" style={styles.title}>
+            {city ? `Questions about ${cityName}` : 'Questions from travellers'}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {QA_TAGLINE}
+          </ThemedText>
+        </View>
+        <Button label="Ask" icon="+" size="sm" onPress={ask} />
+      </View>
+      <FilterBar
+        search={
+          <SearchDrop label="Search" value={query} onClear={() => setQuery('')}>
+            {(close) => <SearchBox value={query} onChange={setQuery} placeholder="Search questions" autoFocus onSubmit={close} />}
+          </SearchDrop>
+        }
+        count={found.total}
+        noun={['question', 'questions']}
+        onClear={city || query ? () => (setCity(ALL), setQuery('')) : undefined}
+        sorts={SORTS}
+        sort={sort}
+        onSort={setSort}>
+        <SingleSelect label="City" value={city} options={options.some((o) => o.value === city) ? options : [...options, { value: city, label: cityName }]} onChange={setCity} />
+      </FilterBar>
+      <ErrorText message={found.error} />
+      {!found.loading && found.total === 0 ? (
+        <ThemedText themeColor="textSecondary">{city || query ? 'No questions like that yet. Ask the first one.' : 'No questions yet. Ask the first one.'}</ThemedText>
+      ) : null}
+      <QuestionList list={found.rows} showCity showAbout />
+      <ShowMore shown={found.rows.length} total={found.total} noun="questions" onPress={found.more} />
+      {asking ? (
+        <AskAnywhere
+          cityKey={city}
+          cityName={cityName}
+          start={asking.start}
+          onClose={() => setAsking(null)}
+          onAsked={(id) => {
+            setAsking(null);
+            setVersion((v) => v + 1);
+            router.push(questionHref(id) as Href);
+          }}
+        />
+      ) : null}
+    </Screen>
+  );
+}
+
+/** Asking from Explore: with a city picked it's the normal ask sheet; otherwise pick a city first. */
+function AskAnywhere({ cityKey, cityName, start, onClose, onAsked }: { cityKey: string; cityName: string; start: string; onClose: () => void; onAsked: (id: string) => void }) {
+  const [about, setAbout] = useState<QaAbout | null>(cityKey ? { kind: 'city', key: cityKey, name: cityName, cityKey, cityName } : null);
+  if (about) return <AskSheet about={about} start={start} onClose={onClose} onAsked={onAsked} />;
+  return <CityPick onPick={(k, n) => setAbout({ kind: 'city', key: k, name: n, cityKey: k, cityName: n })} onClose={onClose} />;
+}
+
+function CityPick({ onPick, onClose }: { onPick: (key: string, name: string) => void; onClose: () => void }) {
+  const theme = useTheme();
+  const [text, setText] = useState('');
+  const [hits, setHits] = useState<{ key: string; name: string; country?: string }[]>([]);
+  const t = useDebounced(text);
+  useEffect(() => {
+    let live = true;
+    findCities({ query: t, sort: 'popular' }, 0, 8).then(
+      (r) => live && setHits(r.cities.map((c) => ({ key: c.key, name: c.name, country: c.country }))),
+      () => live && setHits([]),
+    );
+    return () => {
+      live = false;
+    };
+  }, [t]);
+  return (
+    <ItemSheet onClose={onClose} panel={{ maxWidth: 520, backgroundColor: theme.background }}>
+      <View style={{ gap: Spacing.three }}>
+        <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
+          Which city is it about?
+        </ThemedText>
+        <SearchBox value={text} onChange={setText} placeholder="Search cities" autoFocus />
+        <View>
+          {hits.map((h) => (
+            <Pressable key={h.key} onPress={() => onPick(h.key, h.name)} style={({ pressed }) => [styles.hit, { borderBottomColor: theme.backgroundSelected }, pressed && { opacity: 0.7 }]}>
+              <ThemedText type="smallBold">{h.name}</ThemedText>
+              {h.country ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {h.country}
+                </ThemedText>
+              ) : null}
+            </Pressable>
+          ))}
+        </View>
+      </View>
+    </ItemSheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three },
+  title: { fontSize: 22, lineHeight: 28 },
+  hit: { paddingVertical: Spacing.two + 2, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: Spacing.two, alignItems: 'baseline' },
+});

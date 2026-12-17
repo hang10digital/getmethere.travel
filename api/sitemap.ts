@@ -53,6 +53,7 @@ const FIXED = [
   '/world/countries',
   '/world/cities',
   '/world/trips',
+  '/world/questions',
   '/flights',
   '/flights/deals',
   '/flights/search',
@@ -149,6 +150,22 @@ async function cityCounts(): Promise<Map<string, number>> {
   return counts;
 }
 
+/** Traveller questions everyone can see (qa_sitemap, traveller-qa.sql). Empty before that SQL has run. */
+async function questionIds(): Promise<string[]> {
+  const c = supabaseConfig();
+  if (!c) return [];
+  try {
+    const res = await fetch(`${c.url}/rest/v1/rpc/qa_sitemap`, {
+      method: 'POST',
+      headers: { apikey: c.key, Authorization: `Bearer ${c.key}`, 'content-type': 'application/json' },
+      body: '{}',
+    });
+    return res.ok ? ((await res.json()) as { id: string }[]).map((r) => r.id) : [];
+  } catch {
+    return [];
+  }
+}
+
 async function pagesPart(): Promise<string[]> {
   const urls = [...FIXED];
   for (const [key, n] of [...(await cityCounts())].sort()) {
@@ -208,6 +225,7 @@ export async function GET(request: Request): Promise<Response> {
       ...Array.from({ length: places }, (_, i) => `places-${i + 1}`),
       ...Array.from({ length: trips }, (_, i) => `trips-${i + 1}`),
       'lists',
+      'questions',
     ];
     body = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${parts
       .map((p) => `  <sitemap><loc>${SITE}/sitemap-${p}.xml</loc></sitemap>`)
@@ -220,6 +238,8 @@ export async function GET(request: Request): Promise<Response> {
     // "trips" (older index files) is the first part.
     const page = part === 'trips' ? 0 : Number(part.split('-')[1]) - 1;
     body = urlset((await rows('trips', 'id', '&visibility=eq.public', PER_FILE, page * PER_FILE)).map((r) => `/trips/${r.id}`));
+  } else if (part === 'questions') {
+    body = urlset((await questionIds()).map((id) => `/questions/${id}`));
   } else if (part === 'lists') {
     body = urlset((await rows('lists', 'id', '&visibility=eq.public')).map((r) => `/lists/${r.id}`));
   } else {

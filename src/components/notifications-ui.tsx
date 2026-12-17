@@ -151,6 +151,8 @@ const ICONS: Record<NotificationKind, LineIconName> = {
   entry: 'globe',
   document: 'fileText',
   data_fix: 'check',
+  qa_answer: 'chat',
+  qa_hidden: 'flag',
 };
 
 /** Places people typed in lower case ("SAN → europe") shown the way they'd write them. */
