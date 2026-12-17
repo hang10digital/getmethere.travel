@@ -53,7 +53,7 @@ export function CountryTile({ country: c, flight, home, note }: { country: Count
           cities={c.cities.length}
         />
         {note ? (
-          <ThemedText type="small" style={{ color: Accent }} numberOfLines={2}>
+          <ThemedText type="small" style={{ color: Accent }} numberOfLines={1}>
             {note}
           </ThemedText>
         ) : null}
