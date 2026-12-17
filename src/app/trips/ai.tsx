@@ -41,7 +41,7 @@ import { useMyFamily } from '@/lib/family';
 import { AiTripDetails, detailsSummary } from '@/components/ai-trip-details';
 import { CheckAction, TripCheckCard, useTripCheck } from '@/components/trip-check';
 import { fixAllAsk } from '@/lib/trip-check';
-import { AiHero, AiModeTabs, AiTripCards, CreditsBadge, DraftButton, DraftHero, GlassButton, GlassIconButton, DraftingLoader, DraftTips, ExampleCards, HowItWorks, QuietLinks, RecentDraftCards } from '@/components/ai-planner-home';
+import { AiHero, AiModeTabs, AiTripCards, CreditsBadge, DraftButton, DraftHero, GlassButton, GlassIconButton, DraftingDays, DraftingLoader, DraftTips, ExampleCards, HowItWorks, QuietLinks, RecentDraftCards } from '@/components/ai-planner-home';
 import { ItemRow } from '@/components/item-row';
 import { CompactRow, DayHeader, dayPlaces, ItemSheet, PhotoDay, SpanMarkerRow } from '@/components/itinerary-views';
 import { spanMarkers, type SpanMarker } from '@/lib/essentials';
@@ -369,6 +369,7 @@ export default function PlanWithAiScreen() {
         />
         {detailsOpen && busy !== 'drafting' ? detailsPanel : null}
         <ErrorText message={error} />
+        {busy === 'drafting' ? <DraftingDays /> : null}
         {busy === 'drafting' || draft ? null : (
           <>
             {recent.length ? (
@@ -462,7 +463,6 @@ export default function PlanWithAiScreen() {
         title={draft.title}
         where={where}
         when={when}
-        summary={draft.summary}
         coverUrl={coverUrl}
         stats={draftStats(items, days)}
         top={<GlassButton label="← All drafts" small onPress={newChat} disabled={!!busy} accessibilityLabel="Back to all drafts" />}
@@ -506,6 +506,7 @@ export default function PlanWithAiScreen() {
           <View style={{ gap: Spacing.three }}>
             {detailsOpen ? detailsPanel : null}
             <ErrorText message={error} />
+            {draft.summary ? <ThemedText style={styles.summary}>{draft.summary}</ThemedText> : null}
             {/* The brief as one quiet line; Start over (or Edit) brings the box back. */}
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
               <ThemedText type="smallBold" themeColor="textSecondary">Your brief: </ThemedText>“{brief}”{'  '}
@@ -974,6 +975,7 @@ const styles = StyleSheet.create({
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.two, borderBottomWidth: StyleSheet.hairlineWidth },
   sheetIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#E3F6F2', alignItems: 'center', justifyContent: 'center' },
   sheetClose: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  summary: { fontSize: 17, lineHeight: 25 },
   note: { position: 'absolute', left: Spacing.three, right: Spacing.three, bottom: 80, zIndex: 31, flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three, borderRadius: 16, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 10 },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 30, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingTop: Spacing.two, borderTopWidth: StyleSheet.hairlineWidth },
   chatBubble: { width: 52, height: 52, borderRadius: 26, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 8 },

@@ -336,14 +336,13 @@ export function chipIcon(c: string) {
 /**
  * The draft's hero: the same big photo, glass and white type as the start page, so the step after
  * "Draft my trip" feels like the same place. On phones it runs edge to edge like the start hero.
- * Kept calm: back link and the small icon tools on one top row, then the title, one meta line, the AI's pitch
- * and the trip at a glance as one quiet line. `actions` (Save as trip on wide screens, or Delete?) sits last.
+ * Kept calm: back link and the small icon tools on one top row, then the title, one meta line and the trip at a
+ * glance as one quiet line. The AI's pitch sits under the photo (trips/ai.tsx), so the cover stays a photo. `actions` (Save as trip on wide screens, or Delete?) sits last.
  */
 export function DraftHero({
   title,
   where,
   when,
-  summary,
   coverUrl,
   top,
   tools,
@@ -354,7 +353,6 @@ export function DraftHero({
   where?: string;
   /** "Tue, Feb 16 to Sat, Feb 20" */
   when: string;
-  summary?: string;
   coverUrl?: string;
   /** Back link, top left. */
   top: ReactNode;
@@ -366,7 +364,7 @@ export function DraftHero({
 }) {
   const phone = useWindowDimensions().width < 640;
   return (
-    <View style={[styles.hero, styles.draftHero, phone && [styles.heroPhone, styles.heroBleedTop, { minHeight: 0 }]]}>
+    <View style={[styles.hero, styles.draftHero, phone && [styles.heroPhone, styles.heroBleedTop, { minHeight: 400 }]]}>
       <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       {coverUrl ? <Image source={{ uri: coverUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={400} accessibilityLabel={where} /> : null}
       <LinearGradient
@@ -387,11 +385,6 @@ export function DraftHero({
           <ThemedText style={styles.draftMeta} numberOfLines={phone ? 2 : 1}>
             {[where ? `📍 ${where}` : '', when].filter(Boolean).join('  ·  ')}
           </ThemedText>
-          {summary ? (
-            <ThemedText style={[styles.sub, phone && { fontSize: 15, lineHeight: 22 }]} numberOfLines={phone ? 4 : undefined}>
-              {summary}
-            </ThemedText>
-          ) : null}
         </View>
         {/* The trip at a glance as one quiet line, the actions beside it on wide screens. */}
         <View style={styles.draftBottom}>
@@ -820,21 +813,13 @@ export function DraftingLoader({ brief, onHero }: { brief: string; /** In the he
   const [step, setStep] = useState(0);
   const [fly] = useState(() => new Animated.Value(0));
   const [progress] = useState(() => new Animated.Value(0));
-  const [pulse] = useState(() => new Animated.Value(0));
   const [fade] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     const loop = Animated.loop(Animated.timing(fly, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.quad), useNativeDriver: native }));
-    const glow = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 900, useNativeDriver: native }),
-        Animated.timing(pulse, { toValue: 0, duration: 900, useNativeDriver: native }),
-      ]),
-    );
     // Eases towards the end over about a minute, but never claims to be done.
     const bar = Animated.timing(progress, { toValue: 0.92, duration: 60000, easing: Easing.out(Easing.cubic), useNativeDriver: false });
     loop.start();
-    glow.start();
     bar.start();
     const t = setInterval(() => {
       Animated.timing(fade, { toValue: 0, duration: 250, useNativeDriver: native }).start(() => {
@@ -844,16 +829,14 @@ export function DraftingLoader({ brief, onHero }: { brief: string; /** In the he
     }, 6500);
     return () => {
       loop.stop();
-      glow.stop();
       bar.stop();
       clearInterval(t);
     };
-  }, [fly, progress, pulse, fade]);
+  }, [fly, progress, fade]);
 
   const [track, setTrack] = useState(0);
   const x = fly.interpolate({ inputRange: [0, 1], outputRange: [24, Math.max(24, track - 72)] });
   const y = fly.interpolate({ inputRange: [0, 0.5, 1], outputRange: [6, -10, 6] });
-  const skeleton = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] });
 
   return (
     <View
@@ -885,21 +868,40 @@ export function DraftingLoader({ brief, onHero }: { brief: string; /** In the he
           {MESSAGES[step]}
         </ThemedText>
       </Animated.View>
-      {/* The days taking shape, faint and pulsing (three small ones side by side in the hero). */}
-      <Grid minWidth={onHero ? 90 : 200} max={3} gap={onHero ? Spacing.two : undefined} rowGap={Spacing.three}>
-        {[0, 1, 2].map((d) => (
-          <Animated.View key={d} style={[styles.skelDay, { backgroundColor: onHero ? theme.backgroundElement : theme.background, opacity: skeleton }]}>
-            <View style={[styles.skelPhoto, { backgroundColor: theme.backgroundSelected }, onHero && { height: 56 }]} />
-            <ThemedText type="smallBold" themeColor="textSecondary">
-              Day {d + 1}
-            </ThemedText>
-            <View style={[styles.skelLine, { backgroundColor: theme.backgroundSelected, width: '85%' }]} />
-            <View style={[styles.skelLine, { backgroundColor: theme.backgroundSelected, width: '60%' }]} />
-            <View style={[styles.skelLine, { backgroundColor: theme.backgroundSelected, width: '72%' }]} />
-          </Animated.View>
-        ))}
-      </Grid>
+      {onHero ? null : <DraftingDays />}
     </View>
+  );
+}
+
+/** The days taking shape, faint and pulsing: under the loader, or under the hero while the loader sits in it. */
+export function DraftingDays() {
+  const theme = useTheme();
+  const [pulse] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const glow = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 900, useNativeDriver: native }),
+        Animated.timing(pulse, { toValue: 0, duration: 900, useNativeDriver: native }),
+      ]),
+    );
+    glow.start();
+    return () => glow.stop();
+  }, [pulse]);
+  const skeleton = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] });
+  return (
+    <Grid minWidth={200} max={3} rowGap={Spacing.three}>
+      {[0, 1, 2].map((d) => (
+        <Animated.View key={d} style={[styles.skelDay, { backgroundColor: theme.backgroundElement, opacity: skeleton }]}>
+          <View style={[styles.skelPhoto, { backgroundColor: theme.backgroundSelected }]} />
+          <ThemedText type="smallBold" themeColor="textSecondary">
+            Day {d + 1}
+          </ThemedText>
+          <View style={[styles.skelLine, { backgroundColor: theme.backgroundSelected, width: '85%' }]} />
+          <View style={[styles.skelLine, { backgroundColor: theme.backgroundSelected, width: '60%' }]} />
+          <View style={[styles.skelLine, { backgroundColor: theme.backgroundSelected, width: '72%' }]} />
+        </Animated.View>
+      ))}
+    </Grid>
   );
 }
 
