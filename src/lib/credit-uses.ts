@@ -21,6 +21,7 @@ export function creditUses(ai: AiSettings): CreditUse[] {
     { icon: '✈️', title: 'A live flight search past your free ones', text: 'Every plan gets free searches each month first.', credits: formatCredits(USE_CREDITS.flight_search), per: USE_CREDITS.flight_search },
     { icon: '🔢', title: 'A flight number lookup past your free ones', text: 'Type a flight number and the times and terminals fill in.', credits: formatCredits(USE_CREDITS.flight_lookup), per: USE_CREDITS.flight_lookup },
     { icon: '🛫', title: 'Live travel-day updates for a flight past your free ones', text: 'Gate changes, delays and landing, checked through the day. Check-in and leave-now reminders stay free.', credits: formatCredits(USE_CREDITS.flight_watch), per: USE_CREDITS.flight_watch },
+    { icon: '🎙️', title: 'A voice question past your free ones', text: 'Tap the mic, talk, and your words are written out for you. Past your free ones with no credits, the mic uses your browser’s own dictation.', credits: formatCredits(USE_CREDITS.voice), per: USE_CREDITS.voice },
   ];
 }
 

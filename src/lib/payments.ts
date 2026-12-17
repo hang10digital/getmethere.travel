@@ -136,6 +136,7 @@ export function creditLabel(e: CreditEntry): string {
     flight_search: 'Live flight search',
     flight_lookup: 'Flight number lookup',
     flight_watch: 'Live flight updates',
+    voice: 'Voice to text',
     draft: 'Trip draft',
     change: 'Change to a draft',
     assistant: 'Trip assistant',
