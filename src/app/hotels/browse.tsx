@@ -6,7 +6,7 @@ import { QuietLinks } from '@/components/brand-ui';
 import { HotelDealCard, HotelDealRow } from '@/components/hotel-deal-card';
 import { brandOfProgram, hotelBrandHref } from '@/lib/hotel-brands';
 import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
-import { FilterBar, MultiSelect, SearchBox, SearchDrop } from '@/components/explore-ui';
+import { FilterBar, MultiSelect, SearchBox, SearchDrop, ShowMore, usePaging } from '@/components/explore-ui';
 import { HotelTabs } from '@/components/hotel-tabs';
 import { CardGrid } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
@@ -17,7 +17,10 @@ import { daysUntil } from '@/lib/dates';
 import { hotelStatus, isDream, SAMPLE_HOTEL_DEALS, type HotelDeal } from '@/lib/deals';
 import { cityKeyOf, citySlug, placeKeyOf } from '@/lib/discover';
 import { useKnownCities } from '@/hooks/use-cities';
-import { loadPlaceRowLite } from '@/lib/api';
+import { loadCatalogStays, loadPlaceRowLite } from '@/lib/api';
+import { placeOf } from '@/lib/geo';
+import { placeInfo } from '@/lib/places';
+import { adminHidden } from '@/lib/travel-place';
 import type { StoredPlaceInfo } from '@/lib/place-info';
 import { PRICE_LEVELS, priceLabel, priceLevel, STAY_STYLES, stayStyle } from '@/lib/stays';
 import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
@@ -64,20 +67,22 @@ export default function HotelsScreen() {
   const [view, setView] = useState<'cards' | 'list'>('cards');
 
   const dreams = user?.dreamDestinations ?? [];
-  const cityKeys = useKnownCities(SAMPLE_HOTEL_DEALS.map((d) => cityKeyOf(d.city) ?? ''));
+  const { hotels: all, loading } = useAllHotels();
   const q = query.trim().toLowerCase();
   const hasPrograms = !!wallet?.programs.some((p) => programById(p.id)?.kind === 'hotel');
 
   // Star class comes from what OpenStreetMap says about each hotel, saved on its place row (the same "Class" its page shows).
   const rows = useStore((st) => st.placeRows);
   useEffect(() => {
+    // Catalog hotels bring their class with them; only our picks need their place rows read.
     for (const d of SAMPLE_HOTEL_DEALS) void loadPlaceRowLite(placeKeyOf(d.name, d.city));
   }, []);
   const starsOf = (d: HotelDeal) => {
-    const n = ((rows?.[placeKeyOf(d.name, d.city)]?.info as StoredPlaceInfo | undefined)?.osm?.stars) ?? 0;
+    const n = d.stars ?? ((rows?.[placeKeyOf(d.name, d.city)]?.info as StoredPlaceInfo | undefined)?.osm?.stars) ?? 0;
     return n ? String(n) : '';
   };
-  const priceOf = (d: HotelDeal) => String(priceLevel({ title: d.name, subtype: 'hotel' }) ?? '');
+  const kindOf = (d: HotelDeal) => ({ title: d.name, subtype: d.subtype ?? 'hotel' });
+  const priceOf = (d: HotelDeal) => String(priceLevel(kindOf(d)) ?? '');
 
   type F = { q: string; mine: boolean; brand: string[]; country: string[]; stars: string[]; price: string[]; style: string[] };
   const keep = (f: F) => (d: HotelDeal) =>
@@ -87,26 +92,30 @@ export default function HotelsScreen() {
     (!f.country.length || f.country.includes(d.country)) &&
     (!f.stars.length || f.stars.includes(starsOf(d))) &&
     (!f.price.length || f.price.includes(priceOf(d))) &&
-    (!f.style.length || f.style.includes(stayStyle({ title: d.name, subtype: 'hotel' })));
-  // Our picks put your dream places first. Hotels with no class or price guide go last on those sorts.
+    (!f.style.length || f.style.includes(stayStyle(kindOf(d))));
+  // Our picks: your dream places first, then our 30 hand picks, then the best known. Hotels with no class or
+  // price guide go last on those sorts.
   const num = (v: string, none: number) => (v ? Number(v) : none);
   const order: Record<Sort, (a: HotelDeal, b: HotelDeal) => number> = {
-    picked: (a, b) => Number(isDream(dreams, b.city, b.country)) - Number(isDream(dreams, a.city, a.country)),
+    picked: (a, b) =>
+      Number(isDream(dreams, b.city, b.country)) - Number(isDream(dreams, a.city, a.country)) ||
+      Number(!!b.pick) - Number(!!a.pick) ||
+      (b.fame ?? 0) - (a.fame ?? 0),
     class: (a, b) => num(starsOf(b), 0) - num(starsOf(a), 0),
     priceUp: (a, b) => num(priceOf(a), 99) - num(priceOf(b), 99),
     priceDown: (a, b) => num(priceOf(b), 0) - num(priceOf(a), 0),
     city: (a, b) => a.city.localeCompare(b.city) || a.name.localeCompare(b.name),
     name: (a, b) => a.name.localeCompare(b.name),
   };
-  const results = SAMPLE_HOTEL_DEALS.filter(keep({ q, mine, brand, country, stars, price, style })).sort(order[sort]);
+  const results = all.filter(keep({ q, mine, brand, country, stars, price, style })).sort(order[sort]);
   const activeCount = [mine, brand.length, country.length, stars.length, price.length, style.length].filter(Boolean).length;
   const filtered = !!(q || activeCount);
   const starOptions = [5, 4, 3, 2, 1]
-    .filter((n) => SAMPLE_HOTEL_DEALS.some((d) => starsOf(d) === String(n)))
+    .filter((n) => all.some((d) => starsOf(d) === String(n)))
     .map((n) => ({ value: String(n), label: `${'★'.repeat(n)} ${n}-star` }));
-  const priceOptions = PRICE_LEVELS.filter((l) => SAMPLE_HOTEL_DEALS.some((d) => priceOf(d) === String(l.value))).map((l) => ({ value: String(l.value), label: `${priceLabel(l.value)} · ${l.hint}` }));
-  const styleOptions = STAY_STYLES.filter((st) => SAMPLE_HOTEL_DEALS.some((d) => stayStyle({ title: d.name, subtype: 'hotel' }) === st)).map((st) => ({ value: st, label: st }));
-  const countries = [...new Set(SAMPLE_HOTEL_DEALS.map((d) => d.country))].sort();
+  const priceOptions = PRICE_LEVELS.filter((l) => all.some((d) => priceOf(d) === String(l.value))).map((l) => ({ value: String(l.value), label: `${priceLabel(l.value)} · ${l.hint}` }));
+  const styleOptions = STAY_STYLES.filter((st) => all.some((d) => stayStyle(kindOf(d)) === st)).map((st) => ({ value: st, label: st }));
+  const countries = [...new Set(all.map((d) => d.country).filter(Boolean))].sort();
   const clear = () => {
     setQuery('');
     setMine(false);
@@ -140,7 +149,7 @@ export default function HotelsScreen() {
       load: async (v) => {
         const arr = (k: string) => (Array.isArray(v[k]) ? (v[k] as string[]) : []);
         const text = typeof v.query === 'string' ? v.query.trim().toLowerCase() : '';
-        return SAMPLE_HOTEL_DEALS.filter(keep({ q: text, mine: arr('mine').length > 0, brand: arr('brand'), country: arr('country'), stars: arr('stars'), price: arr('price'), style: arr('style') }));
+        return all.filter(keep({ q: text, mine: arr('mine').length > 0, brand: arr('brand'), country: arr('country'), stars: arr('stars'), price: arr('price'), style: arr('style') }));
       },
       id: (d) => d.id,
       label: (d) => `${d.name}, ${d.city}, ${d.country}${d.note ? `. ${d.note}` : ''}`,
@@ -152,6 +161,9 @@ export default function HotelsScreen() {
     .map((p) => ({ deal: matched.find((d) => d.id === p.id), why: p.why }))
     .filter((x): x is { deal: HotelDeal; why: string } => !!x.deal);
   const pickedIds = new Set(picked.map((x) => x.deal.id));
+  const rest = matched.filter((d) => !pickedIds.has(d.id));
+  const paging = usePaging(rest, JSON.stringify([q, mine, brand, country, stars, price, style, sort, view, ai.matches?.size ?? -1]), 48);
+  const cityKeys = useKnownCities([...picked.map((x) => x.deal), ...paging.page].map((d) => cityKeyOf(d.city) ?? ''));
 
   return (
     <Screen>
@@ -220,10 +232,10 @@ export default function HotelsScreen() {
           </CardGrid>
         </>
       ) : null}
-      {matched.length === 0 && <ThemedText themeColor="textSecondary">{ai.matches ? 'Nothing here fits that question. Try asking it another way.' : 'No hotels match. Try fewer filters.'}</ThemedText>}
+      {matched.length === 0 && !loading && <ThemedText themeColor="textSecondary">{ai.matches ? 'Nothing here fits that question. Try asking it another way.' : 'No hotels match. Try fewer filters.'}</ThemedText>}
       {view === 'list' ? (
         <View style={{ gap: Spacing.two }}>
-          {matched.filter((d) => !pickedIds.has(d.id)).map((d) => (
+          {paging.page.map((d) => (
             <HotelDealRow
               key={d.id}
               deal={d}
@@ -232,20 +244,69 @@ export default function HotelsScreen() {
               facts={{
                 stars: starsOf(d),
                 price: priceOf(d) ? priceLabel(Number(priceOf(d))) : undefined,
-                style: stayStyle({ title: d.name, subtype: 'hotel' }) || undefined,
+                style: stayStyle(kindOf(d)) || undefined,
               }}
             />
           ))}
         </View>
       ) : (
         <CardGrid>
-          {matched.filter((d) => !pickedIds.has(d.id)).map((d) => (
+          {paging.page.map((d) => (
             <HotelDealCard key={d.id} deal={d} wallet={wallet} dream={isDream(dreams, d.city, d.country)} hasCityPage={cityKeys.has(cityKeyOf(d.city) ?? '')} />
           ))}
         </CardGrid>
       )}
+      <ShowMore shown={paging.shown} total={paging.total} noun="hotels" onPress={paging.more} />
+      {loading ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Loading more hotels…
+        </ThemedText>
+      ) : null}
     </Screen>
   );
+}
+
+/** "Portugal" for "Lisbon": from our place list first, then the city → country table. */
+const countryOf = (town: string) => placeOf(town)?.country ?? placeInfo(town).country ?? '';
+
+/**
+ * Every hotel we know: our 30 hand picks (with their notes) first, then every stay in the places catalog,
+ * best known first, each once. The catalog comes in a thousand at a time, so the page fills as it loads.
+ */
+function useAllHotels(): { hotels: HotelDeal[]; loading: boolean } {
+  // Our own copies of the picks, so the catalog's photo and class can be added without touching the shared list.
+  const [ours] = useState(() => SAMPLE_HOTEL_DEALS.map((d) => ({ ...d })));
+  const [catalog, setCatalog] = useState<HotelDeal[]>([]);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let live = true;
+    const picks = new Map(ours.map((d) => [placeKeyOf(d.name, d.city), d]));
+    const toDeals = (rows: Awaited<ReturnType<typeof loadCatalogStays>>) => {
+      const out: HotelDeal[] = [];
+      for (const r of rows) {
+        const key = `${r.cityKey}/${r.slug}`;
+        const pick = picks.get(placeKeyOf(r.name, r.location)) ?? picks.get(key);
+        // One of ours: keep it once, with the catalog's photo and class.
+        if (pick) {
+          pick.photoUrl ??= r.photoUrl;
+          pick.stars ??= r.stars;
+          pick.fame ??= r.fame;
+          continue;
+        }
+        if (adminHidden(key) === true) continue;
+        const city = r.location.split(',')[0].trim() || r.cityKey;
+        out.push({ id: `c-${key}`, name: r.name, city, country: countryOf(r.location), subtype: r.subtype, photoUrl: r.photoUrl, stars: r.stars, fame: r.fame });
+      }
+      return out;
+    };
+    loadCatalogStays((sofar) => live && setCatalog(toDeals(sofar)))
+      .catch(() => undefined)
+      .finally(() => live && setLoading(false));
+    return () => {
+      live = false;
+    };
+  }, [ours]);
+  return { hotels: [...ours, ...catalog], loading };
 }
 
 /** One quiet line for the next trip: "Next trip: Carlsbad in 10 days · Search Carlsbad hotels →". Hidden with no upcoming trip. */
