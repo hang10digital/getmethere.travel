@@ -1,6 +1,7 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import { useEffect } from 'react';
 
+import { JumpButton } from '@/components/jump-menu';
 import { AskBubbleHost } from '@/components/ask-bubble';
 import { JoinSheetHost } from '@/components/join-sheet';
 import { ErrorScreen, isChunkLoadError, PageErrorBoundary, reloadForNewVersion } from '@/components/error-boundary';
@@ -67,6 +68,7 @@ export default function RootLayout() {
         <JoinSheetHost />
         {/* The floating Ask AI bubble, bottom right (hidden on /ask and where a page says so). */}
         <AskBubbleHost />
+        <JumpButton />
         {/* Phones and tablets: Trips · Explore · + · Alerts · Profile along the bottom. */}
         <BottomTabs />
         {/* New accounts: opens the first-run welcome once (src/app/welcome.tsx). */}
