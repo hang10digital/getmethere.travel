@@ -1,4 +1,4 @@
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { onPhotoText } from '@/components/photo-scrim';
@@ -51,7 +51,7 @@ export default function LearnScreen() {
     <Screen>
       <View style={heroUp}>
         <Photo id={`learn-${g.id}`} url={learnCover(g)} icon="✈️" height={320} now hero />
-        <HeroTop links={[{ label: '← Rewards', href: '/rewards' }]} title={g.title} />
+        <HeroTop links={[{ label: '← How-tos', href: '/rewards/learn' }]} title={g.title} />
         <View style={styles.heroText}>
           <ThemedText style={styles.kicker}>Points how-to</ThemedText>
           <ThemedText style={[styles.heroTitle, narrow && styles.heroTitleSmall]} numberOfLines={3}>
@@ -71,6 +71,18 @@ export default function LearnScreen() {
         end={
           <>
             <ToolsEnd items={g.tools} />
+            {g.sources?.length ? (
+              <View style={{ gap: 4 }}>
+                <ThemedText type="smallBold">Sources</ThemedText>
+                {g.sources.map((s) => (
+                  <Link key={s.url} href={s.url as Href} target="_blank">
+                    <ThemedText type="small" style={{ color: Accent }}>
+                      {s.label} ↗
+                    </ThemedText>
+                  </Link>
+                ))}
+              </View>
+            ) : null}
             <ThemedText type="small" themeColor="textSecondary">
               We check these guides against the programs&apos; own pages, but programs change often. Spotted something out of date?{' '}
               <Link href="/support">
@@ -83,8 +95,8 @@ export default function LearnScreen() {
         }
       />
 
-      <CitySection title="More points how-tos" more={{ href: '/rewards', label: 'View all' }}>
-        <LearnTiles guides={LEARN.filter((o) => o.id !== g.id)} />
+      <CitySection title="More points how-tos" more={{ href: '/rewards/learn', label: 'View all' }}>
+        <LearnTiles guides={[...LEARN.filter((o) => o.id !== g.id && o.section === g.section), ...LEARN.filter((o) => o.section !== g.section)].slice(0, 6)} />
       </CitySection>
     </Screen>
   );

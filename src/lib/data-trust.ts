@@ -27,6 +27,7 @@ export type DataKind =
   | 'transfer-bonus'
   | 'sweet-spot'
   | 'howto'
+  | 'points-howto'
   | 'compare'
   | 'entry-rule'
   | 'entry-matrix'
@@ -50,6 +51,7 @@ export const KIND_LABEL: Record<DataKind, string> = {
   'transfer-bonus': 'Transfer bonuses',
   'sweet-spot': 'Sweet spots',
   howto: 'How-tos',
+  'points-howto': 'Points how-tos',
   compare: 'Comparisons',
   'entry-rule': 'Entry rules (US passport)',
   'entry-matrix': 'Entry rules (all passports)',
@@ -81,6 +83,7 @@ export const HIDE_UNVERIFIED: Record<DataKind, boolean> = {
   'sweet-spot': true,
   // Articles: advice and comparisons stay up while the weekly re-check sources them, first in the queue.
   howto: false,
+  'points-howto': false,
   compare: false,
   'entry-rule': true,
   'entry-matrix': true,
@@ -107,6 +110,7 @@ export const FIELDS: Record<DataKind, string[]> = {
   'transfer-bonus': ['Bonus size', 'End date'],
   'sweet-spot': ['Points price', 'Route or hotel'],
   howto: ['A step', 'A price', 'A link'],
+  'points-howto': ['A rule', 'A fee', 'A link'],
   compare: ['A price', 'A fee', 'A rule'],
   'entry-rule': ['Visa needed', 'Length of stay', 'Fee', 'Official link'],
   'entry-matrix': ['Visa needed', 'Length of stay'],
