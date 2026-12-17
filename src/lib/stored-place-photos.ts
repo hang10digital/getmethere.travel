@@ -204,9 +204,9 @@ async function wikiHits(query: string): Promise<Hit[]> {
  * Photos on Wikimedia Commons, which has pictures of many hotels, restaurants and viewpoints that have
  * no Wikipedia article. Only landscape-ish JPEGs big enough for a card.
  */
-async function commonsHits(query: string): Promise<Hit[]> {
+async function commonsHits(query: string, limit = 6): Promise<Hit[]> {
   const url =
-    'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=6' +
+    `https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=${limit}` +
     `&gsrsearch=${encodeURIComponent(query)}&prop=imageinfo|coordinates&iiprop=url|size|mime&iiurlwidth=1200&colimit=max`;
   type Page = {
     title: string;
@@ -516,6 +516,57 @@ async function lookUp(title: string, town: string | undefined, category: Categor
     if (best && extraWords(n, town, best.title) <= 4) return { url: best.src, credit: best.credit, link: best.link };
   }
   return null;
+}
+
+/** Photo choices per place, looked up once per visit. */
+const choicesFound = new Map<string, Promise<FoundPhoto[]>>();
+
+/**
+ * Several free photos of one place for a person to choose from (a list's place photo): the lead photo of
+ * its own Wikipedia article, then other Wikipedia, Commons and Openverse photos whose titles name it. The
+ * same rules as the automatic photo keep out other towns, portraits and hotels for things to do, but a
+ * person looks at every one, so any match counts, not just the best. Best first, about `limit` once the page drops repeats.
+ */
+export function placePhotoChoices(title: string, town?: string, category?: Category, limit = 12): Promise<FoundPhoto[]> {
+  const key = `${title}|${town ?? ''}|${category ?? ''}`;
+  let job = choicesFound.get(key);
+  if (!job) {
+    job = limited(() => lookUpChoices(title, town, category, limit)).catch(() => []);
+    choicesFound.set(key, job);
+  }
+  return job;
+}
+
+async function lookUpChoices(title: string, town: string | undefined, category: Category | undefined, limit: number): Promise<FoundPhoto[]> {
+  const near = town ? await geocode(town).catch(() => null) : null;
+  const stay = category === 'stay';
+  const names = (stay ? [title.trim()] : searchNames(title, town)).slice(0, 2);
+  const q = (n: string) => [n, town && !words(n).some((w) => words(town).includes(w)) ? town : ''].filter(Boolean).join(' ');
+  const fits = (h: Hit, n: string, how: Strictness) => {
+    if (h.at && near && km(h.at, near) > NEAR_KM) return false;
+    if (stay) return stayFits(n, town, h.title) && !someoneAt(n, h.title);
+    return wordsFit(n, town, h.title, how) && !lodgingForNonStay(n, h.title) && !NOT_THE_PLACE.test(h.title);
+  };
+  const own = await ownWikiPhotoNow(title, town, category).catch(() => null);
+  const batches = await Promise.all(
+    names.map(async (n) => {
+      const [wiki, commons, open] = await Promise.all([
+        wikiHits(q(n)).catch(() => []),
+        commonsHits(q(n), 12).catch(() => []),
+        openverseHits(q(n)).catch(() => []),
+      ]);
+      return [
+        ...wiki.filter((h) => fits(h, n, h.at ? 'loose' : 'half') && sameKind(n, h.title)),
+        ...commons.filter((h) => fits(h, n, 'loose')),
+        ...open.filter((h) => fits(h, n, 'half')),
+      ];
+    }),
+  );
+  const out: FoundPhoto[] = own ? [own] : [];
+  for (const h of batches.flat()) out.push({ url: h.src, credit: h.credit, link: h.link });
+  // The page shows them through uniquePhotos (place-photos.ts), which also spots one file at two sizes.
+  const seen = new Set<string>();
+  return out.filter((p) => !seen.has(wikimediaUrl(p.url)) && seen.add(wikimediaUrl(p.url))).slice(0, limit * 2);
 }
 
 /**

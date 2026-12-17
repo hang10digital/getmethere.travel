@@ -9,6 +9,8 @@ import { SearchBox } from '@/components/explore-ui';
 import { HeartButton, useThingStats } from '@/components/heart-button';
 import { CardStats } from '@/components/card-stats';
 import { ListCard, listHeart, placeAsItem, useCityLists } from '@/components/list-ui';
+import { ListPhotoSheet } from '@/components/list-photo-picker';
+import { LineIcon } from '@/components/line-icon';
 import { PlacePhoto, placeHeart } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { SaveToTripLink } from '@/components/trip-save';
@@ -540,6 +542,10 @@ function ListEditor({
     });
   const remove = (key: string) => setItems((xs) => xs.filter((x) => x.placeKey !== key));
   const note = (key: string, text: string) => setItems((xs) => xs.map((x) => (x.placeKey === key ? { ...x, note: text } : x)));
+  const setPhoto = (key: string, url: string | undefined) => setItems((xs) => xs.map((x) => (x.placeKey === key ? { ...x, photoUrl: url } : x)));
+  // Whose photo is being picked (tap a photo in the list below).
+  const [photoFor, setPhotoFor] = useState<string | null>(null);
+  const picking = items.find((i) => i.placeKey === photoFor);
   const add = (i: ListItem) => setItems((xs) => (xs.some((x) => x.placeKey === i.placeKey) || xs.length >= MAX_LIST_ITEMS ? xs : [...xs, i]));
 
   const save = async () => {
@@ -577,7 +583,7 @@ function ListEditor({
           {list ? 'Edit list' : cityName ? `Make a list for ${cityName}` : 'Make a list'}
         </ThemedText>
         <ThemedText themeColor="textSecondary">
-          Pick places or whole cities, put them in order and say why each one made it. Add an intro and it reads as a guide.
+          Pick places or whole cities, put them in order and say why each one made it. Tap a photo to choose another or upload your own. Add an intro and it reads as a guide.
         </ThemedText>
       </View>
       <View style={{ gap: Spacing.three, maxWidth: 720 }}>
@@ -619,9 +625,21 @@ function ListEditor({
         {items.length === 0 ? <ThemedText themeColor="textSecondary">Nothing yet. Add cities, countries or places below.</ThemedText> : null}
         {items.map((i, n) => (
           <View key={i.placeKey} style={[styles.editRow, { borderColor: theme.backgroundSelected }]}>
-            <View style={{ width: 72 }}>
-              <PlacePhoto place={{ title: i.name, location: i.location, category: i.category ?? 'activity', subtype: i.subtype ?? 'other', photoUrl: i.photoUrl }} id={i.placeKey} height={56} />
-            </View>
+            <Pressable
+              onPress={() => setPhotoFor(i.placeKey)}
+              accessibilityRole="button"
+              accessibilityLabel={`Change the photo for ${i.name}`}
+              style={{ width: 96, gap: 4 }}>
+              <View>
+                <PlacePhoto place={{ title: i.name, location: i.location, category: i.category ?? 'activity', subtype: i.subtype ?? 'other', photoUrl: i.photoUrl }} id={i.placeKey} height={72} />
+                <View style={styles.photoBadge}>
+                  <LineIcon name="image" color="#fff" size={13} />
+                </View>
+              </View>
+              <ThemedText type="small" style={{ color: Accent, fontWeight: '600', fontSize: 12, lineHeight: 16 }}>
+                Change photo
+              </ThemedText>
+            </Pressable>
             <View style={{ flex: 1, minWidth: 200, gap: Spacing.one }}>
               <ThemedText type="smallBold">
                 {ranked ? `${n + 1}. ` : ''}
@@ -648,6 +666,7 @@ function ListEditor({
       </View>
 
       <PlacePicker city={city} cityKey={cityKey} chosen={items} onAdd={add} />
+      {picking ? <ListPhotoSheet item={picking} onPick={(url) => setPhoto(picking.placeKey, url)} onClose={() => setPhotoFor(null)} /> : null}
 
       <ErrorText message={error} />
       <Row style={{ alignItems: 'center', flexWrap: 'wrap' }}>
@@ -794,6 +813,7 @@ const styles = StyleSheet.create({
   noteInput: { borderWidth: 1, borderRadius: 10, padding: Spacing.two, minHeight: 44, fontSize: 15, textAlignVertical: 'top' },
   editRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, borderBottomWidth: 1, paddingBottom: Spacing.three, alignItems: 'flex-start' },
   editActions: { flexDirection: 'row', gap: Spacing.one },
+  photoBadge: { position: 'absolute', right: 4, bottom: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
   iconButton: { borderWidth: 1, borderRadius: 8, width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   picker: { borderRadius: 18, padding: Spacing.four, gap: Spacing.three },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
