@@ -63,7 +63,7 @@ export function TabSpace({ children }: { children: React.ReactNode }) {
 }
 
 export const SECTIONS: { key: string; label: string; href: '/world' | '/flights' | '/hotels' | '/rewards' | '/resources'; icon: LineIconName; note: string }[] = [
-  { key: 'world', label: 'Explore', href: '/world', icon: 'globe', note: 'Countries, cities, trips, lists' },
+  { key: 'world', label: 'Explore', href: '/world', icon: 'globe', note: 'Countries, cities, events, trips, lists' },
   { key: 'flights', label: 'Flights', href: '/flights', icon: 'plane', note: 'Deals, search, points, lounges, airports' },
   { key: 'hotels', label: 'Hotels', href: '/hotels', icon: 'bed', note: 'Browse, prices, points stays, brands' },
   { key: 'rewards', label: 'Rewards', href: '/rewards', icon: 'gift', note: 'Programs, cards, transfer bonuses' },
