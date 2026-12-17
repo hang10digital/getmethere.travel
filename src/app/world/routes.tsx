@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
-import { FilterBar, MultiSelect, SearchBox, SearchDrop, ShowMore, SingleSelect } from '@/components/explore-ui';
+import { FilterBar, MultiSelect, SearchBox, SearchDrop, ShowMore } from '@/components/explore-ui';
 import { usePagedSearch } from '@/components/library-ui';
 import { CardGrid } from '@/components/place-card';
 import { BuildRouteLink, RouteCard, routeCovers } from '@/components/route-ui';
@@ -47,22 +47,27 @@ export default function RoutesScreen() {
   const [lengths, setLengths] = useState<RouteLength[]>([]);
   const [months, setMonths] = useState<string[]>([]);
   const [modes, setModes] = useState<RouteMode[]>([]);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const [sort, setSort] = useState<RouteSort>('popular');
   const [countries, setCountries] = useState<{ country: string; routes: number }[]>([]);
   useLoad(async () => setCountries(await routeCountries()), 'route-countries');
 
   const q = useDebounced(words);
-  const search: RouteSearch = { words: q.trim(), country: country || undefined, city: city || undefined, stops, lengths, months: months.map(Number), modes, sort };
+  const fromQ = useDebounced(from);
+  const toQ = useDebounced(to);
+  const search: RouteSearch = { words: q.trim(), country: country || undefined, city: city || undefined, stops, lengths, months: months.map(Number), modes, from: fromQ.trim(), to: toQ.trim(), sort };
   const found = usePagedSearch<Route>(JSON.stringify(search), async (offset, limit) => {
     const r = await searchRoutes(search, offset, limit);
     return { rows: r.routes, total: r.total };
   });
-  const filtered = !!(words || country || city || stops.length || lengths.length || months.length || modes.length);
-  const countryOptions = [{ value: ANY, label: 'Any country' }, ...countries.map((c) => ({ value: c.country, label: c.country }))];
+  const filtered = !!(words || country || city || stops.length || lengths.length || months.length || modes.length || from || to);
 
   const aiFields: AiField[] = [
-    { key: 'words', label: 'Search', kind: 'text', hint: 'A city or country name that must be on the route. One word or name only; leave empty when Country says it', get: () => words, set: setWords },
+    { key: 'words', label: 'Search', kind: 'text', hint: 'A city or country name that must be on the route. One word or name only', get: () => words, set: setWords },
     { key: 'country', label: 'Country', kind: 'multi', hint: 'At most one country', options: countries.map((c) => ({ value: c.country, label: c.country })), get: () => (country ? [country] : []), set: (v) => setCountry(v[0] ?? ANY) },
+    { key: 'from', label: 'From', kind: 'text', hint: 'City, country or continent the route starts in. Usually empty', get: () => from, set: setFrom },
+    { key: 'to', label: 'To', kind: 'text', hint: 'City, country or continent the route ends in. Usually empty', get: () => to, set: setTo },
     { key: 'stops', label: 'Stops (cities on the route)', kind: 'multi', options: ROUTE_STOP_COUNTS, get: () => stops, set: setStops },
     { key: 'travel', label: 'Travel', kind: 'multi', options: ROUTE_MODE_OPTIONS, hint: 'How travellers got between stops (any hop)', get: () => modes, set: (v) => setModes(v as RouteMode[]) },
     { key: 'length', label: 'Length', kind: 'multi', options: ROUTE_LENGTHS, hint: 'Total nights', get: () => lengths, set: (v) => setLengths(v as RouteLength[]) },
@@ -86,6 +91,8 @@ export default function RoutesScreen() {
             lengths: arr('length') as RouteLength[],
             months: arr('month').map(Number),
             modes: arr('travel') as RouteMode[],
+            from: typeof v.from === 'string' ? v.from.trim() : '',
+            to: typeof v.to === 'string' ? v.to.trim() : '',
             sort: s as RouteSort,
           },
           0,
@@ -123,6 +130,12 @@ export default function RoutesScreen() {
                 <SearchDrop label="Search" value={words} onClear={() => setWords('')}>
                   {(close) => <SearchBox compact autoFocus value={words} onChange={setWords} placeholder="A city or country on the route" onSubmit={close} />}
                 </SearchDrop>
+                <SearchDrop label="From" value={from} onClear={() => setFrom('')}>
+                  {(close) => <SearchBox compact autoFocus value={from} onChange={setFrom} placeholder="Starts in a city, country or continent" onSubmit={close} />}
+                </SearchDrop>
+                <SearchDrop label="To" value={to} onClear={() => setTo('')}>
+                  {(close) => <SearchBox compact autoFocus value={to} onChange={setTo} placeholder="Ends in a city, country or continent" onSubmit={close} />}
+                </SearchDrop>
                 {toggle}
               </>
             )}
@@ -140,13 +153,14 @@ export default function RoutesScreen() {
                 setLengths([]);
                 setMonths([]);
                 setModes([]);
+                setFrom('');
+                setTo('');
               }
             : undefined
         }
         sorts={SORTS}
         sort={sort}
         onSort={setSort}>
-        <SingleSelect label="Country" value={country} options={countryOptions} onChange={setCountry} />
         <MultiSelect label="Stops" values={stops} options={ROUTE_STOP_COUNTS} onChange={setStops} />
         <MultiSelect label="Travel" values={modes} options={ROUTE_MODE_OPTIONS} onChange={(v) => setModes(v as RouteMode[])} />
         <MultiSelect label="Length" values={lengths} options={ROUTE_LENGTHS} onChange={(v) => setLengths(v as RouteLength[])} />
@@ -154,6 +168,16 @@ export default function RoutesScreen() {
       </FilterBar>
       <AiAnswer ai={ai} />
       <ErrorText message={found.error} />
+      {/* No Country dropdown (From / To and Search cover it, Mark 2026-12-17); a country page's "View all" still
+          arrives with ?country=. */}
+      {country ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Routes in {country}.{' '}
+          <ThemedText type="small" themeColor="textSecondary" style={{ textDecorationLine: 'underline' }} onPress={() => setCountry(ANY)}>
+            Show all
+          </ThemedText>
+        </ThemedText>
+      ) : null}
       {city ? (
         <ThemedText type="small" themeColor="textSecondary">
           Routes through {found.rows[0]?.names[found.rows[0].stops.indexOf(city)] ?? city}.{' '}
