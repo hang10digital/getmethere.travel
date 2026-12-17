@@ -79,7 +79,7 @@ type ListRow = {
   total: number;
 };
 
-export type QaListQuery = { about?: Pick<QaAbout, 'kind' | 'key'>; city?: string; /** Any of these city keys (Explore → Questions "For you"). */ cities?: string[]; /** true: has answers; false: none yet. */ answered?: boolean; sort?: QaSort; query?: string; limit?: number; offset?: number };
+export type QaListQuery = { about?: Pick<QaAbout, 'kind' | 'key'>; city?: string; /** Any of these city keys (Explore → Questions "For you"). */ cities?: string[]; /** true: has answers; false: none yet. */ answered?: boolean; /** Your own: questions you asked or answered. */ by?: 'asked' | 'answered'; sort?: QaSort; query?: string; limit?: number; offset?: number };
 
 export async function loadQuestions(q: QaListQuery): Promise<{ list: QaQuestion[]; total: number }> {
   if (!supabase) return demoList(q);
@@ -94,6 +94,7 @@ export async function loadQuestions(q: QaListQuery): Promise<{ list: QaQuestion[
     // Only sent when used, so the page keeps working before qa-for-you.sql is run.
     ...(q.cities ? { p_cities: q.cities } : {}),
     ...(q.answered !== undefined ? { p_answered: q.answered } : {}),
+    ...(q.by ? { p_by: q.by } : {}),
   });
   if (error) throw new Error(/qa_list|schema cache|function/i.test(error.message) ? NEEDS_QA_SQL : error.message);
   const rows = (data ?? []) as ListRow[];
