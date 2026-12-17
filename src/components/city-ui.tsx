@@ -309,34 +309,36 @@ export function TypicalDay({ city }: { city: City }) {
     : 'What travellers do here, at the time they do it';
   return (
     <View style={{ gap: Spacing.two }}>
-      <View style={styles.dayHead}>
-        <View style={{ flexShrink: 1 }}>
-          <ThemedText type="smallBold">A typical day</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {note}
-            {!styles_.length && user ? (
-              <>
-                {' · '}
-                <Link href="/settings/profile">
-                  <ThemedText type="small" style={{ color: Accent }}>
-                    Add your travel styles
-                  </ThemedText>
-                </Link>
-              </>
-            ) : null}
+      <View style={{ gap: Spacing.one }}>
+        <View style={styles.dayHead}>
+          <ThemedText type="smallBold" style={{ flex: 1, minWidth: 0 }}>
+            A typical day
           </ThemedText>
+          {hasAlternatives(city) && (
+            <Pressable
+              onPress={refresh}
+              accessibilityRole="button"
+              accessibilityLabel="Show a different day"
+              style={({ pressed }) => [styles.refresh, { borderColor: theme.backgroundSelected }, pressed && { opacity: 0.6 }]}>
+              <ThemedText type="small" style={{ fontWeight: '600' }}>
+                ↻ New ideas
+              </ThemedText>
+            </Pressable>
+          )}
         </View>
-        {hasAlternatives(city) && (
-          <Pressable
-            onPress={refresh}
-            accessibilityRole="button"
-            accessibilityLabel="Show a different day"
-            style={({ pressed }) => [styles.refresh, { borderColor: theme.backgroundSelected }, pressed && { opacity: 0.6 }]}>
-            <ThemedText type="small" style={{ fontWeight: '600' }}>
-              ↻ New ideas
-            </ThemedText>
-          </Pressable>
-        )}
+        <ThemedText type="small" themeColor="textSecondary">
+          {note}
+          {!styles_.length && user ? (
+            <>
+              {' · '}
+              <Link href="/settings/profile">
+                <ThemedText type="small" style={{ color: Accent }}>
+                  Add your travel styles
+                </ThemedText>
+              </Link>
+            </>
+          ) : null}
+        </ThemedText>
       </View>
       <DayLine slots={slots} />
     </View>
@@ -695,7 +697,7 @@ const styles = StyleSheet.create({
   thingActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: Spacing.four, rowGap: Spacing.one },
   thingText: { position: 'absolute', left: 0, right: 0, top: 0, height: 150, justifyContent: 'flex-end', padding: Spacing.two + 4 },
   thingTitle: { color: '#ffffff', fontSize: 16, lineHeight: 20, fontWeight: '700' },
-  dayHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: Spacing.three },
+  dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three },
   refresh: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 6 },
   slotWhen: { fontSize: 11, lineHeight: 14, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, borderBottomWidth: 1, paddingBottom: Spacing.three },
