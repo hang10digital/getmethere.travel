@@ -7,6 +7,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { Contents } from './guide-ui';
+import { JumpMenu } from './jump-menu';
 import { LineIcon, type LineIconName } from './line-icon';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
@@ -36,7 +37,7 @@ export function ArticleColumns({ intro, glance, sections, end, rail }: { intro?:
   const box = glance?.length ? <GlanceBox facts={glance} twoUp={!wide} /> : null;
   const contents = sections.filter((s) => s.heading);
   const body = sections.map((s) => (
-    <View key={s.id} nativeID={s.id} style={styles.section}>
+    <View key={s.id} nativeID={s.id} style={styles.section} {...(s.heading ? ({ dataSet: { jump: s.heading } } as object) : null)}>
       {s.heading ? (
         <ThemedText type="subtitle" style={styles.heading}>
           {s.heading}
@@ -67,6 +68,7 @@ export function ArticleColumns({ intro, glance, sections, end, rail }: { intro?:
   }
   return (
     <View style={styles.main}>
+      <JumpMenu />
       {intro}
       {box}
       {contents.length > 2 ? <Contents sections={contents} /> : null}

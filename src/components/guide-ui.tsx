@@ -27,6 +27,7 @@ import { useHighsLabel, WeatherChart, WeatherSpark } from './weather-chart';
 import { SaveToTripLink } from './trip-save';
 import { AreaPhoto, areaHref, areaPageHref } from './area-ui';
 import { CardGrid, PlaceCard, PlacePhoto, placeHref } from './place-card';
+import { JumpMenu } from './jump-menu';
 import { ThemedText } from './themed-text';
 import { Button, ErrorText, Field, Row, Segmented } from './ui';
 
@@ -306,7 +307,7 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
                   }
                 : null;
     return (
-      <View key={s.id || 'intro'} nativeID={s.id || undefined} style={styles.section}>
+      <View key={s.id || 'intro'} nativeID={s.id || undefined} style={styles.section} {...(s.heading ? ({ dataSet: { jump: s.heading } } as object) : null)}>
         {s.heading ? (
           <ThemedText type="subtitle" style={styles.heading}>
             {s.heading}
@@ -389,6 +390,7 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
 
   return (
     <View style={styles.article}>
+      <JumpMenu />
       {wide ? (
         // The side column starts level with the intro, so there's no gap above it.
         <View style={styles.columns}>
