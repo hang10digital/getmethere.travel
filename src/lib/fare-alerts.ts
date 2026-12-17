@@ -285,3 +285,38 @@ export async function checkAlertNow(id: string, test = false): Promise<CheckAnsw
   void loadNotifications(true);
   return body;
 }
+
+// ── Results ───────────────────────────────────────────────────────────────────────────────────────
+
+export type AlertFare = {
+  key: string;
+  from: string;
+  to: string;
+  toCity: string;
+  country: string;
+  airline: string;
+  airlineCode?: string;
+  stops: number;
+  price: number;
+  usual?: number;
+  depart: string;
+  return: string;
+  dates: string;
+  link: string;
+};
+export type AlertResults = { total: number; fares: AlertFare[]; note: string | null };
+
+/** Every fare that fits one of your alerts right now, cheapest first (api/alerts-check.ts `list`). Sends nothing. */
+export async function listAlertFares(id: string): Promise<AlertResults> {
+  if (!supabase) throw new Error('Alerts need an account.');
+  const session = (await supabase.auth.getSession()).data.session;
+  const res = await fetch(`${apiBase()}/api/alerts-check`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(session ? { authorization: `Bearer ${session.access_token}` } : {}) },
+    body: JSON.stringify({ alertId: id, list: true }),
+  }).catch(() => null);
+  if (!res) throw new Error('Couldn’t reach the server. Check your connection.');
+  const body = (await res.json().catch(() => ({}))) as Partial<AlertResults> & { error?: string };
+  if (!res.ok) throw new Error(body.error ?? 'Couldn’t load this alert’s fares.');
+  return { total: body.total ?? 0, fares: body.fares ?? [], note: body.note ?? null };
+}

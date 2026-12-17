@@ -59,6 +59,9 @@ export type AppNotification = {
     alertId?: string;
     route?: string;
     fares?: NoteFare[];
+    /** Fare alerts: how many new fares the check found (the note keeps the cheapest few) and their keys (fareKey). */
+    total?: number;
+    newKeys?: string[];
     tripId?: string;
     test?: boolean;
     /** Price watch (price_drop): the plan, the price now and what was paid, and where to see the lower price. */
@@ -131,8 +134,8 @@ function demoNotes(): AppNotification[] {
   const base = { href: '/alerts', actorId: null, emailedAt: null };
   return [
     {
-      ...base, id: 'demo-n1', kind: 'fare_alert', title: '3 fares to Europe from $412', body: null, readAt: null, createdAt: at(14),
-      data: { route: 'San Diego → Europe', fares: [fare('LIS', 'Lisbon', 412, 690, 75, 9, 'Mar 4–13'), fare('BCN', 'Barcelona', 455, 720, 82, 7, 'Mar 11–18', 1, 'Iberia'), fare('CDG', 'Paris', 498, 760, 96, 8, 'Mar 25–Apr 2', 1, 'Air France')] },
+      ...base, id: 'demo-n1', kind: 'fare_alert', title: '9 fares to Europe from $412', body: null, readAt: null, createdAt: at(14),
+      data: { alertId: 'demo-europe', total: 9, route: 'San Diego → Europe', fares: [fare('LIS', 'Lisbon', 412, 690, 75, 9, 'Mar 4–13'), fare('BCN', 'Barcelona', 455, 720, 82, 7, 'Mar 11–18', 1, 'Iberia'), fare('CDG', 'Paris', 498, 760, 96, 8, 'Mar 25–Apr 2', 1, 'Air France')] },
     },
     {
       ...base, id: 'demo-n7', kind: 'price_drop', title: 'Your flight SAN → LIS is $86 cheaper', readAt: null, createdAt: at(40), href: '/trips',

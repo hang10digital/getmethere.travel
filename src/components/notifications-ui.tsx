@@ -211,10 +211,18 @@ export function NotificationRow({ note: n, compact, shade, onGo }: { note: AppNo
   const fares = n.data.fares ?? [];
   const showFares = fares.length > 0;
   const { title, route } = tidy(n);
+  // A fare alert opens its own results page (every fare it found), not the alert's settings. Older notes saved
+  // href '/alerts', so go by the alert id.
+  const results = n.data.alertId && (n.kind === 'fare_alert' || n.kind === 'points_alert' || n.kind === 'test') ? `/alerts/${n.data.alertId}` : null;
   const open = () => {
     void markRead([n.id]);
-    if (n.href) onGo(n.href);
+    const to = results ?? n.href;
+    if (to) onGo(to);
   };
+  // "18 fares to Europe from $687" keeps the cheapest 3; the rest are a tap away.
+  const total = n.data.total ?? Number(/^(\d+) fares/.exec(n.title)?.[1] ?? fares.length);
+  const shownFares = compact ? Math.min(2, fares.length) : fares.length;
+  const more = results && total > shownFares ? total - shownFares : 0;
   const book = (f: NoteFare) => {
     void markRead([n.id]);
     openPartner(f.link, 'flights');
@@ -278,21 +286,35 @@ export function NotificationRow({ note: n, compact, shade, onGo }: { note: AppNo
             {(compact ? fares.slice(0, 2) : fares).map((f, i) => (
               <FareLine key={`${f.to}-${f.depart}`} fare={f} first={i === 0} onPress={() => book(f)} />
             ))}
-            {compact && fares.length > 2 ? (
-              <ThemedText type="small" themeColor="textSecondary" style={styles.more}>
-                {`+${fares.length - 2} more`}
-              </ThemedText>
-            ) : null}
+            {more ? <SeeAll count={total} onPress={open} compact={compact} /> : null}
           </View>
         ) : (
-          <View style={[styles.indent, styles.tiles]}>
-            {fares.map((f) => (
-              <FareTile key={`${f.to}-${f.depart}`} fare={f} shade={shade} onPress={() => book(f)} />
-            ))}
-          </View>
+          <>
+            <View style={[styles.indent, styles.tiles]}>
+              {fares.map((f) => (
+                <FareTile key={`${f.to}-${f.depart}`} fare={f} shade={shade} onPress={() => book(f)} />
+              ))}
+            </View>
+            {more ? (
+              <View style={styles.indent}>
+                <SeeAll count={total} onPress={open} />
+              </View>
+            ) : null}
+          </>
         )
       ) : null}
     </View>
+  );
+}
+
+/** "See all 18 fares →": opens the alert's results page. */
+function SeeAll({ count, onPress, compact }: { count: number; onPress: () => void; compact?: boolean }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="link" hitSlop={6} style={compact ? styles.more : styles.seeAll}>
+      <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+        {`See all ${count} fares →`}
+      </ThemedText>
+    </Pressable>
   );
 }
 
@@ -386,5 +408,6 @@ const styles = StyleSheet.create({
   meta: { fontSize: 12 },
   was: { fontSize: 12, textDecorationLine: 'line-through' },
   line: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 7 },
-  more: { fontSize: 12, paddingBottom: 4 },
+  more: { paddingTop: 4, paddingBottom: 4 },
+  seeAll: { paddingTop: 6, alignSelf: 'flex-start' },
 });
