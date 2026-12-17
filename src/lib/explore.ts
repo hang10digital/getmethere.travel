@@ -85,6 +85,21 @@ export const STOPS: { value: Stops; label: string }[] = [
   { value: 'many', label: '4+ places' },
 ];
 
+/** When the trip happens, against today. Trips with no dates are none of these. */
+export type When = 'past' | 'now' | 'upcoming';
+export const WHENS: { value: When; label: string }[] = [
+  { value: 'past', label: 'Past' },
+  { value: 'now', label: 'Happening now' },
+  { value: 'upcoming', label: 'Upcoming' },
+];
+
+/** Which of past / happening now / upcoming a trip is on `today` (YYYY-MM-DD), or undefined with no dates. */
+export function tripWhen(startDate: string | null | undefined, endDate: string | null | undefined, today: string): When | undefined {
+  if (!startDate) return undefined;
+  const end = endDate ?? startDate;
+  return end < today ? 'past' : startDate > today ? 'upcoming' : 'now';
+}
+
 /** Words in a trip's title, items and notes that say what kind of trip it is. */
 const STYLE_WORDS: [Style, RegExp][] = [
   ['Family', /\b(famil(y|ies)|kids?|children|toddlers?|teens?|zoo|aquarium|theme park|disney\w*|legoland|universal studios|water ?park)\b/],
@@ -238,6 +253,8 @@ export type Filters = {
   style: Style[];
   budget: Budget[];
   stops: Stops[];
+  /** Past, happening now, upcoming (any of the picks). Optional so older saved filters still work. */
+  when?: When[];
 };
 
 export const EMPTY_FILTERS: Filters = { to: '', from: '', length: [], month: [], style: [], budget: [], stops: [] };

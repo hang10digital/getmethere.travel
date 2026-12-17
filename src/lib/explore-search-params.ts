@@ -14,6 +14,8 @@ export type SearchParams = {
   p_styles: string[] | null;
   p_budgets: number[] | null;
   p_stops: string[] | null;
+  /** Only sent when picked, so search_trips without it (before explore-trip-when.sql) still answers the rest. */
+  p_when?: string[];
 };
 
 const list = <T,>(values: T[]) => (values.length ? values : null);
@@ -33,5 +35,6 @@ export function searchParams(filters: Filters): SearchParams {
     p_styles: list(filters.style),
     p_budgets: list(filters.budget),
     p_stops: list(filters.stops),
+    ...(filters.when?.length ? { p_when: filters.when } : {}),
   };
 }

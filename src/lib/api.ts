@@ -13,7 +13,7 @@ import { clip, LIMITS } from './limits';
 import { removeAttachmentFiles } from './attachments';
 import { buildCities, CITY_STYLES, filterCities, itemIsListed, itemPlaceKey, placeKeyOf, type City, type CityFilters } from './discover';
 import { catalogPlaceOf, itemPlaceName } from './plan-kind';
-import { compile, EMPTY_FILTERS, matches, norm, tripFacts, type Filters, type TripFacts } from './explore';
+import { compile, EMPTY_FILTERS, matches, norm, tripFacts, tripWhen, type Filters, type TripFacts } from './explore';
 import { exploreRows, FACTS_VERSION, summarize, type CitySummary } from './explore-index';
 import { ITEM_SELECT, itemFromRow, tripFromRow, type ItemRow } from './trip-rows';
 import { searchParams } from './explore-search-params';
@@ -2378,8 +2378,15 @@ export async function searchPublicTrips(search: TripSearch, offset = 0, limit = 
   const facts = new Map(all.map((t) => [t.id, tripFacts(t, state.items.filter((i) => i.tripId === t.id))]));
   const q = compile(search.filters);
   const fromNames = search.fromNames?.length ? new Set(search.fromNames) : null;
+  const whens = search.filters.when?.length ? search.filters.when : null;
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   let list = all.filter((t) => {
     const f = facts.get(t.id)!;
+    if (whens) {
+      const w = tripWhen(t.startDate, t.endDate, today);
+      if (!w || !whens.includes(w)) return false;
+    }
     if (search.owners && !search.owners.includes(t.ownerId)) return false;
     if (search.excludeOwner && t.ownerId === search.excludeOwner) return false;
     if (fromNames && ![f.from, f.fromCountry, f.fromContinent].some((v) => v && fromNames.has(norm(v)))) return false;
