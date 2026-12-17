@@ -3,7 +3,7 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { FilterBar, MultiSelect, ShowMore, usePaging } from '@/components/explore-ui';
+import { FilterBar, MultiSelect, ShowMore, usePaging, usePhone } from '@/components/explore-ui';
 import { FlightSearchEmpty, rememberSearch } from '@/components/flight-search-empty';
 import { FlightTabs } from '@/components/flight-tabs';
 import { openTripPicker } from '@/components/trip-picker';
@@ -147,6 +147,7 @@ export default function FlightSearchScreen() {
   const [sort, setSort] = useState<Sort>('best');
   const { width } = useWindowDimensions();
   const narrow = width < 700;
+  const phone = usePhone();
 
   // The search that ran is the one in the URL, so Back and reloads keep it.
   const requested: RouteSearch | null =
@@ -308,7 +309,8 @@ export default function FlightSearchScreen() {
             sorts={SORTS}
             sort={sort}
             onSort={setSort}>
-            <View style={styles.optionsRow}>
+            {/* Phone Filters sheet: trip type, travellers and cabin are sections of chips, one under another. */}
+            <View style={phone ? styles.optionsSheet : styles.optionsRow}>
               {options}
               {narrow ? null : <Divider />}
             </View>
@@ -320,8 +322,12 @@ export default function FlightSearchScreen() {
               <MultiSelect label="Duration" values={duration} options={durationOptions.map((d) => ({ value: d.value, label: d.label }))} onChange={setDuration} />
             ) : null}
           </FilterBar>
+          {/* Phones: no search summary (the form above says it all); only a note when fares aren't live. */}
+          {narrow && !loading && answer?.source === 'live' ? null : (
           <ThemedText type="small" themeColor="textSecondary">
-            {loading
+            {narrow && !loading
+              ? 'Recent fares, so some flights may be missing.'
+              : loading
               ? `Searching ${asked.from} → ${asked.to}…`
               : `${asked.from} → ${asked.to}, ${asked.ret ? `${formatDay(asked.depart)} to ${formatDay(asked.ret)}, round trip` : `${formatDay(asked.depart)}, one way`}, ${CABIN_LABELS[pricedCabin].toLowerCase()}, ${party === 1 ? 'one adult' : `${party} adults, total price`}. ${
                   answer?.source === 'live'
@@ -331,6 +337,7 @@ export default function FlightSearchScreen() {
                       }.`
                 }`}
           </ThemedText>
+          )}
           {!loading && answer?.source === 'live' && me && !LIVE_FLIGHT_PLANS.includes(me.plan) ? (
             <Pressable onPress={() => router.push('/pricing')} accessibilityRole="link">
               <ThemedText type="small" themeColor="textSecondary">
@@ -393,7 +400,8 @@ export default function FlightSearchScreen() {
           {(step === 'out' || step === 'back') && !loading && results.length ? (
             <StepHeading
               step={step === 'out' ? 1 : 2}
-              title={`Choose your flight ${step === 'out' ? 'out' : 'back'} · ${formatDay(step === 'out' ? asked.depart : (asked.ret ?? asked.depart))}`}
+              narrow={narrow}
+              title={`${narrow ? 'Flight' : 'Choose your flight'} ${step === 'out' ? 'out' : 'back'} · ${formatDay(step === 'out' ? asked.depart : (asked.ret ?? asked.depart))}`}
               note={
                 step === 'out'
                   ? 'Round-trip fares are priced as a pair, so each price is the cheapest round trip with that flight out. Choose one to see the flights back, or tap + to add just this flight to a trip.'
@@ -578,7 +586,7 @@ function TripReview({
   const asBack = { ...trip, out: trip.back!, back: undefined };
   return (
     <View style={{ gap: Spacing.two }}>
-      <StepHeading step={3} title="Your round trip" note="Book both flights together, start a new trip with them, or add them to a trip you have. Each flight also has its own + button." />
+      <StepHeading step={3} narrow={narrow} title="Your round trip" note="Book both flights together, start a new trip with them, or add them to a trip you have. Each flight also has its own + button." />
       <View style={[styles.card, { borderColor: Accent, borderWidth: 1.5, backgroundColor: theme.background, gap: Spacing.one }]}>
         <PickedLeg label="Flight out" flight={{ ...trip, back: undefined }} narrow={narrow} party={party} onChange={onChangeOut} />
         <View style={[styles.reviewRule, { backgroundColor: theme.backgroundSelected }]} />
@@ -610,7 +618,7 @@ function TripReview({
 }
 
 /** "1 · Choose your flight out" with a line on how the prices work. */
-function StepHeading({ step, title, note }: { step: 1 | 2 | 3; title: string; note: string }) {
+function StepHeading({ step, title, note, narrow }: { step: 1 | 2 | 3; title: string; note: string; narrow?: boolean }) {
   const theme = useTheme();
   return (
     <View style={styles.stepHeading}>
@@ -621,13 +629,18 @@ function StepHeading({ step, title, note }: { step: 1 | 2 | 3; title: string; no
         <ThemedText type="smallBold" style={{ fontSize: 16, lineHeight: 22 }}>
           {title}
         </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {`Step ${step} of 3`}
-        </ThemedText>
+        {/* Phones: just the title; the cards say the rest. */}
+        {narrow ? null : (
+          <ThemedText type="small" themeColor="textSecondary">
+            {`Step ${step} of 3`}
+          </ThemedText>
+        )}
       </View>
-      <ThemedText type="small" themeColor="textSecondary">
-        {note}
-      </ThemedText>
+      {narrow ? null : (
+        <ThemedText type="small" themeColor="textSecondary">
+          {note}
+        </ThemedText>
+      )}
     </View>
   );
 }
@@ -697,7 +710,8 @@ function LegRow({
         {fromPrice ? <ThemedText style={styles.fromText}>from </ThemedText> : null}
         {priceText(flight, shownPrice ?? flight.price)}
       </ThemedText>
-      {priceNote ? (
+      {/* Phones: the step heading already says the prices are for the round trip. */}
+      {priceNote && !narrow ? (
         <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }}>
           {priceNote}
         </ThemedText>
@@ -750,7 +764,8 @@ function LegRow({
   );
 
   if (narrow) {
-    // Phones: logo and the times across the top; under them the airline, then the price and a small Book.
+    // Phones: two lines. Logo and times; then airline · flight number (and tags), with the price and
+    // its buttons on the right. Choosing a flight out is a tap on the whole card (the › after the price).
     return (
       <View style={styles.rowNarrow}>
         <View style={styles.topNarrow}>
@@ -758,19 +773,23 @@ function LegRow({
           {timeline}
         </View>
         <View style={styles.bottomNarrow}>
-          <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+          <View style={styles.carrierLine}>
+            <ThemedText type="small" numberOfLines={1} style={{ fontSize: 13, lineHeight: 18, flexShrink: 1 }}>
+              {airline || 'Several airlines'}
+              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }}>
+                {leg.flights.length ? `  ${leg.flights.join(' · ')}` : ''}
+              </ThemedText>
+            </ThemedText>
             {tagRow}
-            {carrier}
           </View>
           {flight ? (
             <View style={styles.buyNarrow}>
+              {onPick ? <AddToTripButton flight={flight} party={party} short oneLeg /> : null}
               {price}
-              {onPick ? null : book}
+              {onPick ? <ThemedText style={styles.chevron}>›</ThemedText> : book}
             </View>
           ) : null}
         </View>
-        {/* Choosing a flight out has two buttons, so they get a line of their own. */}
-        {onPick ? <View style={styles.pickRowNarrow}>{book}</View> : null}
       </View>
     );
   }
@@ -974,15 +993,18 @@ function Skeleton() {
 
 const styles = StyleSheet.create({
   optionsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, zIndex: 5 },
+  optionsSheet: { gap: Spacing.four },
   divider: { width: 1, height: 22, marginHorizontal: 2 },
   card: { borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   sectionLabel: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, paddingTop: 4 },
   labelText: { fontSize: 11, lineHeight: 14, letterSpacing: 0.6, fontWeight: '600' },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: 8 },
-  rowNarrow: { gap: 6, paddingVertical: 8 },
+  rowNarrow: { gap: 6, paddingVertical: 2 },
   topNarrow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2 },
   bottomNarrow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingLeft: 42 },
-  buyNarrow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2 },
+  buyNarrow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  carrierLine: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 6, rowGap: 2 },
+  chevron: { color: Accent, fontSize: 24, lineHeight: 24, fontWeight: '600', marginLeft: -2 },
   logoBox: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   logo: { width: 26, height: 26 },
   logoCode: { fontSize: 11, fontWeight: '700' },

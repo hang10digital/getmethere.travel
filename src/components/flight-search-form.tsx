@@ -6,7 +6,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatDay } from '@/lib/dates';
 import { CABIN_LABELS, type Cabin } from '@/lib/flight-search';
 
-import { DropButton, Menu } from './explore-ui';
+import { DropButton, Menu, Pill, SheetSection, useInSheet } from './explore-ui';
 import { PlaceField } from './place-field';
 import { ThemedText } from './themed-text';
 
@@ -120,7 +120,17 @@ export function TripOptions({ value, onChange }: { value: Pick<SearchFormValue, 
 /** One pick from a short list, shown as just the pick: "Economy ▾". */
 function PickMenu({ label, text, options, value, onPick }: { label: string; text: string; options: { value: string; label: string }[]; value: string; onPick: (v: string) => void }) {
   const theme = useTheme();
+  const inSheet = useInSheet();
   const [open, setOpen] = useState(false);
+  // Phone Filters sheet: a row of chips, since a dropdown there would draw under the next section.
+  if (inSheet)
+    return (
+      <SheetSection title={label}>
+        {options.map((o) => (
+          <Pill key={o.value} label={o.label} selected={o.value === value} onPress={() => onPick(o.value)} />
+        ))}
+      </SheetSection>
+    );
   return (
     <View style={{ zIndex: open ? 50 : 1 }}>
       <DropButton text={text} active={false} open={open} onPress={() => setOpen(!open)} label={`${label}: ${text}`} />
@@ -147,8 +157,25 @@ function PickMenu({ label, text, options, value, onPick }: { label: string; text
 
 /** "1 adult ▾", opening a − 2 + stepper. Up to 9, like the airlines. */
 function TravellersMenu({ adults, onChange }: { adults: number; onChange: (n: number) => void }) {
+  const inSheet = useInSheet();
   const [open, setOpen] = useState(false);
   const text = `${adults} ${adults === 1 ? 'adult' : 'adults'}`;
+  // Phone Filters sheet: the stepper sits right in the sheet.
+  if (inSheet)
+    return (
+      <SheetSection title="Travellers">
+        <View style={[styles.stepperRow, { paddingHorizontal: 0, flex: 1 }]}>
+          <ThemedText type="small" style={{ flex: 1 }}>
+            Adults
+          </ThemedText>
+          <StepButton label="−" disabled={adults <= 1} onPress={() => onChange(adults - 1)} />
+          <ThemedText type="smallBold" style={{ width: 18, textAlign: 'center' }}>
+            {adults}
+          </ThemedText>
+          <StepButton label="+" disabled={adults >= 9} onPress={() => onChange(adults + 1)} />
+        </View>
+      </SheetSection>
+    );
   return (
     <View style={{ zIndex: open ? 50 : 1 }}>
       <DropButton text={text} active={false} open={open} onPress={() => setOpen(!open)} label={`Travellers: ${text}`} />

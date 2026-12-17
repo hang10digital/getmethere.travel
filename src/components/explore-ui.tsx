@@ -31,8 +31,11 @@ export function usePhone() {
  */
 const InSheet = createContext(false);
 
+/** True inside the phone Filters sheet: custom filters draw as chip rows there, never as dropdowns. */
+export const useInSheet = () => useContext(InSheet);
+
 /** One titled group of chips in the Filters sheet. */
-function SheetSection({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+export function SheetSection({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <View style={styles.sheetSection}>
       <View style={{ gap: 2 }}>
@@ -541,6 +544,8 @@ export function FilterBar<S extends string>(props: {
   search?: React.ReactNode;
   count: number;
   noun: [string, string];
+  /** Leave the count off the desktop line, e.g. when the page title already shows the same number. */
+  hideCount?: boolean;
   onClear?: () => void;
   sorts: { value: S; label: string }[];
   sort: S;
@@ -554,7 +559,7 @@ export function FilterBar<S extends string>(props: {
   const theme = useTheme();
   const phone = usePhone();
   if (phone) return <PhoneFilterBar {...props} />;
-  const { count, noun, onClear, sorts, sort, onSort, action, end, search, children } = props;
+  const { count, noun, hideCount, onClear, sorts, sort, onSort, action, end, search, children } = props;
   const fields = Children.toArray(children).filter(Boolean);
   // One line: the search and filters scroll sideways on the left, then a divider, then the count, Clear
   // all and Sort, always in view on the right. Nothing wraps onto a second line.
@@ -568,9 +573,11 @@ export function FilterBar<S extends string>(props: {
       </FilterScroll>
       <View style={styles.barEnd}>
         <View style={[styles.divider, { backgroundColor: theme.backgroundSelected }]} />
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {count.toLocaleString('en-US')} {count === 1 ? noun[0] : noun[1]}
-        </ThemedText>
+        {hideCount ? null : (
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {count.toLocaleString('en-US')} {count === 1 ? noun[0] : noun[1]}
+          </ThemedText>
+        )}
         {onClear ? (
           <Pressable onPress={onClear} hitSlop={8}>
             <ThemedText type="small" style={{ color: Accent }} numberOfLines={1}>
