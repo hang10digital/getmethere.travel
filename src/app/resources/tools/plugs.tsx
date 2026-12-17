@@ -66,11 +66,11 @@ export default function PlugsTool() {
             <InfoTable
               head={['', flag(home) + ' ' + name(home), flag(dest) + ' ' + name(dest)]}
               // Narrow label column, more room for the destination's plugs (often the longest cell).
-              flex={[0.75, 1, 1.4]}
+              flex={[0.8, 1, 1.4]}
               rows={[
                 ['Plugs', plugsLabel(h), `${plugsLabel(d)}${d.older ? ` (${d.older})` : ''}`],
-                ['Voltage', `${h.volts} V`, `${d.volts} V`],
-                ['Frequency', `${h.hz} Hz`, `${d.hz} Hz`],
+                ['Volts', `${h.volts} V`, `${d.volts} V`],
+                ['Hertz', `${h.hz} Hz`, `${d.hz} Hz`],
               ]}
             />
             {volts === 'higher' ? (
