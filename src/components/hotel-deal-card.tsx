@@ -20,14 +20,15 @@ import { hotelProgramOf, type Wallet } from '@/lib/wallet';
 /** A hotel we like, as a photo card with your status on its chain and a booking link. Hotels → Browse and Hotels → Home. */
 export function HotelDealCard({ deal: d, wallet, dream, hasCityPage }: { deal: HotelDeal; wallet: Wallet | null; dream: boolean; hasCityPage: boolean }) {
   const chain = hotelStatus(wallet, d.name);
-  const booking = stayBooking({ name: d.name, where: `${d.city}, ${d.country}`, placeKey: placeKeyOf(d.name, d.city) });
+  const booking = stayBooking({ name: d.name, where: whereOf(d), placeKey: placeKeyOf(d.name, d.city) });
+  const sub = d.subtype ?? 'hotel';
   return (
     <DealCard
       id={d.id}
       photoOf={d.name}
-      place={{ title: d.name, location: d.city, category: 'stay', subtype: 'hotel' }}
+      place={{ title: d.name, location: d.city, category: 'stay', subtype: sub, photoUrl: d.photoUrl }}
       icon="🏨"
-      kicker={`${d.city}, ${d.country}${chain && !chain.status ? ` · ${chain.program.name}` : ''}`}
+      kicker={`${whereOf(d)}${chain && !chain.status ? ` · ${chain.program.name}` : ''}`}
       title={d.name}
       badge={dream ? '★ Dream list' : undefined}
       facts={d.note}
@@ -41,15 +42,18 @@ export function HotelDealCard({ deal: d, wallet, dream, hasCityPage }: { deal: H
       }
       tripTitle={`${d.city} trip`}
       items={hotelDealItems(d)}
-      heart={{ kind: 'place', key: placeKeyOf(d.name, d.city), name: d.name, category: 'stay', subtype: 'hotel', location: d.city }}
+      heart={{ kind: 'place', key: placeKeyOf(d.name, d.city), name: d.name, category: 'stay', subtype: sub, location: d.city }}
       href={{
         pathname: '/places/[city]/[place]',
-        params: { city: citySlug(cityKeyOf(d.city) ?? d.city), place: placeId(d.name), name: d.name, cat: 'stay', sub: 'hotel', where: d.city },
+        params: { city: citySlug(cityKeyOf(d.city) ?? d.city), place: placeId(d.name), name: d.name, cat: 'stay', sub, where: d.city },
       }}
       more={hasCityPage ? { href: `/places/${citySlug(cityKeyOf(d.city) ?? d.city)}/stays`, label: `All hotels in ${d.city}` } : undefined}
     />
   );
 }
+
+/** "Lisbon, Portugal", or just the town when we don't know its country. */
+const whereOf = (d: HotelDeal) => (d.country ? `${d.city}, ${d.country}` : d.city);
 
 /** What the Browse page knows about a hotel beyond the deal: class, price guide and style. */
 export type HotelFacts = { stars?: string; price?: string; style?: string };
@@ -63,30 +67,31 @@ export function HotelDealRow({ deal: d, wallet, dream, facts }: { deal: HotelDea
   const theme = useTheme();
   const chain = hotelStatus(wallet, d.name);
   const program = hotelProgramOf(d.name);
-  const booking = stayBooking({ name: d.name, where: `${d.city}, ${d.country}`, placeKey: placeKeyOf(d.name, d.city) });
-  const place = { title: d.name, location: d.city, category: 'stay' as const, subtype: 'hotel' };
+  const booking = stayBooking({ name: d.name, where: whereOf(d), placeKey: placeKeyOf(d.name, d.city) });
+  const sub = d.subtype ?? 'hotel';
+  const place = { title: d.name, location: d.city, category: 'stay' as const, subtype: sub, photoUrl: d.photoUrl };
   const photo = usePlacePhotoFor(place);
   const url = typeof photo === 'string' ? photo : photo?.url;
-  const heart = { kind: 'place' as const, key: placeKeyOf(d.name, d.city), name: d.name, category: 'stay' as const, subtype: 'hotel', location: d.city };
+  const heart = { kind: 'place' as const, key: placeKeyOf(d.name, d.city), name: d.name, category: 'stay' as const, subtype: sub, location: d.city };
   const stats = useThingStats(heart.kind, heart.key);
   const { busy, plan } = usePlanTrip(`${d.city} trip`, hotelDealItems(d));
   const href = {
     pathname: '/places/[city]/[place]' as const,
-    params: { city: citySlug(cityKeyOf(d.city) ?? d.city), place: placeId(d.name), name: d.name, cat: 'stay', sub: 'hotel', where: d.city },
+    params: { city: citySlug(cityKeyOf(d.city) ?? d.city), place: placeId(d.name), name: d.name, cat: 'stay', sub, where: d.city },
   };
   const n = Number(facts.stars) || 0;
   return (
     <View style={[styles.row, { borderColor: theme.backgroundSelected }]}>
       <Pressable onPress={() => router.push(href)} accessibilityRole="link" accessibilityLabel={d.name} style={styles.who}>
         <View style={styles.thumb}>
-          <Photo id={d.id} url={url} icon="🏨" height={56} tag={false} standIn={standInFor('stay', 'hotel', d.name)} />
+          <Photo id={d.id} url={url} icon="🏨" height={56} tag={false} standIn={standInFor('stay', sub, d.name)} />
         </View>
         <View style={styles.text}>
           <ThemedText type="smallBold" numberOfLines={1} style={{ fontSize: 16 }}>
             {d.name}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {d.city}, {d.country}
+            {whereOf(d)}
           </ThemedText>
         </View>
       </Pressable>

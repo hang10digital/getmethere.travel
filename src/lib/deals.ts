@@ -44,12 +44,23 @@ export type HotelDeal = {
   name: string;
   city: string;
   country: string;
-  nightly: number; // USD
-  usual: number;
-  checkIn: string;
-  checkOut: string;
+  /** Sample deal prices and dates: only on our 30 picks, never on catalog hotels. */
+  nightly?: number; // USD
+  usual?: number;
+  checkIn?: string;
+  checkOut?: string;
   /** Short reason it's a deal: "4th night free". */
   note?: string;
+  /** hotel unless the catalog says hostel, resort, camping… */
+  subtype?: string;
+  /** The catalog's own photo, when it has one. */
+  photoUrl?: string;
+  /** Hotel class from OpenStreetMap, 1 to 5. */
+  stars?: number;
+  /** How well known it is (catalog), for the default order. */
+  fame?: number;
+  /** One of our hand picks (the first 30), shown first. */
+  pick?: boolean;
 };
 
 const F = (
@@ -103,6 +114,7 @@ const H = (id: string, name: string, city: string, country: string, nightly: num
   checkIn,
   checkOut,
   note,
+  pick: true,
 });
 
 export const SAMPLE_HOTEL_DEALS: HotelDeal[] = [
@@ -188,11 +200,12 @@ export function hotelDealItems(d: HotelDeal): NewItem[] {
   return [
     {
       category: 'stay',
-      subtype: 'hotel',
+      subtype: d.subtype ?? 'hotel',
       title: d.name,
-      day: d.checkIn,
+      // A catalog hotel has no dates: it goes on the new trip as an idea.
+      day: d.checkIn ?? null,
       time: null,
-      details: { location: `${d.city}, ${d.country}`, endDay: d.checkOut },
+      details: { location: d.country ? `${d.city}, ${d.country}` : d.city, ...(d.checkOut ? { endDay: d.checkOut } : {}) },
     },
   ];
 }
