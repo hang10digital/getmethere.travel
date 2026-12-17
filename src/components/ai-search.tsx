@@ -364,14 +364,13 @@ export function PageAiPanel({ covers }: { covers: boolean }) {
   const [text, setText] = useState('');
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const box = useGrowingInput(input, 44, 160);
-  if (!info) return null;
-  const { ai, placeholder, ideas } = info.handle as PageAiHandle;
-
   const write = (t: string) => {
     setText(t.slice(0, AI_QUESTION_MAX));
     box.grow();
   };
-  const { mic, listening, error: micError, stop: stopMic } = useMic(text, write, { disabled: ai.busy, size: 36 });
+  const { mic, listening, error: micError, stop: stopMic } = useMic(text, write, { disabled: info ? (info.handle as PageAiHandle).ai.busy : false, size: 36 });
+  if (!info) return null;
+  const { ai, placeholder, ideas } = info.handle as PageAiHandle;
   const send = (q = text) => {
     if (!q.trim() || ai.busy) return;
     stopMic();
