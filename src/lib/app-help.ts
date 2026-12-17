@@ -760,6 +760,16 @@ export const APP_HELP: AppHelp[] = [
     ask: 'Where can I see other people’s trips?',
   },
   {
+    id: 'quick-looks',
+    title: 'Quick looks (peek without leaving the page)',
+    group: 'explore',
+    path: '/world/trips',
+    where: 'Tap a trip, list, sample day, route, city, place, event or lounge card on Explore, a city page, Hotels → Browse or Flights → Lounges',
+    how: 'It opens in a panel (a sheet on phones) instead of its page. ← → step through the other cards, the expand button makes it bigger and View details opens the full page. Inside it, tap any place or city (a trip’s stops, a list’s places, a route’s cities) to look at it right there, then the back arrow returns you. Each row has Save and + to add it to one of your trips.',
+    keywords: ['quick look', 'peek', 'preview', 'side panel', 'fly out', 'flyout', 'back arrow', 'without leaving'],
+    ask: 'Can I look at a place in a trip without leaving it?',
+  },
+  {
     id: 'routes',
     travel: true,
     title: 'Popular routes',

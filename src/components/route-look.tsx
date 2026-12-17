@@ -1,5 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+
+import { LineIcon } from "@/components/line-icon";
+import { useLookPush } from "@/components/look-push";
 
 import { ThemedText } from "@/components/themed-text";
 import { Accent, Spacing } from "@/constants/theme";
@@ -36,6 +39,8 @@ export function RouteLook({
 }) {
   const mapH = big ? 360 : 220;
   const theme = useTheme();
+  // Inside a quick look, each stop opens its city's quick look in the same fly-out (back arrow returns).
+  const push = useLookPush();
   const countries = card.countries ?? [];
   const stops = card.names.map((name, i) => ({
     key: card.stops?.[i] ?? name.toLowerCase(),
@@ -121,10 +126,25 @@ export function RouteLook({
                 </View>
               </View>
             ) : null}
-            <View
-              style={[
+            <Pressable
+              disabled={!push}
+              onPress={() =>
+                push?.({
+                  kind: "city",
+                  key: s.key,
+                  name: s.name,
+                  country: s.country,
+                  trips: 0,
+                  things: 0,
+                  styles: [],
+                })
+              }
+              accessibilityRole={push ? "button" : undefined}
+              accessibilityLabel={push ? `Open ${s.name}` : undefined}
+              style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [
                 styles.stop,
                 { backgroundColor: theme.backgroundElement },
+                push && hovered && { backgroundColor: theme.backgroundSelected },
               ]}
             >
               <View style={styles.num}>
@@ -146,7 +166,14 @@ export function RouteLook({
                   ? `${card.nights[i]} ${card.nights[i] === 1 ? "night" : "nights"}`
                   : "short stop"}
               </ThemedText>
-            </View>
+              {push ? (
+                <LineIcon
+                  name="chevronRight"
+                  color={theme.textSecondary}
+                  size={14}
+                />
+              ) : null}
+            </Pressable>
           </View>
         ))}
       </View>

@@ -13,10 +13,10 @@ import { formatDay } from '@/lib/dates';
 import { factsFor } from '@/lib/country-facts';
 import { useCountry } from '@/lib/country-pages';
 import { useGuide } from '@/lib/guides';
-import { cityKeyFromParam, type Place } from '@/lib/discover';
+import { cityKeyFromParam, cityKeyOf, type Place } from '@/lib/discover';
 import { dayStop } from '@/lib/day-stops';
 import { subtypeOf } from '@/lib/item-types';
-import { loadList, type ListItem } from '@/lib/lists';
+import { isCityItem, isWholeItem, loadList, type ListItem } from '@/lib/lists';
 import { formatTime } from '@/lib/prefs';
 import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
 import { selectItems, selectTrip, selectUser, useStore, type NewItem } from '@/lib/store';
@@ -27,7 +27,9 @@ import type { ItineraryItem } from '@/lib/types';
 import { DayPicker } from './day-picker';
 import { useGuidePlaces } from './guide-ui';
 import { ItemSheet } from './item-sheet';
-import { cityHref } from './place-card';
+import type { LookCard } from './ask-quick-look';
+import { useLookPush } from './look-push';
+import { cityHref, hasPlacePage } from './place-card';
 import { LineIcon } from './line-icon';
 import { photoSubject } from './list-ui';
 import { RouteEntries } from './route-resource';
@@ -49,6 +51,8 @@ type Entry = {
   group?: string;
   /** The plan it becomes (its day is picked when it's added). */
   plan: Omit<NewItem, 'day'>;
+  /** Its own quick look (a place or city), opened in place inside a quick look. None for a loose plan. */
+  look?: Extract<LookCard, { kind: 'place' | 'city' }>;
 };
 
 /**
@@ -295,6 +299,40 @@ function PreviewAdd({ entry: e }: { entry: Entry }) {
   );
 }
 
+/**
+ * A row's photo and name. Inside a quick look, a real place (or city) opens its own quick look in the same
+ * fly-out, with a back arrow (look-push.ts); loose plans and rows outside a quick look just sit there.
+ */
+function PreviewOpen({ entry: e }: { entry: Entry }) {
+  const push = useLookPush();
+  const look = e.look;
+  const body = (hovered?: boolean) => (
+    <>
+      <EntryThumb entry={e} />
+      <View style={{ flex: 1, gap: 1, minWidth: 0 }}>
+        <ThemedText type="smallBold" numberOfLines={1} style={hovered ? { color: Accent } : undefined}>
+          {e.name}
+        </ThemedText>
+        {e.line ? (
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {e.line}
+          </ThemedText>
+        ) : null}
+      </View>
+    </>
+  );
+  if (!push || !look) return <View style={styles.open}>{body()}</View>;
+  return (
+    <Pressable
+      onPress={() => push(look)}
+      accessibilityRole="button"
+      accessibilityLabel={`Open ${e.name}`}
+      style={({ pressed }) => [styles.open, pressed && { opacity: 0.7 }]}>
+      {({ hovered }: { pressed: boolean; hovered?: boolean }) => body(hovered)}
+    </Pressable>
+  );
+}
+
 export function ResourcePreview({ resource: r }: { resource: TripResource }) {
   const theme = useTheme();
   const render: Render = (entries, empty) => {
@@ -324,17 +362,7 @@ export function ResourcePreview({ resource: r }: { resource: TripResource }) {
                 </ThemedText>
               ) : null}
               <View style={[styles.row, !head && index > 0 && { borderTopWidth: 1, borderColor: theme.backgroundElement }]}>
-                <EntryThumb entry={e} />
-                <View style={{ flex: 1, gap: 1, minWidth: 0 }}>
-                  <ThemedText type="smallBold" numberOfLines={1}>
-                    {e.name}
-                  </ThemedText>
-                  {e.line ? (
-                    <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-                      {e.line}
-                    </ThemedText>
-                  ) : null}
-                </View>
+                <PreviewOpen entry={e} />
                 <PreviewAdd entry={e} />
               </View>
             </View>
@@ -384,13 +412,32 @@ const planFor = (p: { title: string; category?: ItineraryItem['category']; subty
   time: null,
   details: { location: p.location, photoUrl: p.photoUrl },
 });
+const placeLook = (p: { name: string; cityKey: string; slug: string; category: string; subtype?: string; location?: string; photo?: string }): Entry['look'] => ({
+  kind: 'place',
+  ...p,
+});
 const placeEntry = (p: Place): Entry => ({
   id: p.key,
   name: p.title,
   line: kindLine(p.category, p.subtype, p.area),
   photo: p,
   plan: planFor(p),
+  look: placeLook({ name: p.title, cityKey: p.cityKey, slug: p.key, category: p.category, subtype: p.subtype, location: p.location, photo: p.photoUrl }),
 });
+/** A stop on someone's trip or sample day: its place's quick look, when it's a real place with a page. */
+const stopLook = (i: ItineraryItem, name: string, placeKey: string | undefined, city: string | undefined): Entry['look'] => {
+  const cityKey = cityKeyOf(i.details.location) ?? (city ? cityKeyOf(city) ?? city : undefined);
+  if (!placeKey || !cityKey || !hasPlacePage(i)) return undefined;
+  return placeLook({ name, cityKey, slug: placeKey, category: i.category, subtype: i.subtype, location: i.details.location, photo: i.details.photoUrl });
+};
+/** A list item's quick look: a place, or a whole city on a list of cities (countries have no look). */
+const listLook = (i: ListItem): Entry['look'] => {
+  if (isCityItem(i)) return { kind: 'city', key: i.placeKey.slice('city:'.length), name: i.name, country: i.location, photo: i.photoUrl, trips: 0, things: 0, styles: [] };
+  if (isWholeItem(i)) return undefined;
+  const bar = i.placeKey.indexOf('/');
+  if (bar < 0) return undefined;
+  return placeLook({ name: i.name, cityKey: i.placeKey.slice(0, bar), slug: i.placeKey.slice(bar + 1), category: i.category ?? 'activity', subtype: i.subtype, location: i.location, photo: i.photoUrl });
+};
 
 function ListEntries({ resource: r, render }: { resource: TripResource; render: Render }) {
   const [items, setItems] = useState<ListItem[] | null>(null);
@@ -413,6 +460,7 @@ function ListEntries({ resource: r, render }: { resource: TripResource; render: 
       line: i.note || kindLine(i.category ?? 'activity', i.subtype, i.location?.split(',')[0]),
       photo: photoSubject(i),
       plan: planFor({ ...i, title: i.name }),
+      look: listLook(i),
     }),
   );
   return (
@@ -561,6 +609,7 @@ function TripEntries({ resource: r, render, preview }: { resource: TripResource;
       photo: stop.place,
       group: i.day ? `Day ${days.indexOf(i.day) + 1} · ${formatDay(i.day)}` : 'Ideas, no day yet',
       plan: planOf(i),
+      look: stop.idea ? undefined : stopLook(i, stop.name, stop.placeKey, r.location),
     };
   });
   return (
@@ -603,6 +652,7 @@ function DayEntries({ resource: r, render, editable, onAddWholeDay }: { resource
       photo: stop.place,
       // The plan itself, at its time: not the other traveller's notes, bookings or group.
       plan: planOf(i),
+      look: stop.idea ? undefined : stopLook(i, stop.name, stop.placeKey, city),
     };
   });
   return (
@@ -627,6 +677,7 @@ function DayEntries({ resource: r, render, editable, onAddWholeDay }: { resource
 }
 
 const styles = StyleSheet.create({
+  open: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   previewActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   previewAdd: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   panel: { gap: Spacing.three, padding: Spacing.two },
