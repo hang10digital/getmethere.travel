@@ -17,7 +17,7 @@ const selectTrips = (s: State) => s.trips;
  * on a trip with just one person. `column` is for List rows: label then faces, a fixed width, so the faces
  * of every row end at the same right edge.
  */
-export function WhoFaces({ item, light, column, notEveryone }: { item: ItineraryItem; light?: boolean; column?: boolean; /** Show nothing when it's everyone (tight rows on phones). */ notEveryone?: boolean }) {
+export function WhoFaces({ item, light, column, notEveryone, bare }: { item: ItineraryItem; light?: boolean; column?: boolean; /** Show nothing when it's everyone (tight rows on phones). */ notEveryone?: boolean; /** Faces only, no "Everyone" word (the number stays for some of the group). */ bare?: boolean }) {
   const users = useStore(selectUsers);
   const trips = useStore(selectTrips);
   const trip = trips.find((t) => t.id === item.tripId);
@@ -36,9 +36,11 @@ export function WhoFaces({ item, light, column, notEveryone }: { item: Itinerary
   return (
     <HoverHint label={hint} below align={column ? 'right' : 'left'} style={column ? styles.column : undefined}>
     <View style={[styles.row, column && styles.columnRow]}>
-      <ThemedText type="small" themeColor={light ? undefined : 'textSecondary'} style={[{ fontSize: 12 }, column && styles.columnLabel, light && { color: '#ffffff' }]} numberOfLines={1}>
-        {label}
-      </ThemedText>
+      {bare && all ? null : (
+        <ThemedText type="small" themeColor={light ? undefined : 'textSecondary'} style={[{ fontSize: 12 }, column && styles.columnLabel, light && { color: '#ffffff' }]} numberOfLines={1}>
+          {label}
+        </ThemedText>
+      )}
       <View style={[styles.faces, column && { width: 18 + 12 * 3, justifyContent: 'flex-end' }]}>
         {people.slice(0, 4).map((p, i) => (
           <View key={p.id} style={[styles.face, { marginLeft: i ? -6 : 0, borderColor: light ? 'rgba(255,255,255,0.9)' : 'transparent' }]}>

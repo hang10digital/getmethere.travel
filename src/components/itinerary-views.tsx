@@ -20,6 +20,7 @@ import { BookingTag } from './trip-todos';
 import { BookNudge, bookNudge } from './book-links';
 import { WhoFaces } from './who-faces';
 import { JustChanged } from '@/components/just-changed';
+import { onPhotoText, PhotoScrim } from './photo-scrim';
 import { ThemedText } from './themed-text';
 import { LineIcon } from './line-icon';
 import { formatTime } from '@/lib/prefs';
@@ -314,12 +315,7 @@ function PhotoTileView({
         )}
       </LinearGradient>
       {photo ? <Image source={{ uri: photo.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
-      <LinearGradient
-        colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.7)']}
-        locations={[0.35, 1]}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
+      <PhotoScrim strong reach={0.8} />
       {/* The kind of plan sits with the time below; only Idea and Booked get a tag up top. */}
       <View style={styles.tileTop}>
         {onSchedule && !item.day ? null : !item.day ? (
@@ -348,22 +344,22 @@ function PhotoTileView({
         ) : null}
       </View>
       <View style={[styles.tileText, wide && styles.tileTextWide]}>
-        {/* Time, type and place on one line, then the name (two lines at most) last, at the bottom left. */}
+        {/* Time, type and place on one line, then the name (one line, cut with …) last, at the bottom left. */}
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          {wide ? null : <WhoFaces item={item} light />}
+          {wide ? null : <WhoFaces item={item} light bare />}
           <View style={styles.tileMeta}>
             <ThemedText style={styles.tileEmoji}>{itemEmoji(item)}</ThemedText>
             <ThemedText style={[styles.tileTime, { flex: 1 }]} numberOfLines={1}>
               {facts.join('  ·  ')}
             </ThemedText>
           </View>
-          <ThemedText style={styles.tileTitle} numberOfLines={2}>
+          <ThemedText style={styles.tileTitle} numberOfLines={1}>
             {item.title}
           </ThemedText>
         </View>
         {wide ? (
           <View style={styles.tileSide}>
-            <WhoFaces item={item} light />
+            <WhoFaces item={item} light bare />
             {side.length ? (
               <ThemedText style={[styles.tileTime, { textAlign: 'right' }]} numberOfLines={1}>
                 {side.join('  ·  ')}
@@ -844,8 +840,8 @@ const styles = StyleSheet.create({
   tileText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.three, gap: 2 },
   tileTextWide: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.four },
   tileSide: { alignItems: 'flex-end', gap: 4, maxWidth: '40%', flexShrink: 0 },
-  tileTime: { color: '#ffffff', fontSize: 13, fontWeight: '600', opacity: 0.95 },
-  tileTitle: { color: '#ffffff', fontSize: 20, lineHeight: 25, fontWeight: '800' },
+  tileTime: { color: '#ffffff', fontSize: 13, fontWeight: '600', ...onPhotoText },
+  tileTitle: { color: '#ffffff', fontSize: 20, lineHeight: 25, fontWeight: '800', ...onPhotoText },
   strip: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: Spacing.three },
   flightStrip: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.two, borderStyle: 'solid' },
   flightHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
