@@ -280,6 +280,8 @@ export function DropButton({ text, active, open, onPress, label }: { text: strin
  * the first few, with a Show more chip and a find box, so the sheet doesn't scroll forever.
  */
 const SHEET_FIRST = 12;
+/** Dropdowns with this many options get a Find box and popular-first order. */
+const MENU_FIND_FROM = 12;
 const SHEET_STEP = 24;
 /**
  * A long chip list in the order people are likeliest to pick: for countries, the most visited first; for
@@ -358,6 +360,7 @@ export function MultiSelect<V extends string | number>({
   const theme = useTheme();
   const inSheet = useContext(InSheet);
   const [open, setOpen] = useState(false);
+  const [find, setFind] = useState('');
   if (!options.length) return null;
   if (inSheet)
     return (
@@ -366,12 +369,46 @@ export function MultiSelect<V extends string | number>({
       </SheetSection>
     );
   const picked = options.filter((o) => values.includes(o.value));
+  // Long lists (Mark, 2026-12-16): a Find box on top, and the likeliest picks first (popular countries, then
+  // biggest counts), with what's picked leading so it's never buried.
+  const long = options.length >= MENU_FIND_FROM;
+  const q = find.trim().toLowerCase();
+  const ordered = long ? byPopularity(label, options) : options;
+  const shown = q
+    ? ordered.filter((o) => o.label.toLowerCase().includes(q))
+    : long
+      ? [...ordered.filter((o) => values.includes(o.value)), ...ordered.filter((o) => !values.includes(o.value))]
+      : options;
+  const close = () => {
+    setOpen(false);
+    setFind('');
+  };
   const text = !picked.length ? label : picked.length === 1 ? `${label}: ${picked[0].label}` : `${label} · ${picked.length}`;
   return (
     <View style={{ zIndex: open ? 50 : 1 }}>
-      <DropButton text={text} active={picked.length > 0} open={open} onPress={() => setOpen(!open)} label={`${label} filter`} />
-      <Menu open={open} onClose={() => setOpen(false)}>
-        {options.map((o) => {
+      <DropButton text={text} active={picked.length > 0} open={open} onPress={() => (open ? close() : setOpen(true))} label={`${label} filter`} />
+      <Menu open={open} onClose={close}>
+        {long ? (
+          <View style={[styles.sheetFind, styles.menuFind, { borderColor: theme.backgroundSelected }]}>
+            <LineIcon name="search" size={14} color={theme.textSecondary} />
+            <TextInput
+              value={find}
+              onChangeText={setFind}
+              placeholder={`Find a ${label.toLowerCase()}`}
+              placeholderTextColor={theme.textSecondary}
+              autoCorrect={false}
+              autoFocus={Platform.OS === 'web'}
+              accessibilityLabel={`Find a ${label.toLowerCase()}`}
+              style={[styles.sheetFindInput, { color: theme.text }]}
+            />
+          </View>
+        ) : null}
+        {q && !shown.length ? (
+          <ThemedText type="small" themeColor="textSecondary" style={{ paddingHorizontal: Spacing.three, paddingVertical: Spacing.two }}>
+            No match
+          </ThemedText>
+        ) : null}
+        {shown.map((o) => {
           const on = values.includes(o.value);
           return (
             <Pressable
@@ -827,6 +864,7 @@ const styles = StyleSheet.create({
   sheetSection: { gap: Spacing.two },
   sheetField: { gap: Spacing.four },
   sheetFind: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, height: 36 },
+  menuFind: { width: 'auto', minWidth: 260, marginHorizontal: Spacing.two, marginTop: Spacing.one, marginBottom: Spacing.one },
   sheetFindInput: { flex: 1, minWidth: 0, fontSize: 16, paddingVertical: 0, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
   sheetFoot: { borderTopWidth: 1, padding: Spacing.three },
   showButton: { backgroundColor: Accent, borderRadius: Radius.button, paddingVertical: Spacing.three, alignItems: 'center' },

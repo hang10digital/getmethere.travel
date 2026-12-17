@@ -1,4 +1,5 @@
 import { LearnTiles } from '@/components/learn-tiles';
+import { CitySection } from '@/components/city-ui';
 import { RewardsTabs } from '@/components/rewards-tabs';
 import { Screen } from '@/components/ui';
 import { usePageMeta } from '@/lib/page-meta';
@@ -10,7 +11,9 @@ export default function LearnIndex() {
   return (
     <Screen>
       <RewardsTabs active="how-tos" intro="Short, visual guides to getting more from your points." />
-      <LearnTiles guides={LEARN} />
+      <CitySection title="Points and miles how-tos" note="Short, visual guides to getting more from your points.">
+        <LearnTiles guides={LEARN} />
+      </CitySection>
     </Screen>
   );
 }
