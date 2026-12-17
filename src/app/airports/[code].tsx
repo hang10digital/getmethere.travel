@@ -36,7 +36,7 @@ import {
   type AirportInfo,
 } from '@/lib/airport-guide';
 import { airlineLogoUrl } from '@/lib/airlines';
-import { airlineGuideCodes, airlineHref, airlineInfo, hasAirlinePage } from '@/lib/airline-guide';
+import { airlineHref, airlineInfo, airlineListCodes, hasAirlinePage } from '@/lib/airline-guide';
 import { AIRLINE_NAMES } from '@/lib/airport-guide-data';
 import { passengersLabel } from '@/lib/airport-rank';
 import { useAirportWorld, type AirportWorld } from '@/lib/airport-world';
@@ -334,9 +334,9 @@ function lightSections(a: AirportInfo, us: boolean, based: string[]): ArticleSec
  */
 function basedHere(a: AirportInfo, world: AirportWorld | null | undefined): string[] {
   const out = [...a.airlines];
-  for (const c of airlineGuideCodes()) if (airlineInfo(c)?.hubs.includes(a.code)) out.push(c);
+  for (const c of airlineListCodes()) if (airlineInfo(c)?.hubs.includes(a.code)) out.push(c);
   for (const c of world?.hubs ?? []) out.push(c);
-  return [...new Set(out)].filter((c) => AIRLINE_NAMES[c]);
+  return [...new Set(out)].filter((c) => AIRLINE_NAMES[c] || hasAirlinePage(c));
 }
 
 /** A plain first line for airports without a written guide, from the facts we have. */

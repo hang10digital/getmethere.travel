@@ -15,7 +15,8 @@
  */
 import { AIRLINE_FULL } from './airline-guide-full';
 import { airlineLight } from './airline-guide-light';
-import { airlineConfidence, airlineGuideCodes, airlineInfo } from './airline-guide';
+import { airlineConfidence, airlineInfo, airlineListCodes } from './airline-guide';
+import { AIRLINE_LIST_CHECKED, wikidataUrl } from './airline-list';
 import { AIRPORT_DETAILS } from './airport-details-data';
 import { airportConfidence, airportInfo, guideCodes } from './airport-guide';
 import { CARD_GUIDES } from './card-guides';
@@ -121,10 +122,26 @@ export function ledger(): LedgerRecord[] {
     });
   }
 
-  for (const code of [...new Set([...airlineGuideCodes(), ...Object.keys(AIRLINE_FULL)])]) {
+  for (const code of [...new Set([...airlineListCodes(), ...Object.keys(AIRLINE_FULL)])]) {
     const a = airlineInfo(code);
     const full = AIRLINE_FULL[code];
     const light = airlineLight(code);
+    if (a?.basic && a.wikidata) {
+      // Basic list: codes, country, hubs, site and program from Wikidata (tier 2), alliance from the alliances' lists.
+      out.push({
+        kind: 'airline',
+        key: code,
+        label: a.name,
+        path: `/airlines/${code}`,
+        confidence: airlineConfidence(code),
+        sourceUrl: wikidataUrl(a.wikidata),
+        sourceNote: 'Basic facts from Wikidata; alliance from Star Alliance/oneworld/SkyTeam member lists. No write-up yet.',
+        checked: AIRLINE_LIST_CHECKED,
+        expect: [a.icao ?? code],
+        file: 'src/lib/airline-list-data.ts',
+      });
+      continue;
+    }
     out.push({
       kind: 'airline',
       key: code,

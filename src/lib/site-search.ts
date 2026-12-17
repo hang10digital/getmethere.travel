@@ -5,7 +5,7 @@
  */
 import type { Href } from 'expo-router';
 
-import { airlineGuideCodes, airlineHref, airlineInfo } from './airline-guide';
+import { airlineHref, airlineInfo, airlineListCodes } from './airline-guide';
 import { airportHref, airportInfo, guideCodes } from './airport-guide';
 import { findCities, searchCatalog, siteSearchNames } from './api';
 import { COUNTRIES, flag } from './countries';
@@ -122,7 +122,7 @@ const airports = () =>
 
 let airlineList: { code: string; name: string; country?: string; loyalty?: string }[] | null = null;
 const airlines = () =>
-  (airlineList ??= airlineGuideCodes()
+  (airlineList ??= airlineListCodes()
     .map((c) => airlineInfo(c))
     .filter((a) => !!a)
     .map((a) => ({ code: a.code, name: a.name, country: a.country, loyalty: a.loyalty })));

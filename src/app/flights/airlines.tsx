@@ -5,7 +5,7 @@ import { FlightTabs } from '@/components/flight-tabs';
 import { AirlineTile } from '@/components/guide-tiles';
 import { ThemedText } from '@/components/themed-text';
 import { Chip, Grid, Screen } from '@/components/ui';
-import { airlineGuideCodes, airlineInfo, type AirlineInfo } from '@/lib/airline-guide';
+import { airlineInfo, airlineListCodes, type AirlineInfo } from '@/lib/airline-guide';
 import { airlineFull } from '@/lib/airline-guide-full';
 import { airlineLight } from '@/lib/airline-guide-light';
 import { norm } from '@/lib/geo';
@@ -31,6 +31,12 @@ const REGION_OF: Record<string, Region> = {
   Colombia: 'Latin America',
   Chile: 'Latin America',
   Brazil: 'Latin America',
+  Argentina: 'Latin America',
+  Bolivia: 'Latin America',
+  'Dominican Republic': 'Latin America',
+  'Trinidad and Tobago': 'Latin America',
+  'Cayman Islands': 'Latin America',
+  Bahamas: 'Latin America',
   'United Kingdom': 'Europe',
   Ireland: 'Europe',
   France: 'Europe',
@@ -47,6 +53,45 @@ const REGION_OF: Record<string, Region> = {
   Scandinavia: 'Europe',
   Iceland: 'Europe',
   Türkiye: 'Europe',
+  Belgium: 'Europe',
+  Croatia: 'Europe',
+  Greece: 'Europe',
+  Poland: 'Europe',
+  Romania: 'Europe',
+  Latvia: 'Europe',
+  Serbia: 'Europe',
+  Luxembourg: 'Europe',
+  Malta: 'Europe',
+  Kuwait: 'Middle East',
+  Bahrain: 'Middle East',
+  Oman: 'Middle East',
+  Jordan: 'Middle East',
+  Lebanon: 'Middle East',
+  Israel: 'Middle East',
+  Kazakhstan: 'Asia',
+  Uzbekistan: 'Asia',
+  Azerbaijan: 'Asia',
+  Rwanda: 'Africa',
+  Angola: 'Africa',
+  Tanzania: 'Africa',
+  Mauritius: 'Africa',
+  Seychelles: 'Africa',
+  Algeria: 'Africa',
+  Tunisia: 'Africa',
+  Nigeria: 'Africa',
+  Uganda: 'Africa',
+  "Côte d'Ivoire": 'Africa',
+  Macau: 'Asia',
+  'Sri Lanka': 'Asia',
+  Bangladesh: 'Asia',
+  Pakistan: 'Asia',
+  Bhutan: 'Asia',
+  Mongolia: 'Asia',
+  Brunei: 'Asia',
+  Fiji: 'Oceania',
+  'Papua New Guinea': 'Oceania',
+  'French Polynesia': 'Oceania',
+  'New Caledonia': 'Oceania',
   'United Arab Emirates': 'Middle East',
   Qatar: 'Middle East',
   'Saudi Arabia': 'Middle East',
@@ -74,7 +119,7 @@ const REGION_OF: Record<string, Region> = {
 /** Full-service or low-cost: the light guide says for most; the full guides' low-cost airlines are listed here. */
 type Kind = 'full' | 'low';
 const LOW_COST_FULL_GUIDES = new Set(['WN', 'B6']);
-const kindOf = (a: AirlineInfo): Kind => (LOW_COST_FULL_GUIDES.has(a.code) ? 'low' : (airlineLight(a.code)?.kind ?? 'full'));
+const kindOf = (a: AirlineInfo): Kind => (LOW_COST_FULL_GUIDES.has(a.code) ? 'low' : (a.kind ?? airlineLight(a.code)?.kind ?? 'full'));
 const KINDS: { value: Kind; label: string }[] = [
   { value: 'full', label: 'Full-service' },
   { value: 'low', label: 'Low-cost' },
@@ -90,9 +135,9 @@ const ALLIANCE_ORDER: Group[] = ['star', 'oneworld', 'skyteam', 'none'];
 
 type Row = { a: AirlineInfo; rank: number; region?: Region; kind: Kind; full: boolean; text: string };
 
-/** Explore → Flights → Airlines: the airlines in the guide, with one row of filters (region, country, alliance, type). */
+/** Explore → Flights → Airlines: every airline with a page (guides, then the basic list), with one row of filters (region, country, alliance, type). */
 export default function AirlinesScreen() {
-  usePageMeta({ title: 'Airline guides', description: 'Airline guides: hubs, cabins, bags, lounges, loyalty programs and how to fly them on points.' });
+  usePageMeta({ title: 'Airlines', description: 'The world’s major airlines: alliances, hubs, cabins, bags, lounges, loyalty programs and how to fly them on points.' });
   const [query, setQuery] = useState('');
   const [regions, setRegions] = useState<Region[]>([]);
   const [countries, setCountries] = useState<string[]>([]);
@@ -103,7 +148,7 @@ export default function AirlinesScreen() {
 
   const all = useMemo<Row[]>(
     () =>
-      airlineGuideCodes().map((c, rank) => {
+      airlineListCodes().map((c, rank) => {
         const a = airlineInfo(c)!;
         return {
           a,
@@ -111,7 +156,7 @@ export default function AirlinesScreen() {
           region: a.country ? REGION_OF[a.country] : undefined,
           kind: kindOf(a),
           full: !!airlineFull(a.code),
-          text: norm([a.code, a.name, a.country ?? '', a.loyalty ?? '', ...a.hubs].join(' ')),
+          text: norm([a.code, a.icao ?? '', a.name, a.country ?? '', a.loyalty ?? '', ...a.hubs].join(' ')),
         };
       }),
     [],

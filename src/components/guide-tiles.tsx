@@ -59,7 +59,7 @@ export function AirlineTile({ a }: { a: AirlineInfo }) {
               {a.name}
             </ThemedText>
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-              {[a.country, a.inGuide ? allianceLabel(a.alliance) : ''].filter(Boolean).join(' · ')}
+              {[a.country, a.listed ? allianceLabel(a.alliance) : ''].filter(Boolean).join(' · ')}
             </ThemedText>
             {a.hubs.length ? (
               <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>

@@ -5,6 +5,7 @@
  */
 import { AIRLINE_CODES, airportDetail, type AirportDetail, type AirportPhoto } from './airport-details-data';
 import { AIRLINE_NAMES, GUIDE, GUIDE_CITIES, GUIDE_NAMES } from './airport-guide-data';
+import { listedAirline } from './airline-list';
 import { AIRPORT_PHOTOS } from './airport-photos-data';
 import { airportPassengers, type Passengers } from './airport-rank';
 import { airportByCode as zoneAirport } from './flight-times';
@@ -108,7 +109,7 @@ export const hasAirportPage = (code: string | undefined) => !!airportInfo(code);
 /** "San Diego, California, United States". */
 export const airportPlace = (a: AirportInfo) => [a.city, a.region !== a.city ? a.region : '', a.country].filter(Boolean).join(', ');
 
-export const airlineLabel = (code: string) => AIRLINE_NAMES[code] ?? code;
+export const airlineLabel = (code: string) => AIRLINE_NAMES[code] ?? listedAirline(code)?.name ?? code;
 
 /** The other airports in the same city: JFK → EWR, LGA. */
 export const otherAirports = (code: string): AirportInfo[] =>
