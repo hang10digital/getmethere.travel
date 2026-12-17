@@ -16,23 +16,37 @@ import { usePrefsVersion } from '@/lib/prefs';
 import { recordPath } from '@/lib/nav-trail';
 import { loadDataStatus } from '@/lib/data-status';
 import { loadSiteContent, useContentVersion } from '@/lib/site-content';
-import { loadTicketLinks, useTicketLinksVersion } from '@/lib/ticket-links';
+import { loadTicketLinks } from '@/lib/ticket-links';
 
 export default function RootLayout() {
   const scheme = useScheme();
   const pathname = usePathname();
   useEffect(() => recordPath(pathname), [pathname]);
   useEffect(() => startSession(), []);
-  useEffect(() => void loadSiteContent().catch(() => undefined), []);
-  // Records the weekly re-check took down, and travellers' fixes a source confirmed (data-health.sql).
-  useEffect(() => void loadDataStatus().catch(() => undefined), []);
-  useEffect(() => void loadTicketLinks().catch(() => undefined), []);
+  // These three are background top-ups (admin edits, re-check records, ticket matches; all cached in the
+  // browser). They wait until the page itself has loaded, so they don't compete with it for the phone's
+  // connection (Mark, 2026-12-17: 3-4 s loads).
+  useEffect(() => {
+    const run = () => {
+      void loadSiteContent().catch(() => undefined);
+      // Records the weekly re-check took down, and travellers' fixes a source confirmed (data-health.sql).
+      void loadDataStatus().catch(() => undefined);
+      void loadTicketLinks().catch(() => undefined);
+    };
+    const w = globalThis as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(run, { timeout: 3000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const t = setTimeout(run, 1500);
+    return () => clearTimeout(t);
+  }, []);
   // Admin-edited content (lounges etc.) lives outside React state, so pages are remounted when it changes.
   const contentVersion = useContentVersion();
   // Likewise for display preferences (12h/24h, miles/km, ...), which are read by plain formatting functions.
   const prefsVersion = usePrefsVersion();
-  // Ticket pages the daily matcher found, read by plain lookups (placeTickets) too.
-  const ticketsVersion = useTicketLinksVersion();
+  // New ticket matches (read by plain lookups) show on the next page you open, without remounting this one:
+  // a remount restarts every load on the page, which on a first visit felt like a second page load.
   return (
     <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
       <ThemedView style={{ flex: 1 }}>
@@ -44,7 +58,7 @@ export default function RootLayout() {
             last resort for the Stack itself; resetKey: that crash clears when you go to another page. */}
         <TabSpace>
           <PageErrorBoundary resetKey={pathname}>
-            <Stack key={`${contentVersion}-${prefsVersion}-${ticketsVersion}`} screenOptions={{ headerShown: false }} screenLayout={pageLayout} />
+            <Stack key={`${contentVersion}-${prefsVersion}`} screenOptions={{ headerShown: false }} screenLayout={pageLayout} />
           </PageErrorBoundary>
         </TabSpace>
         {/* "Saved · Add to a trip" after a Save bookmark, and the trip picker. */}

@@ -1,3 +1,4 @@
+import { JumpMenu } from '@/components/jump-menu';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -188,6 +189,7 @@ export default function ExperienceScreen() {
           </View>
         </CitySection>
       )}
+      <JumpMenu />
     </Screen>
   );
 }

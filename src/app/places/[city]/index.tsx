@@ -1,3 +1,4 @@
+import { JumpMenu } from '@/components/jump-menu';
 import { usePageTitle } from '@/lib/nav-trail';
 import { onPhotoText } from '@/components/photo-scrim';
 import { AskBox } from '@/components/ask-box';
@@ -254,6 +255,7 @@ export default function CityScreen() {
         </TripGrid>
       </CitySection>
       <SomethingWrong record={{ kind: 'city', key: city.key, label: city.name }} />
+      <JumpMenu />
     </Screen>
   );
 }

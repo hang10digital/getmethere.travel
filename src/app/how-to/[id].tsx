@@ -1,3 +1,4 @@
+import { JumpMenu } from '@/components/jump-menu';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -90,6 +91,7 @@ export default function HowtoScreen() {
         <LearnTiles base="/how-to" guides={[...TRAVEL_HOWTOS.filter((o) => o.id !== g.id && o.group === g.group), ...TRAVEL_HOWTOS.filter((o) => o.group !== g.group && howtoTab(o.group).href === tab.href)].slice(0, 6)} />
       </CitySection>
       <SomethingWrong record={{ kind: howtoKind(g), key: g.id, label: g.title }} />
+      <JumpMenu />
     </Screen>
   );
 }

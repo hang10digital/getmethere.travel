@@ -1,3 +1,4 @@
+import { JumpMenu } from '@/components/jump-menu';
 import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { onPhotoText } from '@/components/photo-scrim';
 import { HeroTop, heroUp } from '@/components/hero-top';
@@ -236,6 +237,7 @@ export default function AreaScreen() {
       )}
 
       {editing ? <AreaEditor area={area} cityKey={city.key} onClose={() => setEditing(false)} /> : null}
+      <JumpMenu />
     </Screen>
   );
 }

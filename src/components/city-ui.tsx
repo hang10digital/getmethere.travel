@@ -132,7 +132,7 @@ export function CitySection({
   // Phones: a smaller title, and the "See all" link never squeezed onto two lines.
   const phone = useWindowDimensions().width < 600;
   return (
-    <View style={{ gap: Spacing.three, marginTop: Spacing.two }}>
+    <View style={{ gap: Spacing.three, marginTop: Spacing.two }} {...({ dataSet: { jump: title } } as object)}>
       <View style={{ gap: Spacing.one }}>
         <View style={styles.sectionHead}>
           <ThemedText type="subtitle" style={[styles.sectionTitle, phone && styles.sectionTitlePhone, { flexShrink: 1 }]}>
