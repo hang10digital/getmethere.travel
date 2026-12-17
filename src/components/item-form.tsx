@@ -26,8 +26,25 @@ import { osmDetails } from '@/lib/place-info';
 import { PlaceNameField, type PickedPlace } from './place-name-field';
 import { PlaceNudge, type Venue } from './place-nudge';
 import { ThemedText } from './themed-text';
-import { Button, Card, Chip, ErrorText, Field, Row } from './ui';
+import { Button, Card, Chip, ErrorText, Field, Row, Segmented } from './ui';
+import { SheetGrab, useSwipeDown } from './swipe-sheet';
 import { HScroll } from '@/components/hscroll';
+
+const ADD_MODE = 'gmt.addMode';
+const readAddMode = () => {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(ADD_MODE) : null;
+  } catch {
+    return null;
+  }
+};
+const writeAddMode = (m: 'own' | 'find') => {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(ADD_MODE, m);
+  } catch {
+    // Private mode: it just won't be remembered.
+  }
+};
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -86,7 +103,16 @@ export function ItemForm({
   todoForm,
   linkForm,
   startWithLink,
+  findForm,
+  onSwipeClose,
 }: {
+  /**
+   * New plans on a trip: "Find things" beside "Add my own" at the top (Mark, 2026-12-17): hotels, flights,
+   * places, events and guides for this trip, one tap to add (components/trip-finder.tsx). Swaps everything below.
+   */
+  findForm?: ReactNode;
+  /** Phones: the sheet sits at the bottom with a grab bar, and swiping down closes it. */
+  onSwipeClose?: () => void;
   /**
    * New plans on a trip: "From a link" beside Itinerary / Ideas / To do: paste a reel, video, blog or Google
    * Maps list and the places in it come in as ideas (components/link-import.tsx). Swaps the plan fields too.
@@ -140,7 +166,8 @@ export function ItemForm({
 }) {
   const theme = useTheme();
   // Phones: the where-to switch shows just its labels (the hints wrapped unevenly), and the kind tiles are slimmer.
-  const narrowForm = useWindowDimensions().width < 560;
+  const { width: winW, height: winH } = useWindowDimensions();
+  const narrowForm = winW < 560;
   const start = initial ?? preset;
   const [category, setCategory] = useState<Category | null>(start?.category ?? defaultCategory ?? null);
   const [subtype, setSubtype] = useState(start?.subtype ?? defaultSubtype ?? '');
@@ -612,6 +639,26 @@ export function ItemForm({
     }
   };
 
+  // "Add my own" or "Find things": the last one used comes back next time.
+  const [finding, setFindingState] = useState(() => !!findForm && !startWithLink && !preset && readAddMode() === 'find');
+  const setFinding = (on: boolean) => {
+    setFindingState(on);
+    writeAddMode(on ? 'find' : 'own');
+  };
+  const findSwitch = findForm ? (
+    <Segmented
+      stretch
+      accessibilityLabel="How to add"
+      value={finding ? 'find' : 'own'}
+      onChange={(v) => setFinding(v === 'find')}
+      options={[
+        { value: 'own', label: 'Add my own' },
+        { value: 'find', label: 'Find things' },
+      ]}
+    />
+  ) : null;
+  const swipe = useSwipeDown(onSwipeClose ?? (() => {}), !!onSwipeClose);
+
   const heading = (
     <ThemedText type="smallBold" style={{ fontSize: 18 }}>
       {initial ? 'Edit' : (headingText ?? 'Add to your trip')}
@@ -719,8 +766,14 @@ export function ItemForm({
     </View>
   ) : null;
 
-  const fields = (
+  const fields = finding && findForm ? (
     <>
+      {findSwitch}
+      {findForm}
+    </>
+  ) : (
+    <>
+      {findSwitch}
       {where}
 
       {asTodo ? null : (
@@ -1236,7 +1289,7 @@ export function ItemForm({
     </>
   );
 
-  const footer = category && !asTodo ? (
+  const footer = category && !asTodo && !finding ? (
     <>
       <ErrorText message={error} />
       <Row>
@@ -1248,7 +1301,16 @@ export function ItemForm({
 
   if (sheet) {
     return (
-      <View style={[styles.sheet, { backgroundColor: theme.backgroundElement }]}>
+      <View
+        ref={swipe}
+        style={[
+          styles.sheet,
+          { backgroundColor: theme.backgroundElement },
+          onSwipeClose && styles.sheetPhone,
+          // Finding: a steady tall sheet, so it doesn't jump in size between kinds.
+          finding && onSwipeClose ? { height: Math.round(winH * 0.9) } : null,
+        ]}>
+        {onSwipeClose ? <SheetGrab onClose={onSwipeClose} style={{ marginBottom: -Spacing.two }} /> : null}
         <View style={[styles.sheetHead, { borderColor: theme.backgroundSelected }]}>
           {heading}
           {onCancel ? (
@@ -1415,6 +1477,7 @@ const styles = StyleSheet.create({
   placeSeg: { flexDirection: 'row', borderWidth: 1, borderRadius: 12, padding: 3, gap: 3 },
   placeSegItem: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 9, borderWidth: 1, borderColor: 'transparent', paddingVertical: Spacing.one + 2 },
   sheet: { borderRadius: 18, overflow: 'hidden', maxHeight: '100%', flexShrink: 1, width: '100%' },
+  sheetPhone: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingTop: Spacing.one },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.three, paddingVertical: Spacing.three, borderBottomWidth: 1 },
   sheetBody: { flexGrow: 0, flexShrink: 1 },
   sheetContent: { padding: Spacing.three, gap: Spacing.two },
