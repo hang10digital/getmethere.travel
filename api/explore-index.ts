@@ -21,7 +21,9 @@ import { ITEM_SELECT, itemFromRow, tripFromRow, type ItemRow, type TripRowBase }
 import type { ItineraryItem } from '../src/lib/types';
 import { reply, rpc, serviceMe, signedInUser, type Me } from './_ai';
 
-const TIME_BUDGET_MS = 50_000;
+// A batch can take 10-20 s (big trips, and saving routes since FACTS_VERSION 5), so stop starting new ones well
+// before Vercel's 60 s limit.
+const TIME_BUDGET_MS = 35_000;
 /** Trips asked for at once. */
 const BATCH = 100;
 /** Trips whose plans are fetched in one request (Supabase answers at most 1,000 rows a request; we page anyway). */

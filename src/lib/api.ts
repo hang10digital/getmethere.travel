@@ -2864,9 +2864,16 @@ export async function exploreIndexStatus(): Promise<ExploreIndexStatus | null> {
 export async function rebuildExploreIndex(onProgress: (done: number) => void, shouldStop: () => boolean) {
   let done = 0;
   let idle = 0;
+  let timeouts = 0;
   while (!shouldStop()) {
     const session = supabase ? (await supabase.auth.getSession()).data.session : null;
     const res = await fetch('/api/explore-index', { method: 'POST', headers: session ? { authorization: `Bearer ${session.access_token}` } : {} });
+    // A call that runs past Vercel's limit (504) keeps every batch it saved, so just go again (a few times).
+    if ((res.status === 504 || res.status === 502) && timeouts < 3) {
+      timeouts++;
+      continue;
+    }
+    timeouts = 0;
     const body = (await res.json().catch(() => ({}))) as {
       error?: string;
       indexed?: number;
