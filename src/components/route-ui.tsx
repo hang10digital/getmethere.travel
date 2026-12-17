@@ -9,12 +9,22 @@ import { useCityCover } from '@/lib/city-photos';
 import type { City } from '@/lib/discover';
 import { routeBestMonths, routeTitle, searchRoutes, type Route } from '@/lib/routes';
 import { MODE_ICON, MODE_LABEL, routeHref } from '@/lib/route-facts';
-import { buildHref, type PlanStop } from '@/lib/route-plan';
+import { buildHref, routeStayIdeas, type PlanStop } from '@/lib/route-plan';
 
+import type { Heartable } from '@/lib/hearts';
+
+import { CardStats } from './card-stats';
 import { CitySection } from './city-ui';
+import { AddToTripButton } from './save-to-trip';
 import { CardGrid, Photo } from './place-card';
 import { Shelf } from './shelf';
 import { ThemedText } from './themed-text';
+
+/** A route's cities and typical nights, the way the route builder and Add to trip take them. */
+export const routePlanStops = (r: Route): PlanStop[] => r.stops.map((k, i) => ({ key: k, name: r.names[i], country: r.countries[i] || undefined, nights: r.nights[i] ?? 0 }));
+
+/** A route as a save (its key is the route's link slug, so a saved route opens its page). */
+export const routeThing = (r: Route, photoUrl?: string): Heartable => ({ kind: 'route', key: r.slug, name: routeTitle(r), location: [...new Set(r.countries.filter(Boolean))].join(', '), photoUrl });
 
 /** A city as the cover lookup wants it: only its key, name and country matter there. */
 const coverCity = (key: string, name: string, country?: string) => ({ key, name, country, trips: [], places: [] }) as unknown as City;
@@ -96,8 +106,11 @@ export function RouteCard({ route, cover, note }: { route: Route; /** Which stop
               {cardTitle(route)}
             </ThemedText>
           </View>
+          {/* + puts the route's cities into a trip as stay ideas (Mark, 2026-12-17). */}
+          <AddToTripButton items={routeStayIdeas(routePlanStops(route))} newTripTitle={routeTitle(route)} name={routeTitle(route)} label="Add route to a trip" />
         </View>
         <RouteLine route={route} max={5} />
+        <CardStats save={routeThing(route, photo?.url)} votable={false} stats={{ trips: route.trips }} />
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {note ?? facts.join(' · ')}
         </ThemedText>

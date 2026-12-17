@@ -3,6 +3,8 @@
  * Kept in links as ?stops=Rome~Italy~3;Florence~Italy~2 so any route page, the AI planner and New trip can
  * hand a route over. Pure: the AI planner's server code can use it too.
  */
+import type { NewItem } from './store';
+
 export type PlanStop = { key: string; name: string; country?: string; nights: number };
 
 export const MAX_PLAN_STOPS = 12;
@@ -29,3 +31,19 @@ export function decodeStops(raw: string | undefined | null): PlanStop[] {
 export const clampNights = (n: number) => (Number.isFinite(n) ? Math.min(MAX_STOP_NIGHTS, Math.max(0, Math.round(n))) : 2);
 export const totalNights = (stops: PlanStop[]) => stops.reduce((a, s) => a + s.nights, 0);
 export const buildHref = (stops: PlanStop[]) => (stops.length ? `/routes/build?stops=${encodeURIComponent(encodeStops(stops))}` : '/routes/build');
+
+/**
+ * A route as ideas for a trip ("Stay in Rome · 3 nights", one per city), for + Add to trip on route cards and
+ * pages: they land in the trip's Ideas, ready to put on days.
+ */
+export function routeStayIdeas(stops: PlanStop[]): NewItem[] {
+  return stops.map((s) => ({
+    category: 'stay' as const,
+    subtype: 'other',
+    title: s.nights > 0 ? `Stay in ${s.name} · ${s.nights} ${s.nights === 1 ? 'night' : 'nights'}` : `Stop in ${s.name}`,
+    day: null,
+    time: null,
+    details: { location: s.country ? `${s.name}, ${s.country}` : s.name },
+  }));
+}
+

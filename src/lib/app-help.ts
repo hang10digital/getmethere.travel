@@ -746,7 +746,7 @@ export const APP_HELP: AppHelp[] = [
     group: 'explore',
     path: '/world/routes',
     where: 'Explore → Routes, or Top routes on a city or country page',
-    how: 'City-to-city routes travellers took (Rome → Florence → Venice), with nights in each city, how they got between them and the best months. Open one and tap Plan this route to make it yours.',
+    how: 'City-to-city routes travellers took (Rome → Florence → Venice), with nights in each city, how they got between them and the best months. Filter by From, To, Stops, Travel, Length and Month. Save a route (Saved → Routes), tap + to put its cities in a trip as stay ideas, or open one and tap Plan this route to make it yours.',
     keywords: ['routes', 'route', 'itinerary route', 'which cities', 'multi city', 'multi-city', 'city hopping', 'road trip route', 'how many nights in each city'],
     ask: 'Which cities do people visit together?',
   },

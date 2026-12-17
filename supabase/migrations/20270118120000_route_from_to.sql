@@ -1,4 +1,4 @@
--- Routes tab: From and To filters (Mark, 2026-12-17). list_routes gains p_from / p_to (the first or last stop's
+-- Routes tab: From and To filters, and saving routes (Mark, 2026-12-17). list_routes gains p_from / p_to (the first or last stop's
 -- city, country or continent, as most travellers went).
 drop function if exists public.list_routes(text[], text, text, smallint[], text[], smallint[], text[], text, integer, integer);
 
@@ -61,3 +61,8 @@ revoke all on function public.list_routes(text[], text, text, smallint[], text[]
 grant execute on function public.list_routes(text[], text, text, smallint[], text[], smallint[], text[], text, text, text, integer, integer) to anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+-- Routes can be saved (Save on route cards and pages; Saved → Routes). Keys are the route's link slug.
+alter table public.hearts drop constraint if exists hearts_kind_check;
+alter table public.hearts add constraint hearts_kind_check
+  check (kind in ('place', 'lounge', 'city', 'area', 'list', 'day', 'experience', 'guide', 'event', 'country', 'route'));
