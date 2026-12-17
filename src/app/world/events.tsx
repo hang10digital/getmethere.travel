@@ -92,6 +92,7 @@ export default function WorldEventsScreen() {
 
   const isStart = !filters.query.trim() && filters.size.join() === 'world' && KEYS.every((k) => !filters[k].length);
   const filtered = !isStart;
+  const anyOn = !!filters.query.trim() || !!filters.size.length || KEYS.some((k) => filters[k].length);
   const kinds = EVENT_KINDS.filter((k) => events.some((e) => e.kind === k.value));
   const occasions = OCCASIONS.filter((o) => events.some((e) => e.occasion === o.value));
   const countries = [...new Set(events.map((e) => e.country).filter(Boolean) as string[])].sort((a, b) => (COUNTRY_NAME.get(a) ?? a).localeCompare(COUNTRY_NAME.get(b) ?? b));
@@ -188,7 +189,16 @@ export default function WorldEventsScreen() {
         }
         count={fit ? fit.length : shown.length}
         noun={['event', 'events']}
-        onClear={filtered ? () => setFilters(START) : undefined}
+        // Clear all really clears: every size, no filters, Coming up. (Resetting to the World's biggest start
+        // looked like it did nothing.) It shows while any filter is on, the opening World's biggest included.
+        onClear={
+          anyOn || sort !== 'soon'
+            ? () => {
+                setFilters({ ...START, size: [] });
+                setSort('soon');
+              }
+            : undefined
+        }
         sorts={SORTS}
         sort={sort}
         onSort={setSort}>

@@ -270,6 +270,51 @@ export function DropButton({ text, active, open, onPress, label }: { text: strin
   );
 }
 
+/**
+ * Pick-any chips inside the phone filter sheet. Long lists (countries, cities) start short: what's picked, then
+ * the first few, with a Show more chip and a find box, so the sheet doesn't scroll forever.
+ */
+const SHEET_FIRST = 12;
+const SHEET_STEP = 24;
+function SheetPills<V extends string | number>({ label, values, options, onChange }: { label: string; values: V[]; options: { value: V; label: string }[]; onChange: (v: V[]) => void }) {
+  const theme = useTheme();
+  const [shown, setShown] = useState(SHEET_FIRST);
+  const [find, setFind] = useState('');
+  const long = options.length > SHEET_FIRST + 4;
+  const toggle = (v: V) => onChange(values.includes(v) ? values.filter((x) => x !== v) : [...values, v]);
+  const q = find.trim().toLowerCase();
+  // Picked ones stay in place when the list is short; in a long list they come first so they're never hidden.
+  const list = !long ? options : q ? options.filter((o) => o.label.toLowerCase().includes(q)) : [...options.filter((o) => values.includes(o.value)), ...options.filter((o) => !values.includes(o.value))];
+  const cut = long && !q ? Math.max(shown, options.filter((o) => values.includes(o.value)).length) : list.length;
+  const left = list.length - cut;
+  return (
+    <>
+      {long ? (
+        <View style={[styles.sheetFind, { borderColor: theme.backgroundSelected }]}>
+          <LineIcon name="search" size={14} color={theme.textSecondary} />
+          <TextInput
+            value={find}
+            onChangeText={setFind}
+            placeholder={`Find a ${label.toLowerCase()}`}
+            placeholderTextColor={theme.textSecondary}
+            autoCorrect={false}
+            style={[styles.sheetFindInput, { color: theme.text }]}
+          />
+        </View>
+      ) : null}
+      {list.slice(0, cut).map((o) => (
+        <Pill key={String(o.value)} label={o.label} selected={values.includes(o.value)} onPress={() => toggle(o.value)} />
+      ))}
+      {left > 0 ? <Pill label={`Show more · ${left}`} selected={false} onPress={() => setShown(cut + SHEET_STEP)} /> : null}
+      {q && !list.length ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          No match
+        </ThemedText>
+      ) : null}
+    </>
+  );
+}
+
 export type Option<V extends string | number> = { value: V; label: string; hint?: string };
 
 /**
@@ -294,10 +339,7 @@ export function MultiSelect<V extends string | number>({
   if (inSheet)
     return (
       <SheetSection title={label}>
-        {options.map((o) => {
-          const on = values.includes(o.value);
-          return <Pill key={String(o.value)} label={o.label} selected={on} onPress={() => onChange(on ? values.filter((v) => v !== o.value) : [...values, o.value])} />;
-        })}
+        <SheetPills label={label} values={values} options={options} onChange={onChange} />
       </SheetSection>
     );
   const picked = options.filter((o) => values.includes(o.value));
@@ -363,10 +405,7 @@ export function MoreFilters({ sections, onClear }: { sections: MoreSection[]; on
       <>
         {shown.map((s) => (
           <SheetSection key={s.title} title={s.title} hint={s.hint}>
-            {s.options.map((o) => {
-              const on = s.values.includes(o.value);
-              return <Pill key={o.value} label={o.label} selected={on} onPress={() => s.onChange(on ? s.values.filter((v) => v !== o.value) : [...s.values, o.value])} />;
-            })}
+            <SheetPills label={s.title} values={s.values} options={s.options} onChange={s.onChange} />
           </SheetSection>
         ))}
       </>
@@ -758,6 +797,8 @@ const styles = StyleSheet.create({
   sheetBody: { padding: Spacing.three, gap: Spacing.four },
   sheetSection: { gap: Spacing.two },
   sheetField: { gap: Spacing.four },
+  sheetFind: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.three, height: 36 },
+  sheetFindInput: { flex: 1, minWidth: 0, fontSize: 16, paddingVertical: 0, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
   sheetFoot: { borderTopWidth: 1, padding: Spacing.three },
   showButton: { backgroundColor: Accent, borderRadius: Radius.button, paddingVertical: Spacing.three, alignItems: 'center' },
   filterBar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, zIndex: 5, marginBottom: -12 },
