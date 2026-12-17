@@ -26,9 +26,12 @@ type RouteCardData = Extract<AskCard, { kind: "route" }>;
 export function RouteLook({
   card,
   big,
+  inSheet,
 }: {
   card: RouteCardData;
   big?: boolean;
+  /** In a trip's resource sheet, whose head already names the route: no title, shorter note. */
+  inSheet?: boolean;
 }) {
   const mapH = big ? 360 : 220;
   const theme = useTheme();
@@ -83,9 +86,11 @@ export function RouteLook({
         </Suspense>
       </View>
       <View style={{ gap: 4 }}>
-        <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
-          {card.names.join(" → ")}
-        </ThemedText>
+        {inSheet ? null : (
+          <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
+            {card.names.join(" → ")}
+          </ThemedText>
+        )}
         <ThemedText type="small" themeColor="textSecondary">
           {sub}
         </ThemedText>
@@ -145,8 +150,8 @@ export function RouteLook({
         ))}
       </View>
       <ThemedText type="small" themeColor="textSecondary">
-        Times are rough: road time from the map, or a typical flight. View
-        details for the trips that took it.
+        Times are rough: road time from the map, or a typical flight.
+        {inSheet ? "" : " View details for the trips that took it."}
       </ThemedText>
     </>
   );

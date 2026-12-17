@@ -7,6 +7,7 @@ import { AiPlanError } from './ai-trip';
 import { addItem, createTrip } from './api';
 import { clip, LIMITS } from './limits';
 import { localToday } from './local-today';
+import type { NewItem } from './store';
 import type { RouteMode } from './route-facts';
 import { totalNights, type PlanStop } from './route-plan';
 import { supabase } from './supabase';
@@ -83,6 +84,42 @@ export function routeTripTitle(stops: PlanStop[]): string {
 }
 
 /**
+ * A route's stops as plans. With `start` (YYYY-MM-DD): a stay from each check-in to the next stop's, and a
+ * journey on each moving day. Without: one undated stay idea per stop ("Stay in Rome · 3 nights").
+ */
+export function routePlans(stops: PlanStop[], start: string | null, modes?: RouteMode[]): NewItem[] {
+  const out: NewItem[] = [];
+  let day = start;
+  for (let i = 0; i < stops.length; i++) {
+    const s = stops[i];
+    const n = Math.max(s.nights, 0);
+    if (day && i > 0) {
+      const mode = modes?.[i - 1];
+      out.push({
+        category: 'travel',
+        subtype: mode || 'other',
+        title: `${mode ? TRAVEL_TITLE[mode] : 'Travel'} to ${s.name}`,
+        day,
+        time: null,
+        details: { from: where(stops[i - 1]), to: where(s) },
+      });
+    }
+    if (n > 0 || !day) {
+      out.push({
+        category: 'stay',
+        subtype: 'other',
+        title: day ? `Stay in ${s.name}` : n > 0 ? `Stay in ${s.name} · ${n} ${n === 1 ? 'night' : 'nights'}` : `Stop in ${s.name}`,
+        day,
+        time: null,
+        details: { location: where(s), ...(day ? { endDay: plusDays(day, n) } : {}) },
+      });
+    }
+    if (day) day = plusDays(day, n);
+  }
+  return out;
+}
+
+/**
  * Makes a private trip from a route. With `start` (YYYY-MM-DD), each stop becomes a stay from its check-in to
  * the next stop's, with a journey on each moving day; without, stays are ideas ("Stay in Rome · 3 nights") and
  * the trip keeps the rough month if given. Returns the new trip's id.
@@ -112,32 +149,8 @@ export async function createRouteTrip(
       details: { from, to },
     });
   if (opts.arrive && stops.length) await endItem(opts.arrive, opts.arrive.place, where(stops[0]), stops[0].name, day);
-  for (let i = 0; i < stops.length; i++) {
-    const s = stops[i];
-    const n = Math.max(s.nights, 0);
-    if (dated && i > 0) {
-      const mode = opts.modes?.[i - 1];
-      await addItem(trip.id, {
-        category: 'travel',
-        subtype: mode || 'other',
-        title: `${mode ? TRAVEL_TITLE[mode] : 'Travel'} to ${s.name}`,
-        day,
-        time: null,
-        details: { from: where(stops[i - 1]), to: where(s) },
-      });
-    }
-    if (n > 0 || !dated) {
-      await addItem(trip.id, {
-        category: 'stay',
-        subtype: 'other',
-        title: dated ? `Stay in ${s.name}` : `Stay in ${s.name} · ${n} ${n === 1 ? 'night' : 'nights'}`,
-        day: dated ? day : null,
-        time: null,
-        details: { location: where(s), ...(dated && day ? { endDay: plusDays(day, n) } : {}) },
-      });
-    }
-    if (dated && day) day = plusDays(day, n);
-  }
+  for (const plan of routePlans(stops, dated ? day : null, opts.modes)) await addItem(trip.id, plan);
+  if (dated && day) day = plusDays(day, totalNights(stops));
   const last = stops[stops.length - 1];
   if (opts.depart && last) await endItem(opts.depart, where(last), opts.depart.place, opts.depart.place.replace(/\s*\([A-Z]{3}\)$/, '') || 'home', day);
   return trip.id;
