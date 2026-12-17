@@ -215,7 +215,9 @@ export function IconCards({ items }: { items: { icon: LineIconName; title: strin
  * first cell as its title, so nothing gets squeezed.
  */
 /** `flex`: a width weight per column, when some need more room than others. */
-export function InfoTable({ head, rows, note, flex }: { head: string[]; rows: string[][]; note?: string; flex?: number[] }) {
+export function InfoTable({ head, rows, note, flex: flexProp }: { head: string[]; rows: string[][]; note?: string; flex?: number[] }) {
+  // A two-column table is a label and its text: a narrow label column (about 30%), the rest for the text.
+  const flex = flexProp ?? (head.length === 2 ? [1, 2.4] : undefined);
   const theme = useTheme();
   const narrow = useWindowDimensions().width < 600;
   const line = theme.backgroundSelected;
