@@ -10,19 +10,22 @@ import { NewsTiles, newsCoverUrl } from '@/components/news-ui';
 import { Shelf } from '@/components/shelf';
 import { Grid, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { airlineInfo } from '@/lib/airline-guide';
-import { airportInfo } from '@/lib/airport-guide';
+import { airlineHref, airlineInfo, airlinePhoto, allianceLabel } from '@/lib/airline-guide';
+import { AIRLINE_FULL } from '@/lib/airline-guide-full';
+import { airportHref, airportInfo, airportPhoto, commonsUrl, guideCodes } from '@/lib/airport-guide';
 import { cityOf, isDream, money, SAMPLE_FLIGHT_DEALS } from '@/lib/deals';
 import { originCode, useLiveFares } from '@/lib/fares';
 import { NEWS, newsDate, newsPath } from '@/lib/news-data';
 import { usePageMeta } from '@/lib/page-meta';
 import { learnCover } from '@/lib/rewards-learn';
+import { freshNews, mixSlides, sharpFirst, turn } from '@/lib/slide-rules';
 import { selectCurrentUser, useStore } from '@/lib/store';
 import { howtoById, howtoPath, TRAVEL_HOWTOS } from '@/lib/travel-howtos';
 
 /**
- * Explore → Flights → Home, the page Flights opens on: a slider (the best fares from home, a comparison,
- * the latest airline news), then rows for more deals, airline comparisons, airline and airport news,
+ * Explore → Flights → Home, the page Flights opens on: a slider that refreshes itself daily (slide-rules.ts):
+ * fares from home, an airline comparison, recent flying news, and a full airport and airline guide taking
+ * turns; then rows for more deals, airline comparisons, airline and airport news,
  * flying how-tos, popular airports and airlines, and a door to every Flights tab.
  *
  * One photo, one place: whatever the slider shows is left out of the rows below it.
@@ -37,10 +40,10 @@ const DOORS: ToolLink[] = [
   { href: '/flights/airlines', icon: 'plane', title: 'Airline guides', note: 'Cabins, bags, Wi-Fi and loyalty, airline by airline.' },
 ];
 
-const SLIDE_GUIDE = 'sports-gear-by-airline';
 const FLYING = ['carry-on-rules', 'flight-delays-and-cancellations', 'lost-luggage', 'precheck-global-entry-clear', 'jet-lag'];
-const AIRPORTS = ['LAX', 'JFK', 'SFO', 'ORD', 'ATL', 'SAN'];
-const AIRLINES = ['AA', 'UA', 'DL', 'WN', 'AS', 'B6'];
+// A spare at the end of each list fills in when the slider is showing one of the six.
+const AIRPORTS = ['LAX', 'JFK', 'SFO', 'ORD', 'ATL', 'SAN', 'SEA'];
+const AIRLINES = ['AA', 'UA', 'DL', 'WN', 'AS', 'B6', 'HA'];
 
 export default function FlightsHomeScreen() {
   usePageMeta({ title: 'Flights: deals, airline comparisons and news', description: 'Cheap fares from your home airport, airline bag fees and legroom compared, flying news, and guides to airports, airlines and lounges.' });
@@ -51,16 +54,21 @@ export default function FlightsHomeScreen() {
   const from = live ? fares.originCity?.split(',')[0] : undefined;
   const dreams = user?.dreamDestinations ?? [];
 
-  // Slider: two deals to different cities; the row has one deal per other city, so no city photo shows twice.
-  const picked = deals.filter((d, i) => deals.findIndex((o) => cityOf(o) === cityOf(d)) === i).slice(0, 2);
-  const rest = deals.filter((d, i) => deals.findIndex((o) => cityOf(o) === cityOf(d)) === i && !picked.includes(d));
-  const guide = howtoById(SLIDE_GUIDE);
+  // Slider: every kind takes turns day by day (slide-rules.ts). Whatever it shows is left out of the rows.
+  const oneEach = deals.filter((d, i) => deals.findIndex((o) => cityOf(o) === cityOf(d)) === i);
+  const picked = turn(sharpFirst(oneEach, cityOf, 2).slice(0, 8), 2, 1);
+  const rest = oneEach.filter((d) => !picked.includes(d));
   const news = NEWS.filter((n) => n.tags.some((t) => t === 'airlines' || t === 'airports' || t === 'rules'));
-  const compare = TRAVEL_HOWTOS.filter((h) => h.group === 'compare' && h.id !== SLIDE_GUIDE);
+  const newsSlid = freshNews(news, 30).slice(0, 1);
+  const compareAll = TRAVEL_HOWTOS.filter((h) => h.group === 'compare');
+  const guideSlid = turn(compareAll, 1, 5);
+  const compare = compareAll.filter((h) => !guideSlid.includes(h));
   const flying = FLYING.map((id) => howtoById(id)).filter((h) => !!h);
+  const airportSlid = turn(guideCodes().filter((c) => airportInfo(c)?.fullGuide && airportPhoto(c)), 1, 9);
+  const airlineSlid = turn(Object.keys(AIRLINE_FULL).filter((c) => airlineInfo(c) && airlinePhoto(c)), 1, 15);
 
-  const slides: Slide[] = [
-    ...picked.map(
+  const slides: Slide[] = mixSlides([
+    picked.map(
       (d): Slide => ({
         key: `deal-${d.id}`,
         kicker: `Flight deal from ${d.fromCity}`,
@@ -71,14 +79,21 @@ export default function FlightsHomeScreen() {
         city: `${cityOf(d)}, ${d.country}`,
       }),
     ),
-    ...(guide
-      ? [{ key: `guide-${guide.id}`, kicker: 'Compare airlines', title: guide.title, sub: guide.blurb, cta: 'Read the comparison', href: howtoPath(guide) as Href, photo: learnCover(guide, 1280) }]
-      : []),
-    ...news.slice(0, 1).map((n): Slide => ({ key: `news-${n.id}`, kicker: `Flying news · ${newsDate(n)}`, title: n.title, sub: n.summary, cta: 'Read more', href: newsPath(n) as Href, photo: newsCoverUrl(n, 1280) })),
-  ];
+    guideSlid.map((g): Slide => ({ key: `guide-${g.id}`, kicker: 'Compare airlines', title: g.title, sub: g.blurb, cta: 'Read the comparison', href: howtoPath(g) as Href, photo: learnCover(g, 1280) })),
+    newsSlid.map((n): Slide => ({ key: `news-${n.id}`, kicker: `Flying news · ${newsDate(n)}`, title: n.title, sub: n.summary, cta: 'Read more', href: newsPath(n) as Href, photo: newsCoverUrl(n, 1280) })),
+    airportSlid.flatMap((c): Slide[] => {
+      const a = airportInfo(c)!;
+      const ph = airportPhoto(c)!;
+      return [{ key: `airport-${c}`, kicker: `Airport guide · ${c}`, title: a.name, sub: a.summary ?? `Terminals, security, lounges and getting into ${a.city}.`, cta: 'Read the guide', href: airportHref(c), photo: commonsUrl(ph, 1280) }];
+    }),
+    airlineSlid.flatMap((c): Slide[] => {
+      const a = airlineInfo(c)!;
+      return [{ key: `airline-${c}`, kicker: `Airline guide${a.alliance ? ` · ${allianceLabel(a.alliance)}` : ''}`, title: a.name, sub: a.summary ?? 'Cabins, bags, Wi-Fi and loyalty, all in one place.', cta: 'Read the guide', href: airlineHref(c), photo: airlinePhoto(c)!.url }];
+    }),
+  ]);
 
-  const airports = AIRPORTS.map((c) => airportInfo(c)).filter((a) => !!a);
-  const airlines = AIRLINES.map((c) => airlineInfo(c)).filter((a) => !!a);
+  const airports = AIRPORTS.filter((c) => !airportSlid.includes(c)).map((c) => airportInfo(c)).filter((a) => !!a).slice(0, 6);
+  const airlines = AIRLINES.filter((c) => !airlineSlid.includes(c)).map((c) => airlineInfo(c)).filter((a) => !!a).slice(0, 6);
 
   return (
     <Screen>
@@ -100,9 +115,9 @@ export default function FlightsHomeScreen() {
         ))}
       </Shelf>
 
-      {news.length > 1 ? (
+      {news.filter((n) => !newsSlid.includes(n)).length ? (
         <CitySection title="Airline and airport news" note="Rule changes and airline news, with what to do about them." more={{ href: '/resources/news', label: 'All travel news' }}>
-          <NewsTiles posts={news.slice(1)} max={3} />
+          <NewsTiles posts={news.filter((n) => !newsSlid.includes(n))} max={3} />
         </CitySection>
       ) : null}
 

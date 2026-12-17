@@ -14,17 +14,16 @@ import { NEWS, newsDate, newsPath } from '@/lib/news-data';
 import { usePageMeta } from '@/lib/page-meta';
 import { MONTHS, wherePath } from '@/lib/where-to-go';
 import { learnCover } from '@/lib/rewards-learn';
-import { HOWTO_GROUPS, howtoById, howtoPath, howtoTab, TRAVEL_HOWTOS, type HowtoGroup } from '@/lib/travel-howtos';
+import { freshNews, mixSlides, turn } from '@/lib/slide-rules';
+import { HOWTO_GROUPS, howtoPath, howtoTab, TRAVEL_HOWTOS, type HowtoGroup } from '@/lib/travel-howtos';
 
-const SLIDE_COMPARE = 'airport-to-city';
-const SLIDE_HOWTO = 'travel-insurance';
 /** How many articles each group shows on Home; the tabs list them all. */
 const PER_GROUP = 3;
 const OLD_SHOW: Record<string, Href> = { howtos: '/resources/how-tos', compare: '/resources/compare', news: '/resources/news' };
 
 /**
- * Discover → Resources → Home: a slider (the newest news post, a comparison, a how-to everyone needs),
- * the latest news, then a few of each kind of article with a link to its tab. Whatever the slider shows
+ * Discover → Resources → Home: a slider that refreshes itself daily (slide-rules.ts): the newest news
+ * post while it's recent, a comparison, a before-you-go how-to and one more how-to taking turns; the latest news, then a few of each kind of article with a link to its tab. Whatever the slider shows
  * is left out below (one photo, one place). Old ?show= links land on the matching tab.
  */
 export default function ResourcesHome() {
@@ -36,15 +35,19 @@ export default function ResourcesHome() {
   const old = params.show ? OLD_SHOW[params.show] : undefined;
   if (old) return <Redirect href={old} />;
 
-  const lead = NEWS[0];
-  const compare = howtoById(SLIDE_COMPARE);
-  const essential = howtoById(SLIDE_HOWTO);
-  const skip = new Set([SLIDE_COMPARE, SLIDE_HOWTO]);
-  const slides: Slide[] = [
-    ...(lead ? [{ key: `news-${lead.id}`, kicker: `Travel news · ${newsDate(lead)}`, title: lead.title, sub: lead.summary, cta: 'Read more', href: newsPath(lead) as Href, photo: newsCoverUrl(lead, 1280) }] : []),
-    ...(compare ? [{ key: `guide-${compare.id}`, kicker: 'New comparison', title: compare.title, sub: compare.blurb, cta: 'Read the comparison', href: howtoPath(compare) as Href, photo: learnCover(compare, 1280) }] : []),
-    ...(essential ? [{ key: `guide-${essential.id}`, kicker: 'Before you go', title: essential.title, sub: essential.blurb, cta: 'Read the how-to', href: howtoPath(essential) as Href, photo: learnCover(essential, 1280) }] : []),
-  ];
+  const newsSlid = freshNews(NEWS, 30).slice(0, 1);
+  const lead = newsSlid[0];
+  const compare = turn(TRAVEL_HOWTOS.filter((h) => h.group === 'compare'), 1, 2)[0];
+  const essential = turn(TRAVEL_HOWTOS.filter((h) => h.group === 'before'), 1, 5)[0];
+  const another = turn(TRAVEL_HOWTOS.filter((h) => h.group === 'airport' || h.group === 'services' || h.group === 'trip'), 1, 9)[0];
+  const skip = new Set([compare?.id, essential?.id, another?.id].filter((x): x is string => !!x));
+  const howtoSlide = (h: (typeof TRAVEL_HOWTOS)[number], kicker: string, cta: string): Slide => ({ key: `guide-${h.id}`, kicker, title: h.title, sub: h.blurb, cta, href: howtoPath(h) as Href, photo: learnCover(h, 1280) });
+  const slides: Slide[] = mixSlides([
+    lead ? [{ key: `news-${lead.id}`, kicker: `Travel news · ${newsDate(lead)}`, title: lead.title, sub: lead.summary, cta: 'Read more', href: newsPath(lead) as Href, photo: newsCoverUrl(lead, 1280) }] : [],
+    compare ? [howtoSlide(compare, 'Compared side by side', 'Read the comparison')] : [],
+    essential ? [howtoSlide(essential, 'Before you go', 'Read the how-to')] : [],
+    another ? [howtoSlide(another, HOWTO_GROUPS.find((g) => g.id === another.group)?.title ?? 'Travel how-to', 'Read the how-to')] : [],
+  ]);
   const some = (group: HowtoGroup) => TRAVEL_HOWTOS.filter((h) => h.group === group && !skip.has(h.id)).slice(-PER_GROUP).reverse();
   const tabFor = (group: HowtoGroup): Href => howtoTab(group).href;
 
@@ -58,7 +61,7 @@ export default function ResourcesHome() {
           <WhereCards picks={thisMonth.picks.slice(0, 3)} />
         </CitySection>
         <CitySection title="Latest news" note="What changed for travellers recently." more={{ href: '/resources/news', label: 'View all' }}>
-          <NewsTiles posts={NEWS.slice(1, 4)} />
+          <NewsTiles posts={NEWS.filter((n) => n !== lead).slice(0, 3)} />
         </CitySection>
         {(['compare', 'services', 'before', 'airport', 'planes', 'people', 'trip'] as HowtoGroup[]).map((id) => {
           const grp = HOWTO_GROUPS.find((g) => g.id === id)!;
