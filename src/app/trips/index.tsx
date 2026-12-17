@@ -1,7 +1,7 @@
 import { YearInTravelBanner } from '@/components/year-banner';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { FilterBar, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
 import { NextTrip } from '@/components/next-trip';
@@ -103,7 +103,6 @@ export default function MyTravelScreen() {
   const show = params.show ?? '';
   const narrow = useWindowDimensions().width < 700;
   const navMode = useNavMode();
-  const theme = useTheme();
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
   const allTrips = useStore(selectMyTripsAll);
@@ -114,7 +113,6 @@ export default function MyTravelScreen() {
   const users = useStore((s) => s.users);
   const [rsvpError, setRsvpError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
   // New chat messages on each trip, shown on its card.
   useLoad(loadUnreadComments, user?.id ?? '');
   // Plans on each trip: what's booked sets its stage, and the cards show where it goes.
@@ -290,27 +288,16 @@ export default function MyTravelScreen() {
             <ThemedText type="subtitle" style={{ fontSize: 26, lineHeight: 32, flexShrink: 1 }} numberOfLines={1}>
               My travel
             </ThemedText>
-            <View style={styles.phoneActions}>
-              {tripCount > 0 ? (
-                <Pressable
-                  onPress={() => {
-                    if (searchOpen) setQuery('');
-                    setSearchOpen(!searchOpen);
-                  }}
-                  style={[styles.iconBtn, { borderColor: theme.backgroundSelected }, searchOpen && { backgroundColor: theme.backgroundSelected }]}
-                  accessibilityRole="button"
-                  accessibilityLabel={searchOpen ? 'Close search' : 'Search your trips'}>
-                  <LineIcon name="search" size={16} color={theme.text} />
-                </Pressable>
-              ) : null}
-              <Button label="✨ AI" size="sm" variant="secondary" accessibilityLabel="Plan with AI" onPress={() => router.push(canCreate ? '/trips/ai' : '/pricing')} />
-              {navMode !== 'tabs' ? null : (
+            {/* Phones: no ✨ AI (the bubble does that), no New trip with the bottom + there, no second search icon
+                next to the header's. Lots of trips get a find box instead. */}
+            {navMode !== 'tabs' ? (
+              <View style={styles.phoneActions}>
                 <Button label="New trip" icon="+" size="sm" onPress={() => router.push(canCreate ? '/trips/new' : plan.id === 'free' ? '/pricing' : '/trips')}
                   disabled={!canCreate && plan.id !== 'free'} />
-              )}
-            </View>
+              </View>
+            ) : null}
           </View>
-          {searchOpen && tripCount > 0 ? <SearchBox compact value={query} onChange={setQuery} placeholder="Search your trips" /> : null}
+          {tripCount >= MANY_TRIPS ? <SearchBox compact value={query} onChange={setQuery} placeholder="Find a trip" /> : null}
         </View>
       ) : (
       <View style={styles.header}>
@@ -426,13 +413,15 @@ function NoteChip({ icon, text, label, fixed, accent }: { icon: LineIconName | n
   );
 }
 
+/** Past this many trips, phones get a find box under the title. */
+const MANY_TRIPS = 8;
+
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, zIndex: 5 },
   headerEnd: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
   searchSlot: { width: 240, maxWidth: '100%' },
   phoneHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   phoneActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 0 },
-  iconBtn: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   jumps: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.two, rowGap: 2 },
 });
 
