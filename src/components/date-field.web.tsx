@@ -40,6 +40,11 @@ export function DateField({
           padding: `0 ${Spacing.three}px`,
           // Date and time inputs have different natural sizes; pin both so a row lines up.
           height: 42,
+          // iOS Safari gives a date input a wide natural size; this keeps it inside the box and to the same
+          // slim look as the text fields.
+          WebkitAppearance: 'none',
+          appearance: 'none',
+          textAlign: 'left',
           width: '100%',
           minWidth: 0,
           maxWidth: '100%',
@@ -57,5 +62,5 @@ export function DateField({
 }
 
 const styles = StyleSheet.create({
-  field: { gap: Spacing.one, flexGrow: 1, flexBasis: 0, minWidth: 0 },
+  field: { gap: Spacing.one, flexGrow: 1, flexBasis: 0, minWidth: 0, maxWidth: '100%', overflow: 'hidden' },
 });

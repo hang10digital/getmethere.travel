@@ -616,7 +616,7 @@ const styles = StyleSheet.create({
   form: { borderWidth: 1, borderRadius: 12, padding: Spacing.three, gap: Spacing.three },
   editRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   // DateField grows by flex-basis 0, which collapses to no height inside a column; a row wrapper gives it its width instead.
-  fieldRow: { flexDirection: 'row' },
+  fieldRow: { flexDirection: 'row', width: '100%', minWidth: 0, flexShrink: 1 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   groupTitle: { fontWeight: '700', fontSize: 12, letterSpacing: 0.8, textTransform: 'uppercase' },
   pick: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
