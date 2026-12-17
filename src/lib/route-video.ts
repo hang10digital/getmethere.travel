@@ -1,9 +1,12 @@
 
 import { project } from '@/components/world-map';
 
+import { lookCards } from './card-looks';
 import { CARD_STYLES, photoStyle, rgba, type CardStyle } from './card-styles';
+import { kickerOf, tripPhotos, type Enter } from './looks/kit';
+import { drawScreen, readyScreen, type ReadyScreen } from './looks/video';
 import { canvasPng, dataUrl, svgImage } from './share-image';
-import { routeLine, type CardSize, type TripShareData } from './trip-share';
+import { loadPhotos, routeLine, type CardSize, type TripShareData } from './trip-share';
 import { whereIs } from './trip-stats';
 import { WORLD_SHAPES } from './world-map-data';
 
@@ -34,6 +37,8 @@ export type RouteScene = {
   osm: boolean;
   /** The look (colours, type), from the style picker. */
   style: CardStyle;
+  /** The opening and closing screens, for looks drawn from their own cards (lib/looks). */
+  screens?: { intro: ReadyScreen; end: ReadyScreen; enter: Enter };
 };
 
 // Timeline (seconds).
@@ -109,6 +114,8 @@ async function outlineMap(stops: { lat: number; lng: number }[], size: CardSize,
 
 /** Where the stops sit on the map, and the map drawn behind them. */
 async function buildMap(stops: { lat: number; lng: number }[], size: CardSize, countries: string[], st: CardStyle): Promise<Built> {
+  // Minimal: plain outlines, never the street map.
+  if (st.plainMap) return outlineMap(stops, size, countries, st);
   const W = Math.round(size.width * 1.1);
   const H = Math.round(size.height * 1.1);
   // The route sits in the middle of the frame, clear of the title at the top and labels at the bottom.
@@ -192,9 +199,10 @@ export async function buildRouteScene(data: TripShareData, size: CardSize, style
     );
   if (away.length >= 2 && away.length < stops.length && span(away) < span(stops) * 0.15) stops = away;
   const start = data.start ? Date.parse(data.start) : NaN;
-  const [built, cover] = await Promise.all([
+  const [built, cover, screens] = await Promise.all([
     stops.length ? buildMap(stops.map((p) => p.at), size, data.countries, style).catch(() => null) : Promise.resolve(null),
     loadImage(data.cover),
+    lookScreens(data, style),
   ]);
   const points: Point[] = built
     ? stops.map((p, i) => ({
@@ -205,7 +213,29 @@ export async function buildRouteScene(data: TripShareData, size: CardSize, style
         day: p.s.day && !Number.isNaN(start) ? Math.round((Date.parse(p.s.day) - start) / 86400000) + 1 : undefined,
       }))
     : [];
-  return { size, map: built?.map ?? null, points, cover, data, days: data.days, osm: !!built?.tiles, style };
+  return { size, map: built?.map ?? null, points, cover, data, days: data.days, osm: !!built?.tiles, style, screens: screens ?? undefined };
+}
+
+/** The opening and closing screens for a look that has its own (Boarding pass, Postcard and the rest). */
+async function lookScreens(data: TripShareData, style: CardStyle): Promise<RouteScene['screens'] | null> {
+  const video = lookCards(style)?.video;
+  if (!video) return null;
+  const photos = await loadPhotos(tripPhotos(data));
+  const info = { title: data.title, kicker: kickerOf(data), when: data.when, endLine: 'Plan a trip like this', data };
+  const intro = video.intro(info, photos);
+  const end = video.end(info, photos);
+  const img = async (url?: string) => {
+    const src = url ? photos.get(url) : undefined;
+    if (!src) return null;
+    const el = new window.Image();
+    return new Promise<HTMLImageElement | null>((resolve) => {
+      el.onload = () => resolve(el);
+      el.onerror = () => resolve(null);
+      el.src = src;
+    });
+  };
+  const [a, b] = await Promise.all([readyScreen(intro, await img(intro.photo)), readyScreen(end, await img(end.photo))]);
+  return { intro: a, end: b, enter: video.enter };
 }
 
 // ---------- Drawing ----------
@@ -296,7 +326,7 @@ export function fitCanvas(st: CardStyle, ctx: CanvasRenderingContext2D, words: s
 }
 
 /** Poster type: capitals stacked so each line fills the width. Returns where it ends. */
-export function posterCanvas(st: CardStyle, ctx: CanvasRenderingContext2D, body: string, x: number, top: number, w: number, maxLines: number, maxSize: number, fill: string, lastFill = fill, center = false): number {
+export function posterCanvas(st: CardStyle, ctx: CanvasRenderingContext2D, body: string, x: number, top: number, w: number, maxLines: number, maxSize: number, fill: string, lastFill = fill, center = false, dry = false): number {
   const t = body.toUpperCase();
   const words = t.split(/\s+/).filter(Boolean);
   let rows: string[] = [t];
@@ -323,7 +353,8 @@ export function posterCanvas(st: CardStyle, ctx: CanvasRenderingContext2D, body:
     ctx.font = `900 ${size}px ${st.font}`;
     y += size * 0.84;
     ctx.fillStyle = k === rows.length - 1 ? lastFill : fill;
-    ctx.fillText(l, center ? x + w / 2 : x, y);
+    // maxWidth squeezes a line still too wide at the smallest size, instead of running off the frame.
+    if (!dry) ctx.fillText(l, center ? x + w / 2 : x, y, w);
     y += size * 0.1;
   });
   ctx.textAlign = 'left';
@@ -377,7 +408,9 @@ function lookCover(ctx: CanvasRenderingContext2D, scene: RouteScene, t: number, 
   ctx.fillRect(0, 0, W, H);
   const kicker = [data.days ? `${data.days} days` : '', data.cities.length > 1 ? `${data.cities.length} cities` : (data.cities[0] ?? '')].filter(Boolean).join(' · ');
   if (S.id === 'bold') {
-    const photoH = Math.round(H * (tall ? 0.56 : 0.5));
+    // The words are measured first and sit at the bottom; the photo takes everything above them.
+    const titleH = posterCanvas(S, ctx, data.title, pad, 0, W - pad * 2, 3, tall ? 220 : 170, S.ink, S.accent, false, true);
+    const photoH = Math.round(Math.max(H * 0.4, Math.min(H * 0.74, H - (tall ? 110 : 70) - (data.when ? (tall ? 80 : 66) : 0) - titleH - 70)));
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, W, photoH);
@@ -391,13 +424,16 @@ function lookCover(ctx: CanvasRenderingContext2D, scene: RouteScene, t: number, 
     if (data.when) {
       ctx.font = `900 ${tall ? 40 : 34}px ${S.font}`;
       ctx.fillStyle = S.sub;
-      ctx.fillText(data.when.toUpperCase(), pad, Math.min(H - 60, end + 70));
+      ctx.fillText(data.when.toUpperCase(), pad, end + (tall ? 80 : 66));
     }
   } else if (S.id === 'soft') {
-    const aw = Math.round(W * 0.68);
-    const ah = Math.round(H * (tall ? 0.5 : 0.52));
+    // Words measured first; the arch takes the room left and the whole group sits in the middle.
+    const f = fitCanvas(S, ctx, data.title, W - 160, tall ? 100 : 80, 2);
+    const textH = (tall ? 120 : 90) + 40 + f.size + (f.lines.length - 1) * f.size * 1.15 + (data.when ? 60 : 0);
+    const ah = Math.round(Math.max(H * 0.36, Math.min(H * 0.58, H - (tall ? 340 : 200) - textH)));
+    const aw = Math.round(Math.min(W * 0.72, ah * (tall ? 0.78 : 0.95)));
     const ax = (W - aw) / 2;
-    const ay = tall ? 200 : 110;
+    const ay = Math.round(Math.max(tall ? 170 : 100, (H - ah - textH) / 2));
     ctx.strokeStyle = S.accent;
     ctx.lineWidth = 2.5;
     archClip(ctx, ax - 18, ay - 18, aw + 36, ah + 36);
@@ -413,7 +449,7 @@ function lookCover(ctx: CanvasRenderingContext2D, scene: RouteScene, t: number, 
     ctx.fillStyle = S.accent;
     const ky = ay + ah + (tall ? 120 : 90) + yOff;
     ctx.fillText(kicker.toLowerCase(), W / 2, ky);
-    const f = fitCanvas(S, ctx, data.title, W - 160, tall ? 100 : 80, 2);
+    ctx.font = `${S.titleWeight} ${f.size}px ${S.font}`;
     ctx.fillStyle = S.ink;
     f.lines.forEach((l, i) => ctx.fillText(l, W / 2, ky + 40 + f.size + i * f.size * 1.15));
     if (data.when) {
@@ -425,12 +461,17 @@ function lookCover(ctx: CanvasRenderingContext2D, scene: RouteScene, t: number, 
     tag(ctx, pad - 8, tall ? 70 : 40, tall ? 28 : 24);
   } else {
     // Film: a polaroid, a little crooked, with the title on label-maker tape under it.
-    const pw = Math.round(W * 0.7);
-    const ph = Math.round(pw * (tall ? 1.05 : 0.9));
+    // The polaroid, the label and the dates sit together in the middle of the frame; the photo as big as fits.
+    const tape = fitCanvas(S, ctx, data.title.toUpperCase(), W - 200, tall ? 62 : 52, 2, 700);
+    const rest = (tall ? 90 : 50) + tape.lines.length * tape.size * 1.25 + 34 + (data.when ? (tall ? 80 : 66) : 0);
+    const k = tall ? 1.05 : 0.9;
+    const pw = Math.round(Math.min(W * 0.8, (H - (tall ? 300 : 160) - rest) / (k + 0.26)));
+    const ph = Math.round(pw * k);
     const side = Math.round(pw * 0.06);
     const foot = Math.round(pw * 0.2);
     const cx = W / 2;
-    const cy = (tall ? 160 : 90) + (ph + side + foot) / 2;
+    const groupH = ph + side + foot + (tall ? 90 : 50) + tape.lines.length * tape.size * 1.25 + 34 + (data.when ? (tall ? 80 : 66) : 0);
+    const cy = Math.max(tall ? 150 : 80, (H - groupH) / 2) + (ph + side + foot) / 2;
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate((-3 * Math.PI) / 180);
@@ -683,10 +724,12 @@ export function drawRouteFrame(ctx: CanvasRenderingContext2D, scene: RouteScene,
       if (bx < o.x + o.w && o.x < bx + bw && by < o.y + o.h + 10 && o.y < by + bh + 10) by = o.y + o.h + 12;
     }
     placed.push({ x: bx, y: by, w: bw, h: bh });
-    ctx.fillStyle = rgba(S.bg, 0.86);
-    ctx.beginPath();
-    ctx.roundRect(bx, by, bw, bh, 18 * Math.min(1, S.round));
-    ctx.fill();
+    if (!S.plainMap) {
+      ctx.fillStyle = rgba(S.bg, 0.86);
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 18 * Math.min(1, S.round));
+      ctx.fill();
+    }
     ctx.fillStyle = S.ink;
     font(ctx, labelSize);
     ctx.fillText(p.name, bx + 22, by + labelSize * 1.05);
@@ -737,7 +780,11 @@ export function drawRouteFrame(ctx: CanvasRenderingContext2D, scene: RouteScene,
 
   // --- The cover at the start, fading into the map. ---
   const coverA = 1 - clamp((t - COVER_END) / MAP_IN);
-  if (coverA > 0 && S.id !== 'classic') lookCover(ctx, scene, t, coverA);
+  if (coverA > 0 && scene.screens) {
+    ctx.globalAlpha = coverA;
+    drawScreen(ctx, scene.screens.intro, W, H, t, COVER_END + MAP_IN, scene.screens.enter, S.bg);
+    ctx.globalAlpha = 1;
+  } else if (coverA > 0 && S.id !== 'classic') lookCover(ctx, scene, t, coverA);
   else if (coverA > 0) {
     const page = S;
     S = photoStyle(page);
@@ -772,7 +819,11 @@ export function drawRouteFrame(ctx: CanvasRenderingContext2D, scene: RouteScene,
 
   // --- End card. ---
   const endA = clamp((t - ROUTE_END) / END_FADE);
-  if (endA > 0 && S.id !== 'classic') lookEnd(ctx, scene, endA);
+  if (endA > 0 && scene.screens) {
+    ctx.globalAlpha = endA;
+    drawScreen(ctx, scene.screens.end, W, H, t - ROUTE_END, VIDEO_SECONDS - ROUTE_END, scene.screens.enter, S.bg);
+    ctx.globalAlpha = 1;
+  } else if (endA > 0 && S.id !== 'classic') lookEnd(ctx, scene, endA);
   else if (endA > 0) {
     ctx.globalAlpha = endA * 0.93;
     ctx.fillStyle = S.bg;
