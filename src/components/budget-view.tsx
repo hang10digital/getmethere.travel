@@ -5,7 +5,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimension
 import { Accent, AccentTint, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { FamilyFace } from '@/components/family-face';
-import { usePayHandles } from '@/lib/pay-links';
+import { PAY_APPS, usePayHandles } from '@/lib/pay-links';
 import { ReceiptError, scanReceipt } from '@/lib/receipt-scan';
 import {
   addExpense,
@@ -49,7 +49,7 @@ import { shortName } from '@/lib/profile';
 import type { Category, ItineraryItem, Trip, User } from '@/lib/types';
 
 import { Avatar } from './avatar';
-import { PayHandlesEditor, PayWith } from './pay-links';
+import { PayWith } from './pay-links';
 import { HoverHint } from './hover-hint';
 import { ItemIcon } from './item-icon';
 import { LineIcon } from './line-icon';
@@ -1105,7 +1105,20 @@ function SettleUpSection({
             ) : null}
           </View>
 
-          {userId && !pay.missing ? <PayHandlesEditor mine={pay.handles[userId]} onSave={(next) => pay.save(userId, next)} onError={onError} /> : null}
+          {userId && !pay.missing ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.two, rowGap: 2 }}>
+              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 13 }}>
+                {Object.keys(pay.handles[userId] ?? {}).length
+                  ? `Your payment links: ${PAY_APPS.filter((a) => pay.handles[userId]?.[a.key]).map((a) => a.label).join(' · ')}`
+                  : 'No payment links yet, so friends can’t pay you in one tap.'}
+              </ThemedText>
+              <Pressable onPress={() => router.push('/settings/account')} hitSlop={6} accessibilityRole="link">
+                <ThemedText type="small" style={{ color: Accent, fontWeight: '700', fontSize: 13 }}>
+                  {Object.keys(pay.handles[userId] ?? {}).length ? 'Edit in settings' : 'Add in settings'}
+                </ThemedText>
+              </Pressable>
+            </View>
+          ) : null}
 
           {/* Each person's balance. */}
           <View>
