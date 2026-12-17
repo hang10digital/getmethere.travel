@@ -7,7 +7,8 @@ import { Animated, Easing, Linking, Platform, Pressable, StyleSheet, TextInput, 
 import { onPhotoText } from './photo-scrim';
 import { LineIcon, type LineIconName } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';
-import { CharCount, Grid } from '@/components/ui';
+import { useMic } from '@/components/mic-button';
+import { CharCount, ErrorText, Grid } from '@/components/ui';
 import { Accent, coverGradient, Spacing, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatCredits, mainPlace, type AiCredits, type SavedDraft } from '@/lib/ai-trip';
@@ -227,6 +228,7 @@ export function AiHero({
   const width = useWindowDimensions().width;
   const phone = width < 640;
   const hero = useHeroPhoto();
+  const { mic, listening, error: micError } = useMic(prompt, (t) => onPrompt(t.slice(0, max)), { size: 36 });
   return (
     <View style={styles.hero}>
       <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
@@ -258,11 +260,16 @@ export function AiHero({
             onChangeText={onPrompt}
             multiline
             maxLength={max}
-            placeholder="10 days in Japan in April, leaving from LA. We love food and hiking, not too rushed."
+            placeholder={listening ? 'Listening… describe your trip' : "10 days in Japan in April, leaving from LA. We love food and hiking, not too rushed."}
             placeholderTextColor={theme.textSecondary}
             style={[styles.promptInput, { color: theme.text }, phone && { fontSize: 17, lineHeight: 24, minHeight: 150, padding: Spacing.three }]}
             accessibilityLabel="Describe your trip"
           />
+          {micError ? (
+            <View style={{ paddingHorizontal: Spacing.three, paddingBottom: Spacing.two }}>
+              <ErrorText message={micError} />
+            </View>
+          ) : null}
           <View style={[styles.promptBar, { borderTopColor: theme.backgroundSelected }]}>
             <View style={styles.chips}>
               {chips.map((c) => (
@@ -284,6 +291,7 @@ export function AiHero({
             </View>
             <View style={[styles.promptActions, phone && { width: '100%', justifyContent: 'space-between' }]}>
               <CharCount value={prompt} max={max} />
+              {mic}
               {action}
             </View>
           </View>

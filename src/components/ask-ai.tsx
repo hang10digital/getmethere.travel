@@ -36,7 +36,7 @@ import { askToJoin } from '@/lib/join-prompt';
 import { formatTime } from '@/lib/prefs';
 import { standInFor } from '@/lib/stock-photos';
 import { PHOTO_CARD_KINDS } from '@/lib/ask-cards';
-import { dictationSupported, useDictation } from '@/lib/dictation';
+import { useMic } from '@/components/mic-button';
 import { useGrowingInput } from '@/hooks/use-growing-input';
 import { nearLimit } from '@/lib/limits';
 import { askTripAssistant, generalIdeas, useAskBubbleBig, useIdeas, setPanelChat, takeBubbleAsk, useBubbleAsk, useNewPanelChat, type AskPage } from '@/lib/ask-bubble';
@@ -140,13 +140,12 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
     setTimeout(() => (lastQuestion.current as unknown as HTMLElement | null)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 50);
 
   // replacing: the answer Try again replaces.
-  // Voice: the mic shows only where the browser can turn speech into text.
-  const [canTalk] = useState(dictationSupported);
-  const dictation = useDictation(write);
+  // Voice: the shared mic shows only where the browser can turn speech into text.
+  const { mic, listening, error: micError, stop: stopMic } = useMic(text, write, { disabled: busy });
   const send = async (message = text, regenerate = false, replacing?: string) => {
     const m = message.trim();
     if (!m || busy) return;
-    dictation.stop();
+    stopMic();
     setBusy(true);
     setError(null);
     setUpgrade(false);
@@ -279,20 +278,6 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
   const perAsk = ASK_CREDITS[settings.assistantModel].map(formatCredits).join('–');
   const started = messages.length > 0 || loading;
 
-  const mic = canTalk ? (
-    <Pressable
-      onPress={() => (dictation.listening ? dictation.stop() : dictation.start(text))}
-      disabled={busy}
-      accessibilityRole="button"
-      accessibilityLabel={dictation.listening ? 'Stop listening' : 'Ask by voice'}
-      hitSlop={6}
-      style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [
-        styles.micBtn,
-        { backgroundColor: dictation.listening ? '#E5484D' : hovered ? theme.backgroundSelected : 'transparent' },
-      ]}>
-      <LineIcon name="mic" color={dictation.listening ? '#ffffff' : theme.textSecondary} size={20} />
-    </Pressable>
-  ) : null;
 
   // Near the limit, a count shows under the box (questions stay short: long ones don't get better answers).
   // A pasted reel, video, blog or Google Maps list: offer to pull its places into a trip (/trips/import).
@@ -339,7 +324,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
           onChangeText={write}
           multiline
           maxLength={ASK_MESSAGE_MAX}
-          placeholder={dictation.listening ? 'Listening… say your question' : big && !phone ? 'Ask anything: where to go, how to get there, what people love…' : messages.length ? 'Ask a follow-up…' : 'Ask anything about travel…'}
+          placeholder={listening ? 'Listening… say your question' : big && !phone ? 'Ask anything: where to go, how to get there, what people love…' : messages.length ? 'Ask a follow-up…' : 'Ask anything about travel…'}
           placeholderTextColor={theme.textSecondary}
           style={[big ? [styles.promptInput, { height: bigBox.height }] : [styles.input, { height: small.height }], { color: theme.text }, big && phone && { fontSize: 17 }]}
           onContentSizeChange={big ? bigBox.onContentSizeChange : small.onContentSizeChange}
@@ -374,7 +359,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
       <View style={{ gap: Spacing.three }}>
         <PanelIntro pageTitle={panel.pageTitle} />
         {composer(false)}
-        <ErrorText message={error ?? dictation.error} />
+        <ErrorText message={error ?? micError} />
         <View>
           {picks.map((s) => (
             <PanelStarter key={s} text={s} disabled={busy || outOfCredits} onPress={() => send(s)} />
@@ -401,7 +386,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
             <ThemedText style={[styles.creditLine, { color: 'rgba(255,255,255,0.75)', textAlign: 'left' }]}>{`About ${perAsk} credits a question. AI can be wrong, so check details before you book.`}</ThemedText>
           ) : null}
         </AskHero>
-        <ErrorText message={error ?? dictation.error} />
+        <ErrorText message={error ?? micError} />
         {recent.length ? <RecentChats chats={recent} onOpen={openChat} onRemove={removeChat} /> : null}
         <StartFolds userId={user.id} recent={[]} onOpen={openChat} onRemove={removeChat} />
         <WhatItKnows />
@@ -508,7 +493,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
       )}
 
       {busy ? <Thinking /> : null}
-      <ErrorText message={error ?? dictation.error} />
+      <ErrorText message={error ?? micError} />
 
       {!busy && !outOfCredits && followups.length ? (
         <View style={[styles.followups, { paddingLeft: phone ? 0 : 44 }]}>
@@ -1569,7 +1554,6 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
   },
-  micBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   sendBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center' },
   sendBigPhone: { width: 48, height: 48, paddingHorizontal: 0 },
   sendBig: { width: 'auto', height: 52, borderRadius: Radius.button + 2, flexDirection: 'row', gap: Spacing.two, paddingHorizontal: 22, margin: 4 },

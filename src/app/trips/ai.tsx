@@ -4,6 +4,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, type ScrollViewInst
 
 import { FindPlannerLink } from '@/components/planner-ui';
 import { ThemedText } from '@/components/themed-text';
+import { useMic } from '@/components/mic-button';
 import { Button, ErrorText, Screen, Segmented } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -706,6 +707,7 @@ function DraftChat({
   const chat = draft.chat?.length ? draft.chat : [{ role: 'assistant' as const, content: 'Here’s a first plan. Tell me what to change: a day, a hotel, the pace, anything.' }];
   const followups = draft.followups?.length ? draft.followups : busy ? [] : ['Make it more relaxed', 'Cheaper places to stay', 'Add a special dinner'];
   const canSend = !busy && !!text.trim();
+  const { mic, listening, error: micError, stop: stopMic } = useMic(text, (t) => onText(t.slice(0, 1000)), { disabled: busy, size: 34 });
   // The panel stays within the screen: the chat scrolls inside it (newest at the bottom) and the box stays in view.
   const scroller = useRef<ScrollViewInstance>(null);
   const screenH = useWindowDimensions().height;
@@ -788,24 +790,30 @@ function DraftChat({
             multiline
             maxLength={1000}
             editable={!busy}
-            placeholder="Swap day 3 for a beach day, find a cheaper hotel..."
+            placeholder={listening ? 'Listening… say what to change' : "Swap day 3 for a beach day, find a cheaper hotel..."}
             placeholderTextColor={theme.textSecondary}
             accessibilityLabel="Ask for a change"
             onKeyPress={(e) => {
               const k = e.nativeEvent as { key: string; shiftKey?: boolean };
               if (Platform.OS === 'web' && k.key === 'Enter' && !k.shiftKey) {
                 (e as unknown as { preventDefault: () => void }).preventDefault();
+                stopMic();
                 onSend();
               }
             }}
             style={[styles.chatInput, { color: theme.text }]}
           />
+          <ErrorText message={micError} />
           <View style={styles.composerBar}>
             <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1, fontSize: 12 }}>
               ~{formatCredits(perChange)} credits a change
             </ThemedText>
+            {mic}
             <Pressable
-              onPress={() => onSend()}
+              onPress={() => {
+                stopMic();
+                onSend();
+              }}
               disabled={!canSend}
               accessibilityRole="button"
               accessibilityLabel="Update plan"

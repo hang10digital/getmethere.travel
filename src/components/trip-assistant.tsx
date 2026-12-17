@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react
 
 import { ItemRow } from '@/components/item-row';
 import { ThemedText } from '@/components/themed-text';
+import { useMic } from '@/components/mic-button';
 import { Button, CharCount, Chip, ErrorText, Row } from '@/components/ui';
 import { Accent, Radius, Spacing } from '@/constants/theme';
 import { flashPlan, unflashPlan } from '@/components/just-changed';
@@ -194,9 +195,18 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
     }
   };
 
+  const { mic, listening, error: micError, stop: stopMic } = useMic(
+    text,
+    (t) => {
+      setText(t.slice(0, ASSISTANT_MESSAGE_MAX));
+      box.grow();
+    },
+    { disabled: busy },
+  );
   const send = async (message = text) => {
     const m = message.trim();
     if (!m || busy) return;
+    stopMic();
     setBusy(true);
     setError(null);
     setText('');
@@ -548,7 +558,7 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
               onContentSizeChange={box.onContentSizeChange}
               multiline
               maxLength={ASSISTANT_MESSAGE_MAX}
-              placeholder="Ask about this trip, or for ideas…"
+              placeholder={listening ? 'Listening… say your question' : 'Ask about this trip, or for ideas…'}
               placeholderTextColor={theme.textSecondary}
               style={[styles.input, { color: theme.text, height: box.height }]}
               accessibilityLabel="Message the trip assistant"
@@ -560,8 +570,10 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
                 }
               }}
             />
+            {mic}
             <Button label="Ask" onPress={() => send()} disabled={busy || !text.trim()} />
           </View>
+          <ErrorText message={micError} />
           {nearLimit(text.length, ASSISTANT_MESSAGE_MAX) ? (
             <View style={{ alignSelf: 'flex-end' }}>
               <CharCount value={text} max={ASSISTANT_MESSAGE_MAX} />
