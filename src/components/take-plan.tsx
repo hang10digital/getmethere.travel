@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, type ReactNode, useContext } from 'react';
 import { type GestureResponderEvent, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
@@ -85,6 +85,7 @@ export function TakePlanButton({ item, look = 'round' }: { item: ItineraryItem; 
 
 const styles = StyleSheet.create({
   pair: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  column: { alignItems: 'flex-end', gap: Spacing.two },
   round: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   photo: {
     width: 28,
@@ -109,3 +110,19 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
 });
+
+/**
+ * The right-hand column of a closed plan on someone else's trip: its booking link ("See prices ↗") on
+ * top, then Save and + under it, so the name and details on the left keep the width. Nothing (not even
+ * the link) on your own trips: there the link stays on the type line.
+ */
+export function TakeColumn({ item, top }: { item: ItineraryItem; top?: ReactNode }) {
+  const take = useTakePlan();
+  if (!take) return null;
+  return (
+    <View style={styles.column}>
+      {top}
+      <TakePlanButton item={item} />
+    </View>
+  );
+}

@@ -33,7 +33,7 @@ import { customTitle, FlightLabel, planFacts, usePlanExtras } from './plan-line'
 import { BookingRow, BookingTag, type BookingControls } from './trip-todos';
 import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
-import { TakePlanButton } from './take-plan';
+import { TakeColumn, TakePlanButton, useTakePlan } from './take-plan';
 import { hasPlacePage } from './place-card';
 import { AddressEditor, AddressRow, AddressSubline, CancellationEditor, cancelLabel, useNarrow, CONFIRMATION_LIMIT, EditableRow, IdeaDateEditor, type InlineEdit, moveEnd, moveStart, NOTE_LIMIT, payLabel, PriceEditor, TextEditor, TITLE_LIMIT, WhenEditor, WhoRow, withChanges } from './plan-inline-edit';
 
@@ -206,6 +206,8 @@ export function ItemRow({
 }) {
   const theme = useTheme();
   const [openState, setOpen] = useState(defaultOpen);
+  // Someone else's trip: the booking link moves to the right column, above Save and +.
+  const take = !!useTakePlan();
   const open = locked || (onToggle ? !!expanded : openState);
   const addedBy = useStore(selectUser(item.createdBy), item.createdBy);
   const wallet = useStore(selectMyWallet);
@@ -389,7 +391,7 @@ export function ItemRow({
                 <FlightLabel j={j} />
               </ThemedText>
               {statusTag}
-              {open ? null : <BookNudge item={item} />}
+              {open || take ? null : <BookNudge item={item} />}
             </View>
           ) : (
             // Type-led: a quiet label with the kind's icon (🏨 a stay, 🚗 a drive, 🍽️ dinner), as flights have,
@@ -400,7 +402,7 @@ export function ItemRow({
                 {lounge ? 'Lounge' : planLabel(item)}
               </ThemedText>
               {statusTag}
-              {open ? null : <BookNudge item={item} />}
+              {open || take ? null : <BookNudge item={item} />}
             </View>
           )}
           {!j || customTitle(item.title, j) ? (
@@ -438,8 +440,9 @@ export function ItemRow({
         ) : null}
         {showThumb ? <Image source={{ uri: thumbUrl }} style={styles.photo} contentFit="cover" transition={150} /> : null}
       </Pressable>
-      {/* Someone else's trip: take this one plan into a trip of yours (the opened plan says it in words). */}
-      {open ? null : <TakePlanButton item={item} />}
+      {/* Someone else's trip: its booking link, then Save and + to take this one plan into a trip of yours
+          (the opened plan says it in words). */}
+      {open ? null : <TakeColumn item={item} top={<BookNudge item={item} />} />}
       </View>
       {onSchedule && !item.day ? <MoveToItinerary onPress={onSchedule} /> : null}
 
