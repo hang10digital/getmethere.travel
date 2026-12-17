@@ -4,7 +4,7 @@
  */
 import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -115,6 +115,8 @@ export function FlightDaySection({ user, titled = true }: { user: User; titled?:
 
 export function ShareFlightsSection({ user, titled = true }: { user: User; titled?: boolean }) {
   const theme = useTheme();
+  // Phones: no inner box (a box in a box eats the width); the fields sit straight in the card.
+  const narrow = useWindowDimensions().width < 560;
   const { mine, following, loaded, missingTable, reload } = useFollowers(user.id);
   const friendships = useStore(selectFriendships);
   const users = useStore(selectUsers);
@@ -199,7 +201,7 @@ export function ShareFlightsSection({ user, titled = true }: { user: User; title
       ) : null}
 
       {!full ? (
-        <View style={[styles.box, { borderColor: theme.backgroundSelected }]}>
+        <View style={narrow ? styles.boxFlat : [styles.box, { borderColor: theme.backgroundSelected }]}>
           <ThemedText type="smallBold">Add someone by email</ThemedText>
           <Row style={{ gap: Spacing.two }}>
             <TextInput
@@ -208,7 +210,7 @@ export function ShareFlightsSection({ user, titled = true }: { user: User; title
               placeholder="Name (Mum)"
               maxLength={60}
               placeholderTextColor={theme.textSecondary}
-              style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, flexBasis: 140 }]}
+              style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, flexBasis: 140, flexGrow: narrow ? 1 : 0 }]}
             />
             <TextInput
               value={email}
@@ -294,6 +296,7 @@ export function ShareFlightsSection({ user, titled = true }: { user: User; title
 
 const styles = StyleSheet.create({
   box: { borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.three },
+  boxFlat: { gap: Spacing.three },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   person: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   mailIcon: { width: 32, textAlign: 'center', fontSize: 20 },

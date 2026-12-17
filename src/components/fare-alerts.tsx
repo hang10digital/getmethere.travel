@@ -319,7 +319,7 @@ export function AlertRow({ alert: a }: { alert: FareAlert }) {
   return (
     <View style={[styles.row, { borderColor: theme.backgroundSelected, opacity: a.paused ? 0.65 : 1 }]}>
       <ThemedText style={{ fontSize: 22 }}>{a.kind === 'points' ? '💳' : '🏷️'}</ThemedText>
-      <View style={{ flex: 1, gap: 2, minWidth: 200 }}>
+      <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
         <ThemedText type="smallBold">{alertRoute(a)}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
           {alertDetails(a, programLabel)}
@@ -337,17 +337,37 @@ export function AlertRow({ alert: a }: { alert: FareAlert }) {
         ) : null}
         <ErrorText message={error} />
       </View>
-      <Row>
-        {a.kind === 'cash' && !a.paused ? (
-          <Button label={busy === 'check' ? 'Checking…' : 'Check now'} variant="tertiary" size="sm" disabled={!!busy} onPress={() => void check(false)} />
-        ) : null}
-        <Button label={busy === 'test' ? 'Sending…' : 'Send test'} variant="tertiary" size="sm" disabled={!!busy} onPress={() => void check(true)} />
-        <Button label={a.paused ? 'Resume' : 'Pause'} variant="tertiary" size="sm" onPress={() => run(() => updateAlert(a.id, { paused: !a.paused }))} />
-        <Button label="Change" variant="secondary" size="sm" onPress={() => setEditing(true)} />
-        <Button label="Delete" variant="dangerOutline" size="sm" onPress={() => run(() => deleteAlert(a.id))} />
-      </Row>
+      {/* Actions on their own full-width line: text actions left, edit/delete as icons right (no buttons running off phones). */}
+      <View style={styles.actions}>
+        <Row style={{ flexWrap: 'wrap', columnGap: Spacing.one, rowGap: 0, flexShrink: 1 }}>
+          {a.kind === 'cash' && !a.paused ? (
+            <Button label={busy === 'check' ? 'Checking…' : 'Check now'} variant="tertiary" size="sm" disabled={!!busy} onPress={() => void check(false)} />
+          ) : null}
+          <Button label={busy === 'test' ? 'Sending…' : 'Send test'} variant="tertiary" size="sm" disabled={!!busy} onPress={() => void check(true)} />
+          <Button label={a.paused ? 'Resume' : 'Pause'} variant="tertiary" size="sm" onPress={() => run(() => updateAlert(a.id, { paused: !a.paused }))} />
+        </Row>
+        <Row style={{ gap: Spacing.one }}>
+          <RowIcon icon="pencil" label="Change alert" color={theme.text} onPress={() => setEditing(true)} />
+          <RowIcon icon="trash" label="Delete alert" color="#d92d20" onPress={() => run(() => deleteAlert(a.id))} />
+        </Row>
+      </View>
       {editing ? <AlertSheet start={a} editing={a} onClose={() => setEditing(false)} /> : null}
     </View>
+  );
+}
+
+function RowIcon({ icon, label, color, onPress }: { icon: 'pencil' | 'trash'; label: string; color: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      // @ts-expect-error title is a web-only prop that react-native-web passes to the DOM
+      title={label}
+      hitSlop={4}
+      style={({ pressed }) => [styles.rowIcon, { opacity: pressed ? 0.6 : 1 }]}>
+      <LineIcon name={icon} color={color} size={17} />
+    </Pressable>
   );
 }
 
@@ -364,5 +384,7 @@ const styles = StyleSheet.create({
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, zIndex: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   twoUp: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.five },
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 16, padding: Spacing.three },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three, rowGap: Spacing.one, borderWidth: 1, borderRadius: 16, padding: Spacing.three },
+  actions: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  rowIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });
