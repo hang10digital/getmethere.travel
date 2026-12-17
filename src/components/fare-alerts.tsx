@@ -353,12 +353,12 @@ export function AlertRow({ alert: a }: { alert: FareAlert }) {
       <View style={styles.actions}>
         <Row style={{ flexWrap: 'wrap', columnGap: Spacing.two, rowGap: 0, flexShrink: 1 }}>
           {a.kind === 'cash' && !a.paused ? (
-            <Button label={busy === 'check' ? 'Checking…' : 'Check now'} variant="tertiary" size="sm" disabled={!!busy} onPress={() => void check(false)} />
+            <TextAction label={busy === 'check' ? 'Checking…' : 'Check now'} color={Accent} disabled={!!busy} onPress={() => void check(false)} />
           ) : null}
-          <Button label={busy === 'test' ? 'Sending…' : 'Send test'} variant="tertiary" size="sm" disabled={!!busy} onPress={() => void check(true)} />
-          <Button label={a.paused ? 'Resume' : 'Pause'} variant="tertiary" size="sm" onPress={() => run(() => updateAlert(a.id, { paused: !a.paused }))} />
+          <TextAction label={busy === 'test' ? 'Sending…' : 'Send test'} color={theme.background === '#ffffff' ? '#1d6fe0' : '#7ab4ff'} disabled={!!busy} onPress={() => void check(true)} />
         </Row>
         <Row style={{ gap: Spacing.one }}>
+          <RowIcon icon={a.paused ? 'play' : 'pause'} label={a.paused ? 'Resume alert' : 'Pause alert'} color={a.paused ? Accent : '#d98a00'} onPress={() => run(() => updateAlert(a.id, { paused: !a.paused }))} />
           <RowIcon icon="pencil" label="Change alert" color={theme.text} onPress={() => setEditing(true)} />
           <RowIcon icon="trash" label="Delete alert" color="#d92d20" onPress={() => run(() => deleteAlert(a.id))} />
         </Row>
@@ -368,7 +368,17 @@ export function AlertRow({ alert: a }: { alert: FareAlert }) {
   );
 }
 
-function RowIcon({ icon, label, color, onPress }: { icon: 'pencil' | 'trash'; label: string; color: string; onPress: () => void }) {
+function TextAction({ label, color, disabled, onPress }: { label: string; color: string; disabled?: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" hitSlop={6} style={({ pressed }) => ({ paddingVertical: 8, opacity: disabled ? 0.45 : pressed ? 0.6 : 1 })}>
+      <ThemedText type="smallBold" style={{ color, fontWeight: '700' }} numberOfLines={1}>
+        {label}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+function RowIcon({ icon, label, color, onPress }: { icon: 'pencil' | 'trash' | 'pause' | 'play'; label: string; color: string; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
