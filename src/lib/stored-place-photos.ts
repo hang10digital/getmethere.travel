@@ -509,6 +509,19 @@ export function findPlacePhoto(name: string, town?: string, category?: Category)
   return job;
 }
 
+/**
+ * Admin photo tool: a fresh lookup that also says whether it was a full check. Not full when a lookup failed
+ * (network, a site down) or Openverse had hit its daily limit, so the place can be counted as still unchecked.
+ */
+export async function checkPlacePhoto(name: string, town?: string, category?: Category): Promise<{ photo: FoundPhoto | null; full: boolean }> {
+  try {
+    const photo = await limited(() => lookUp(name, town, category));
+    return { photo, full: !!photo || !openverseResting };
+  } catch {
+    return { photo: null, full: false };
+  }
+}
+
 let loadedAll: Promise<void> | null = null;
 /**
  * Every stored place photo (admin photo tools only: it pages through the whole table). Pages ask for
