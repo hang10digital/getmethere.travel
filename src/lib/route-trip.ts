@@ -29,14 +29,14 @@ export type AiRoute = {
 };
 
 /** `earlier`: what they asked before in this chat, oldest first (the first is their brief). */
-export async function planRouteWithAi(prompt: string, current: PlanStop[] = [], earlier: string[] = []): Promise<AiRoute> {
+export async function planRouteWithAi(prompt: string, current: PlanStop[] = [], earlier: string[] = [], details: string[] = []): Promise<AiRoute> {
   const session = supabase ? (await supabase.auth.getSession()).data.session : null;
   let res: Response;
   try {
     res = await fetch('/api/plan-route', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(session ? { authorization: `Bearer ${session.access_token}` } : {}) },
-      body: JSON.stringify({ prompt, today: localToday(), stops: current.map((s) => ({ name: s.name, country: s.country ?? '', nights: s.nights })), earlier: earlier.slice(-6) }),
+      body: JSON.stringify({ prompt, today: localToday(), stops: current.map((s) => ({ name: s.name, country: s.country ?? '', nights: s.nights })), earlier: earlier.slice(-6), details }),
     });
   } catch {
     throw new AiPlanError('Couldn’t reach the planner. Check your connection and try again.');

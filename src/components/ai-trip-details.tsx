@@ -397,7 +397,7 @@ function MustDoField({ taken, near, onAdd, disabled }: { taken: string[]; near?:
   );
 }
 
-function Stepper({
+export function Stepper({
   label,
   value,
   min,

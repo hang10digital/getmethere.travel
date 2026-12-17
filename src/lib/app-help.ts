@@ -757,7 +757,7 @@ export const APP_HELP: AppHelp[] = [
     group: 'trips',
     path: '/routes/build',
     where: '+ → New trip → Build a route, or ✨ AI → Build a route',
-    how: 'Pick your cities in order, set nights in each and see the travel time between them, with suggestions from real trips. Create trip makes a trip with a stay for each city, ready to fill in. ✨ AI can sketch the route from a sentence, then keep chatting to change it (your brief and the chat stay on the page; uses Travel credits). Flights in from home and home again show at the start and end (✕ to remove, or + Flight from your home airport) and become travel plans in the trip. Below the box: your saved routes, popular routes, example ideas and tips.',
+    how: 'Pick your cities in order, set nights in each and see the travel time between them, with suggestions from real trips. Create trip makes a trip with a stay for each city, ready to fill in. ✨ AI can sketch the route from a sentence, then keep chatting to change it (your brief and the chat stay on the page; uses Travel credits). Flights in from home and home again show at the start and end (✕ to remove, or + Flight from your home airport) and become travel plans in the trip. Route details (from, month, days, getting around incl. avoid, pace, start/end or loop) are firm rules for the AI, set from the prompt box or the chat. Below the box: your saved routes, popular routes, example ideas and tips.',
     keywords: ['route builder', 'build a route', 'plan a route', 'pick cities', 'nights per city', 'multi city trip', 'split my trip', 'order of cities'],
     ask: 'Can I plan which cities to visit first?',
   },

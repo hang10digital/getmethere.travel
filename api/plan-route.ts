@@ -139,6 +139,12 @@ export async function POST(request: Request): Promise<Response> {
     .map((x) => str(x, MAX_PROMPT))
     .filter(Boolean)
     .slice(-6);
+  // Route details they set (from, when, how long, getting around, pace, start and end), as firm rules.
+  const details = (Array.isArray(body.details) ? body.details : [])
+    .map((x) => str(x, 160))
+    .filter(Boolean)
+    .slice(0, 8);
+  const rules = details.length ? `\n\n<route_details>\nFollow these as firm rules:\n${details.map((x) => `- ${x}`).join('\n')}\n</route_details>` : '';
 
   const model = await aiModel(user, 'assistant');
   const started = await aiBegin(user, 'assistant', minAskCredits(model));
@@ -151,13 +157,14 @@ export async function POST(request: Request): Promise<Response> {
     const route = current.length
       ? `${earlier.length ? `\n\n<earlier_asks>\n${earlier.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n</earlier_asks>` : ''}\n\n<current_route>\n${current.map((s, i) => `${i + 1}. ${s.name}${s.country ? `, ${s.country}` : ''}: ${s.nights} nights`).join('\n')}\n</current_route>\n\nWhat they want changed now:\n${prompt}`
       : `\n\nTheir trip:\n${prompt}`;
+    const ask = `${rules}${route}`;
     const message = await runClaude(aiClient('assistant'), {
       model,
       max_tokens: 4000,
       ...fallbackOptions(model),
       output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
       system: SYSTEM,
-      messages: [{ role: 'user', content: `Today is ${today}.${home ? ` They live in ${home}.` : ''}${popular ? `\n\n${popular}` : ''}${route}` }],
+      messages: [{ role: 'user', content: `Today is ${today}.${home ? ` They live in ${home}.` : ''}${popular ? `\n\n${popular}` : ''}${ask}` }],
     });
     if (message.stop_reason === 'refusal') {
       await aiFinish(user, run, 'refused', message);

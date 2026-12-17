@@ -1,9 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import type React from 'react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LineIcon } from '@/components/line-icon';
+import { useTabBarSpace } from '@/components/main-nav';
+import { SheetGrab, useSwipeDown } from '@/components/swipe-sheet';
 
-import { AiHero, AiModeTabs, CreditsBadge, DraftButton, DraftTips, ExampleCards, HowItWorks, ROUTE_EXAMPLES, ROUTE_STEPS, ROUTE_TIPS } from '@/components/ai-planner-home';
+import { AiHero, AiModeTabs, CreditsBadge, DraftButton, DraftingDays, DraftingLoader, DraftTips, ExampleCards, HowItWorks, ROUTE_EXAMPLES, ROUTE_MESSAGES, ROUTE_STEPS, ROUTE_TIPS } from '@/components/ai-planner-home';
+import { RouteDetailsPanel } from '@/components/route-details';
 import { RouteCard, routeCovers } from '@/components/route-ui';
 import { Shelf } from '@/components/shelf';
 import { DateField } from '@/components/date-field';
@@ -31,6 +37,7 @@ import { usePageMeta } from '@/lib/page-meta';
 import { MODE_ICON, MODE_LABEL, routeCityKey, type RouteMode } from '@/lib/route-facts';
 import { clampNights, decodeStops, encodeStops, MAX_PLAN_STOPS, MAX_STOP_NIGHTS, stopKey, totalNights, type PlanStop } from '@/lib/route-plan';
 import { cityPoint, legTimes, minutesLabel, type LegTimes } from '@/lib/route-points';
+import { detailChips, detailCount, detailLines, NO_ROUTE_DETAILS, type RouteDetails } from '@/lib/route-details';
 import { createRouteTrip, planRouteWithAi, routeTripTitle, type AiRoute, type RouteEnd } from '@/lib/route-trip';
 import { loadRoute, routeIdeas, searchRoutes, type Route, type RouteIdea } from '@/lib/routes';
 import { slug } from '@/lib/slug';
@@ -51,7 +58,7 @@ const NO_ENDS: Ends = { arrive: null, depart: null };
 
 /** The AI chat and flights in/home live in this tab's session, so Back, refresh and the results page keep them. */
 const SAVE_KEY = 'route-build';
-type Saved = { ai: AiRoute | null; chat: ChatLine[]; ends: Ends };
+type Saved = { ai: AiRoute | null; chat: ChatLine[]; ends: Ends; details?: RouteDetails };
 function loadSaved(): Saved | null {
   if (Platform.OS !== 'web' || typeof sessionStorage === 'undefined') return null;
   try {
@@ -95,6 +102,17 @@ export default function BuildRouteScreen() {
   const [ai, setAi] = useState<AiRoute | null>(saved?.ai ?? null);
   const [chat, setChat] = useState<ChatLine[]>(saved?.chat ?? []);
   const [ends, setEnds] = useState<Ends>(saved?.ends ?? NO_ENDS);
+  // Route details start from the profile's home airport; the session keeps any changes.
+  const [details, setDetails] = useState<RouteDetails>(() => saved?.details ?? loadSaved()?.details ?? { ...NO_ROUTE_DETAILS, from: user?.homeAirport ?? '' });
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  // Phones and tablets: the chat is a bottom sheet from the ✨ button, and a short note after each AI answer.
+  const [chatOpen, setChatOpen] = useState(false);
+  const [note, setNote] = useState<'first' | 'update' | null>(null);
+  useEffect(() => {
+    if (!note) return;
+    const t = setTimeout(() => setNote(null), 9000);
+    return () => clearTimeout(t);
+  }, [note]);
   const wide = useWindowDimensions().width >= 1000;
   const [busy, setBusy] = useState<'ai' | 'create' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -102,8 +120,8 @@ export default function BuildRouteScreen() {
   const perRoute = changeCredits(useAiSettings());
 
   useEffect(() => {
-    storeSaved(chat.length || ends.arrive || ends.depart ? { ai, chat, ends } : null);
-  }, [ai, chat, ends]);
+    storeSaved({ ai, chat, ends, details });
+  }, [ai, chat, ends, details]);
 
   // Keep the route in the link, so Back, refresh and sharing keep it.
   const encoded = encodeStops(stops);
@@ -145,11 +163,12 @@ export default function BuildRouteScreen() {
     setError(null);
     try {
       const earlier = chat.filter((c) => c.who === 'you').map((c) => c.text);
-      const got = await planRouteWithAi(q, stops, earlier);
+      const got = await planRouteWithAi(q, stops, earlier, detailLines(details));
       set(withKeys(got.stops), got.modes);
       setAi(got);
       setEnds({ arrive: got.arrive, depart: got.depart });
       setChat((c) => [...c, { who: 'you', text: q }, { who: 'ai', text: got.reply }]);
+      setNote(stops.length ? 'update' : 'first');
       setPrompt('');
     } catch (e) {
       if (e instanceof AiPlanError && e.upgrade) router.push('/account/billing');
@@ -170,20 +189,26 @@ export default function BuildRouteScreen() {
           prompt={prompt}
           onPrompt={setPrompt}
           max={PROMPT_MAX}
-          chips={[]}
-          detailsOpen={false}
-          onDetails={() => undefined}
-          detailCount={0}
-          noDetails
+          chips={detailChips(details)}
+          detailsOpen={detailsOpen}
+          onDetails={() => setDetailsOpen((o) => !o)}
+          detailCount={detailCount(details)}
+          detailsName="Route details"
           headline="Build your route"
           placeholder="Two weeks in Italy by train, starting in Rome. Big cities plus one quiet stop by the sea."
           tip="ⓘ Say where, how long and how you like to travel. You get cities and nights, then make it yours."
           tabs={<AiModeTabs current="route" />}
-          loading={busy === 'ai' ? <SketchingCard /> : undefined}
+          loading={
+            busy === 'ai' ? (
+              <DraftingLoader brief={prompt} onHero title="Sketching your route" time="About 20 seconds" messages={ROUTE_MESSAGES} seconds={25} mover="🚆" goal="🏁" />
+            ) : undefined
+          }
           action={aiButton('🧭 Sketch my route')}
           badge={credits ? <CreditsBadge credits={credits} perDraft={perRoute} unit="a route" onDark /> : null}
         />
+        {detailsOpen && busy !== 'ai' ? <RouteDetailsPanel value={details} onChange={setDetails} onClose={() => setDetailsOpen(false)} /> : null}
         <ErrorText message={error} />
+        {busy === 'ai' ? <DraftingDays label="Stop" /> : null}
         <View style={{ gap: Spacing.two }}>
           <ThemedText type="subtitle" style={{ fontSize: 20 }}>
             Or pick the cities yourself
@@ -204,8 +229,9 @@ export default function BuildRouteScreen() {
     );
   }
 
-  const chatBox = (
+  const chatBox = (sheet: boolean) => (
     <RouteChat
+      onClose={sheet ? () => setChatOpen(false) : undefined}
       chat={chat}
       followups={ai?.followups ?? []}
       prompt={prompt}
@@ -216,6 +242,8 @@ export default function BuildRouteScreen() {
       credits={ai?.credits}
       button={aiButton('✨ Update route')}
       wide={wide}
+      details={details}
+      onDetails={setDetails}
     />
   );
   const editor = (
@@ -237,21 +265,45 @@ export default function BuildRouteScreen() {
         setEnds(NO_ENDS);
       }}
       user={!!user}
-      home={user?.homeCity ? `${user.homeCity.split(',')[0]}${user.homeAirport ? ` (${user.homeAirport})` : ''}` : (user?.homeAirport ?? '')}
+      home={details.from || (user?.homeCity ? `${user.homeCity.split(',')[0]}${user.homeAirport ? ` (${user.homeAirport})` : ''}` : (user?.homeAirport ?? ''))}
       busy={busy}
       setBusy={setBusy}
-      aiBox={wide ? null : chatBox}
     />
   );
+  const openChat = () => {
+    setNote(null);
+    setChatOpen(true);
+  };
   return (
-    <Screen>
+    <Screen
+      overlay={
+        wide ? undefined : (
+          <>
+            {note && !chatOpen ? <RouteNote first={note === 'first'} onChat={openChat} onClose={() => setNote(null)} /> : null}
+            {chatOpen ? null : (
+              <RouteBar
+                busy={busy === 'ai'}
+                onChat={openChat}
+                onMake={() => {
+                  if (Platform.OS === 'web' && typeof document !== 'undefined') document.getElementById('route-make-trip')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }}
+              />
+            )}
+            {chatOpen ? <ChatSheet onClose={() => setChatOpen(false)}>{chatBox(true)}</ChatSheet> : null}
+          </>
+        )
+      }>
       {wide ? (
         <View style={styles.wideRow}>
           <View style={{ flex: 1, minWidth: 0 }}>{editor}</View>
-          <View style={styles.side}>{chatBox}</View>
+          <View style={styles.side}>{chatBox(false)}</View>
         </View>
       ) : (
-        editor
+        <>
+          {editor}
+          {/* Room for the bar at the bottom. */}
+          <View style={{ height: 72 }} />
+        </>
       )}
     </Screen>
   );
@@ -269,7 +321,14 @@ function RouteChat({
   credits,
   button,
   wide,
+  details,
+  onDetails,
+  onClose,
 }: {
+  /** In the phone bottom sheet: a plain header with ✕. */
+  onClose?: () => void;
+  details: RouteDetails;
+  onDetails: (d: RouteDetails) => void;
   chat: ChatLine[];
   followups: string[];
   prompt: string;
@@ -284,61 +343,188 @@ function RouteChat({
   const theme = useTheme();
   const scroller = useRef<ScrollViewInstance>(null);
   const [brief, ...rest] = chat;
+  const [open, setOpen] = useState(false);
+  const chips = detailChips(details);
+  const sheet = !!onClose;
+  const screenH = useWindowDimensions().height;
+  const detailsToggle = (onDark: boolean) => (
+    <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={open ? 'Hide route details' : 'Route details'} hitSlop={8}>
+      <LineIcon name="sliders" color={open ? (onDark ? '#9FF0E2' : Accent) : onDark ? '#ffffff' : theme.textSecondary} size={20} />
+    </Pressable>
+  );
   return (
-    <View style={[styles.box, { borderColor: theme.backgroundSelected }]}>
-      <ThemedText type="smallBold">✨ Route chat</ThemedText>
-      {brief ? (
-        <View style={[styles.brief, { backgroundColor: theme.backgroundElement }]}>
-          <ThemedText type="small" themeColor="textSecondary" style={{ fontWeight: '700' }}>
-            Your brief
+    <View style={sheet ? styles.chatSheet : [styles.chatCard, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+      {sheet ? (
+        <View style={[styles.sheetHead, { borderBottomColor: theme.backgroundSelected }]}>
+          <View style={styles.sheetIcon}>
+            <ThemedText style={{ fontSize: 14 }}>✨</ThemedText>
+          </View>
+          <ThemedText type="smallBold" style={{ fontSize: 17, flex: 1 }} numberOfLines={1}>
+            Change this route
           </ThemedText>
-          <ThemedText type="small">“{brief.text}”</ThemedText>
+          {detailsToggle(false)}
+          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close the chat" hitSlop={10} style={styles.sheetClose}>
+            <LineIcon name="x" color={theme.text} size={18} />
+          </Pressable>
         </View>
-      ) : null}
-      {rest.length ? (
-        <ScrollView
-          ref={scroller}
-          style={{ maxHeight: wide ? 360 : 280 }}
-          contentContainerStyle={{ gap: Spacing.two }}
-          onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: false })}>
-          {rest.map((c, i) => (
+      ) : (
+        <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.gradHead}>
+          <View style={styles.avatar}>
+            <ThemedText style={{ fontSize: 20, lineHeight: 24 }}>✨</ThemedText>
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <ThemedText style={styles.gradTitle}>Change this route</ThemedText>
+            <ThemedText style={styles.gradSub}>Ask for any change. I update the route and keep the rest.</ThemedText>
+          </View>
+          {detailsToggle(true)}
+        </LinearGradient>
+      )}
+      <ScrollView
+        ref={scroller}
+        style={sheet ? { flexShrink: 1 } : { maxHeight: Math.max(320, screenH - 420) }}
+        contentContainerStyle={styles.chatBody}
+        keyboardShouldPersistTaps="handled"
+        onContentSizeChange={() => (open ? undefined : scroller.current?.scrollToEnd({ animated: false }))}>
+        {open ? (
+          <RouteDetailsPanel value={details} onChange={onDetails} onClose={() => setOpen(false)} note="Then ask for a change, or tap Update route." compact />
+        ) : chips.length ? (
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+            ⚙️ {chips.join(' · ')}
+          </ThemedText>
+        ) : null}
+        {brief ? (
+          <View style={[styles.brief, { backgroundColor: theme.backgroundElement }]}>
+            <ThemedText type="small" themeColor="textSecondary" style={{ fontWeight: '700' }}>
+              Your brief
+            </ThemedText>
+            <ThemedText type="small">“{brief.text}”</ThemedText>
+          </View>
+        ) : null}
+        {rest.map((c, i) => (
+          <View key={i} style={[styles.msgRow, c.who === 'you' && { justifyContent: 'flex-end' }]}>
+            {c.who === 'ai' ? (
+              <View style={styles.msgAvatar}>
+                <ThemedText style={{ fontSize: 12 }}>✨</ThemedText>
+              </View>
+            ) : null}
             <View
-              key={i}
               style={[
                 styles.bubble,
-                c.who === 'you'
-                  ? { alignSelf: 'flex-end', backgroundColor: Accent + '1A' }
-                  : { alignSelf: 'flex-start', backgroundColor: theme.backgroundElement },
+                c.who === 'you' ? { backgroundColor: Accent, borderBottomRightRadius: 4 } : { backgroundColor: theme.backgroundElement, borderBottomLeftRadius: 4 },
               ]}>
-              <ThemedText type="small">{c.text}</ThemedText>
+              <ThemedText type="small" style={c.who === 'you' ? { color: '#ffffff' } : undefined}>
+                {c.text}
+              </ThemedText>
             </View>
-          ))}
-        </ScrollView>
-      ) : null}
-      {followups.length ? (
-        <HScroll contentContainerStyle={{ gap: Spacing.two, paddingVertical: 2 }}>
-          {followups.map((f) => (
-            <Chip key={f} label={f} selected={false} onPress={() => onAsk(f)} />
-          ))}
-        </HScroll>
-      ) : null}
-      <TextInput
-        value={prompt}
-        onChangeText={onPrompt}
-        maxLength={PROMPT_MAX}
-        multiline
-        placeholder={busy === 'ai' ? 'Sketching…' : chat.length ? 'Add a beach stop, fewer nights in Rome, end in Milan…' : 'Ask AI: “two weeks by train from here”, “add a beach stop”…'}
-        placeholderTextColor={theme.textSecondary}
-        style={[styles.aiInput, { color: theme.text, borderColor: theme.backgroundSelected }]}
-        accessibilityLabel="Ask AI to change the route"
-      />
-      <ErrorText message={error} />
-      <View style={{ alignSelf: wide ? 'stretch' : 'flex-start' }}>{button}</View>
-      {credits ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          Used {credits.used.toLocaleString('en-US')} credits · {credits.left.toLocaleString('en-US')} left
+          </View>
+        ))}
+        {busy === 'ai' ? (
+          <View style={styles.msgRow}>
+            <View style={styles.msgAvatar}>
+              <ThemedText style={{ fontSize: 12 }}>✨</ThemedText>
+            </View>
+            <View style={[styles.bubble, { backgroundColor: theme.backgroundElement, borderBottomLeftRadius: 4 }]}>
+              <ThemedText type="small">🚆 Updating your route…</ThemedText>
+            </View>
+          </View>
+        ) : null}
+        {!rest.length && !brief && busy !== 'ai' ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            Ask me to plan or change this route: add a stop, change the nights, end somewhere else.
+          </ThemedText>
+        ) : null}
+      </ScrollView>
+      <View style={[styles.chatFoot, { borderTopColor: theme.backgroundSelected }]}>
+        {followups.length ? (
+          <HScroll contentContainerStyle={{ gap: Spacing.two, paddingVertical: 2 }}>
+            {followups.map((f) => (
+              <Pressable key={f} onPress={() => onAsk(f)} disabled={busy !== null} accessibilityRole="button" style={[styles.pill, { borderColor: Accent }]}>
+                <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }} numberOfLines={1}>
+                  {f}
+                </ThemedText>
+              </Pressable>
+            ))}
+          </HScroll>
+        ) : null}
+        <TextInput
+          value={prompt}
+          onChangeText={onPrompt}
+          maxLength={PROMPT_MAX}
+          multiline
+          placeholder={busy === 'ai' ? 'Sketching…' : 'Add a beach stop, fewer nights in Rome, end in Milan…'}
+          placeholderTextColor={theme.textSecondary}
+          style={[styles.aiInput, { color: theme.text, borderColor: theme.backgroundSelected }]}
+          accessibilityLabel="Ask AI to change the route"
+        />
+        <ErrorText message={error} />
+        {button}
+        {credits ? (
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+            Used {credits.used.toLocaleString('en-US')} credits · {credits.left.toLocaleString('en-US')} left
+          </ThemedText>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** Phones and tablets: Make it a trip, always in reach, with the ✨ chat button beside it (the trip builder's bar). */
+function RouteBar({ onMake, onChat, busy }: { onMake: () => void; onChat: () => void; busy: boolean }) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const tabSpace = useTabBarSpace();
+  return (
+    <View style={[styles.bar, { backgroundColor: theme.background, borderTopColor: theme.backgroundSelected, paddingBottom: Spacing.two + (tabSpace ? 0 : insets.bottom) }]}>
+      <View style={{ flex: 1 }}>
+        <DraftButton label="🗺️ Make it a trip" onPress={onMake} block />
+      </View>
+      <Pressable
+        onPress={onChat}
+        accessibilityRole="button"
+        accessibilityLabel="Change this route with AI"
+        style={({ pressed }) => [styles.chatBubble, { transform: [{ scale: pressed ? 0.96 : 1 }] }]}>
+        {busy ? <ActivityIndicator color="#ffffff" size="small" /> : <ThemedText style={{ fontSize: 22, lineHeight: 26 }}>✨</ThemedText>}
+      </Pressable>
+    </View>
+  );
+}
+
+/** Just after the AI sketches or changes the route: where it is and what the ✨ chat does, for a few seconds. */
+function RouteNote({ first, onChat, onClose }: { first: boolean; onChat: () => void; onClose: () => void }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.note, { backgroundColor: theme.text }]} accessibilityLiveRegion="polite">
+      <View style={{ flex: 1, gap: 2 }}>
+        <ThemedText type="smallBold" style={{ color: theme.background }}>
+          {first ? '🧭 Your route is ready below' : '✨ Route updated'}
         </ThemedText>
-      ) : null}
+        <ThemedText type="small" style={{ color: theme.background, opacity: 0.85 }}>
+          Chat with AI to add stops, change nights or end somewhere else.{' '}
+          <ThemedText type="smallBold" style={{ color: '#7FD8C6' }} onPress={onChat} accessibilityRole="button">
+            Open chat
+          </ThemedText>
+        </ThemedText>
+      </View>
+      <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dismiss">
+        <LineIcon name="x" color={theme.background} size={16} />
+      </Pressable>
+    </View>
+  );
+}
+
+/** The route chat as a bottom sheet (the trip builder's pattern): swipe down, ✕ or tap outside to close. */
+function ChatSheet({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  const theme = useTheme();
+  const swipe = useSwipeDown(onClose);
+  const insets = useSafeAreaInsets();
+  const tabSpace = useTabBarSpace();
+  return (
+    <View style={styles.cover}>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close the chat" />
+      <View ref={swipe} style={[styles.sheet, { backgroundColor: theme.background, paddingBottom: tabSpace ? 0 : insets.bottom }]} accessibilityViewIsModal>
+        <SheetGrab onClose={onClose} />
+        {children}
+      </View>
     </View>
   );
 }
@@ -437,20 +623,6 @@ function RouteQuietLinks() {
   );
 }
 
-function SketchingCard() {
-  const theme = useTheme();
-  return (
-    <View style={[styles.sketching, { backgroundColor: theme.background }]}>
-      <ThemedText type="default" style={{ fontWeight: '700' }}>
-        🧭 Sketching your route…
-      </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        Picking cities and nights, and checking the routes other travellers took.
-      </ThemedText>
-    </View>
-  );
-}
-
 function RouteEditor({
   stops,
   modes,
@@ -467,10 +639,7 @@ function RouteEditor({
   onEnds,
   busy,
   setBusy,
-  aiBox,
 }: {
-  /** The route chat, under the map (narrow screens; wide ones show it beside the route). */
-  aiBox: React.ReactNode;
   stops: PlanStop[];
   modes: RouteMode[];
   ai: AiRoute | null;
@@ -594,8 +763,6 @@ function RouteEditor({
           height={phone ? 220 : 320}
         />
       </Suspense>
-
-      {aiBox}
 
       <View style={{ gap: Spacing.one }}>
         {ends.arrive ? (
@@ -981,7 +1148,7 @@ function MakeTrip({
   };
 
   return (
-    <View style={[styles.box, { borderColor: theme.backgroundSelected }]}>
+    <View nativeID="route-make-trip" style={[styles.box, { borderColor: theme.backgroundSelected }]}>
       <ThemedText type="subtitle" style={{ fontSize: 20 }}>
         Make it a trip
       </ThemedText>
@@ -1049,6 +1216,27 @@ function MakeTrip({
 }
 
 const styles = StyleSheet.create({
+  chatCard: { borderWidth: 1, borderRadius: 18, overflow: 'hidden' },
+  chatSheet: { flexShrink: 1, minHeight: 0 },
+  gradHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, paddingVertical: Spacing.three + 2 },
+  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.2)' },
+  gradTitle: { color: '#ffffff', fontSize: 18, lineHeight: 22, fontWeight: '800' },
+  gradSub: { color: 'rgba(255,255,255,0.88)', fontSize: 13, lineHeight: 18 },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.two, borderBottomWidth: StyleSheet.hairlineWidth },
+  sheetIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#E3F6F2', alignItems: 'center', justifyContent: 'center' },
+  sheetClose: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  chatBody: { padding: Spacing.three, gap: Spacing.two },
+  chatFoot: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, gap: Spacing.two, borderTopWidth: StyleSheet.hairlineWidth },
+  msgRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
+  msgAvatar: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#E3F6F2', alignItems: 'center', justifyContent: 'center' },
+  pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  note: { position: 'absolute', left: Spacing.three, right: Spacing.three, bottom: 80, zIndex: 31, flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three, borderRadius: 16, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 10 },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 30, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingTop: Spacing.two, borderTopWidth: StyleSheet.hairlineWidth },
+  chatBubble: { width: 52, height: 52, borderRadius: 26, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  cover: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 60, justifyContent: 'flex-end' },
+  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.4)' },
+  sheet: { maxHeight: '88%', borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 18, shadowOffset: { width: 0, height: -4 }, elevation: 10 },
+  chatHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
   wideRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.four },
   side: { width: 360, ...(Platform.OS === 'web' ? ({ position: 'sticky', top: Spacing.three } as object) : null) },
   brief: { borderRadius: 12, padding: Spacing.two, gap: 2 },
