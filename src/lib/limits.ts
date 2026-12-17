@@ -23,6 +23,9 @@ export const LIMITS = {
   chat: 2000,
   // Tips and lists
   tip: 1000,
+  /** Traveller Q&A (traveller-qa.sql; also QA_LIMITS in qa-rules.ts, which the server uses). */
+  qaQuestion: 300,
+  qaAnswer: 800,
   listTitle: 120,
   listIntro: 2000,
   listNote: 500,

@@ -60,6 +60,7 @@ import type { Category, Trip } from '@/lib/types';
 import { usePageMeta } from '@/lib/page-meta';
 import { HScroll } from '@/components/hscroll';
 import { SomethingWrong } from '@/components/something-wrong';
+import { AskTravellers } from '@/components/qa-ui';
 
 type ViewRef = React.ComponentRef<typeof View>;
 const selectAllItems = (s: State) => s.items;
@@ -429,6 +430,18 @@ export default function PlaceScreen() {
         </View>
         {PUBLIC_COMMENTS ? <Comments votes={reviews} mine={mine} signedIn={!!user} onSave={save} onRemove={remove} /> : null}
       </View>
+
+      {name && placeKey.split('/')[0] && placeKey.split('/')[0] !== 'anywhere' ? (
+        <AskTravellers
+          about={{
+            kind: 'place',
+            key: placeKey,
+            name,
+            cityKey: placeKey.split('/')[0],
+            cityName: city?.name ?? town?.split(',')[0] ?? placeKey.split('/')[0].replace(/\b\w/g, (m) => m.toUpperCase()),
+          }}
+        />
+      ) : null}
 
       {daysHere.length > 0 && city ? (
         <SideRow

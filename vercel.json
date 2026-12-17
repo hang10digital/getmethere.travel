@@ -32,6 +32,10 @@
       "destination": "/api/trip-page?id=:id"
     },
     {
+      "source": "/questions/:id",
+      "destination": "/api/question-page?id=:id"
+    },
+    {
       "source": "/pick/:id",
       "destination": "/api/pick-page?id=:id"
     },

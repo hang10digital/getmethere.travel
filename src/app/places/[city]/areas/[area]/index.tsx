@@ -9,6 +9,8 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { AdminEditButton, useAdmin } from '@/components/admin-edit';
 import { Comments, VoteArrows } from '@/components/reviews';
 import { PUBLIC_COMMENTS } from '@/lib/features';
+import { AskTravellers } from '@/components/qa-ui';
+import { areaHeartKey } from '@/lib/hearts';
 import { AreaEditor, areaHeart, areaPageHref, useAreaVotes, AreaPhoto, AreaTags, areaHref, areasHref } from '@/components/area-ui';
 import { CityMissing, CitySection, staysHref, ThingCard, useCity } from '@/components/city-ui';
 import { ListCard, newListHref, useCityLists } from '@/components/list-ui';
@@ -221,6 +223,8 @@ export default function AreaScreen() {
         </View>
       </CitySection>
 )}
+
+      <AskTravellers about={{ kind: 'area', key: areaHeartKey(city.key, area.key), name: area.name, cityKey: city.key, cityName: city.name }} />
 
       {others.length > 0 && (
         <CitySection title={`Other parts of ${city.name}`}>
