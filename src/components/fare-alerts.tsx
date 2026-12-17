@@ -312,18 +312,22 @@ export function AlertRow({ alert: a }: { alert: FareAlert }) {
       setBusy(null);
     }
   };
+  // The result and the "checked Dec 16 · 🔔 only" tail sit on two lines so neither breaks mid-phrase.
+  const checked = a.lastCheckedAt ? `Checked ${new Date(a.lastCheckedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : '';
   const status = a.paused
     ? 'Paused'
     : a.checkNote
-      ? `${a.checkNote}${a.lastCheckedAt ? ` · checked ${new Date(a.lastCheckedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}`
+      ? a.checkNote.replace(/\.$/, '')
       : a.kind === 'points'
         ? 'Waiting for live award seat data'
         : 'Checking every morning';
+  const via = a.paused ? '' : a.email ? '🔔 + email' : '🔔 only';
+  const tail = [checked, via].filter(Boolean).join(' · ');
   return (
     <View style={[styles.row, narrow && styles.rowFlat, { borderColor: theme.backgroundSelected, opacity: a.paused ? 0.65 : 1 }]}>
-      <ThemedText style={{ fontSize: 22 }}>{a.kind === 'points' ? '💳' : '🏷️'}</ThemedText>
-      <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
-        <ThemedText type="smallBold">{alertRoute(a)}</ThemedText>
+      {narrow ? null : <ThemedText style={{ fontSize: 22 }}>{a.kind === 'points' ? '💳' : '🏷️'}</ThemedText>}
+      <View style={{ flex: 1, gap: 3, minWidth: 0 }}>
+        <ThemedText type="smallBold">{`${narrow ? (a.kind === 'points' ? '💳  ' : '🏷️  ') : ''}${alertRoute(a)}`}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
           {alertDetails(a, programLabel)}
         </ThemedText>
@@ -331,8 +335,13 @@ export function AlertRow({ alert: a }: { alert: FareAlert }) {
           type="small"
           style={{ color: a.paused || a.kind === 'points' ? undefined : Accent, fontSize: 12 }}
           themeColor={a.paused || a.kind === 'points' ? 'textSecondary' : undefined}>
-          {`${status}${!a.paused && a.email ? ' · 🔔 + email' : !a.paused ? ' · 🔔 only' : ''}`}
+          {status}
         </ThemedText>
+        {tail ? (
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+            {tail}
+          </ThemedText>
+        ) : null}
         {said ? (
           <ThemedText type="small" style={{ fontSize: 12 }}>
             {said}
@@ -342,7 +351,7 @@ export function AlertRow({ alert: a }: { alert: FareAlert }) {
       </View>
       {/* Actions on their own full-width line: text actions left, edit/delete as icons right (no buttons running off phones). */}
       <View style={styles.actions}>
-        <Row style={{ flexWrap: 'wrap', columnGap: Spacing.one, rowGap: 0, flexShrink: 1 }}>
+        <Row style={{ flexWrap: 'wrap', columnGap: Spacing.two, rowGap: 0, flexShrink: 1 }}>
           {a.kind === 'cash' && !a.paused ? (
             <Button label={busy === 'check' ? 'Checking…' : 'Check now'} variant="tertiary" size="sm" disabled={!!busy} onPress={() => void check(false)} />
           ) : null}
@@ -390,6 +399,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three, rowGap: Spacing.one, borderWidth: 1, borderRadius: 16, padding: Spacing.three },
   actions: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   // Phones: no box per alert inside the card, just a line above each one.
-  rowFlat: { borderWidth: 0, borderTopWidth: 1, borderRadius: 0, paddingHorizontal: 0 },
+  rowFlat: { borderWidth: 0, borderTopWidth: 1, borderRadius: 0, paddingHorizontal: 0, paddingVertical: Spacing.two },
   rowIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });

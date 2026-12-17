@@ -52,8 +52,8 @@ export function AlertsPlanStrip({ user, alerts }: { user: User; alerts: FareAler
     pointsAccess
       ? { icon: '💳', label: 'Points seats', value: alerts ? `${points} of ${MAX_ALERTS}` : '…', hint: 'routes watched', href: '#points' }
       : { icon: '💳', label: 'Points seats', value: 'Jetsetter', hint: 'not on your plan', href: '#points' },
-    { icon: '🛫', label: 'Live flight days', value: used == null ? `${flightCap} a month` : `${Math.min(used, flightCap)} of ${flightCap}`, hint: used == null ? 'free on your plan' : 'free this month', href: '#flight-day' },
-    { icon: '📉', label: 'Price watch', value: watchAll ? 'Every booking' : FREE_WATCH_LIMIT === 1 ? 'Next booking' : `Next ${FREE_WATCH_LIMIT}`, hint: 'checked daily', href: '#price-watch' },
+    { icon: '🛫', label: 'Live flights', value: used == null ? `${flightCap} a month` : `${Math.min(used, flightCap)} of ${flightCap}`, hint: used == null ? 'free on your plan' : 'free this month', href: '#flight-day' },
+    { icon: '📉', label: 'Price watch', value: watchAll ? 'All bookings' : FREE_WATCH_LIMIT === 1 ? 'Next booking' : `Next ${FREE_WATCH_LIMIT}`, hint: 'checked daily', href: '#price-watch' },
   ];
 
   return (
@@ -76,13 +76,13 @@ export function AlertsPlanStrip({ user, alerts }: { user: User; alerts: FareAler
             accessibilityRole="link"
             accessibilityLabel={`${t.label}: ${t.value}`}
             style={[styles.tile, { backgroundColor: theme.backgroundElement }]}>
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 13, lineHeight: 18 }}>
               {`${t.icon}  ${t.label}`}
             </ThemedText>
-            <ThemedText type="smallBold" style={{ fontSize: 18, lineHeight: 24, color: t.full ? Accent : undefined }} numberOfLines={1}>
+            <ThemedText type="smallBold" style={{ fontSize: 17, lineHeight: 23, color: t.full ? Accent : undefined }}>
               {t.value}
             </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }} numberOfLines={1}>
+            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }}>
               {t.full ? 'all in use' : t.hint}
             </ThemedText>
           </Pressable>
@@ -308,10 +308,10 @@ export function PriceWatchSection({ user }: { user: User }) {
 }
 
 const styles = StyleSheet.create({
-  strip: { borderWidth: 1, borderRadius: 16, padding: Spacing.four, gap: Spacing.three },
+  strip: { borderWidth: 1, borderRadius: 16, padding: Spacing.three, paddingHorizontal: Spacing.three, gap: Spacing.two },
   stripHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: Spacing.two },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  tile: { flexGrow: 1, flexShrink: 1, flexBasis: 130, minWidth: 120, borderRadius: 12, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, gap: 2 },
+  tile: { flexGrow: 1, flexShrink: 1, flexBasis: '47%', minWidth: 130, borderRadius: 12, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, gap: 2 },
   card: { borderWidth: 1, borderRadius: 16, padding: Spacing.four, gap: Spacing.three },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 12, padding: Spacing.three },
