@@ -8,7 +8,6 @@ import { useTheme } from '@/hooks/use-theme';
 import { flag } from '@/lib/countries';
 import { formatDay, formatRange } from '@/lib/dates';
 import { formatDistanceValue, usePrefs } from '@/lib/prefs';
-import type { TripPhotos } from '@/lib/place-photos';
 import { siteUrl } from '@/lib/share';
 import type { ShareCardInput } from '@/lib/share-image';
 import { ALBUM_LABEL, albumKind } from '@/lib/trip-album';
@@ -48,7 +47,7 @@ function figures(r: TripRecap): { value: string; label: string }[] {
 export function TripRecapView({
   trip,
   items,
-  photos,
+  photoOf,
   user,
   people,
   onTrip,
@@ -56,7 +55,8 @@ export function TripRecapView({
 }: {
   trip: Trip;
   items: ItineraryItem[];
-  photos: TripPhotos;
+  /** The itinerary's photo for a plan (stock stand-ins included), so the reel matches the page. */
+  photoOf: (item: ItineraryItem) => string | null | undefined;
   user: User | null;
   people: User[];
   onTrip: boolean;
@@ -65,7 +65,7 @@ export function TripRecapView({
   const theme = useTheme();
   usePrefs(); // miles or km
   const recap = useMemo(() => tripRecap(trip, items), [trip, items]);
-  const slides = reelSlides(trip, recap, (i) => photos.get(i.id) ?? i.details.photoUrl);
+  const slides = reelSlides(trip, recap, photoOf);
   const [reelAt, setReelAt] = useState<number | null>(null);
   const [sharing, setSharing] = useState(false);
   const journal = useTripJournal(trip.id, user?.id);

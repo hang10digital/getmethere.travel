@@ -157,24 +157,42 @@ export const STAND_IN: Record<string, string[]> = {
   climbing: ['rock climbing', 'climbing wall'],
 };
 
+/** The library photos for a kind (all its searches together, each photo once), in a stable order. */
+export function standInPool(kind: string): Promise<StockPhoto[]> {
+  return Promise.all((STAND_IN[kind] ?? []).map((q) => stockPhotos(q, 30, true))).then((lists) => {
+    const seen = new Set<string>();
+    return lists.flat().filter((p) => !seen.has(p.url) && !!seen.add(p.url));
+  });
+}
+
 /** The library photos for a kind (all its searches together), or none while loading or when `skip`. */
 export function useStandInPool(kind: string | undefined, skip = false): StockPhoto[] {
-  const searches = kind && !skip ? (STAND_IN[kind] ?? []) : [];
-  const sig = searches.join('|');
+  const sig = kind && !skip && STAND_IN[kind]?.length ? kind : '';
   const [state, setState] = useState<{ sig: string; list: StockPhoto[] }>({ sig: '', list: [] });
   useEffect(() => {
     if (!sig) return;
     let live = true;
-    void Promise.all(sig.split('|').map((q) => stockPhotos(q, 30, true))).then((lists) => {
-      const seen = new Set<string>();
-      const list = lists.flat().filter((p) => !seen.has(p.url) && !!seen.add(p.url));
-      if (live) setState({ sig, list });
-    });
+    void standInPool(sig).then((list) => live && setState({ sig, list }));
     return () => {
       live = false;
     };
   }, [sig]);
   return state.sig === sig && sig ? state.list : [];
+}
+
+/** The library photos for several kinds at once (kind → photos); a kind is missing while it loads. */
+export function useStandInPools(kinds: string[]): Record<string, StockPhoto[]> {
+  const sig = [...new Set(kinds.filter((k) => STAND_IN[k]?.length))].sort().join('|');
+  const [pools, setPools] = useState<Record<string, StockPhoto[]>>({});
+  useEffect(() => {
+    if (!sig) return;
+    let live = true;
+    for (const k of sig.split('|')) void standInPool(k).then((list) => live && setPools((p) => (p[k] === list ? p : { ...p, [k]: list })));
+    return () => {
+      live = false;
+    };
+  }, [sig]);
+  return pools;
 }
 
 /** The first stock photo for a search, or null (while looking too). `skip` avoids the call when not needed. */
