@@ -186,7 +186,8 @@ function db() {
 /** Turns database errors into messages people can read. */
 /** A database error that means the function called doesn't exist yet (its SQL file hasn't been run). */
 function missingFunction(error: { message: string; code?: string }): boolean {
-  return error.code === 'PGRST202' || error.code === '42883' || /could not find the function|function .* does not exist/i.test(error.message);
+  // PGRST202 is the API saying the function itself isn't there. Not 42883: that can come from a call inside it.
+  return error.code === 'PGRST202' || /could not find the function/i.test(error.message);
 }
 
 function fail(error: { message: string } | null): never | void {
@@ -1048,7 +1049,8 @@ export async function savePlacePhoto(
     store.setPlacePhoto(p.placeKey, before ?? null); // Not saved: don't show it as stored.
     // Only a missing function means the SQL hasn't been run; anything else (a photo the table won't take,
     // a permission problem) is shown as the database said it.
-    throw new Error(missingFunction(error) ? 'Run places.sql and place-photos.sql in Supabase first.' : error.message);
+    // Always with the database's own words, so the real cause is never hidden.
+    throw new Error(missingFunction(error) ? `Run places.sql and place-photos.sql in Supabase first. (Database: ${error.message})` : error.message);
   }
 }
 
