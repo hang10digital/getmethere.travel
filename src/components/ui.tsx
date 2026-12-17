@@ -229,15 +229,19 @@ export function Chip({
   onPress,
   user,
   leading,
+  soft,
 }: {
   label: string;
   selected?: boolean;
+  /** A quieter pick (accent outline, not solid): for second-level choices under a main one. */
+  soft?: boolean;
   onPress?: () => void;
   user?: Pick<User, 'id' | 'name' | 'avatarUrl'>;
   /** A small picture before the label (a family member's face), drawn like `user`'s avatar. */
   leading?: ReactNode;
 }) {
-  const look = useChipStyle(!!selected);
+  const solid = useChipStyle(!!selected && !soft);
+  const look = selected && soft ? { container: { ...solid.container, borderColor: Accent, borderWidth: 1.5 }, text: Accent } : solid;
   return (
     <Pressable
       onPress={onPress}

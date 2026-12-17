@@ -721,12 +721,13 @@ export function ItemForm({
         value={ideaDay}
         days={placement?.days}
         none="No date"
+        soft
         onChange={(v) => {
           setIdeaDay(v);
           if (!v || (ideaEndDay && ideaEndDay <= v)) setIdeaEndDay('');
         }}
       />
-      {category === 'stay' && ideaDay ? <DayChoice label="Check-out" value={ideaEndDay} days={placement?.days} after={ideaDay} onChange={setIdeaEndDay} /> : null}
+      {category === 'stay' && ideaDay ? <DayChoice soft label="Check-out" value={ideaEndDay} days={placement?.days} after={ideaDay} onChange={setIdeaEndDay} /> : null}
     </View>
   );
   const where = placement && contributor ? (
@@ -1000,13 +1001,14 @@ export function ItemForm({
       {category && (
         <>
           {wiz && isFlight ? null : (
-          <Row>
+          // One sideways row, picked in a quiet outline so it doesn't stack up with the other picks (Mark).
+          <HScroll contentContainerStyle={{ gap: Spacing.one }}>
             {categoryOf(category)
               .subtypes.filter((s) => !(wiz && category === 'travel' && (isFlight || s.value === 'flight')))
               .map((s) => (
-              <Chip key={s.value} label={`${s.icon} ${s.label}`} selected={s.value === subtype} onPress={() => setSubtype(s.value)} />
+              <Chip key={s.value} soft label={`${s.icon} ${s.label}`} selected={s.value === subtype} onPress={() => setSubtype(s.value)} />
             ))}
-          </Row>
+          </HScroll>
           )}
 
           {category === 'travel' && subtype === 'flight' && flightStep === 'lookup' ? (
