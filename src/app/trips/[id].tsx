@@ -85,6 +85,7 @@ import { isCarRental, itemTime, tripDates, tripTownOn } from '@/lib/item-types';
 import { useTripAttachments } from '@/lib/attachments';
 import { attendeesOf, budgetPeople, expenseCost, guestName, expenseItem, formatMoney, setItemCost, summarize, tripCurrency, useRates, useTripBudget } from '@/lib/budget';
 import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
+import { useTripPhotoOf } from '@/lib/plan-photo';
 import { pickAndUploadPhoto } from '@/lib/photos';
 import { getPrefs, usePrefs } from '@/lib/prefs';
 import { groupSummary, isOnTrip, memberOf, RSVP_CHOICES } from '@/lib/group';
@@ -289,8 +290,10 @@ export default function TripScreen() {
   const rates = useRates(currency, isPlanner && [...money.costs, ...money.expenses].some((c) => c.currency !== currency));
   // One photo per stay and activity across the trip: nothing repeats, and the cover counts.
   const photos = useTripPhotos(items, trip?.coverUrl);
-  // The itinerary's photo pick for a plan (the social cards use the same photos the page shows).
-  const photoOf = useCallback((i: ItineraryItem) => photos.get(i.id) ?? null, [photos]);
+  // The itinerary's photo for a plan, stock stand-ins included (the Preview reel and social cards show the
+  // same photos the page shows).
+  const tripPhotoOf = useTripPhotoOf(items, photos);
+  const photoOf = useCallback((i: ItineraryItem) => tripPhotoOf(i) ?? null, [tripPhotoOf]);
   // Wide screens get a side column with the trip's figures, route and people.
   const { width: winW } = useWindowDimensions();
   const wide = winW >= 1000;
@@ -384,7 +387,7 @@ export default function TripScreen() {
   const ended = tripEnded(trip, localToday());
   // Before (and during) a trip: its plans' photos as a reel to get excited about, from a pill on the cover.
   const toGo = trip.startDate ? daysUntil(trip.startDate) : null;
-  const preview = (ended || trip.archived ? [] : previewSlides(trip, items, (i) => photos.get(i.id) ?? i.details.photoUrl)).map((s) =>
+  const preview = (ended || trip.archived ? [] : previewSlides(trip, items, photoOf)).map((s) =>
     // The cover counts down: "12 days to go · Lisbon · Porto".
     s.key === 'cover' && toGo !== null && toGo > 0 ? { ...s, caption: [toGo === 1 ? 'Tomorrow' : `${toGo} days to go`, s.caption].filter(Boolean).join(' · ') } : s,
   );
@@ -1918,7 +1921,7 @@ export default function TripScreen() {
 
 
       {tab === 'recap' && (
-        <TripRecapView trip={trip} items={items} photos={photos} user={user ?? null} people={people} onTrip={onTrip} albumUrl={album.url} />
+        <TripRecapView trip={trip} items={items} photoOf={photoOf} user={user ?? null} people={people} onTrip={onTrip} albumUrl={album.url} />
       )}
 
       {tab === 'files' && editable && (
