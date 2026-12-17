@@ -721,12 +721,13 @@ export function ItemForm({
         value={ideaDay}
         days={placement?.days}
         none="No date"
+        soft
         onChange={(v) => {
           setIdeaDay(v);
           if (!v || (ideaEndDay && ideaEndDay <= v)) setIdeaEndDay('');
         }}
       />
-      {category === 'stay' && ideaDay ? <DayChoice label="Check-out" value={ideaEndDay} days={placement?.days} after={ideaDay} onChange={setIdeaEndDay} /> : null}
+      {category === 'stay' && ideaDay ? <DayChoice soft label="Check-out" value={ideaEndDay} days={placement?.days} after={ideaDay} onChange={setIdeaEndDay} /> : null}
     </View>
   );
   const where = placement && contributor ? (
@@ -826,6 +827,35 @@ export function ItemForm({
       </HScroll>
     </View>
   ) : null;
+  // Travel: the date it leaves picks the day, so just Itinerary or Ideas. The date moves across either way.
+  const travelGoes = (
+    <View style={styles.goesRow}>
+      <ThemedText type="smallBold">Goes to</ThemedText>
+      <Chip
+        label="🗓️ Itinerary"
+        selected={!asIdea}
+        onPress={() => {
+          if (!asIdea) return;
+          const was = ideaDay;
+          pickPlace(false);
+          if (was) setDay(was);
+        }}
+      />
+      <Chip
+        label="💡 Ideas"
+        selected={asIdea}
+        onPress={() => {
+          if (asIdea) return;
+          const was = day;
+          const lands = endTime;
+          pickPlace(true);
+          if (was) setIdeaDay(was);
+          // A looked-up flight keeps its arrival time.
+          if (lands) setEndTime(lands);
+        }}
+      />
+    </View>
+  );
   const ownWhere = swap
     ? swap === 'todo'
       ? todoForm
@@ -837,8 +867,13 @@ export function ItemForm({
           {asIdea ? ideaDateFields : null}
         </>
       )
-      : category === 'travel' && !contributor
-        ? null
+      : category === 'travel' && !contributor && placement
+        ? (
+          <>
+            {travelGoes}
+            {asIdea ? ideaDateFields : null}
+          </>
+        )
         : where;
 
   const wizCard = (icon: string, title: string, line: string, onPress: () => void, label?: string) => (
@@ -966,13 +1001,14 @@ export function ItemForm({
       {category && (
         <>
           {wiz && isFlight ? null : (
-          <Row>
+          // One sideways row, picked in a quiet outline so it doesn't stack up with the other picks (Mark).
+          <HScroll contentContainerStyle={{ gap: Spacing.one }}>
             {categoryOf(category)
               .subtypes.filter((s) => !(wiz && category === 'travel' && (isFlight || s.value === 'flight')))
               .map((s) => (
-              <Chip key={s.value} label={`${s.icon} ${s.label}`} selected={s.value === subtype} onPress={() => setSubtype(s.value)} />
+              <Chip key={s.value} soft label={`${s.icon} ${s.label}`} selected={s.value === subtype} onPress={() => setSubtype(s.value)} />
             ))}
-          </Row>
+          </HScroll>
           )}
 
           {category === 'travel' && subtype === 'flight' && flightStep === 'lookup' ? (
@@ -1654,6 +1690,7 @@ const styles = StyleSheet.create({
   placeIcon: { fontSize: 22, lineHeight: 28 },
   choice: { borderWidth: 1, borderRadius: 10, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, gap: 2 },
   moreToggle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderTopWidth: 1, paddingTop: Spacing.three },
+  goesRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
   typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   typeTile: { flexBasis: '45%', flexGrow: 1, flexShrink: 1, minWidth: 130, borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: 2 },
   wizCard: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 14, paddingVertical: Spacing.three, paddingHorizontal: Spacing.three },

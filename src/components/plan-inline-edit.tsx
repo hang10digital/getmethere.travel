@@ -398,7 +398,10 @@ export function DayChoice({
   after,
   none,
   suggested,
+  soft,
 }: {
+  /** The picked day as an accent outline rather than solid (a second-level choice). */
+  soft?: boolean;
   label: string;
   value: string;
   onChange: (v: string) => void;
@@ -436,12 +439,14 @@ export function DayChoice({
       accessibilityLabel={a11y}
       style={({ pressed }) => [
         styles.tile,
-        { borderColor: on ? theme.text : theme.backgroundSelected, backgroundColor: on ? theme.text : pressed ? theme.backgroundSelected : theme.background },
+        soft
+          ? { borderColor: on ? Accent : theme.backgroundSelected, borderWidth: on ? 1.5 : undefined, backgroundColor: pressed ? theme.backgroundSelected : theme.background }
+          : { borderColor: on ? theme.text : theme.backgroundSelected, backgroundColor: on ? theme.text : pressed ? theme.backgroundSelected : theme.background },
       ]}>
-      <ThemedText style={[styles.tileSmall, { color: on ? theme.background : theme.textSecondary }]}>{lines[0]}</ThemedText>
-      <ThemedText style={[styles.tileBig, { color: on ? theme.background : theme.text }]}>{lines[1]}</ThemedText>
-      <ThemedText style={[styles.tileSmall, { color: on ? theme.background : theme.textSecondary }]}>{lines[2]}</ThemedText>
-      {dot ? <View style={[styles.dot, { backgroundColor: on ? theme.background : Accent }]} /> : null}
+      <ThemedText style={[styles.tileSmall, { color: on ? (soft ? Accent : theme.background) : theme.textSecondary }]}>{lines[0]}</ThemedText>
+      <ThemedText style={[styles.tileBig, { color: on ? (soft ? Accent : theme.background) : theme.text }]}>{lines[1]}</ThemedText>
+      <ThemedText style={[styles.tileSmall, { color: on ? (soft ? Accent : theme.background) : theme.textSecondary }]}>{lines[2]}</ThemedText>
+      {dot ? <View style={[styles.dot, { backgroundColor: on && !soft ? theme.background : Accent }]} /> : null}
     </Pressable>
   );
   // Pages by whole tiles, so a date never ends up cut in half at the edge.
