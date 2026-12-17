@@ -32,9 +32,10 @@ export function PayWith({ handles, amount, currency, note }: { handles: PayHandl
 }
 
 /** Your own Venmo, PayPal and Wise usernames, so friends settling up with you get one-tap payment links. */
-export function PayHandlesEditor({ mine, onSave, onError }: { mine: PayHandles | undefined; onSave: (next: PayHandles) => Promise<void>; onError: (message: string | null) => void }) {
+export function PayHandlesEditor({ mine, onSave, onError, startOpen }: { mine: PayHandles | undefined; onSave: (next: PayHandles) => Promise<void>; onError: (message: string | null) => void; /** Settings: always show the fields (no Cancel). */ startOpen?: boolean }) {
   const theme = useTheme();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!startOpen);
+  const [saved, setSaved] = useState(false);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const have = PAY_APPS.filter((a) => mine?.[a.key]).map((a) => a.label);
@@ -54,7 +55,8 @@ export function PayHandlesEditor({ mine, onSave, onError }: { mine: PayHandles |
       await onSave(next);
       onError(null);
       setDraft({});
-      setOpen(false);
+      setSaved(true);
+      if (!startOpen) setOpen(false);
     } catch (e) {
       onError((e as Error).message);
     } finally {
@@ -73,7 +75,7 @@ export function PayHandlesEditor({ mine, onSave, onError }: { mine: PayHandles |
   }
   return (
     <View style={[styles.editor, { borderColor: theme.backgroundSelected }]}>
-      <ThemedText type="smallBold">Your payment links</ThemedText>
+      {startOpen ? null : <ThemedText type="smallBold">Your payment links</ThemedText>}
       <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
         Only people you share a trip with can see these. Usernames only: never your account or card numbers.
       </ThemedText>
@@ -84,7 +86,10 @@ export function PayHandlesEditor({ mine, onSave, onError }: { mine: PayHandles |
           </ThemedText>
           <TextInput
             value={value(a.key)}
-            onChangeText={(t) => setDraft((d) => ({ ...d, [a.key]: t }))}
+            onChangeText={(t) => {
+              setSaved(false);
+              setDraft((d) => ({ ...d, [a.key]: t }));
+            }}
             placeholder={a.placeholder}
             placeholderTextColor={theme.textSecondary}
             autoCapitalize="none"
@@ -97,7 +102,12 @@ export function PayHandlesEditor({ mine, onSave, onError }: { mine: PayHandles |
       ))}
       <View style={{ flexDirection: 'row', gap: Spacing.two }}>
         <Button label={busy ? 'Saving…' : 'Save'} size="sm" disabled={busy} onPress={save} />
-        <Button label="Cancel" size="sm" variant="tertiary" onPress={() => { setDraft({}); setOpen(false); }} />
+        {startOpen ? null : <Button label="Cancel" size="sm" variant="tertiary" onPress={() => { setDraft({}); setOpen(false); }} />}
+        {saved && startOpen ? (
+          <ThemedText type="small" style={{ alignSelf: 'center', color: Accent }}>
+            ✓ Saved
+          </ThemedText>
+        ) : null}
       </View>
     </View>
   );

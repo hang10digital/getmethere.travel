@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { SignInCard, YourDataCard } from '@/components/account-basics';
 import { SenderEmails } from '@/components/email-import';
+import { PayHandlesEditor } from '@/components/pay-links';
 import { Check, Tag, tint } from '@/components/pricing-ui';
 import { SettingsShell } from '@/components/settings-shell';
 import { ThemedText } from '@/components/themed-text';
@@ -11,6 +12,7 @@ import { Button, Row } from '@/components/ui';
 import { Accent, Danger, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
+import { usePayHandles } from '@/lib/pay-links';
 import { draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { formatCredits } from '@/lib/ai-trip';
 import { canSwitchPlanInApp, loadMyTrips, mode, setPlan, signOut } from '@/lib/api';
@@ -87,6 +89,7 @@ function Billing({ user }: { user: User }) {
         </View>
         <View style={narrow ? styles.full : styles.side}>
           <SignInCard user={user} />
+          <PayLinksSection userId={user.id} />
           <LimitsSection plan={user.plan} ownedCount={owned.length} owned={owned} />
           <HistorySection />
           <PaymentsSection free={plan.pricePerYear === 0} />
@@ -105,6 +108,31 @@ function Billing({ user }: { user: User }) {
         </View>
       </View>
     </SettingsShell>
+  );
+}
+
+/** Venmo / PayPal / Wise usernames: shown in Settle up on trips so friends can pay you in one tap. */
+function PayLinksSection({ userId }: { userId: string }) {
+  const pay = usePayHandles([userId], true);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <Section title="Payment links">
+      <ThemedText type="small" themeColor="textSecondary">
+        Shown in Settle up on your trips, so friends who owe you can pay in one tap. Only people you share a trip with can see them.
+      </ThemedText>
+      {pay.missing ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Payment links need a database update first: run group-trip-tools.sql.
+        </ThemedText>
+      ) : (
+        <PayHandlesEditor startOpen mine={pay.handles[userId]} onSave={(next) => pay.save(userId, next)} onError={setError} />
+      )}
+      {error ? (
+        <ThemedText type="small" style={{ color: Danger }}>
+          {error}
+        </ThemedText>
+      ) : null}
+    </Section>
   );
 }
 

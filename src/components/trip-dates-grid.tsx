@@ -84,8 +84,31 @@ export function TripDatesGrid({
     }
     return m;
   }, [avail.rows, ids]);
+  // Every answer on each day, green first, so a day reads as a row of coloured dots.
+  const dots = useMemo(() => {
+    const m = new Map<string, Avail[]>();
+    for (const r of avail.rows) {
+      if (!ids.includes(r.userId)) continue;
+      (m.get(r.day) ?? m.set(r.day, []).get(r.day)!).push(r.status);
+    }
+    const rank: Record<Avail, number> = { yes: 0, maybe: 1, no: 2 };
+    for (const list of m.values()) list.sort((a, b) => rank[a] - rank[b]);
+    return m;
+  }, [avail.rows, ids]);
+  // How each person answered: green / yellow / red day counts, and their own calendar.
+  const byPerson = useMemo(() => {
+    const m = new Map<string, { days: Map<string, Avail>; yes: number; maybe: number; no: number }>();
+    for (const r of avail.rows) {
+      if (!ids.includes(r.userId)) continue;
+      const e = m.get(r.userId) ?? m.set(r.userId, { days: new Map(), yes: 0, maybe: 0, no: 0 }).get(r.userId)!;
+      e.days.set(r.day, r.status);
+      e[r.status]++;
+    }
+    return m;
+  }, [avail.rows, ids]);
+  const [focus, setFocus] = useState<string | null>(null);
+  const viewing = focus && focus !== me ? asking.find((p) => p.id === focus) ?? null : null;
   const windows = useMemo(() => bestWindows(avail.rows.filter((r) => r.day >= todayIso()), ids, length), [avail.rows, ids, length]);
-  const answered = new Set(avail.rows.filter((r) => ids.includes(r.userId)).map((r) => r.userId));
 
   const tap = (day: string) => {
     const now = mine.get(day);
@@ -142,17 +165,18 @@ export function TripDatesGrid({
         {cells.map((day, i) => {
           if (!day) return <View key={`b${i}`} style={styles.cellWrap} />;
           const c = counts.get(day);
-          const m = mine.get(day);
+          const d = dots.get(day);
+          const m = viewing ? byPerson.get(viewing.id)?.days.get(day) : mine.get(day);
           const past = day < today;
           const everyoneFree = !!c && c.yes + c.maybe === ids.length && ids.length > 1;
           return (
             <View key={day} style={styles.cellWrap}>
               <Pressable
-                disabled={past || !me}
+                disabled={past || !me || !!viewing}
                 onPress={() => tap(day)}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: past }}
-                accessibilityLabel={`${day}: ${past ? 'in the past' : m ? `you said ${WORD[m]}` : 'not answered'}${c ? `, ${c.yes} free, ${c.maybe} maybe` : ''}`}
+                accessibilityLabel={`${day}: ${past ? 'in the past' : m ? `${viewing ? nameOf(viewing) : 'you'} said ${WORD[m]}` : 'not answered'}${c ? `, ${c.yes} free, ${c.maybe} maybe` : ''}`}
                 style={[
                   styles.cell,
                   {
@@ -166,10 +190,12 @@ export function TripDatesGrid({
                   style={{ fontSize: 12, fontWeight: '600', opacity: past ? 0.3 : 1, textDecorationLine: past ? 'line-through' : 'none' }}>
                   {Number(day.slice(8))}
                 </ThemedText>
-                {c && !past ? (
-                  <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 9, lineHeight: 11 }}>
-                    {c.yes + c.maybe}
-                  </ThemedText>
+                {d && !past && !viewing ? (
+                  <View style={styles.dots}>
+                    {d.map((st, k) => (
+                      <View key={k} style={[styles.dot, { backgroundColor: TINT[st] }]} />
+                    ))}
+                  </View>
                 ) : null}
               </Pressable>
             </View>
@@ -186,7 +212,7 @@ export function TripDatesGrid({
           </View>
         ))}
         <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-          Small number: how many people can make that day.
+          Dots under a day: one for each person’s answer. Tap a name below to see their calendar.
         </ThemedText>
       </View>
       {error ? (
@@ -256,17 +282,45 @@ export function TripDatesGrid({
 
       <View style={{ gap: Spacing.one }}>
         <ThemedText type="smallBold">Who has answered</ThemedText>
-        {asking.map((p) => (
-          <View key={p.id} style={styles.person}>
-            <Avatar user={p} size={22} />
-            <ThemedText type="small" style={{ flex: 1 }}>
-              {nameOf(p)}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-              {answered.has(p.id) ? `${avail.rows.filter((r) => r.userId === p.id).length} days marked` : 'Hasn’t answered yet'}
-            </ThemedText>
-          </View>
-        ))}
+        {viewing ? (
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+            Showing {nameOf(viewing)}’s calendar. Tap their name again to go back to everyone.
+          </ThemedText>
+        ) : null}
+        {asking.map((p) => {
+          const e = byPerson.get(p.id);
+          const on = viewing?.id === p.id;
+          return (
+            <Pressable
+              key={p.id}
+              disabled={!e}
+              onPress={() => setFocus(on ? null : p.id)}
+              accessibilityRole="button"
+              accessibilityLabel={e ? `${nameOf(p)}: ${e.yes} free, ${e.maybe} maybe, ${e.no} can’t. Show their calendar` : `${nameOf(p)} hasn’t answered yet`}
+              style={[styles.person, { borderRadius: 10, paddingVertical: 4, paddingHorizontal: 6, backgroundColor: on ? theme.backgroundSelected : 'transparent' }]}>
+              <Avatar user={p} size={22} />
+              <ThemedText type="small" style={{ flex: 1 }}>
+                {nameOf(p)}
+              </ThemedText>
+              {e ? (
+                <View style={styles.tally}>
+                  {(['yes', 'maybe', 'no'] as Avail[]).map((k) => (
+                    <View key={k} style={styles.tallyItem}>
+                      <View style={[styles.dot, { backgroundColor: TINT[k] }]} />
+                      <ThemedText type="small" style={{ fontSize: 12 }}>
+                        {e[k]}
+                      </ThemedText>
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                  Hasn’t answered yet
+                </ThemedText>
+              )}
+            </Pressable>
+          );
+        })}
       </View>
       {mine.size ? (
         <Button
@@ -296,4 +350,8 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   window: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 14, padding: Spacing.three },
   person: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  dots: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 2, maxWidth: '80%', marginTop: 1 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  tally: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  tallyItem: { flexDirection: 'row', alignItems: 'center', gap: 3 },
 });

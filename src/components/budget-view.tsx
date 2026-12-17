@@ -5,7 +5,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimension
 import { Accent, AccentTint, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { FamilyFace } from '@/components/family-face';
-import { usePayHandles } from '@/lib/pay-links';
+import { PAY_APPS, usePayHandles } from '@/lib/pay-links';
 import { ReceiptError, scanReceipt } from '@/lib/receipt-scan';
 import {
   addExpense,
@@ -49,7 +49,7 @@ import { shortName } from '@/lib/profile';
 import type { Category, ItineraryItem, Trip, User } from '@/lib/types';
 
 import { Avatar } from './avatar';
-import { PayHandlesEditor, PayWith } from './pay-links';
+import { PayWith } from './pay-links';
 import { HoverHint } from './hover-hint';
 import { ItemIcon } from './item-icon';
 import { LineIcon } from './line-icon';
@@ -1011,7 +1011,9 @@ function SettleUpSection({
   onError: (message: string | null) => void;
 }) {
   const theme = useTheme();
+  const phone = useWindowDimensions().width < 640;
   const { currency } = sum;
+  const who = (id: string) => (nameOf(id) === 'You' ? 'you' : nameOf(id));
   // Venmo / PayPal / Wise usernames of the people paying or getting paid, for one-tap payment links.
   const pay = usePayHandles([...new Set([...(userId ? [userId] : []), ...s.transfers.flatMap((t) => [t.from, t.to])])], true);
   const anyPaid = sum.plans.some((p) => p.cost.paidBy);
@@ -1038,73 +1040,85 @@ function SettleUpSection({
           {/* Who pays whom. */}
           <View style={[styles.transfers, { backgroundColor: theme.backgroundElement }]}>
             {s.transfers.length ? (
-              s.transfers.map((t) => (
-                <View key={`${t.from}>${t.to}`} style={{ gap: 2 }}>
-                <View style={styles.transfer}>
-                  <ThemedText style={{ flex: 1 }}>
-                    <ThemedText type="smallBold" style={{ fontSize: 16 }}>
-                      {nameOf(t.from)}
-                    </ThemedText>
-                    {nameOf(t.from) === 'You' ? ' pay ' : ' pays '}
-                    <ThemedText type="smallBold" style={{ fontSize: 16 }}>
-                      {nameOf(t.to) === 'You' ? 'you' : nameOf(t.to)}
-                    </ThemedText>
-                  </ThemedText>
-                  <ThemedText type="smallBold" style={[styles.money, { fontSize: 16 }]}>
-                    {formatMoney(t.amount, currency)}
-                  </ThemedText>
+              s.transfers.map((t) => {
+                const key = `${t.from}>${t.to}`;
+                const markPaid = (
                   <Pressable
                     onPress={() => busy === null && record(t.from, t.to, t.amount)}
-                    style={[
-                      styles.smallButton,
-                      {
-                        borderColor: Accent,
-                        opacity: busy === `${t.from}>${t.to}` ? 0.5 : 1,
-                      },
-                    ]}
+                    hitSlop={6}
+                    style={[phone ? styles.quietButton : styles.smallButton, { borderColor: Accent, opacity: busy === key ? 0.5 : 1 }]}
                     accessibilityRole="button"
                     accessibilityLabel={`Mark ${nameOf(t.from)} paying ${nameOf(t.to)} as done`}>
-                    <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
-                      Mark paid
+                    <ThemedText type="small" style={{ color: Accent, fontWeight: '700', fontSize: phone ? 13 : undefined }}>
+                      {phone ? '✓ Mark paid' : 'Mark paid'}
                     </ThemedText>
                   </Pressable>
-                </View>
-                {t.from === userId ? (
-                  <PayWith handles={pay.handles[t.to]} amount={t.amount} currency={currency} note={`${trip.title} (getmethere.travel)`} />
-                ) : null}
-                </View>
-              ))
+                );
+                return (
+                  <View key={key} style={{ gap: 2 }}>
+                    <View style={styles.transfer}>
+                      {userOf(t.from) ? <Avatar user={userOf(t.from)!} size={26} /> : null}
+                      <ThemedText numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>
+                        <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+                          {nameOf(t.from)}
+                        </ThemedText>
+                        <ThemedText type="small" themeColor="textSecondary">
+                          {nameOf(t.from) === 'You' ? ' pay ' : ' pays '}
+                        </ThemedText>
+                        <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+                          {who(t.to)}
+                        </ThemedText>
+                      </ThemedText>
+                      <ThemedText type="smallBold" style={[styles.money, { fontSize: 16 }]}>
+                        {formatMoney(t.amount, currency)}
+                      </ThemedText>
+                      {phone ? null : markPaid}
+                    </View>
+                    {phone ? <View style={{ alignItems: 'flex-end' }}>{markPaid}</View> : null}
+                    {t.from === userId ? (
+                      <PayWith handles={pay.handles[t.to]} amount={t.amount} currency={currency} note={`${trip.title} (getmethere.travel)`} />
+                    ) : null}
+                  </View>
+                );
+              })
             ) : (
               <ThemedText type="smallBold">✓ Everyone&apos;s square.</ThemedText>
             )}
             {/* Guests aren't in the group's sums (their person covers them), so each gets a line to pay their person back. */}
             {s.guests.length ? (
-              <View style={[styles.guestDebts, { borderColor: theme.backgroundSelected }]}>
+              <View style={phone ? { gap: 4 } : [styles.guestDebts, { borderColor: theme.backgroundSelected }]}>
                 {s.guests.map((g) => (
                   <View key={g.guestId} style={styles.transfer}>
                     <GuestBadge name={nameOf(g.guestId)} size={20} />
-                    <ThemedText style={{ flex: 1 }}>
-                      <ThemedText type="smallBold">{nameOf(g.guestId)}</ThemedText>
-                      <ThemedText type="small" themeColor="textSecondary">
-                        {' '}
-                        (guest)
-                      </ThemedText>
-                      {' owes '}
-                      <ThemedText type="smallBold">{nameOf(g.host) === 'You' ? 'you' : nameOf(g.host)}</ThemedText>
+                    <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>
+                      {nameOf(g.guestId)} (guest) owes {who(g.host)}
                     </ThemedText>
-                    <ThemedText type="smallBold" style={styles.money}>
+                    <ThemedText type="small" themeColor="textSecondary" style={styles.money}>
                       {formatMoney(g.amount, currency)}
                     </ThemedText>
                   </View>
                 ))}
                 <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-                  Their person already covers this in the payments above.
+                  Already covered by their person above.
                 </ThemedText>
               </View>
             ) : null}
           </View>
 
-          {userId && !pay.missing ? <PayHandlesEditor mine={pay.handles[userId]} onSave={(next) => pay.save(userId, next)} onError={onError} /> : null}
+          {userId && !pay.missing ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.two, rowGap: 2 }}>
+              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 13 }}>
+                {Object.keys(pay.handles[userId] ?? {}).length
+                  ? `Your payment links: ${PAY_APPS.filter((a) => pay.handles[userId]?.[a.key]).map((a) => a.label).join(' · ')}`
+                  : 'No payment links yet, so friends can’t pay you in one tap.'}
+              </ThemedText>
+              <Pressable onPress={() => router.push('/settings/account')} hitSlop={6} accessibilityRole="link">
+                <ThemedText type="small" style={{ color: Accent, fontWeight: '700', fontSize: 13 }}>
+                  {Object.keys(pay.handles[userId] ?? {}).length ? 'Edit in settings' : 'Add in settings'}
+                </ThemedText>
+              </Pressable>
+            </View>
+          ) : null}
 
           {/* Each person's balance. */}
           <View>
@@ -1144,30 +1158,37 @@ function SettleUpSection({
           {/* Payments made so far. */}
           {payments.length ? (
             <View>
-              <ThemedText type="smallBold">Payments made</ThemedText>
+              <ThemedText type="smallBold" style={{ marginBottom: 2 }}>Payments made</ThemedText>
               {payments.map((p) => (
-                <View key={p.id} style={styles.payment}>
-                  <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
-                    {nameOf(p.from)} paid {nameOf(p.to) === 'You' ? 'you' : nameOf(p.to)} {formatMoney(p.amount, p.currency)} ·{' '}
-                    {new Date(p.createdAt).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                    })}
-                  </ThemedText>
-                  <Pressable
-                    onPress={() =>
-                      removePayment(trip.id, p.id).then(
-                        () => onError(null),
-                        (e: Error) => onError(e.message),
-                      )
-                    }
-                    accessibilityRole="button"
-                    accessibilityLabel="Remove this payment"
-                    hitSlop={8}>
-                    <ThemedText type="small" themeColor="textSecondary" style={{ textDecorationLine: 'underline' }}>
-                      Undo
+                <View key={p.id} style={[styles.payment, { gap: Spacing.two, paddingVertical: 6 }]}>
+                  {userOf(p.from) ? <Avatar user={userOf(p.from)!} size={24} /> : null}
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <ThemedText type="small" numberOfLines={1} style={{ fontWeight: '600' }}>
+                      {nameOf(p.from)} → {who(p.to)}
                     </ThemedText>
-                  </Pressable>
+                    <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                      {new Date(p.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                    </ThemedText>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <ThemedText type="smallBold" style={styles.money}>
+                      {formatMoney(p.amount, p.currency)}
+                    </ThemedText>
+                    <Pressable
+                      onPress={() =>
+                        removePayment(trip.id, p.id).then(
+                          () => onError(null),
+                          (e: Error) => onError(e.message),
+                        )
+                      }
+                      accessibilityRole="button"
+                      accessibilityLabel="Remove this payment"
+                      hitSlop={8}>
+                      <ThemedText type="small" themeColor="textSecondary" style={{ textDecorationLine: 'underline', fontSize: 12 }}>
+                        Undo
+                      </ThemedText>
+                    </Pressable>
+                  </View>
                 </View>
               ))}
             </View>
@@ -2245,8 +2266,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    flexWrap: 'wrap',
   },
+  quietButton: { paddingVertical: 2, paddingHorizontal: 2 },
   smallButton: {
     borderWidth: 1.5,
     borderRadius: Radius.button,
