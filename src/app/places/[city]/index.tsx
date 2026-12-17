@@ -51,6 +51,7 @@ import { CityCarLine } from '@/components/rental-car-ui';
 import { GuideIntro } from '@/components/guide-ui';
 import { HScroll } from '@/components/hscroll';
 import { SomethingWrong } from '@/components/something-wrong';
+import { AskTravellers } from '@/components/qa-ui';
 
 export default function CityScreen() {
   const { city, loading, error } = useCity();
@@ -244,6 +245,8 @@ export default function CityScreen() {
         </View>
       </CitySection>
 )}
+
+      <AskTravellers about={{ kind: 'city', key: city.key, name: city.name, cityKey: city.key, cityName: city.name }} />
 
       <PeopleSection city={city} />
 

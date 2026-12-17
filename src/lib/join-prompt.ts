@@ -16,7 +16,7 @@ import type { Heartable } from './hearts';
 import type { TripSaveable } from './trip-resources';
 
 /** What they tapped: picks the sheet's heading and line. */
-export type JoinReason = 'save' | 'add' | 'plan' | 'copy' | 'vote' | 'follow' | 'alert' | 'map' | 'calendar' | 'search' | 'ask' | 'more';
+export type JoinReason = 'save' | 'add' | 'plan' | 'copy' | 'vote' | 'follow' | 'alert' | 'map' | 'calendar' | 'search' | 'ask' | 'qanda' | 'more';
 
 /** An action that can finish in another tab (only plain data, no functions). */
 export type PersistedAction = { kind: 'save'; thing: Heartable } | { kind: 'pick'; thing: TripSaveable } | { kind: 'copy-trip'; tripId: string } | { kind: 'ask'; q: string } | { kind: 'poll-vote'; pollId: string; option: string };
@@ -138,6 +138,8 @@ export function joinCopy(a: JoinAsk): { title: string; line: string; icon: 'book
       return { title: 'Search every flight', line: 'Create a free account to search flights, compare times and prices, and start a trip with the ones you pick.', icon: 'plane' };
     case 'ask':
       return { title: 'Ask AI anything about travel', line: 'Create a free account to ask. Answers use trips real travellers saved, live flight and hotel prices, and your own plans.', icon: 'chat' };
+    case 'qanda':
+      return { title: 'Ask travellers who’ve been', line: 'Create an account to ask questions and answer them. Asking is for verified members, which keeps it free of bots.', icon: 'chat' };
     case 'alert':
       return { title: 'Get price alerts', line: 'Create a free account to hear when fares drop.', icon: 'clock' };
     default:

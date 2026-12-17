@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AiHeavyUsers } from '@/components/admin-ai-heavy-users';
 import { AdminReports } from '@/components/admin-reports';
 import { AdminSharedInboxes } from '@/components/admin-shared-inboxes';
+import { AdminQaHidden } from '@/components/admin-qa-hidden';
 import { Action, AdminNav, ListRow, Stat, StatGrid, Tag } from '@/components/admin-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Card, ErrorText, Row, Screen } from '@/components/ui';
@@ -155,6 +156,7 @@ export default function AdminSafety() {
         })}
       </View>
 
+      <AdminQaHidden />
       <AdminSharedInboxes />
       <AiHeavyUsers />
     </Screen>

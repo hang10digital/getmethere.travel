@@ -7,8 +7,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { ExploreTabs } from './explore-ui';
 import { ThemedText } from './themed-text';
 
-export type WorldTab = 'home' | 'trips' | 'countries' | 'cities' | 'events' | 'routes' | 'lists' | 'days';
-export const WORLD_TABS: { value: WorldTab; label: string; href: '/world' | '/world/trips' | '/world/countries' | '/world/cities' | '/world/events' | '/world/routes' | '/world/lists' | '/world/days' }[] = [
+export type WorldTab = 'home' | 'trips' | 'countries' | 'cities' | 'events' | 'routes' | 'lists' | 'days' | 'questions';
+export const WORLD_TABS: { value: WorldTab; label: string; href: '/world' | '/world/trips' | '/world/countries' | '/world/cities' | '/world/events' | '/world/routes' | '/world/lists' | '/world/days' | '/world/questions' }[] = [
   { value: 'home', label: 'Home', href: '/world' },
   { value: 'trips', label: 'Trips', href: '/world/trips' },
   { value: 'countries', label: 'Countries', href: '/world/countries' },
@@ -17,6 +17,7 @@ export const WORLD_TABS: { value: WorldTab; label: string; href: '/world' | '/wo
   { value: 'events', label: 'Events', href: '/world/events' },
   { value: 'lists', label: 'Lists', href: '/world/lists' },
   { value: 'days', label: 'Sample days', href: '/world/days' },
+  { value: 'questions', label: 'Questions', href: '/world/questions' },
 ];
 
 /**

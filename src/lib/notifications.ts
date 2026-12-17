@@ -32,6 +32,8 @@ export type NotificationKind =
   | 'entry'
   | 'document'
   | 'data_fix'
+  | 'qa_answer'
+  | 'qa_hidden'
   | 'test';
 
 export type NoteFare = {
@@ -272,12 +274,12 @@ export type NoteGroup = 'alerts' | 'trips' | 'people';
 export const groupOf = (k: NotificationKind): NoteGroup =>
   k === 'fare_alert' || k === 'points_alert' || k === 'test' || k === 'flight' || k === 'document' || k === 'data_fix'
     ? 'alerts'
-    : k === 'friend_request' || k === 'friend_accepted' || k === 'message' || k === 'flight_follow' || k === 'flight_share'
+    : k === 'friend_request' || k === 'friend_accepted' || k === 'message' || k === 'flight_follow' || k === 'flight_share' || k === 'qa_answer' || k === 'qa_hidden'
       ? 'people'
       : 'trips';
 
 export const iconOf = (k: NotificationKind): string =>
-  ({ fare_alert: '🏷️', points_alert: '💳', test: '🔔', trip_invite: '✉️', comment_reply: '💬', todo: '✅', friend_request: '👋', friend_accepted: '🤝', message: '💬', flight: '🛫', flight_follow: '🛬', flight_share: '🧳', price_drop: '📉', entry: '🛂', document: '📘', data_fix: '🙌' })[k] ?? '🔔';
+  ({ fare_alert: '🏷️', points_alert: '💳', test: '🔔', trip_invite: '✉️', comment_reply: '💬', todo: '✅', friend_request: '👋', friend_accepted: '🤝', message: '💬', flight: '🛫', flight_follow: '🛬', flight_share: '🧳', price_drop: '📉', entry: '🛂', document: '📘', data_fix: '🙌', qa_answer: '💬', qa_hidden: '🚩' })[k] ?? '🔔';
 
 /** "Just now", "12m", "3h", "Yesterday", "Mar 4". */
 export function ago(iso: string, now = Date.now()): string {

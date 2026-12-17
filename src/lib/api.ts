@@ -1326,6 +1326,13 @@ export async function loadProfileFriends(userId: string): Promise<string[]> {
   return ids;
 }
 
+/** Loads the profiles (name, photo, plan, show-rank) of people we don't have yet, e.g. Q&A authors. */
+export async function cacheAuthors(ids: string[]) {
+  if (!supabase) return;
+  const missing = [...new Set(ids)].filter((id) => id && !store.selectUser(id)(storeSnapshot()));
+  if (missing.length) store.cacheUsers((await fetchProfiles(missing)).map((r) => toUser(r)));
+}
+
 // ---------- Following ----------
 
 export async function setFollowing(userId: string, follow: boolean) {

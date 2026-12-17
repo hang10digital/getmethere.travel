@@ -1,19 +1,18 @@
 import { Link, Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
-import { LineIcon } from '@/components/line-icon';
+import { clock, Composer, dayLabel, Linked } from '@/components/chat-parts';
 import { BlockSheet, ReportSheet, Sheet, SheetAction } from '@/components/messages-ui';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { CharCount, ErrorText } from '@/components/ui';
+import { ErrorText } from '@/components/ui';
 import { Accent, Spacing, WideContentWidth } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { loadPeople } from '@/lib/api';
-import { LIMITS, nearLimit } from '@/lib/limits';
 import {
   clearConversation,
   loadThread,
@@ -26,21 +25,8 @@ import {
   type DirectMessage,
 } from '@/lib/messages';
 import { useBack } from '@/lib/nav-trail';
-import { formatTime } from '@/lib/prefs';
 import { selectAuthReady, selectCurrentUser, selectUser, useStore } from '@/lib/store';
 import type { User } from '@/lib/types';
-
-const clock = (iso: string) => {
-  const d = new Date(iso);
-  return formatTime(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
-};
-/** "Today", "Yesterday" or "Fri, Dec 11", for the line between days (as in trip chat). */
-function dayLabel(iso: string): string {
-  const d = new Date(iso);
-  if (d.toDateString() === new Date().toDateString()) return 'Today';
-  if (d.toDateString() === new Date(Date.now() - 86400000).toDateString()) return 'Yesterday';
-  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
-}
 
 /**
  * One conversation with a travel friend: bubbles (yours on the right), a line between days, and the box at the
@@ -325,80 +311,6 @@ export default function ConversationScreen() {
   );
 }
 
-/** Text with web links you can tap. */
-function Linked({ text, color }: { text: string; color: string }) {
-  const parts = text.split(/(https?:\/\/[^\s]+)/g);
-  return (
-    <ThemedText selectable style={{ color, fontSize: 15, lineHeight: 21 }}>
-      {parts.map((p, i) =>
-        /^https?:\/\//.test(p) ? (
-          <ThemedText key={i} onPress={() => void Linking.openURL(p)} style={{ color, textDecorationLine: 'underline', fontSize: 15, lineHeight: 21 }}>
-            {p}
-          </ThemedText>
-        ) : (
-          p
-        ),
-      )}
-    </ThemedText>
-  );
-}
-
-/** The box at the bottom: grows to a few lines, Enter sends on the web (Shift+Enter for a new line). */
-function Composer({ placeholder, onSend }: { placeholder: string; onSend: (text: string) => Promise<boolean> }) {
-  const theme = useTheme();
-  const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
-  const [height, setHeight] = useState(40);
-  const send = async () => {
-    const text = draft.trim();
-    if (!text || sending) return;
-    setSending(true);
-    const ok = await onSend(text);
-    setSending(false);
-    if (ok) {
-      setDraft('');
-      setHeight(40);
-    }
-  };
-  return (
-    <View style={{ gap: 4 }}>
-      <View style={[styles.composer, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
-        <TextInput
-          value={draft}
-          onChangeText={setDraft}
-          placeholder={placeholder}
-          placeholderTextColor={theme.textSecondary}
-          multiline
-          maxLength={LIMITS.chat}
-          onContentSizeChange={(e) => setHeight(Math.min(140, Math.max(40, e.nativeEvent.contentSize.height)))}
-          onKeyPress={(e) => {
-            const ev = e.nativeEvent as { key?: string; shiftKey?: boolean };
-            if (Platform.OS === 'web' && ev.key === 'Enter' && !ev.shiftKey) {
-              (e as unknown as { preventDefault?: () => void }).preventDefault?.();
-              void send();
-            }
-          }}
-          style={[styles.input, { color: theme.text, height }]}
-          accessibilityLabel="Message"
-        />
-        <Pressable
-          onPress={() => void send()}
-          disabled={!draft.trim() || sending}
-          accessibilityRole="button"
-          accessibilityLabel="Send"
-          style={[styles.send, { backgroundColor: Accent, opacity: !draft.trim() || sending ? 0.4 : 1 }]}>
-          <LineIcon name="up" color="#ffffff" size={18} />
-        </Pressable>
-      </View>
-      {nearLimit(draft.length, LIMITS.chat) ? (
-        <View style={{ alignSelf: 'flex-end' }}>
-          <CharCount value={draft} max={LIMITS.chat} />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   page: { flex: 1, alignItems: 'center' },
   column: { flex: 1, width: '100%', maxWidth: WideContentWidth },
@@ -419,9 +331,6 @@ const styles = StyleSheet.create({
   under: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginTop: -4, marginBottom: Spacing.two, paddingHorizontal: 6 },
   underAction: { fontSize: 12, fontWeight: '600' },
   dock: { paddingHorizontal: Spacing.four, paddingTop: Spacing.two, borderTopWidth: 1, gap: Spacing.one },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two, borderWidth: 1, borderRadius: 22, paddingLeft: Spacing.three, paddingRight: 5, paddingVertical: 5 },
-  input: { flex: 1, minWidth: 0, fontSize: 15, paddingVertical: 9, outlineStyle: 'none' } as object,
-  send: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginBottom: 3 },
   cant: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two, padding: Spacing.three, borderRadius: 14 },
   dangerButton: { backgroundColor: '#D93F3F', borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
 });

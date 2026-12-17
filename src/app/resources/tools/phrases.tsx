@@ -1,7 +1,8 @@
+import { PhraseList, type PhraseRow } from '@/components/phrase-list';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
-import { InfoTable, PointList } from '@/components/article-ui';
+import { PointList } from '@/components/article-ui';
 import { ResourcesTabs } from '@/components/resources-tabs';
 import { ThemedText } from '@/components/themed-text';
 import { ToolPage } from '@/components/tool-page';
@@ -56,15 +57,13 @@ export default function PhrasesTool() {
             {l.tip}
           </ThemedText>
         </View>
-        <InfoTable
+        <PhraseList
           head={['English', `In ${l.name}`, 'Sounds like']}
           flex={[1, 1.4, 1.2]}
-          rows={PHRASE_ORDER.map(({ key, en }) => {
+          rows={PHRASE_ORDER.map(({ key, en }): PhraseRow | null => {
             const ph = l.phrases[key];
-            if (!ph) return null;
-            const said = `**${ph.say}**${ph.script && ph.script !== ph.say ? ` · ${ph.script}` : ''}`;
-            return [en, said, ph.note ? `${ph.sounds} · ${ph.note}` : ph.sounds];
-          }).filter((r): r is string[] => !!r)}
+            return ph ? { en, say: ph.say, script: ph.script, sounds: ph.sounds, note: ph.note } : null;
+          }).filter((r): r is PhraseRow => !!r)}
         />
       </ToolPage>
     </Screen>

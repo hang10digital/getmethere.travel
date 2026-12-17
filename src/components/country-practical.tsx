@@ -1,3 +1,4 @@
+import { PhraseList, type PhraseRow } from '@/components/phrase-list';
 import { Linking, Pressable, View } from 'react-native';
 
 import { Callout, InfoTable, PointList, type ArticleSection, type GlanceFact } from '@/components/article-ui';
@@ -148,12 +149,12 @@ export function useCountryPractical(code: string): { glance: GlanceFact[]; secti
             heading: `Say it in ${langs[0].name}`,
             body: (
               <View style={{ gap: Spacing.two }}>
-                <InfoTable
+                <PhraseList
                   head={['English', langs[0].name, 'Sounds like']}
-                  rows={SHORT_LIST.map((k) => {
+                  rows={SHORT_LIST.map((k): PhraseRow | null => {
                     const ph = langs[0].phrases[k];
-                    return ph ? [`**${PHRASE_ORDER.find((x) => x.key === k)?.en}**`, `${ph.say}${ph.script && ph.script !== ph.say ? ` · ${ph.script}` : ''}`, ph.sounds] : null;
-                  }).filter((r): r is string[] => !!r)}
+                    return ph ? { en: PHRASE_ORDER.find((x) => x.key === k)?.en ?? '', say: ph.say, script: ph.script, sounds: ph.sounds } : null;
+                  }).filter((r): r is PhraseRow => !!r)}
                 />
                 <ThemedText type="small" themeColor="textSecondary">
                   {langs[0].tip}
