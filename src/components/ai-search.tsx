@@ -296,6 +296,7 @@ const PAGE_TAB: Record<DiscoverPage, string> = {
   trips: '🧳 Trips',
   lists: '📋 Lists',
   days: '🗓 Sample days',
+  routes: '🧭 Routes',
   flights: '✈ Flight deals',
   hotels: '🏨 Hotels',
   flightpoints: '✈ Award flights',

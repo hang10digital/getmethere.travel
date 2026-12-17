@@ -1,0 +1,159 @@
+import { Link, type Href } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { Accent, Spacing } from '@/constants/theme';
+import { useLoad } from '@/hooks/use-load';
+import { useTheme } from '@/hooks/use-theme';
+import { useCityCover } from '@/lib/city-photos';
+import type { City } from '@/lib/discover';
+import { routeBestMonths, routeTitle, searchRoutes, type Route } from '@/lib/routes';
+import { MODE_ICON, MODE_LABEL, routeHref } from '@/lib/route-facts';
+import { buildHref, type PlanStop } from '@/lib/route-plan';
+
+import { CitySection } from './city-ui';
+import { CardGrid, Photo } from './place-card';
+import { Shelf } from './shelf';
+import { ThemedText } from './themed-text';
+
+/** A city as the cover lookup wants it: only its key, name and country matter there. */
+const coverCity = (key: string, name: string, country?: string) => ({ key, name, country, trips: [], places: [] }) as unknown as City;
+
+/**
+ * Which stop's photo each card shows, so no two cards in a row or grid show the same city: the first stop not
+ * already used by an earlier card, else no photo (the card's colour background and route line still say it all).
+ */
+export function routeCovers(routes: Route[], skip: string[] = []): Map<string, number | null> {
+  const used = new Set(skip);
+  const out = new Map<string, number | null>();
+  for (const r of routes) {
+    const i = r.stops.findIndex((k) => !used.has(k));
+    out.set(r.key, i >= 0 ? i : null);
+    if (i >= 0) used.add(r.stops[i]);
+  }
+  return out;
+}
+
+/** "Rome 3 🚆 Florence 2 🚆 Venice 2": each stop with its typical nights, and how people went between them. */
+export function RouteLine({ route, size = 'small' }: { route: Pick<Route, 'names' | 'nights' | 'modes'>; size?: 'small' | 'default' }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.line}>
+      {route.names.map((n, i) => (
+        <View key={`${n}-${i}`} style={styles.lineStop}>
+          {i > 0 ? (
+            <ThemedText type={size} themeColor="textSecondary" accessibilityLabel={route.modes[i - 1] ? MODE_LABEL[route.modes[i - 1] as keyof typeof MODE_LABEL] : 'then'}>
+              {route.modes[i - 1] ? MODE_ICON[route.modes[i - 1] as keyof typeof MODE_ICON] : '→'}
+            </ThemedText>
+          ) : null}
+          <ThemedText type={size === 'small' ? 'smallBold' : 'default'} numberOfLines={1}>
+            {n}
+          </ThemedText>
+          {route.nights[i] > 0 ? (
+            <View style={[styles.nightPill, { backgroundColor: theme.backgroundElement }]}>
+              <ThemedText style={styles.nightText} themeColor="textSecondary">
+                {route.nights[i]}n
+              </ThemedText>
+            </View>
+          ) : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** A route: one stop's photo with the route over it, the stops with nights, and who did it. */
+export function RouteCard({ route, cover, note }: { route: Route; /** Which stop's photo (routeCovers), null for none. */ cover: number | null | undefined; note?: string }) {
+  const i = cover ?? -1;
+  const photo = useCityCover(i >= 0 ? coverCity(route.stops[i], route.names[i], route.countries[i] || undefined) : null);
+  const countries = [...new Set(route.countries.filter(Boolean))];
+  const best = routeBestMonths(route);
+  const facts = [
+    `${route.travellers} ${route.travellers === 1 ? 'traveller' : 'travellers'}`,
+    route.days > 0 ? `${route.days} nights` : null,
+    best,
+  ].filter(Boolean);
+  return (
+    <Link href={routeHref(route.slugs) as Href} asChild>
+      <Pressable style={styles.card} accessibilityLabel={`Route: ${routeTitle(route)}`}>
+        <View>
+          <Photo id={`route:${route.key}`} url={photo?.url} icon="🗺️" height={180} />
+          <View style={styles.overlay}>
+            <ThemedText style={styles.kicker} numberOfLines={1}>
+              {[countries.slice(0, 3).join(' · '), `${route.stops.length} cities`].filter(Boolean).join(' · ')}
+            </ThemedText>
+            <ThemedText style={styles.title} numberOfLines={2}>
+              {routeTitle(route)}
+            </ThemedText>
+          </View>
+        </View>
+        <RouteLine route={route} />
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          {note ?? facts.join(' · ')}
+        </ThemedText>
+      </Pressable>
+    </Link>
+  );
+}
+
+export function RouteGrid({ routes, skip }: { routes: Route[]; skip?: string[] }) {
+  const covers = routeCovers(routes, skip);
+  return (
+    <CardGrid>
+      {routes.map((r) => (
+        <RouteCard key={r.key} route={r} cover={covers.get(r.key)} />
+      ))}
+    </CardGrid>
+  );
+}
+
+/**
+ * "Top routes" on a city or country page: a swipe row of the routes most travellers took through it.
+ * `skip`: cities whose photo the page already shows (the city's own page skips itself).
+ */
+export function TopRoutes({ city, country, name, skip }: { city?: string; country?: string; name: string; skip?: string[] }) {
+  const [routes, setRoutes] = useState<Route[]>([]);
+  useLoad(async () => {
+    const r = await searchRoutes({ city, country }, 0, 8).catch(() => null);
+    setRoutes(r?.routes ?? []);
+  }, `top-routes:${city ?? ''}:${country ?? ''}`);
+  if (!routes.length) return null;
+  const covers = routeCovers(routes, skip);
+  const q = city ? `city=${encodeURIComponent(city)}` : `country=${encodeURIComponent(country ?? '')}`;
+  return (
+    <CitySection title={`Top routes ${city ? 'through' : 'in'} ${name}`} more={{ href: `/world/routes?${q}` as Href, label: 'View all' }}>
+      <Shelf title="">
+        {routes.map((r) => (
+          <RouteCard key={r.key} route={r} cover={covers.get(r.key)} />
+        ))}
+      </Shelf>
+    </CitySection>
+  );
+}
+
+/** A quiet "Build your own route" link card, for the end of route lists. */
+export function BuildRouteLink({ from }: { from?: PlanStop[] }) {
+  const theme = useTheme();
+  const href = buildHref(from ?? []) as Href;
+  return (
+    <Link href={href} asChild>
+      <Pressable style={StyleSheet.flatten([styles.build, { borderColor: theme.backgroundSelected }])}>
+        <ThemedText type="smallBold" style={{ color: Accent }}>
+          🧭 Build your own route →
+        </ThemedText>
+      </Pressable>
+    </Link>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { gap: Spacing.two },
+  overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.three, gap: 2 },
+  kicker: { color: '#ffffff', fontSize: 13, fontWeight: '600', opacity: 0.9 },
+  title: { color: '#ffffff', fontSize: 22, lineHeight: 27, fontWeight: '800' },
+  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 4 },
+  lineStop: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
+  nightPill: { borderRadius: 8, paddingHorizontal: 5, paddingVertical: 1 },
+  nightText: { fontSize: 11, lineHeight: 15, fontWeight: '600' },
+  build: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: Spacing.three, alignItems: 'center' },
+});

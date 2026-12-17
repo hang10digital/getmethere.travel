@@ -44,7 +44,7 @@ function earlierOf(body: Record<string, unknown>): string {
 const JUDGE_MODEL = DEFAULT_MODEL;
 /** Credits a traveller needs to start a judge (about one typical judge). */
 const JUDGE_HOLD = 100;
-const PAGES = ['cities', 'trips', 'lists', 'days', 'flights', 'hotels', 'flightpoints', 'hotelpoints', 'saved', 'countries', 'events'] as const;
+const PAGES = ['cities', 'trips', 'lists', 'days', 'flights', 'hotels', 'flightpoints', 'hotelpoints', 'saved', 'countries', 'events', 'routes'] as const;
 type Page = (typeof PAGES)[number];
 
 const ABOUT: Record<Page, string> = {
@@ -58,6 +58,7 @@ const ABOUT: Record<Page, string> = {
   hotelpoints: 'Discover → Hotels → Points: hotel award nights bookable with hotel points, with points per night, award category, perks and the value of a point.',
   events: 'Explore → Events: annual festivals, carnivals, holidays, sports events and seasons around the world, each with its next dates, city, country, continent, kind (festival, parade, holiday, music, arts, food, sport, show, nature season), an occasion when it is one of a kind shared by many cities (New Year\'s Eve, Christmas markets, carnival, Pride, blossom season, Lunar New Year, Day of the Dead), and a size: the world\'s biggest, big in their city, local highlights, nice to catch. When the question is about what is worth travelling for, keep the bigger sizes; widen the size only when they ask for local or smaller things or name a city.',
   countries: 'Discover → World → Countries: every country in the world, each with what it is like (budget on the ground, how far English gets you, size, landscapes such as beaches, tropical, desert, snow and mountains, wildlife, history; the trips it suits such as honeymoon, family, food, adventure, diving; its best months; flight time from the traveller\'s home airport; and entry rules for their passport).',
+  routes: 'Explore → Routes: city-to-city routes travellers really took ("Rome → Florence → Venice"), built from their trips, each with how many travellers took it, typical nights in each city, how they got between cities (fly, train, bus, drive, ferry), total nights and the months they went. Shorter routes are stretches of longer ones.',
   saved: 'My travel → All saved: everything this traveller has saved for later (other travellers\' trips, cities, guides, neighbourhoods, lists, sample days, experiences, events, stays, places to eat and drink, sights and things to do, airport lounges). It is private to them: only they see it.',
 };
 

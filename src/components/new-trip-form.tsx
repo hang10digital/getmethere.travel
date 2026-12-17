@@ -323,6 +323,23 @@ export function NewTripForm({ to, client, onClose }: { to?: string; client?: str
           Describe it in a sentence and get flights, stays and things to do, day by day.
         </ThemedText>
       </Pressable>
+      {/* A city-hopping trip: start from the route (cities + nights), then fill in the days. */}
+      <Pressable
+        onPress={() => {
+          onClose?.();
+          router.push('/routes/build');
+        }}
+        style={[styles.ai, { backgroundColor: theme.backgroundElement }]}
+        accessibilityRole="link">
+        <View style={styles.aiHead}>
+          <ThemedText type="smallBold" style={{ flexShrink: 1 }}>
+            🧭 Visiting several cities? Build the route first
+          </ThemedText>
+          <ThemedText type="smallBold" style={{ color: Accent }}>
+            Build →
+          </ThemedText>
+        </View>
+      </Pressable>
       {wide ? (
         <View style={styles.columns}>
           <View style={{ flex: 1, minWidth: 0 }}>{form}</View>

@@ -208,7 +208,17 @@ export function AiHero({
   editing,
   tabs,
   loading,
+  headline,
+  placeholder,
+  tip,
+  noDetails,
 }: {
+  /** Other AI pages (Build a route) reuse the hero with their own words. */
+  headline?: string;
+  placeholder?: string;
+  tip?: string;
+  /** No trip details button (Build a route). */
+  noDetails?: boolean;
   prompt: string;
   onPrompt: (t: string) => void;
   max: number;
@@ -250,7 +260,7 @@ export function AiHero({
         </View>
         <View style={{ gap: Spacing.two, maxWidth: 680 }}>
           <ThemedText style={[styles.headline, phone && { fontSize: 32, lineHeight: 38 }]}>
-            {editing ? 'Start this trip over' : 'Where to next?'}
+            {editing ? 'Start this trip over' : (headline ?? 'Where to next?')}
           </ThemedText>
           {/* No intro line on the start page: the tip under the box says what to write. */}
           {editing ? (
@@ -264,7 +274,7 @@ export function AiHero({
               onChangeText={onPrompt}
               multiline
               maxLength={max}
-              placeholder={listening ? 'Listening… describe your trip' : "10 days in Japan in April, leaving from LA. We love food and hiking, not too rushed."}
+              placeholder={listening ? 'Listening… describe your trip' : (placeholder ?? "10 days in Japan in April, leaving from LA. We love food and hiking, not too rushed.")}
               placeholderTextColor={theme.textSecondary}
               style={[styles.promptInput, { color: theme.text }, phone && { fontSize: 17, lineHeight: 24, minHeight: 130, padding: Spacing.three }]}
               accessibilityLabel="Describe your trip"
@@ -284,7 +294,7 @@ export function AiHero({
                     </ThemedText>
                   </Pressable>
                 ))}
-                {phone && chips.length ? null : (
+                {(phone && chips.length) || noDetails ? null : (
                 <Pressable
                   onPress={onDetails}
                   accessibilityRole="button"
@@ -298,7 +308,7 @@ export function AiHero({
               </View>
               <View style={[styles.promptActions, phone && { gap: Spacing.one, flexWrap: 'nowrap' }]}>
                 <CharCount value={prompt} max={max} />
-                {phone ? (
+                {phone && !noDetails ? (
                   // Phones: trip details as an icon that never scrolls out of view.
                   <Pressable
                     onPress={onDetails}
@@ -319,7 +329,7 @@ export function AiHero({
         )}
         {editing || loading ? null : (
           <ThemedText style={styles.tipLine}>
-            ⓘ Best results: say how long, roughly when, who’s going, your pace and one or two must-sees.
+            {tip ?? 'ⓘ Best results: say how long, roughly when, who’s going, your pace and one or two must-sees.'}
           </ThemedText>
         )}
         <Pressable
@@ -444,13 +454,16 @@ export function GlassButton({ label, onPress, disabled, danger, small, accessibi
 }
 
 /**
- * The AI Planner's two modes as a frosted switch on the hero photo: plan a whole trip (/trips/ai) or
- * ask anything about travel (/ask). Each is its own page, so links and Back work as usual.
+ * The AI Planner's three modes as a frosted switch on the hero photo: plan a whole trip (/trips/ai), build a
+ * route of cities and nights (/routes/build, Mark 2026-12-17) or ask anything about travel (/ask). Each is its
+ * own page, so links and Back work as usual. Phones get short labels so all three fit on one line.
  */
-export function AiModeTabs({ current }: { current: 'plan' | 'ask' }) {
+export function AiModeTabs({ current }: { current: 'plan' | 'route' | 'ask' }) {
+  const phone = useWindowDimensions().width < 640;
   const tabs = [
-    { key: 'plan', label: '✨ Plan a trip', href: '/trips/ai' },
-    { key: 'ask', label: '💬 Ask anything', href: '/ask' },
+    { key: 'plan', label: phone ? '✨ Plan' : '✨ Plan a trip', href: '/trips/ai' },
+    { key: 'route', label: phone ? '🧭 Route' : '🧭 Build a route', href: '/routes/build' },
+    { key: 'ask', label: phone ? '💬 Ask' : '💬 Ask anything', href: '/ask' },
   ] as const;
   return (
     <View style={styles.modeTabs} accessibilityRole="tablist">

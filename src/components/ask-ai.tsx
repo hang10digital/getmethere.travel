@@ -1182,6 +1182,11 @@ function PhotoCard({ card, onOpen }: { card: LookCard; onOpen: () => void }) {
     sub = card.stops.slice(0, 3).join(' → ');
     image = card.photo ? <Image source={{ uri: card.photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <ResourceCover kind="day" id={dayHeartKey(card.cityKey, card.dayId)} name={card.title} cityKey={card.cityKey} height={150} />;
     plus = <AddToTripButton thing={{ kind: 'day', key: dayHeartKey(card.cityKey, card.dayId), name: card.title, location: card.cityKey }} />;
+  } else if (card.kind === 'route') {
+    kicker = `ROUTE · ${card.names.length} CITIES`;
+    title = card.names.join(' → ');
+    sub = [card.days ? `${card.days} nights` : '', `${card.travellers} ${card.travellers === 1 ? 'traveller' : 'travellers'}`].filter(Boolean).join(' · ');
+    image = <LinearGradient colors={['#0B5D73', '#3b6fa8']} style={StyleSheet.absoluteFill} />;
   } else if (card.kind === 'area') {
     kicker = 'NEIGHBOURHOOD';
     title = card.name;

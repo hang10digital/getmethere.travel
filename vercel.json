@@ -75,6 +75,10 @@
       "includeFiles": ".env",
       "maxDuration": 300
     },
+    "api/plan-route.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 120
+    },
     "api/trip-assistant.ts": {
       "includeFiles": ".env",
       "maxDuration": 300

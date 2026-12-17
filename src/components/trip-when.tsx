@@ -16,7 +16,7 @@ export type TripWhen = { mode: 'none' | 'month' | 'dates'; start: string; end: s
 export const NO_WHEN: TripWhen = { mode: 'none', start: '', end: '', month: '' };
 
 /** The next 18 months as "YYYY-MM", starting with this one. */
-function nextMonths(n = 18): string[] {
+export function nextMonths(n = 18): string[] {
   const d = new Date();
   return Array.from({ length: n }, (_, i) => {
     const m = new Date(d.getFullYear(), d.getMonth() + i, 1);

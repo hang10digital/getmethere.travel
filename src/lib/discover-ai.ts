@@ -5,7 +5,7 @@
 import { AiPlanError, localToday } from './ai-trip';
 import { supabase } from './supabase';
 
-export type DiscoverPage = 'cities' | 'trips' | 'lists' | 'days' | 'flights' | 'hotels' | 'flightpoints' | 'hotelpoints' | 'saved' | 'countries' | 'events';
+export type DiscoverPage = 'cities' | 'trips' | 'lists' | 'days' | 'flights' | 'hotels' | 'flightpoints' | 'hotelpoints' | 'saved' | 'countries' | 'events' | 'routes';
 
 /**
  * One filter the AI may set. `get`/`set` read and change the page's own state, so the chips under the

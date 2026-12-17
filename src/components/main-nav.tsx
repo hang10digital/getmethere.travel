@@ -201,7 +201,7 @@ function NewTripSheet({ onClose }: { onClose: () => void }) {
   const edge = usePopupEdge();
   const insets = useSafeAreaInsets();
   const swipe = useSwipeDown(onClose);
-  // Starts with the two ways to begin (Mark, 2026-12-17); "Plan it myself" opens the form in the sheet.
+  // Starts with the ways to begin (Mark, 2026-12-17; Build a route added the same day); "Plan it myself" opens the form in the sheet.
   const [manual, setManual] = useState(false);
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -230,6 +230,15 @@ function NewTripSheet({ onClose }: { onClose: () => void }) {
           ) : (
             <View style={{ gap: Spacing.three, paddingBottom: Spacing.three }}>
               <ChoiceCard icon="route" title="Plan it myself" note="Name it, pick where and when, then add flights, stays and things to do." onPress={() => setManual(true)} />
+              <ChoiceCard
+                icon="map"
+                title="🧭 Build a route"
+                note="Pick the cities and nights in each, with the routes other travellers took. AI can sketch it too."
+                onPress={() => {
+                  onClose();
+                  router.push('/routes/build' as never);
+                }}
+              />
               <ChoiceCard
                 icon="lightbulb"
                 title="✨ Plan with AI"

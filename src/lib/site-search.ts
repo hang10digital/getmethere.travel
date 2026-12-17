@@ -36,7 +36,7 @@ const GROUP_TITLES: Record<SearchKind, string> = {
 };
 /** Group order on screen. */
 export const GROUP_ORDER: SearchKind[] = ['city', 'country', 'place', 'shortcut', 'airport', 'airline', 'hotel', 'rewards', 'article', 'tool'];
-const CAPS: Record<SearchKind, number> = { city: 5, country: 3, place: 6, shortcut: 2, airport: 4, airline: 3, hotel: 4, rewards: 3, article: 5, tool: 3 };
+const CAPS: Record<SearchKind, number> = { city: 5, country: 3, place: 6, shortcut: 3, airport: 4, airline: 3, hotel: 4, rewards: 3, article: 5, tool: 3 };
 
 /**
  * How well `text` fits the typed words: every word has to appear. 4 for the whole text, 3 when the text
@@ -180,6 +180,7 @@ export async function searchRemote(query: string): Promise<SearchHit[]> {
     if (hits.length === 1 && score >= 3) {
       hits.push({ kind: 'shortcut', title: `Trips to ${c.name}`, note: 'Real trips travellers shared', href: { pathname: '/world/trips', params: { to: c.name } } as Href, score: 3 });
       hits.push({ kind: 'shortcut', title: `Lists for ${c.name}`, note: 'Travellers’ favourite spots', href: { pathname: '/world/lists', params: { to: c.name } } as Href, score: 2 });
+      hits.push({ kind: 'shortcut', title: `Routes through ${c.name}`, note: 'Where travellers go before and after', href: { pathname: '/world/routes', params: { city: c.key } } as Href, score: 2 });
     }
   }
   for (const p of places) {

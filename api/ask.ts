@@ -194,6 +194,19 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
     ),
   },
   {
+    name: 'search_routes',
+    description:
+      'City-to-city routes travellers really took ("Rome → Florence → Venice"), from their trips: how many took each, typical nights in each city, how they got between cities and the months they went. Use for "which cities should I visit in X", "how should I split two weeks in Y", "where to go after Z", multi-city and road trip questions. Returns refs (ro1…) you can show as cards.',
+    input_schema: obj(
+      {
+        through: s('A country, or a city that must be on the route, e.g. "Italy" or "Kyoto".'),
+        cities: { type: 'string', enum: ['any', '2', '3', '4'], description: 'How many cities on the route; 4 means 4 or more.' },
+        month: s('A month name if it matters, e.g. "May". Usually empty.'),
+      },
+      ['through'],
+    ),
+  },
+  {
     name: 'neighbourhoods',
     description: 'The neighbourhoods we have pages for in a city, each with a short description and tags (Beach, Nightlife, Walkable…). Use for "where to stay", "which area", "best neighbourhood for…". Returns refs (n1…) you can show as cards.',
     input_schema: obj({ city: s('The city, e.g. "San Diego".') }, ['city']),
@@ -410,7 +423,7 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
 const SYSTEM = `You are Ask AI in getmethere.travel, a trip planning app. You answer travel questions: where to go, when, what to do, how to get around, visas and seasons in general terms, flights, hotels, budgets, packing, points and miles.
 
 How to answer:
-- Use your own travel knowledge for anything general. Use the tools when our data makes the answer better or more personal: real trips other travellers saved, places they love, lists travellers made, sample days, neighbourhoods, bookable experiences, our guides, airports, airlines, hotel groups, rewards programs, and the asker's own trips. Don't call tools for questions you can answer well without them. Call independent tools together in one turn.
+- Use your own travel knowledge for anything general. Use the tools when our data makes the answer better or more personal: real trips other travellers saved, places they love, lists travellers made, sample days, city routes travellers took, neighbourhoods, bookable experiences, our guides, airports, airlines, hotel groups, rewards programs, and the asker's own trips. Don't call tools for questions you can answer well without them. Call independent tools together in one turn.
 - Flights: whenever they ask about flights, fares or flying somewhere, call show_flights (it's the only way a search appears). Never write "here are live fares" or "here's a live search" unless show_flights gave you a ref, and always put that ref in cards. show_flights tells you what it knows about the route: describe the flights only as it says (never call one nonstop or name its airline unless it does). For a question only about flights (or hotel prices, or directions), don't add city or place cards for the places you mention; add them only when they're choosing where to go.
 - Prefer our data when it fits, and say so naturally ("Travellers on getmethere saved this one 48 times"). Never invent trips, places, prices or saves counts: only state numbers that a tool returned. Flight and hotel prices come from the live search cards, so don't quote prices yourself.
 - For "how do I get from my hotel to X": read my_trips for the hotel's address, explain the best way in a sentence or two (transit, walk, drive, rough time) and add show_directions.
@@ -766,6 +779,40 @@ async function searchDays(ctx: Ctx, input: Record<string, unknown>): Promise<str
         month: d.day ? new Date(`${d.day.slice(0, 10)}T12:00:00Z`).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' }) : undefined,
       });
       return `${ref} · ${d.title} · ${d.city_key} · ${items.map((i) => [i.tm, i.pn || i.t].filter(Boolean).join(' ')).join(' → ')}`;
+    })
+    .join('\n');
+}
+
+type RouteRow = { slug: string; names: string[]; countries: string[]; nights: number[]; modes: string[]; travellers: number; days: number; month_counts: number[] };
+const ROUTE_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+async function searchRoutes(ctx: Ctx, input: Record<string, unknown>): Promise<string> {
+  const through = str(input.through, 80);
+  if (!through) return 'Say which country or city.';
+  const city = cityKeyOf(through);
+  const cities = ['2', '3', '4'].includes(str(input.cities)) ? [Number(str(input.cities))] : null;
+  const m = ROUTE_MONTHS.indexOf(str(input.month, 12));
+  const args = { p_stops: cities, p_months: m >= 0 ? [m] : null, p_sort: 'popular', p_limit: 6, p_offset: 0 };
+  // A city on the route first, else the words (a country or region name).
+  let rows = (await rpc<RouteRow[]>(ctx.me, 'list_routes', { ...args, p_city: city })) ?? [];
+  if (!rows.length) rows = (await rpc<RouteRow[]>(ctx.me, 'list_routes', { ...args, p_words: norm(through).split(/\s+/).filter(Boolean).slice(0, 4) })) ?? [];
+  if (!rows.length) return 'No routes for that place yet. Answer from your own knowledge.';
+  return rows
+    .map((r) => {
+      const counts = r.month_counts ?? [];
+      const top = counts.map((c, i) => ({ c, i })).filter((x) => x.c > 0).sort((a, b) => b.c - a.c).slice(0, 3).sort((a, b) => a.i - b.i).map((x) => ROUTE_MONTHS[x.i].slice(0, 3));
+      const ref = refFor(ctx, 'ro', {
+        kind: 'route',
+        slug: r.slug,
+        names: r.names,
+        nights: r.nights,
+        modes: r.modes,
+        travellers: Number(r.travellers),
+        days: Number(r.days),
+        months: top.length ? top.join(', ') : undefined,
+      });
+      const legs = r.modes.filter(Boolean);
+      return `${ref} · ${r.names.map((n, i) => (r.nights[i] ? `${n} (${r.nights[i]} nights)` : n)).join(' → ')} · ${r.travellers} travellers${legs.length ? ` · by ${[...new Set(legs)].join('/')}` : ''}${top.length ? ` · usually ${top.join(', ')}` : ''}`;
     })
     .join('\n');
 }
@@ -1541,6 +1588,8 @@ async function runTool(ctx: Ctx, name: string, input: Record<string, unknown>): 
       return searchLists(ctx, input);
     case 'search_days':
       return searchDays(ctx, input);
+    case 'search_routes':
+      return searchRoutes(ctx, input);
     case 'neighbourhoods':
       return neighbourhoods(ctx, input);
     case 'travel_brands':
@@ -1821,6 +1870,7 @@ const SOURCE_LABEL: Record<string, string> = {
   experience: 'bookable tours',
   list: 'travellers’ lists',
   day: 'real sample days',
+  route: 'routes travellers took',
   area: 'our neighbourhood guides',
   guide: 'our city guides',
   airport: 'our airport guides',
@@ -2012,7 +2062,7 @@ export async function POST(request: Request): Promise<Response> {
       if (res.stop_reason === 'tool_use') {
         messages.push({ role: 'assistant', content: res.content });
         const calls = res.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use').slice(0, 6);
-        if (calls.some((c) => c.name === 'find_cities' || c.name === 'search_trips' || c.name === 'find_places' || c.name === 'find_experiences' || c.name === 'read_guide' || c.name === 'search_lists' || c.name === 'search_days' || c.name === 'neighbourhoods' || c.name === 'travel_brands' || c.name === 'rewards_info' || c.name === 'travel_howtos' || c.name === 'travel_news' || c.name === 'where_to_go' || c.name === 'trip_cost' || c.name === 'weather_by_month' || c.name === 'country_info' || c.name === 'plug_check' || c.name === 'carry_on_check' || c.name === 'time_convert' || c.name === 'drive_time' || c.name === 'best_card' || c.name === 'paying_abroad')) lookedUp = true;
+        if (calls.some((c) => c.name === 'find_cities' || c.name === 'search_trips' || c.name === 'find_places' || c.name === 'find_experiences' || c.name === 'read_guide' || c.name === 'search_lists' || c.name === 'search_days' || c.name === 'search_routes' || c.name === 'neighbourhoods' || c.name === 'travel_brands' || c.name === 'rewards_info' || c.name === 'travel_howtos' || c.name === 'travel_news' || c.name === 'where_to_go' || c.name === 'trip_cost' || c.name === 'weather_by_month' || c.name === 'country_info' || c.name === 'plug_check' || c.name === 'carry_on_check' || c.name === 'time_convert' || c.name === 'drive_time' || c.name === 'best_card' || c.name === 'paying_abroad')) lookedUp = true;
         const results = await Promise.all(
           calls.map(async (c) => {
             const out = await runTool(ctx, c.name, (c.input ?? {}) as Record<string, unknown>).catch(() => 'That lookup failed. Carry on without it.');

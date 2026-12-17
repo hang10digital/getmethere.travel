@@ -53,6 +53,7 @@ const KICKER: Record<LookCard['kind'], string> = {
   card: 'Card guide',
   howto: 'Points how-to',
   event: 'Event',
+  route: 'Route',
 };
 
 const resourceOf = (kind: TripResource['kind'], key: string, name: string, location?: string): TripResource => ({
@@ -374,6 +375,23 @@ function Body({ card }: { card: LookCard }) {
         ) : null}
         <ThemedText type="small" themeColor="textSecondary">
           The full page has terminals, lounges, getting into town, parking and airport hotels.
+        </ThemedText>
+      </>
+    );
+  }
+  if (card.kind === 'route') {
+    return (
+      <>
+        <Banner colors={['#0B5D73', '#3b6fa8']} icon="🧭" />
+        <Title title={card.names.join(' → ')} sub={`${card.travellers} ${card.travellers === 1 ? 'traveller' : 'travellers'} took it`} />
+        <Facts
+          rows={[
+            ...card.names.map((n, i): [string, string] => [n, card.nights[i] ? `usually ${card.nights[i]} ${card.nights[i] === 1 ? 'night' : 'nights'}` : 'a short stop']),
+            card.months ? ['When they go', card.months] : null,
+          ]}
+        />
+        <ThemedText type="small" themeColor="textSecondary">
+          The full page has a map, how people got between the cities, and their trips. Plan this route builds it with your own nights.
         </ThemedText>
       </>
     );

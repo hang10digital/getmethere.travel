@@ -1,5 +1,5 @@
 /** Cards with a page of their own, shown as photo cards in a sideways row (the rest take the full width). */
-export const PHOTO_CARD_KINDS = ['city', 'trip', 'place', 'experience', 'guide', 'airport', 'list', 'day', 'area', 'airline', 'brand', 'rewards', 'card', 'howto', 'event'] as const;
+export const PHOTO_CARD_KINDS = ['city', 'trip', 'place', 'experience', 'guide', 'airport', 'list', 'day', 'area', 'airline', 'brand', 'rewards', 'card', 'howto', 'event', 'route'] as const;
 
 /** A card under an Ask AI answer (api/ask.ts builds them, components/ask-ai.tsx draws them). */
 export type AskCard =
@@ -18,6 +18,8 @@ export type AskCard =
   | { kind: 'airport'; code: string; name: string; place: string; toTown?: string; photo?: string }
   | { kind: 'list'; id: string; title: string; cityKey: string; places: number; saves: number; intro?: string; photo?: string; ranked?: boolean }
   | { kind: 'day'; cityKey: string; dayId: string; title: string; stops: string[]; photo?: string; month?: string }
+  /** A city route travellers took (Explore → Routes): names in order, typical nights, how they got between them. */
+  | { kind: 'route'; slug: string; names: string[]; nights: number[]; modes: string[]; travellers: number; days: number; months?: string }
   | { kind: 'area'; cityKey: string; areaKey: string; name: string; blurb: string; tags: string[] }
   | { kind: 'airline'; code: string; name: string; alliance?: string; country?: string; hubs: string[]; loyalty?: string; summary?: string }
   | { kind: 'brand'; id: string; name: string; loyalty?: string; brands: string[]; summary: string }
@@ -65,6 +67,8 @@ export function askCardPath(card: AskCard): string | null {
       return `${cityPath(card.cityKey)}/days/${encodeURIComponent(card.dayId)}`;
     case 'area':
       return `${cityPath(card.cityKey)}/areas/${card.areaKey}`;
+    case 'route':
+      return /^[a-z0-9%-]+$/.test(card.slug) ? `/routes/${card.slug}` : null;
     case 'airline':
       return `/airlines/${card.code}`;
     case 'brand':

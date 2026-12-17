@@ -14,6 +14,7 @@ import { CityCoverEditor } from '@/components/city-cover';
 import { PhotoCredit } from '@/components/photo-credit';
 import { ListCard, newListHref, useCityLists } from '@/components/list-ui';
 import { HotelPriceMap } from '@/components/hotel-price-map';
+import { TopRoutes } from '@/components/route-ui';
 import { CityMissing, CitySection, DayPreview, dayTripsHref, daysHref, HowPeoplePlan, listsHref, MONTH_LETTERS, type PlanStat, staysHref, thingsHref, eatHref, experiencesHref, tripsHref, useCity } from '@/components/city-ui';
 import { ExperienceTile } from '@/components/ideas-ui';
 import { CardGrid, Photo, PlaceCard } from '@/components/place-card';
@@ -179,6 +180,8 @@ export default function CityScreen() {
           </CardGrid>
         </CitySection>
       )}
+
+      <TopRoutes city={city.key} name={city.name} skip={[city.key]} />
 
       <CitySection
         title="Lists by travellers"
