@@ -3084,6 +3084,18 @@ export async function walletHolders(q: { cards?: string[]; program?: string }): 
   return error || typeof data !== 'number' ? null : data;
 }
 
+export type RewardsStat = { holders: number; ups: number; downs: number };
+
+/** Wallet counts and votes for a list of cards or programs at once (rewards-stats.sql). Empty until it's run. */
+export async function loadRewardsStats(kind: 'card' | 'program', ids: string[]): Promise<Map<string, RewardsStat>> {
+  const out = new Map<string, RewardsStat>();
+  if (!supabase || !ids.length) return out;
+  const { data, error } = await supabase.rpc('rewards_stats', { p_kind: kind, p_ids: ids });
+  if (error || !Array.isArray(data)) return out;
+  for (const r of data as { id: string; holders: number; ups: number; downs: number }[]) out.set(r.id, { holders: r.holders, ups: r.ups, downs: r.downs });
+  return out;
+}
+
 /** Public trips by id, in that order (cached or fetched). */
 export const tripsByIds = (ids: string[]): Promise<Trip[]> => loadTripsById(ids);
 

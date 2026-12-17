@@ -1,3 +1,4 @@
+import { RewardsStats } from '@/components/rewards-look';
 import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -224,6 +225,9 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
             {r.name}
           </ThemedText>
           <ThemedText themeColor="textSecondary">{r.by}</ThemedText>
+          <View style={{ marginTop: 6 }}>
+            <RewardsStats kind="program" id={r.id} />
+          </View>
         </View>
         {cards.length ? (
           <View style={styles.cards}>

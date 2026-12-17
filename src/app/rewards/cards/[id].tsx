@@ -1,3 +1,4 @@
+import { RewardsStats } from '@/components/rewards-look';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -185,6 +186,7 @@ function CardPage({ g, card }: { g: CardGuide; card: CardProduct }) {
             {card.name}
           </ThemedText>
           <ThemedText themeColor="textSecondary">{g.fee}</ThemedText>
+          <RewardsStats kind="card" id={g.id} />
           {offer ? (
             <View style={[styles.offerPill, { backgroundColor: AccentTint }]}>
               <ThemedText type="smallBold" style={{ color: Accent }}>
