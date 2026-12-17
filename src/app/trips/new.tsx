@@ -1,7 +1,7 @@
 import { Image } from '@/components/image';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { PeoplePicker } from '@/components/people-picker';
@@ -286,8 +286,9 @@ export default function NewTripScreen() {
       </Section>
 
       <ErrorText message={error} />
-      <View style={{ alignSelf: 'flex-start' }}>
-        <Button label={busy ? 'Creating...' : 'Start planning'} onPress={submit} disabled={busy} />
+      {/* Phones: full width and stuck to the bottom of the screen while you fill the form in, so you can start any time. */}
+      <View style={wide ? { alignSelf: 'flex-start' } : [styles.startBar, { backgroundColor: theme.background }]}>
+        <Button label={busy ? 'Creating...' : 'Start planning'} onPress={submit} disabled={busy} block={!wide} />
       </View>
     </View>
   );
@@ -367,6 +368,12 @@ const styles = StyleSheet.create({
   where: { color: '#ffffff', fontSize: 14, fontWeight: '600', opacity: 0.95 },
   title: { color: '#ffffff', fontSize: 30, lineHeight: 36, fontWeight: '800', ...onPhotoText },
   titleLong: { fontSize: 22, lineHeight: 28 },
+  startBar: {
+    alignSelf: 'stretch',
+    paddingVertical: Spacing.two,
+    marginTop: -Spacing.three,
+    ...(Platform.OS === 'web' ? ({ position: 'sticky', bottom: 0, zIndex: 40 } as object) : null),
+  },
   faces: { flexDirection: 'row', alignItems: 'center', marginTop: Spacing.two },
   face: { borderWidth: 2, borderColor: 'rgba(255,255,255,0.9)', borderRadius: 16 },
   facesText: { color: '#ffffff', fontSize: 13, fontWeight: '600', marginLeft: Spacing.two },
