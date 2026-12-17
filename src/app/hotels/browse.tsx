@@ -222,9 +222,19 @@ export default function HotelsScreen() {
       ) : null}
       {matched.length === 0 && <ThemedText themeColor="textSecondary">{ai.matches ? 'Nothing here fits that question. Try asking it another way.' : 'No hotels match. Try fewer filters.'}</ThemedText>}
       {view === 'list' ? (
-        <View>
+        <View style={{ gap: Spacing.two }}>
           {matched.filter((d) => !pickedIds.has(d.id)).map((d) => (
-            <HotelDealRow key={d.id} deal={d} wallet={wallet} dream={isDream(dreams, d.city, d.country)} />
+            <HotelDealRow
+              key={d.id}
+              deal={d}
+              wallet={wallet}
+              dream={isDream(dreams, d.city, d.country)}
+              facts={{
+                stars: starsOf(d),
+                price: priceOf(d) ? priceLabel(Number(priceOf(d))) : undefined,
+                style: stayStyle({ title: d.name, subtype: 'hotel' }) || undefined,
+              }}
+            />
           ))}
         </View>
       ) : (
