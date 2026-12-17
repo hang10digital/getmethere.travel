@@ -221,7 +221,8 @@ export function InfoTable({ head, rows, note, flex }: { head: string[]; rows: st
   // column on phones, so they stack as cards too: the name, then the text under it at full width.
   const longPairs = head.length === 2 && rows.some((r) => (r[1] ?? '').length > 60);
   const body =
-    narrow && (head.length > 2 || longPairs) ? (
+    // Three short columns (plugs: here vs there) still fit a phone as a table; more, or long cells, stack.
+    narrow && (head.length > 3 || longPairs || (head.length === 3 && rows.some((r) => r.some((c) => c.length > 40)))) ? (
       <View style={{ gap: Spacing.two }}>
         {rows.map((r) => (
           <View key={r.join('|')} style={[styles.rowCard, { borderColor: line }]}>
@@ -230,7 +231,7 @@ export function InfoTable({ head, rows, note, flex }: { head: string[]; rows: st
               <Rich key={i} text={cell} small />
             ) : (
               <View key={i} style={styles.rowCardLine}>
-                <ThemedText type="small" themeColor="textSecondary" style={{ width: 110 }}>
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexBasis: 120, flexShrink: 0, maxWidth: '45%' }}>
                   {head[i + 1]}
                 </ThemedText>
                 <View style={{ flex: 1 }}>
