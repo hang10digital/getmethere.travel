@@ -112,8 +112,15 @@ export function TripFinder({
   ideasOnly,
   people,
   startDay,
+  focus,
   onClose,
 }: {
+  /**
+   * The Add wizard's answer to "what kind?" (Mark, 2026-12-17): travel shows flights only, stay shows
+   * stays only, activity shows things to see, eat, book and read. The wizard already asked where it goes,
+   * so there's no "Add to" row.
+   */
+  focus?: 'travel' | 'stay' | 'activity';
   trip: Trip;
   items: ItineraryItem[];
   days: string[];
@@ -144,7 +151,7 @@ export function TripFinder({
   };
   const [cityKey, setCityKey] = useState<string>(cities[0]?.key ?? '');
   const here = cities.find((c) => c.key === cityKey) ?? cities[0];
-  const [kind, setKind] = useState<Kind>('top');
+  const [kind, setKind] = useState<Kind>(focus === 'travel' ? 'flights' : focus === 'stay' ? 'stays' : 'top');
   const [query, setQuery] = useState('');
   const [toDay, setToDay] = useState<string | null>(!ideasOnly && startDay && days.includes(startDay) ? startDay : null);
   // What was added from here, by entry: the new plans and where they went (for Pick a day and Undo).
@@ -179,24 +186,24 @@ export function TripFinder({
     if (q.length < 2) return;
     let live = true;
     const t = setTimeout(() => {
-      void searchCatalog(q, { near: here?.name, limit: 10 }).then((hits) => live && setCatalog({ q, hits }));
+      void searchCatalog(q, { near: here?.name, limit: 10, category: focus === 'stay' || focus === 'activity' ? focus : undefined }).then((hits) => live && setCatalog({ q, hits }));
     }, 250);
     return () => {
       live = false;
       clearTimeout(t);
     };
-  }, [q, here?.name]);
+  }, [q, here?.name, focus]);
   const searched = useMemo(() => {
     if (q.length < 2) return null;
     const words = q.toLowerCase().split(/\s+/);
     const fits = (e: Entry) => words.every((w) => `${e.name} ${e.line ?? ''}`.toLowerCase().includes(w));
     const seen = new Set<string>();
-    const local = Object.values(sections)
+    const local = (focus === 'stay' ? [sections.stays] : Object.entries(sections).filter(([k]) => focus !== 'activity' || k !== 'stays').map(([, v]) => v))
       .flat()
       .filter((e) => fits(e) && !seen.has(e.name.toLowerCase()) && seen.add(e.name.toLowerCase()));
     const more = (catalog?.q === q ? catalog.hits : []).filter((c) => !seen.has(c.name.toLowerCase())).map(catalogEntry);
     return [...local, ...more].slice(0, 30);
-  }, [q, sections, catalog]);
+  }, [q, sections, catalog, focus]);
 
   // Already on the trip (same name), so it isn't added twice by mistake.
   const onTrip = (name: string) => {
@@ -373,9 +380,9 @@ export function TripFinder({
     </Pressable>
   );
 
-  const kinds = KINDS.filter((k) => !(ideasOnly && k.value === 'flights'));
+  const kinds = KINDS.filter((k) => !(ideasOnly && k.value === 'flights') && !(focus === 'activity' && (k.value === 'stays' || k.value === 'flights')));
   const top: { kind: Exclude<Kind, 'top' | 'flights'>; title: string; n: number }[] = [
-    { kind: 'stays', title: 'Where to stay', n: 3 },
+    ...(focus === 'activity' ? [] : [{ kind: 'stays' as const, title: 'Where to stay', n: 3 }]),
     { kind: 'do', title: 'See & do', n: 4 },
     { kind: 'eat', title: 'Eat & drink', n: 3 },
     { kind: 'experiences', title: 'Experiences', n: 2 },
@@ -383,9 +390,18 @@ export function TripFinder({
     { kind: 'guides', title: 'Guides & sample days', n: 2 },
   ];
 
+  // Travel in the wizard: just the flight search.
+  if (focus === 'travel')
+    return (
+      <View style={{ gap: Spacing.two }}>
+        <FlightFinder trip={trip} cities={cities} people={people} home={user?.homeAirport || user?.homeCity || ''} row={row} />
+      </View>
+    );
+  const what = focus === 'stay' ? 'hotels and stays' : focus === 'activity' ? 'sights, food, tours' : 'hotels, food, sights';
+
   return (
     <View style={{ gap: Spacing.two }}>
-      <SearchBox value={query} onChange={setQuery} placeholder={here ? `Search ${here.name}: hotels, food, sights…` : 'Search hotels, food, sights…'} />
+      <SearchBox value={query} onChange={setQuery} placeholder={here ? `Search ${here.name}: ${what}…` : `Search ${what}…`} />
       {cities.length ? (
         <HScroll contentContainerStyle={{ gap: Spacing.one }}>
           {cities.map((c) => (
@@ -394,14 +410,14 @@ export function TripFinder({
           <Chip label="+ City" selected={choosing} onPress={() => setChoosing(!choosing)} />
         </HScroll>
       ) : null}
-      {searched || !here ? null : (
+      {searched || !here || focus === 'stay' ? null : (
         <HScroll contentContainerStyle={{ gap: Spacing.one }}>
           {kinds.map((k) => (
             <Chip key={k.value} label={k.label} selected={k.value === kind} onPress={() => setKind(k.value)} />
           ))}
         </HScroll>
       )}
-      {!ideasOnly && days.length && (here || searched) && (kind !== 'flights' || searched) ? (
+      {!focus && !ideasOnly && days.length && (here || searched) && (kind !== 'flights' || searched) ? (
         <View style={styles.toRow}>
           <ThemedText type="small" themeColor="textSecondary">
             Add to

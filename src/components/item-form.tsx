@@ -26,25 +26,11 @@ import { osmDetails } from '@/lib/place-info';
 import { PlaceNameField, type PickedPlace } from './place-name-field';
 import { PlaceNudge, type Venue } from './place-nudge';
 import { ThemedText } from './themed-text';
-import { Button, Card, Chip, ErrorText, Field, Row, Segmented } from './ui';
+import { Button, Card, Chip, ErrorText, Field, Row } from './ui';
 import { SheetGrab, useSwipeDown } from './swipe-sheet';
 import { HScroll } from '@/components/hscroll';
 
-const ADD_MODE = 'gmt.addMode';
-const readAddMode = () => {
-  try {
-    return typeof localStorage !== 'undefined' ? localStorage.getItem(ADD_MODE) : null;
-  } catch {
-    return null;
-  }
-};
-const writeAddMode = (m: 'own' | 'find') => {
-  try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(ADD_MODE, m);
-  } catch {
-    // Private mode: it just won't be remembered.
-  }
-};
+type WizFocus = 'travel' | 'stay' | 'activity';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -107,10 +93,11 @@ export function ItemForm({
   onSwipeClose,
 }: {
   /**
-   * New plans on a trip: "Find things" beside "Add my own" at the top (Mark, 2026-12-17): hotels, flights,
-   * places, events and guides for this trip, one tap to add (components/trip-finder.tsx). Swaps everything below.
+   * New plans on a trip turn the sheet into a 3-step wizard (Mark, 2026-12-17): 1. what kind (Travel, Stay,
+   * Activity, Other, or a link / to-do), 2. "I know what it is" or "Find …" (plus where it goes), 3. the
+   * plan fields for that kind, or this finder narrowed to it (components/trip-finder.tsx).
    */
-  findForm?: ReactNode;
+  findForm?: (o: { focus: WizFocus; day: string | null }) => ReactNode;
   /** Phones: the sheet sits at the bottom with a grab bar, and swiping down closes it. */
   onSwipeClose?: () => void;
   /**
@@ -201,7 +188,10 @@ export function ItemForm({
   const [searchAgain, setSearchAgain] = useState(false);
   const pickSeq = useRef(0);
   const carRental = category === 'other' && subtype === 'car-rental';
-  const [asIdea, setAsIdea] = useState(!!placement?.idea || !!contributor);
+  // The Add wizard with no day to start from: things go to Ideas until a day is picked.
+  const [asIdea, setAsIdea] = useState(
+    !!placement?.idea || !!contributor || (!!findForm && !!placement && !initial && !preset && !defaultCategory && !(start?.day ?? defaultDay)),
+  );
   // An idea can still say which date (or nights) it's for. It stays in Ideas until it's moved.
   const [ideaDay, setIdeaDay] = useState(d.ideaDay ?? '');
   const [ideaEndDay, setIdeaEndDay] = useState(d.ideaEndDay ?? '');
@@ -639,35 +629,67 @@ export function ItemForm({
     }
   };
 
-  // "Add my own" or "Find things": the last one used comes back next time.
-  const [finding, setFindingState] = useState(() => !!findForm && !startWithLink && !preset && readAddMode() === 'find');
-  const setFinding = (on: boolean) => {
-    setFindingState(on);
-    writeAddMode(on ? 'find' : 'own');
-  };
-  const findSwitch = findForm ? (
-    <Segmented
-      stretch
-      accessibilityLabel="How to add"
-      value={finding ? 'find' : 'own'}
-      onChange={(v) => setFinding(v === 'find')}
-      options={[
-        { value: 'own', label: 'Add my own' },
-        { value: 'find', label: 'Find things' },
-      ]}
-    />
-  ) : null;
   const swipe = useSwipeDown(onSwipeClose ?? (() => {}), !!onSwipeClose);
-
-  const heading = (
-    <ThemedText type="smallBold" style={{ fontSize: 18 }}>
-      {initial ? 'Edit' : (headingText ?? 'Add to your trip')}
-    </ThemedText>
-  );
 
   // Another form instead of the plan fields: a to-do, or ideas from a link.
   const [swap, setSwap] = useState<'todo' | 'link' | null>(startWithLink && linkForm ? 'link' : null);
   const asTodo = swap !== null;
+
+  // The Add wizard on trip pages: type → own or find → details or finder.
+  const wiz = !!findForm && !!placement && !initial && !preset && !defaultCategory;
+  const [step, setStep] = useState<'type' | 'how' | 'own' | 'find'>(startWithLink && linkForm ? 'own' : 'type');
+  const canFind = (c: Category) => c === 'stay' || c === 'activity' || (c === 'travel' && !contributor);
+  const chooseType = (c: Category) => {
+    pickCategory(c);
+    setSwap(null);
+    // Travel is on a day (the flight's date sets it); others start in Ideas when no day is picked yet.
+    if (!contributor && c === 'travel' && asIdea) pickPlace(false);
+    else if (!contributor && c !== 'travel' && !asIdea && !day) pickPlace(true);
+    setStep(canFind(c) ? 'how' : 'own');
+  };
+  const goBack = () => {
+    setError(null);
+    if (step === 'how' || swap || !category || !canFind(category)) {
+      setSwap(null);
+      setStep('type');
+    } else setStep('how');
+  };
+  const finding = wiz && step === 'find';
+  const back = wiz && step !== 'type';
+  const wizTitle = !wiz
+    ? null
+    : step === 'type'
+      ? 'Add to your trip'
+      : swap === 'link'
+        ? 'Ideas from a link'
+        : swap === 'todo'
+          ? 'Add a to-do'
+          : step === 'find'
+            ? category === 'travel'
+              ? 'Find flights'
+              : category === 'stay'
+                ? 'Find a place to stay'
+                : 'Find things to do'
+            : category === 'travel'
+              ? 'Add travel'
+              : category === 'stay'
+                ? 'Add a stay'
+                : category === 'activity'
+                  ? 'Add an activity'
+                  : 'Add something else';
+
+  const heading = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flex: 1, minWidth: 0 }}>
+      {back ? (
+        <Pressable onPress={goBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
+          <ThemedText style={{ fontSize: 24, lineHeight: 26 }}>‹</ThemedText>
+        </Pressable>
+      ) : null}
+      <ThemedText type="smallBold" style={{ fontSize: 18 }} numberOfLines={1}>
+        {initial ? 'Edit' : (wizTitle ?? headingText ?? 'Add to your trip')}
+      </ThemedText>
+    </View>
+  );
   const pickPlace = (idea: boolean) => {
     setSwap(null);
     setAsIdea(idea);
@@ -708,8 +730,8 @@ export function ItemForm({
         {[
           { idea: false, swap: null, label: 'Itinerary', hint: 'On a day' },
           { idea: true, swap: null, label: 'Ideas', hint: 'Not decided yet' },
-          ...(linkForm ? [{ idea: true, swap: 'link' as const, label: 'From link', hint: 'Reel or blog' }] : []),
-          ...(todoForm ? [{ idea: false, swap: 'todo' as const, label: 'To do', hint: 'A task' }] : []),
+          ...(linkForm && !wiz ? [{ idea: true, swap: 'link' as const, label: 'From link', hint: 'Reel or blog' }] : []),
+          ...(todoForm && !wiz ? [{ idea: false, swap: 'todo' as const, label: 'To do', hint: 'A task' }] : []),
         ].map((o) => {
           const on = o.swap ? swap === o.swap : !asTodo && asIdea === o.idea;
           return (
@@ -766,18 +788,152 @@ export function ItemForm({
     </View>
   ) : null;
 
-  const fields = finding && findForm ? (
+  // Wizard: where it goes, asked on step 2 (stays and activities on a trip with days).
+  const askWhere = wiz && !!placement?.days.length && !contributor;
+  const dayLabel = (d: string) => `Day ${(placement?.days.indexOf(d) ?? -1) + 1} · ${shortDay(d)}`;
+  const goesTo = !placement ? null : contributor ? (
+    <ThemedText type="small" themeColor="textSecondary">
+      It goes into the trip&apos;s Ideas for everyone to see and vote on.
+    </ThemedText>
+  ) : askWhere ? (
+    <View style={{ gap: Spacing.one }}>
+      <ThemedText type="smallBold">Goes to</ThemedText>
+      <HScroll contentContainerStyle={{ gap: Spacing.one }}>
+        <Chip label="💡 Ideas" selected={asIdea} onPress={() => pickPlace(true)} />
+        {placement.days.map((d) => (
+          <Chip
+            key={d}
+            label={dayLabel(d)}
+            selected={!asIdea && d === day}
+            onPress={() => {
+              pickPlace(false);
+              setDay(d);
+            }}
+          />
+        ))}
+      </HScroll>
+    </View>
+  ) : null;
+  const goesSummary = (
+    <Pressable onPress={() => setStep('how')} accessibilityRole="button" style={[styles.goes, { borderColor: theme.backgroundSelected }]}>
+      <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
+        Goes to{' '}
+        <ThemedText type="smallBold">{asIdea ? '💡 Ideas' : day && placement?.days.includes(day) ? dayLabel(day) : 'a day (pick one)'}</ThemedText>
+      </ThemedText>
+      <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+        Change
+      </ThemedText>
+    </Pressable>
+  );
+  const ownWhere = swap
+    ? swap === 'todo'
+      ? todoForm
+      : linkForm
+    : askWhere && (category === 'stay' || category === 'activity')
+      ? (
+        <>
+          {goesSummary}
+          {asIdea ? ideaDateFields : null}
+        </>
+      )
+      : category === 'travel' && !contributor
+        ? null
+        : where;
+
+  const wizCard = (icon: string, title: string, line: string, onPress: () => void, label?: string) => (
+    <Pressable
+      key={title}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label ?? title}
+      style={({ pressed }) => [styles.wizCard, { borderColor: theme.backgroundSelected, backgroundColor: pressed ? theme.backgroundSelected : theme.background }]}>
+      <ThemedText style={{ fontSize: 24, lineHeight: 30 }}>{icon}</ThemedText>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <ThemedText type="smallBold">{title}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {line}
+        </ThemedText>
+      </View>
+      <ThemedText themeColor="textSecondary">›</ThemedText>
+    </Pressable>
+  );
+  const TYPE_HINTS: Record<Category, string> = {
+    travel: 'Flights, trains, drives',
+    stay: 'Hotels, rentals',
+    activity: 'Sights, food, tours',
+    other: 'Car hire, notes, more',
+  };
+  const typeStep = (
+    <View style={{ gap: Spacing.three }}>
+      <View style={styles.typeGrid}>
+        {CATEGORIES.map((c) => (
+          <Pressable
+            key={c.value}
+            onPress={() => chooseType(c.value)}
+            accessibilityRole="button"
+            accessibilityLabel={c.label}
+            style={({ pressed }) => [styles.typeTile, { borderColor: theme.backgroundSelected, backgroundColor: pressed ? theme.backgroundSelected : theme.background }]}>
+            <ThemedText style={{ fontSize: 28, lineHeight: 34 }}>{c.icon}</ThemedText>
+            <ThemedText type="smallBold">{c.label}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+              {TYPE_HINTS[c.value]}
+            </ThemedText>
+          </Pressable>
+        ))}
+      </View>
+      {linkForm || todoForm ? (
+        <View style={{ gap: Spacing.one }}>
+          {linkForm
+            ? wizCard('🔗', 'Ideas from a link', 'A reel, video, blog or Maps list', () => {
+                setSwap('link');
+                setStep('own');
+              })
+            : null}
+          {todoForm
+            ? wizCard('☑️', 'A to-do', 'Like booking travel insurance', () => {
+                setSwap('todo');
+                setStep('own');
+              })
+            : null}
+        </View>
+      ) : null}
+    </View>
+  );
+  const howStep = (
+    <View style={{ gap: Spacing.three }}>
+      {category === 'travel' ? null : goesTo}
+      <View style={{ gap: Spacing.one }}>
+        {wizCard(
+          '✏️',
+          'I know what it is',
+          category === 'travel'
+            ? 'Look up a flight number, or add a train, drive or ferry'
+            : category === 'stay'
+              ? 'Search for your hotel, or type it in'
+              : 'Search for a place, or describe it',
+          () => setStep('own'),
+        )}
+        {wizCard(
+          '🔎',
+          category === 'travel' ? 'Find flights' : category === 'stay' ? 'Find a place to stay' : 'Find things to do',
+          category === 'travel'
+            ? 'Fares for this trip, added with one tap'
+            : category === 'stay'
+              ? 'Hotels with prices, and where people stay'
+              : 'Sights, food, tours, events and guides nearby',
+          () => setStep('find'),
+        )}
+      </View>
+    </View>
+  );
+
+  const ownFields = (
     <>
-      {findSwitch}
-      {findForm}
-    </>
-  ) : (
-    <>
-      {findSwitch}
-      {where}
+      {wiz ? ownWhere : where}
 
       {asTodo ? null : (
       <>
+      {wiz ? null : (
       <View style={styles.categories}>
         {CATEGORIES.map((c) => {
           const selected = c.value === category;
@@ -798,6 +954,7 @@ export function ItemForm({
           );
         })}
       </View>
+      )}
 
       {category && (
         <>
@@ -1288,8 +1445,17 @@ export function ItemForm({
       )}
     </>
   );
+  const fields = !wiz
+    ? ownFields
+    : step === 'type'
+      ? typeStep
+      : step === 'how'
+        ? howStep
+        : step === 'find' && category && category !== 'other'
+          ? (findForm?.({ focus: category, day: asIdea || contributor ? null : day || null }) ?? ownFields)
+          : ownFields;
 
-  const footer = category && !asTodo && !finding ? (
+  const footer = category && !asTodo && !finding && (!wiz || step === 'own') ? (
     <>
       <ErrorText message={error} />
       <Row>
@@ -1474,6 +1640,10 @@ const styles = StyleSheet.create({
   placeIcon: { fontSize: 22, lineHeight: 28 },
   choice: { borderWidth: 1, borderRadius: 10, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, gap: 2 },
   moreToggle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderTopWidth: 1, paddingTop: Spacing.three },
+  typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  typeTile: { flexBasis: '45%', flexGrow: 1, flexShrink: 1, minWidth: 130, borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: 2 },
+  wizCard: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 14, paddingVertical: Spacing.three, paddingHorizontal: Spacing.three },
+  goes: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
   placeSeg: { flexDirection: 'row', borderWidth: 1, borderRadius: 12, padding: 3, gap: 3 },
   placeSegItem: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 9, borderWidth: 1, borderColor: 'transparent', paddingVertical: Spacing.one + 2 },
   sheet: { borderRadius: 18, overflow: 'hidden', maxHeight: '100%', flexShrink: 1, width: '100%' },

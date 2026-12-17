@@ -2138,17 +2138,20 @@ export default function TripScreen() {
               sheet
               onSwipeClose={winW < 640 ? () => setAdding(false) : undefined}
               findForm={
-                !addDefaults.optionOf && !addDefaults.preset && !trip.archived ? (
-                  <TripFinder
-                    trip={trip}
-                    items={items}
-                    days={days}
-                    ideasOnly={contributor}
-                    people={Math.max(1, people.length)}
-                    startDay={addDefaults.idea ? null : addDefaults.day}
-                    onClose={() => setAdding(false)}
-                  />
-                ) : undefined
+                !addDefaults.optionOf && !addDefaults.preset && !trip.archived
+                  ? ({ focus, day }) => (
+                      <TripFinder
+                        trip={trip}
+                        items={items}
+                        days={days}
+                        ideasOnly={contributor}
+                        people={Math.max(1, people.length)}
+                        startDay={day}
+                        focus={focus}
+                        onClose={() => setAdding(false)}
+                      />
+                    )
+                  : undefined
               }
               key={`${addDefaults.day}-${addDefaults.time}-${addDefaults.idea}-${addDefaults.optionOf?.id ?? ''}-${addDefaults.preset ? 'car' : ''}-${addDefaults.link ? 'link' : ''}`}
               startWithLink={addDefaults.link}
