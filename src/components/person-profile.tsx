@@ -59,11 +59,11 @@ export function PersonProfile({ id }: { id: string }) {
           own={false}
           actions={
             self ? (
-              <ShareProfile user={user} own />
+              <ShareProfile user={user} own icon />
             ) : (
               <>
                 {actions}
-                <ShareProfile user={user} />
+                <ShareProfile user={user} icon />
               </>
             )
           }

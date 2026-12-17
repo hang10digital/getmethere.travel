@@ -1,19 +1,21 @@
-import { Link, Redirect } from 'expo-router';
-import { Pressable } from 'react-native';
+import { Redirect, router, type Href } from 'expo-router';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { LineIcon } from '@/components/line-icon';
 import { ProfileView } from '@/components/profile-view';
-import { ShareProfile } from '@/components/profile-share';
+import { RoundIcon, ShareProfile } from '@/components/profile-share';
 import { ThemedText } from '@/components/themed-text';
-import { Screen } from '@/components/ui';
-import { Accent } from '@/constants/theme';
+import { Screen, useButtonStyle } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { loadFollows, loadMyTrips, loadProfile } from '@/lib/api';
 import { profilePath } from '@/lib/profile';
 import { selectAuthReady, selectCurrentUser, selectMyTripsAll, useStore } from '@/lib/store';
+import type { User } from '@/lib/types';
 
 /**
  * Your own profile, the way you'd show it off: every trip you're on (private ones marked), with Edit,
- * Share and Settings. Everything you manage (profile details, privacy, travel info, wallet, notifications,
+ * Share and View as others see it. Everything you manage (profile details, privacy, travel info, wallet, notifications,
  * preferences, plan) lives in the Settings tabs (/settings/<tab>).
  */
 export default function AccountScreen() {
@@ -30,33 +32,37 @@ export default function AccountScreen() {
         user={user}
         trips={trips}
         own
-        actions={
-          <>
-            <Link href="/settings/profile" asChild>
-              <Pressable hitSlop={6} style={{ borderWidth: 1, borderColor: Accent, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 }}>
-                <ThemedText type="smallBold" style={{ color: Accent }}>
-                  Edit profile
-                </ThemedText>
-              </Pressable>
-            </Link>
-            <ShareProfile user={user} own />
-            <QuietLink href={profilePath(user)} label="View as others see it" muted />
-            <QuietLink href="/settings/profile" label="Settings" muted />
-          </>
-        }
+        actions={<OwnActions user={user} />}
       />
     </Screen>
   );
 }
 
-function QuietLink({ href, label, muted }: { href: string; label: string; muted?: boolean }) {
+/**
+ * One tidy row: Edit profile (full width on phones), a share icon, and an eye icon to see your profile the
+ * way others do. Settings isn't repeated here: Edit profile opens it, and it's in the account menu too.
+ */
+function OwnActions({ user }: { user: User }) {
+  const phone = useWindowDimensions().width < 600;
+  const look = useButtonStyle('secondary', 'sm');
   return (
-    <Link href={href as never} asChild>
-      <Pressable hitSlop={8}>
-        <ThemedText type={muted ? 'small' : 'smallBold'} themeColor={muted ? 'textSecondary' : undefined} style={muted ? undefined : { color: Accent }}>
-          {label}
+    <View style={[styles.row, phone && { width: '100%' }]}>
+      <Pressable
+        onPress={() => router.push('/settings/profile')}
+        accessibilityRole="link"
+        style={({ pressed }) => [look.container, styles.edit, phone && { flex: 1 }, pressed && { opacity: 0.8 }]}>
+        <LineIcon name="pencil" color={look.text} size={14} />
+        <ThemedText type="smallBold" style={{ color: look.text }}>
+          Edit profile
         </ThemedText>
       </Pressable>
-    </Link>
+      <ShareProfile user={user} own icon />
+      <RoundIcon name="eye" label="View as others see it" href={profilePath(user) as Href} />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  edit: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingVertical: 0, alignSelf: 'center' },
+});

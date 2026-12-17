@@ -1,7 +1,7 @@
 import { Image } from '@/components/image';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -9,6 +9,8 @@ import { profilePath } from '@/lib/profile';
 import { canNativeShare, copyText, nativeShare, siteUrl } from '@/lib/share';
 import type { User } from '@/lib/types';
 
+import { LineIcon, type LineIconName } from './line-icon';
+import { SheetGrab, useSwipeDown } from './swipe-sheet';
 import { ThemedText } from './themed-text';
 import { Button } from './ui';
 
@@ -19,24 +21,52 @@ export const profileCardUrl = (user: Pick<User, 'id' | 'username'>, format: 'og'
 /**
  * Quiet "Share profile" action that opens a sheet: the link (copy or send), the preview card it shows on
  * social media, and a tall image to post as an Instagram story. `own` adds nudges to pick a handle and
- * to make the profile public, since only public profiles show a preview card.
+ * to make the profile public, since only public profiles show a preview card. `icon` shows a round share
+ * icon instead of the words (the profile's action row).
  */
-export function ShareProfile({ user, own }: { user: User; own?: boolean }) {
+export function ShareProfile({ user, own, icon }: { user: User; own?: boolean; icon?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Pressable onPress={() => setOpen(true)} hitSlop={8} accessibilityRole="button">
-        <ThemedText type="smallBold" style={{ color: Accent }}>
-          Share profile
-        </ThemedText>
-      </Pressable>
+      {icon ? (
+        <RoundIcon name="share" label={own ? 'Share your profile' : `Share ${user.name.split(' ')[0]}’s profile`} onPress={() => setOpen(true)} />
+      ) : (
+        <Pressable onPress={() => setOpen(true)} hitSlop={8} accessibilityRole="button">
+          <ThemedText type="smallBold" style={{ color: Accent }}>
+            Share profile
+          </ThemedText>
+        </Pressable>
+      )}
       {open ? <ShareSheet user={user} own={own} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
 
+/**
+ * A round outlined icon button, as tall as a small button, for the profile's action row (share, view as
+ * others see it). `href` opens that page. The label is its hover tip and screen-reader name.
+ */
+export function RoundIcon({ name, label, onPress, href }: { name: LineIconName; label: string; onPress?: () => void; href?: Href }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={href ? () => router.push(href) : onPress}
+      accessibilityRole={href ? 'link' : 'button'}
+      accessibilityLabel={label}
+      // @ts-expect-error title is passed through to the element on web (tooltip); ignored on native.
+      title={label}
+      hitSlop={4}
+      style={({ pressed }) => [styles.round, { borderColor: theme.textSecondary + '66' }, pressed && { backgroundColor: theme.backgroundElement }]}>
+      <LineIcon name={name} color={theme.text} size={17} />
+    </Pressable>
+  );
+}
+
 function ShareSheet({ user, own, onClose }: { user: User; own?: boolean; onClose: () => void }) {
   const theme = useTheme();
+  // Phones: a sheet up from the bottom that swipes down to close. Wider screens: a box in the middle.
+  const phone = useWindowDimensions().width < 600;
+  const swipe = useSwipeDown(onClose, phone);
   const [copied, setCopied] = useState(false);
   const [cardFailed, setCardFailed] = useState(false);
   const url = siteUrl(profilePath(user));
@@ -68,9 +98,13 @@ function ShareSheet({ user, own, onClose }: { user: User; own?: boolean; onClose
   };
 
   return (
-    <Modal transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={[styles.sheet, { backgroundColor: theme.background }]} onPress={(e) => e.stopPropagation()}>
+    <Modal transparent animationType={phone ? 'slide' : 'fade'} onRequestClose={onClose}>
+      <Pressable style={[styles.backdrop, phone && styles.backdropPhone]} onPress={onClose}>
+        <Pressable
+          ref={swipe}
+          style={[styles.sheet, phone && styles.sheetPhone, { backgroundColor: theme.background }]}
+          onPress={(e) => e.stopPropagation()}>
+          {phone ? <SheetGrab onClose={onClose} /> : null}
           <ScrollView contentContainerStyle={{ gap: Spacing.three }}>
             <View style={styles.head}>
               <ThemedText type="smallBold" style={{ fontSize: 18 }}>
@@ -157,7 +191,10 @@ function Nudge({ text, action, onPress }: { text: string; action: string; onPres
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: Spacing.three },
+  backdropPhone: { justifyContent: 'flex-end', padding: 0 },
   sheet: { width: '100%', maxWidth: 520, maxHeight: '90%', borderRadius: 20, padding: Spacing.four },
+  sheetPhone: { maxWidth: undefined, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingTop: Spacing.two },
+  round: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   card: { width: '100%', aspectRatio: 1200 / 630, borderRadius: 14 },
   linkBox: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
