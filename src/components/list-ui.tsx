@@ -20,7 +20,7 @@ import { selectCurrentUser, selectUser, useStore } from '@/lib/store';
 import { askToJoin } from '@/lib/join-prompt';
 
 import { CardStats } from './card-stats';
-import { PlacePhoto, placeHeart } from './place-card';
+import { Photo, PlacePhoto, placeHeart } from './place-card';
 import { LookLink } from './look-group';
 import { AddToTripButton } from './save-to-trip';
 import { ThemedText } from './themed-text';
@@ -53,33 +53,48 @@ export function newListHref(cityKey?: string, first?: ListItem) {
   };
 }
 
-/** What a heart on a list keeps: its title, city and first photo. */
+/** What a heart on a list keeps: its title, city and cover (else its first photo). */
 export const listHeart = (list: TravelList, cityName?: string): Heartable => ({
   kind: 'list',
   key: list.id,
   name: list.title,
   location: cityName ?? (list.cityKey ? titleCase(list.cityKey) : ''),
-  photoUrl: list.items.find((i) => i.photoUrl?.startsWith('https://'))?.photoUrl,
+  photoUrl: list.coverUrl ?? list.items.find((i) => i.photoUrl?.startsWith('https://'))?.photoUrl,
 });
+
+/**
+ * The photos at the top of a list: its cover first when the author picked one, then its places (minus
+ * the one whose photo is the cover, so no picture shows twice).
+ */
+export function listPhotos(list: TravelList, n: number): ({ cover: string } | { item: ListItem })[] {
+  const items = list.items.filter((i) => !list.coverUrl || i.photoUrl !== list.coverUrl);
+  return [...(list.coverUrl ? [{ cover: list.coverUrl }] : []), ...items.map((item) => ({ item }))].slice(0, n);
+}
 const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 
 /** A list as a card: a strip of its first photos, its title, whose it is and how many places. */
 export function ListCard({ list, showOwner = true, showCity }: { list: TravelList; showOwner?: boolean; /** Name its city, for pages with lists from everywhere. */ showCity?: boolean }) {
   const theme = useTheme();
   const owner = useStore(selectUser(list.ownerId), list.ownerId);
-  const first = list.items.slice(0, 3);
+  const first = listPhotos(list, 3);
   return (
     <LookLink
       href={listHref(list.id)}
-      look={list.visibility === 'public' ? { kind: 'list', id: list.id, title: list.title, cityKey: list.cityKey, places: list.items.length, saves: 0, intro: list.intro || undefined, ranked: list.ranked } : null}>
+      look={list.visibility === 'public' ? { kind: 'list', id: list.id, title: list.title, cityKey: list.cityKey, places: list.items.length, saves: 0, intro: list.intro || undefined, ranked: list.ranked, ...(list.coverUrl ? { photo: list.coverUrl } : {}) } : null}>
       <Pressable style={StyleSheet.flatten([styles.card, { borderColor: theme.backgroundSelected }])}>
         <View style={styles.strip}>
           {first.length ? (
-            first.map((i) => (
-              <View key={i.placeKey} style={{ flex: 1 }}>
-                <PlacePhoto place={photoSubject(i)} id={i.placeKey} height={130} />
-              </View>
-            ))
+            first.map((p) =>
+              'cover' in p ? (
+                <View key="cover" style={{ flex: 1 }}>
+                  <Photo id={`${list.id}-cover`} url={p.cover} icon="📝" height={130} />
+                </View>
+              ) : (
+                <View key={p.item.placeKey} style={{ flex: 1 }}>
+                  <PlacePhoto place={photoSubject(p.item)} id={p.item.placeKey} height={130} />
+                </View>
+              ),
+            )
           ) : (
             <View style={[styles.empty, { backgroundColor: theme.backgroundElement }]}>
               <ThemedText style={{ fontSize: 28, lineHeight: 34 }}>📝</ThemedText>
