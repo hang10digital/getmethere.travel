@@ -6,7 +6,7 @@
 import { loadPeople, loadPublicTrips, loadTripsById } from './api';
 import * as store from './store';
 import { supabase } from './supabase';
-import { MODE_LABEL, routeKey, tripRoute, type RouteFact, type RouteMode } from './route-facts';
+import { MODE_ICON, MODE_LABEL, ROUTE_MODES, routeKey, tripRoute, type RouteFact, type RouteMode } from './route-facts';
 import type { Trip } from './types';
 
 export type RouteSort = 'popular' | 'longest' | 'shortest' | 'stops' | 'az';
@@ -17,10 +17,13 @@ export const ROUTE_LENGTHS: { value: RouteLength; label: string }[] = [
   { value: 'long', label: '2 weeks or more' },
 ];
 export const ROUTE_STOP_COUNTS: { value: string; label: string }[] = [
-  { value: '2', label: '2 cities' },
-  { value: '3', label: '3 cities' },
+  { value: '2', label: '2 stops' },
+  { value: '3', label: '3 stops' },
   { value: '4', label: '4 or more' },
 ];
+
+/** The Travel filter: Fly, Train, Drive... */
+export const ROUTE_MODE_OPTIONS: { value: RouteMode; label: string }[] = ROUTE_MODES.filter((m) => m !== 'other').map((m) => ({ value: m, label: `${MODE_ICON[m]} ${MODE_LABEL[m]}` }));
 
 /** One route, in the direction most travellers took. */
 export type Route = {
@@ -51,6 +54,8 @@ export type RouteSearch = {
   stops?: string[];
   lengths?: RouteLength[];
   months?: number[];
+  /** How travellers went: routes with any hop mostly by one of these. */
+  modes?: RouteMode[];
   sort?: RouteSort;
 };
 
@@ -206,7 +211,8 @@ function localSearch(s: RouteSearch): Route[] {
       (!s.city || r.stops.includes(s.city.toLowerCase())) &&
       (!s.stops?.length || s.stops.some((n) => (n === '4' ? r.stops.length >= 4 : r.stops.length === Number(n)))) &&
       (!s.lengths?.length || s.lengths.some((l) => (l === 'short' ? r.days <= 7 : l === 'mid' ? r.days >= 8 && r.days <= 14 : r.days >= 15))) &&
-      (!s.months?.length || s.months.some((m) => r.monthCounts[m] > 0)),
+      (!s.months?.length || s.months.some((m) => r.monthCounts[m] > 0)) &&
+      (!s.modes?.length || r.modes.some((m) => !!m && s.modes!.includes(m))),
   );
   const sort = s.sort ?? 'popular';
   out = out.sort(
@@ -238,6 +244,8 @@ export async function searchRoutes(s: RouteSearch, offset: number, limit: number
       p_stops: s.stops?.length ? s.stops.map(Number) : null,
       p_lengths: s.lengths?.length ? s.lengths : null,
       p_months: s.months?.length ? s.months : null,
+      // Only sent when picked, so the tab still loads before route-modes-filter.sql is run.
+      ...(s.modes?.length ? { p_modes: s.modes } : {}),
       p_sort: s.sort ?? 'popular',
       p_limit: limit,
       p_offset: offset,

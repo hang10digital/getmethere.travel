@@ -35,18 +35,20 @@ export function routeCovers(routes: Route[], skip: string[] = []): Map<string, n
 }
 
 /** "Rome 3 🚆 Florence 2 🚆 Venice 2": each stop with its typical nights, and how people went between them. */
-export function RouteLine({ route, size = 'small' }: { route: Pick<Route, 'names' | 'nights' | 'modes'>; size?: 'small' | 'default' }) {
+export function RouteLine({ route, size = 'small', max }: { route: Pick<Route, 'names' | 'nights' | 'modes'>; size?: 'small' | 'default'; /** Cards: show this many stops, then "+N more". */ max?: number }) {
   const theme = useTheme();
+  const cut = max && route.names.length > max ? max - 1 : route.names.length;
   return (
     <View style={styles.line}>
-      {route.names.map((n, i) => (
+      {route.names.slice(0, cut).map((n, i) => (
         <View key={`${n}-${i}`} style={styles.lineStop}>
           {i > 0 ? (
             <ThemedText type={size} themeColor="textSecondary" accessibilityLabel={route.modes[i - 1] ? MODE_LABEL[route.modes[i - 1] as keyof typeof MODE_LABEL] : 'then'}>
               {route.modes[i - 1] ? MODE_ICON[route.modes[i - 1] as keyof typeof MODE_ICON] : '→'}
             </ThemedText>
           ) : null}
-          <ThemedText type={size === 'small' ? 'smallBold' : 'default'} numberOfLines={1}>
+          {/* Plain weight: a long list of bold names reads heavy (Mark, 2026-12-17). */}
+          <ThemedText type={size} numberOfLines={1}>
             {n}
           </ThemedText>
           {route.nights[i] > 0 ? (
@@ -58,9 +60,17 @@ export function RouteLine({ route, size = 'small' }: { route: Pick<Route, 'names
           ) : null}
         </View>
       ))}
+      {cut < route.names.length ? (
+        <ThemedText type={size} themeColor="textSecondary">
+          +{route.names.length - cut} more
+        </ThemedText>
+      ) : null}
     </View>
   );
 }
+
+/** "Rome → Florence → Venice"; longer routes "Kathmandu to Jhinu Danda" so the photo title stays short. */
+const cardTitle = (r: Route) => (r.names.length <= 3 ? routeTitle(r) : `${r.names[0]} to ${r.names[r.names.length - 1]}`);
 
 /** A route: one stop's photo with the route over it, the stops with nights, and who did it. */
 export function RouteCard({ route, cover, note }: { route: Route; /** Which stop's photo (routeCovers), null for none. */ cover: number | null | undefined; note?: string }) {
@@ -80,14 +90,14 @@ export function RouteCard({ route, cover, note }: { route: Route; /** Which stop
           <Photo id={`route:${route.key}`} url={photo?.url} icon="🗺️" height={180} />
           <View style={styles.overlay}>
             <ThemedText style={styles.kicker} numberOfLines={1}>
-              {[countries.slice(0, 3).join(' · '), `${route.stops.length} cities`].filter(Boolean).join(' · ')}
+              {[countries.slice(0, 3).join(' · '), `${route.stops.length} stops`].filter(Boolean).join(' · ')}
             </ThemedText>
             <ThemedText style={styles.title} numberOfLines={2}>
-              {routeTitle(route)}
+              {cardTitle(route)}
             </ThemedText>
           </View>
         </View>
-        <RouteLine route={route} />
+        <RouteLine route={route} max={5} />
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {note ?? facts.join(' · ')}
         </ThemedText>
@@ -150,7 +160,7 @@ const styles = StyleSheet.create({
   card: { gap: Spacing.two },
   overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.three, gap: 2 },
   kicker: { color: '#ffffff', fontSize: 13, fontWeight: '600', opacity: 0.9 },
-  title: { color: '#ffffff', fontSize: 22, lineHeight: 27, fontWeight: '800' },
+  title: { color: '#ffffff', fontSize: 22, lineHeight: 27, fontWeight: '700' },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 4 },
   lineStop: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
   nightPill: { borderRadius: 8, paddingHorizontal: 5, paddingVertical: 1 },
