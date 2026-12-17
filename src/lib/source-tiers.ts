@@ -67,7 +67,9 @@ export const TIER_2: string[] = [
   'afar.com', 'lonelyplanet.com', 'cntraveler.com', 'travelandleisure.com', 'timeout.com', 'nytimes.com', 'theguardian.com',
   'bbc.com', 'bbc.co.uk', 'reuters.com', 'apnews.com', 'simpleflying.com', 'aviationweek.com', 'routesonline.com',
   'passportindex.org', 'github.com/imorte/passport-index-data', 'loungebuddy.com', 'seatguru.com', 'flightradar24.com',
-  'aerodatabox.com', 'ourairports.com', 'tiqets.com', 'google.com/maps', 'maps.google.com',
+  'aerodatabox.com', 'ourairports.com',
+  // Travel and aviation news (travel news posts)
+  'travelpulse.com', 'skift.com', 'businesstraveller.com', 'executivetraveller.com', 'milelion.com', 'princeoftravel.com', 'axios.com', 'cnn.com', 'cbsnews.com', 'nbcnews.com', 'abcnews.go.com', 'usatoday.com', 'goodmorningamerica.com', 'euronews.com', 'pbs.org', 'air-journal.fr', 'tiqets.com', 'google.com/maps', 'maps.google.com',
   // Local public media and newspapers (city events)
   'kpbs.org', 'sandiegouniontribune.com', 'timesofsandiego.com', 'nbcsandiego.com', 'nbclosangeles.com', 'latimes.com',
   'voiceofsandiego.org', 'sfchronicle.com', 'chicagotribune.com', 'washingtonpost.com', 'npr.org',

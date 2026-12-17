@@ -78,7 +78,7 @@ const RULES: Record<string, EntryRule> = {
   HK: { kind: 'free', stay: '90 days' },
   MO: { kind: 'free', stay: '30 days' },
   TW: { kind: 'free', stay: '90 days' },
-  TH: { kind: 'free', stay: '60 days (a cut to 30 days has been approved, not yet in force)', note: 'Fill in the free Thailand Digital Arrival Card (TDAC) within 3 days of arriving.', link: { label: 'Thailand Digital Arrival Card', url: 'https://tdac.immigration.go.th/' } },
+  TH: { kind: 'free', stay: '30 days (since 15 Sep 2026; one 30-day extension at an immigration office)', note: 'Fill in the free Thailand Digital Arrival Card (TDAC) within 3 days of arriving.', link: { label: 'Thailand Digital Arrival Card', url: 'https://tdac.immigration.go.th/' } },
   VN: { kind: 'evisa', stay: 'Up to 90 days', note: 'Apply only on the official site; many look-alike sites charge more.', link: { label: 'Vietnam e-visa', url: 'https://evisa.gov.vn/' } },
   KH: { kind: 'arrival', stay: '30 days', note: 'Visa on arrival or e-visa ahead.' },
   LA: { kind: 'arrival', stay: '30 days', note: 'Visa on arrival at main entry points, or e-visa ahead.' },
