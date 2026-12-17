@@ -17,6 +17,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HeartButton } from "@/components/heart-button";
 import { LineIcon } from "@/components/line-icon";
 import { Photo } from "@/components/place-card";
+import { CardArtBanner, ProgramBanner, RewardsStats } from "@/components/rewards-look";
+import { cardById } from "@/lib/wallet";
 import { PlaceInfoSheet } from "@/components/place-info-sheet";
 import { ResourcePreview } from "@/components/resource-sheet";
 import { RouteLook } from "@/components/route-look";
@@ -630,17 +632,9 @@ function Body({ card, big }: { card: LookCard; big?: boolean }) {
   if (card.kind === "rewards") {
     return (
       <>
-        <Banner
-          colors={["#6b4e10", "#c8962a"]}
-          icon={
-            card.programKind === "card"
-              ? "💳"
-              : card.programKind === "hotel"
-                ? "🏨"
-                : "✈️"
-          }
-        />
+        <ProgramBanner id={card.id} colors={["#6b4e10", "#c8962a"]} />
         <Title title={card.name} sub={`By ${card.by} · earns ${card.unit}`} />
+        <RewardsStats kind="program" id={card.id} />
         <ThemedText type="small" style={{ lineHeight: 20 }}>
           {card.summary}
         </ThemedText>
@@ -660,11 +654,16 @@ function Body({ card, big }: { card: LookCard; big?: boolean }) {
   if (card.kind === "card") {
     return (
       <>
-        <Banner colors={["#1d2b3a", "#4a6a8a"]} icon="💳" />
+        {cardById(card.id) ? (
+          <CardArtBanner id={card.id} />
+        ) : (
+          <Banner colors={["#1d2b3a", "#4a6a8a"]} icon="💳" />
+        )}
         <Title
           title={card.name}
           sub={[card.fee, card.programName].filter(Boolean).join(" · ")}
         />
+        <RewardsStats kind="card" id={card.id} />
         <ThemedText type="small" style={{ lineHeight: 20 }}>
           Best for{" "}
           {card.bestFor.charAt(0).toLowerCase() + card.bestFor.slice(1)}

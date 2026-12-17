@@ -1,6 +1,7 @@
 import { Link } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { LookLink } from '@/components/look-group';
 import { ThemedText } from '@/components/themed-text';
 import { MarkLogo } from '@/components/wallet-ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -89,7 +90,7 @@ export function RewardsTile({ r }: { r: RewardsProgram }) {
   const status = wallet ? statusIn(wallet, r.id) : undefined;
   const holds = r.kind === 'card' ? !!wallet && currenciesOf(wallet).some((c) => c.id === r.id) : !!status;
   return (
-    <Link href={rewardsHref(r.id)} asChild>
+    <LookLink href={rewardsHref(r.id)} look={{ kind: 'rewards', id: r.id, name: r.name, by: r.by, unit: r.unit, programKind: r.kind, summary: r.summary, uses: r.uses.slice(0, 3) }}>
       <Pressable style={StyleSheet.flatten([styles.tile, { borderColor: theme.backgroundSelected }])}>
         <MarkLogo mark={rewardsIcon(r)} size={44} />
         <View style={{ flex: 1, gap: 2 }}>
@@ -102,7 +103,7 @@ export function RewardsTile({ r }: { r: RewardsProgram }) {
           </ThemedText>
         </View>
       </Pressable>
-    </Link>
+    </LookLink>
   );
 }
 

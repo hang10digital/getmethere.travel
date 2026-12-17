@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { RewardsTile } from '@/components/award-ui';
 import { InfoTable } from '@/components/article-ui';
 import { CardGuideTiles } from '@/components/card-guide-tiles';
+import { LookGroup } from '@/components/look-group';
 import { CitySection } from '@/components/city-ui';
 import { LearnTiles } from '@/components/learn-tiles';
 import { LineIcon } from '@/components/line-icon';
@@ -38,18 +39,22 @@ export function ProgramsTab({ kind }: { kind: 'airline' | 'hotel' }) {
       <CitySection
         title={kind === 'airline' ? 'Airline rewards programs' : 'Hotel rewards programs'}
         note={kind === 'airline' ? 'Tap a program for how to earn, what status brings and the best ways to spend miles.' : 'Tap a program for status by nights, how far points go and the free-night rules.'}>
-        <Grid minWidth={240} max={3}>
-          {programs.map((r) => (
-            <RewardsTile key={r.id} r={r} />
-          ))}
-        </Grid>
+        <LookGroup>
+          <Grid minWidth={240} max={3}>
+            {programs.map((r) => (
+              <RewardsTile key={r.id} r={r} />
+            ))}
+          </Grid>
+        </LookGroup>
       </CitySection>
       {kind === 'airline' ? <AlliancesSection /> : <HotelCompareSection />}
       <CitySection
         title={kind === 'airline' ? 'Airline credit cards' : 'Hotel credit cards'}
         note={kind === 'airline' ? 'Free bags, companion seats and lounges with one airline.' : 'Yearly free nights and status with one hotel group.'}
         more={{ href: '/rewards/cards', label: 'Compare all cards' }}>
-        <CardGuideTiles guides={cards} />
+        <LookGroup>
+          <CardGuideTiles guides={cards} />
+        </LookGroup>
       </CitySection>
       <CitySection title="How-tos" note="Short, visual guides to getting more from your points." more={{ href: '/rewards/learn', label: 'View all' }}>
         <LearnTiles guides={howTos} />
@@ -111,11 +116,13 @@ function programLabel(p: string) {
 /** The bank points programs (Chase, Amex, Capital One, Citi, Bilt), for the top of the Cards tab. */
 export function BankPrograms() {
   return (
-    <Grid minWidth={280} max={3}>
-      {rewardsPrograms('card').map((r) => (
-        <RewardsTile key={r.id} r={r} />
-      ))}
-    </Grid>
+    <LookGroup>
+      <Grid minWidth={280} max={3}>
+        {rewardsPrograms('card').map((r) => (
+          <RewardsTile key={r.id} r={r} />
+        ))}
+      </Grid>
+    </LookGroup>
   );
 }
 

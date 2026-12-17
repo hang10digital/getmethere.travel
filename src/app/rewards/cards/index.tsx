@@ -1,9 +1,11 @@
 import { Link } from 'expo-router';
-import { cloneElement, useMemo, useState } from 'react';
+import { cloneElement, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { CardCompare, MAX_COMPARE, scrollToCompare } from '@/components/card-compare';
 import { CitySection } from '@/components/city-ui';
+import { HoverHint } from '@/components/hover-hint';
+import { LineIcon } from '@/components/line-icon';
 import { CompareShelf } from '@/components/compare-shelf';
 import { LookGroup, useLookPress } from '@/components/look-group';
 import { SelectField } from '@/components/select-field';
@@ -14,7 +16,8 @@ import { Button, Screen } from '@/components/ui';
 import { CardTile } from '@/components/wallet-ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { CARD_GUIDES, CARD_KIND_LABELS, cardCents, cardGuideHref, cardName, feeDollars, hasLounges, SPEND_TOTAL, yearSum, type CardGuide, type CardKind } from '@/lib/card-guides';
+import { CARD_GUIDES, CARD_KIND_LABELS, cardCents, cardGuideHref, cardName, feeDollars, hasLounges, SPEND_TOTAL, yearSum, type CardGuide, type CardKind, type SpendKind } from '@/lib/card-guides';
+import { loadRewardsStats, type RewardsStat } from '@/lib/api';
 import { anyPartnerCards, openApply, PARTNER_NOTE } from '@/lib/card-links';
 import { currentOffer, offerValue } from '@/lib/card-offers';
 import { usePageMeta } from '@/lib/page-meta';
@@ -24,7 +27,7 @@ import { CARDS, type CardProduct } from '@/lib/wallet';
 
 type Kind = 'all' | CardKind;
 type Fee = 'any' | 'none' | 'low' | 'mid' | 'premium';
-type Sort = 'offer' | 'earning' | 'fee';
+type Sort = 'offer' | 'earning' | 'fee' | 'popular' | 'votes';
 
 const KINDS: { value: Kind; label: string }[] = [
   { value: 'all', label: 'All cards' },
@@ -41,7 +44,28 @@ const FEES: { value: Fee; label: string; test: (n: number) => boolean }[] = [
   { value: 'premium', label: 'Premium', test: (n) => n > 400 },
 ];
 
-type Row = { g: CardGuide; card: CardProduct; fee: number; offerWorth: number | null; offerText: string | null; yearValue: number | null; lounges: boolean };
+type BestFor = 'any' | 'beginners' | 'business' | 'dining' | 'groceries' | 'gas' | 'everything' | 'bags' | 'hotels' | 'luxury';
+
+/**
+ * "Best for" picks, the way TPG, NerdWallet and others group cards (first card, business, dining, groceries,
+ * gas, flat-rate, airline bags, hotel status, premium perks), worked out from each guide's own numbers so they
+ * stay right as rates change. A spending pick needs that spend to earn more than the card's base rate and at
+ * least 3¢ a dollar at our point values (`back` = cents a dollar).
+ */
+const BEST_FOR: { value: BestFor; label: string; test: (r: Row) => boolean }[] = [
+  { value: 'any', label: 'Anything', test: () => true },
+  { value: 'beginners', label: 'First travel card', test: (r) => r.fee <= 100 && !r.business && (r.g.kind === 'bank' || r.g.kind === 'cash') },
+  { value: 'business', label: 'Business owners', test: (r) => r.business },
+  { value: 'dining', label: 'Eating out', test: (r) => r.g.rates.dining > r.g.rates.other && r.back.dining >= 3 },
+  { value: 'groceries', label: 'Groceries', test: (r) => r.g.rates.groceries > r.g.rates.other && r.back.groceries >= 3 },
+  { value: 'gas', label: 'Gas', test: (r) => r.g.rates.gas > r.g.rates.other && r.back.gas >= 3 },
+  { value: 'everything', label: 'Everything else (flat rate)', test: (r) => r.back.other >= 2 },
+  { value: 'bags', label: 'Free checked bags', test: (r) => r.g.perks.some((p) => /checked bag/i.test(p.title)) },
+  { value: 'hotels', label: 'Hotel status and free nights', test: (r) => r.g.kind === 'hotel' || r.g.perks.some((p) => /hotel status|free night/i.test(p.title)) },
+  { value: 'luxury', label: 'Lounges and premium perks', test: (r) => r.lounges && r.fee > 400 },
+];
+
+type Row = { g: CardGuide; card: CardProduct; business: boolean; back: Record<SpendKind, number>; fee: number; offerWorth: number | null; offerText: string | null; yearValue: number | null; lounges: boolean };
 
 /**
  * Explore → Rewards → Cards: every card we have a guide for, side by side. Filter by kind, fee and
@@ -56,12 +80,21 @@ export default function CompareCardsScreen() {
   const { width } = useWindowDimensions();
   const wallet = useStore(selectMyWallet);
   const me = useStore(selectCurrentUser);
+  const [bestFor, setBestFor] = useState<BestFor>('any');
   const [kind, setKind] = useState<Kind>('all');
   const [fee, setFee] = useState<Fee>('any');
   const [issuer, setIssuer] = useState('all');
   const [lounges, setLounges] = useState(false);
   const [sort, setSort] = useState<Sort>('offer');
   const [picked, setPicked] = useState<string[]>([]);
+  const [stats, setStats] = useState<Map<string, RewardsStat>>(() => new Map());
+  useEffect(() => {
+    let live = true;
+    loadRewardsStats('card', CARD_GUIDES.map((g) => g.id)).then((m) => live && setStats(m));
+    return () => {
+      live = false;
+    };
+  }, []);
   const theme = useTheme();
   const togglePick = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MAX_COMPARE ? p : [...p, id]));
 
@@ -72,9 +105,12 @@ export default function CompareCardsScreen() {
         const cents = cardCents(g, pointValue(g.program));
         const offer = currentOffer(g.id);
         const year = yearSum(g, cents);
+        const back = Object.fromEntries(Object.entries(g.rates).map(([k, rate]) => [k, rate * (cents ?? 0)])) as Record<SpendKind, number>;
         return {
           g,
           card,
+          business: !!card && /business|\bink\b/i.test(card.name),
+          back,
           fee: feeDollars(g),
           offerWorth: offer ? offerValue(offer, cents) : null,
           offerText: offer ? `${offer.upTo ? 'Up to ' : ''}${offer.bonus}` : null,
@@ -87,12 +123,19 @@ export default function CompareCardsScreen() {
 
   const shown = useMemo(() => {
     const feeTest = FEES.find((f) => f.value === fee)!.test;
-    const list = rows.filter((r) => (kind === 'all' || r.g.kind === kind) && (issuer === 'all' || r.card.issuer === issuer) && feeTest(r.fee) && (!lounges || r.lounges));
+    const forTest = BEST_FOR.find((b) => b.value === bestFor)!.test;
+    const list = rows.filter((r) => forTest(r) && (kind === 'all' || r.g.kind === kind) && (issuer === 'all' || r.card.issuer === issuer) && feeTest(r.fee) && (!lounges || r.lounges));
     const net = (r: Row) => (r.yearValue ?? 0) - r.fee;
+    const held = (r: Row) => stats.get(r.g.id)?.holders ?? 0;
+    const score = (r: Row) => (stats.get(r.g.id)?.ups ?? 0) - (stats.get(r.g.id)?.downs ?? 0);
     return [...list].sort((a, b) =>
-      sort === 'fee' ? a.fee - b.fee || net(b) - net(a) : sort === 'earning' ? net(b) - net(a) : (b.offerWorth ?? (b.offerText ? 1 : 0)) - (a.offerWorth ?? (a.offerText ? 1 : 0)),
+      sort === 'popular'
+        ? held(b) - held(a) || net(b) - net(a)
+        : sort === 'votes'
+          ? score(b) - score(a) || held(b) - held(a)
+          : sort === 'fee' ? a.fee - b.fee || net(b) - net(a) : sort === 'earning' ? net(b) - net(a) : (b.offerWorth ?? (b.offerText ? 1 : 0)) - (a.offerWorth ?? (a.offerText ? 1 : 0)),
     );
-  }, [rows, kind, issuer, fee, lounges, sort]);
+  }, [rows, bestFor, kind, issuer, fee, lounges, sort, stats]);
 
   const issuers = useMemo(() => {
     const count = new Map<string, number>();
@@ -134,19 +177,22 @@ export default function CompareCardsScreen() {
       <View style={{ gap: Spacing.three }}>
         <ThemedText type="subtitle">Every card</ThemedText>
         <View style={[styles.toolbar, { backgroundColor: theme.backgroundElement }]}>
-          <SelectField<Kind> label="Card type" value={kind} onChange={setKind} options={KINDS} width={170} />
-          <SelectField<string> label="Issuer" value={issuer} onChange={setIssuer} options={issuers} width={240} />
-          <SelectField<Fee> label="Yearly fee" value={fee} onChange={setFee} options={FEES.map(({ value, label }) => ({ value, label }))} width={150} />
+          <SelectField<BestFor> label="Best for" value={bestFor} onChange={setBestFor} options={BEST_FOR.map(({ value, label }) => ({ value, label }))} width={180} />
+          <SelectField<Kind> label="Card type" value={kind} onChange={setKind} options={KINDS} width={130} />
+          <SelectField<string> label="Issuer" value={issuer} onChange={setIssuer} options={issuers} width={170} />
+          <SelectField<Fee> label="Yearly fee" value={fee} onChange={setFee} options={FEES.map(({ value, label }) => ({ value, label }))} width={120} />
           <SelectField<Sort>
             label="Sort by"
             value={sort}
             onChange={setSort}
             options={[
-              { value: 'offer', label: 'Best welcome offer' },
+              { value: 'offer', label: 'Best offer' },
               { value: 'earning', label: 'Most earning' },
               { value: 'fee', label: 'Lowest fee' },
+              { value: 'popular', label: 'In most wallets' },
+              { value: 'votes', label: 'Top voted' },
             ]}
-            width={200}
+            width={150}
           />
           <Pressable onPress={() => setLounges((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: lounges }} style={styles.check}>
             <View style={[styles.box, { borderColor: lounges ? Accent : theme.textSecondary, backgroundColor: lounges ? Accent : 'transparent' }]}>
@@ -166,6 +212,7 @@ export default function CompareCardsScreen() {
           <CardRow
             key={r.g.id}
             r={r}
+            stat={stats.get(r.g.id)}
             wide={width >= 820}
             held={!!wallet?.cards.includes(r.g.id)}
             picked={picked.includes(r.g.id)}
@@ -193,7 +240,7 @@ export default function CompareCardsScreen() {
   );
 }
 
-function CardRow({ r, wide, held, picked, full, onPick }: { r: Row; wide: boolean; held: boolean; picked: boolean; full: boolean; onPick: () => void }) {
+function CardRow({ r, stat, wide, held, picked, full, onPick }: { r: Row; stat?: RewardsStat; wide: boolean; held: boolean; picked: boolean; full: boolean; onPick: () => void }) {
   const theme = useTheme();
   const { g, card } = r;
   // Inside the page's LookGroup a row opens the card's quick look; both halves of the row are the same card.
@@ -221,6 +268,7 @@ function CardRow({ r, wide, held, picked, full, onPick }: { r: Row; wide: boolea
             <ThemedText type="small" numberOfLines={2}>
               {g.bestFor}
             </ThemedText>
+            <RowStats stat={stat} />
           </View>
         </Pressable>
       )}
@@ -234,16 +282,47 @@ function CardRow({ r, wide, held, picked, full, onPick }: { r: Row; wide: boolea
         </Pressable>
       )}
       <View style={[styles.actions, wide && styles.actionsWide]}>
-        <Button label="Apply ↗" size="sm" onPress={() => openApply(g.id, g.site)} />
-        <Pressable onPress={onPick} disabled={full && !picked} accessibilityRole="checkbox" accessibilityState={{ checked: picked, disabled: full && !picked }} style={[styles.check, styles.rowCheck, full && !picked && { opacity: 0.4 }]}>
-          <View style={[styles.box, styles.boxSmall, { borderColor: picked ? Accent : theme.textSecondary, backgroundColor: picked ? Accent : 'transparent' }]}>
-            {picked ? <ThemedText style={[styles.tick, { fontSize: 11, lineHeight: 13 }]}>✓</ThemedText> : null}
-          </View>
-          <ThemedText type="small" themeColor={picked ? undefined : 'textSecondary'} style={{ fontSize: 13, color: picked ? Accent : undefined }}>
-            {picked ? 'Comparing' : 'Compare'}
-          </ThemedText>
-        </Pressable>
+        <Button label="Apply ↗" size="sm" onPress={() => openApply(g.id, g.site)} style={wide ? styles.actionBtn : undefined} />
+        <Button
+          label={picked ? 'Comparing' : 'Compare'}
+          icon={picked ? '✓' : '+'}
+          size="sm"
+          variant={picked ? 'primary' : 'secondary'}
+          disabled={full && !picked}
+          onPress={onPick}
+          style={[wide && styles.actionBtn, picked && { backgroundColor: theme.text, borderColor: theme.text }]}
+          accessibilityLabel={picked ? `Remove ${cardName(card)} from compare` : `Add ${cardName(card)} to compare`}
+        />
       </View>
+    </View>
+  );
+}
+
+/**
+ * The community line under a card row: its vote score and how many travellers have it in their wallet, always
+ * shown (0 too) like the icon rows on other cards. Counts only, never who (rewards-stats.sql).
+ */
+function RowStats({ stat }: { stat?: RewardsStat }) {
+  const theme = useTheme();
+  const ups = stat?.ups ?? 0;
+  const votes = ups + (stat?.downs ?? 0);
+  const percent = votes ? Math.round((ups / votes) * 100) : 0;
+  const holders = stat?.holders ?? 0;
+  return (
+    <View style={styles.stats}>
+      <HoverHint label={votes ? `${percent}% voted it up (${votes} ${votes === 1 ? 'vote' : 'votes'})` : 'No votes yet · open it to vote'} style={styles.stat}>
+        <LineIcon name="up" color={votes ? Accent : theme.textSecondary} fill={votes ? Accent : undefined} size={14} />
+        <ThemedText type="small" themeColor={votes ? undefined : 'textSecondary'} style={styles.statNum}>
+          {votes ? `${percent}%` : '0'}
+          {votes ? <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>{` (${votes})`}</ThemedText> : null}
+        </ThemedText>
+      </HoverHint>
+      <HoverHint label={`${holders.toLocaleString()} ${holders === 1 ? 'traveller has' : 'travellers have'} it in their wallet`} style={styles.stat}>
+        <LineIcon name="wallet" color={theme.textSecondary} size={14} />
+        <ThemedText type="small" themeColor="textSecondary" style={styles.statNum}>
+          {holders.toLocaleString()}
+        </ThemedText>
+      </HoverHint>
     </View>
   );
 }
@@ -287,6 +366,10 @@ const styles = StyleSheet.create({
   factWide: { flex: 1.35 },
   rowCheck: { height: 24, gap: 6 },
   boxSmall: { width: 16, height: 16, borderRadius: 4, borderWidth: 1.5 },
+  stats: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 4 },
+  stat: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  statNum: { fontSize: 13, fontWeight: '600' },
+  actionBtn: { alignSelf: 'stretch', justifyContent: 'center' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  actionsWide: { flexDirection: 'column', alignItems: 'center', gap: Spacing.two, minWidth: 120 },
+  actionsWide: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.two, minWidth: 124 },
 });

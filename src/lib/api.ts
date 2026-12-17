@@ -3021,7 +3021,7 @@ export async function loadThingCosts(keys: string[]): Promise<Record<string, { b
 // ---------- Votes on neighbourhoods (content-votes.sql) ----------
 
 /** What can be voted on besides places and lounges. Key as in hearts: "<city key>|<area slug>" or the city key. */
-export type VoteKind = 'area' | 'city' | 'experience' | 'day' | 'country';
+export type VoteKind = 'area' | 'city' | 'experience' | 'day' | 'country' | 'card' | 'program';
 export type ContentVote = { userId: string; vote?: 1 | -1; note?: string; createdAt: string };
 type ContentVoteRow = { kind: string; key: string; user_id: string; vote: number | null; note: string | null; created_at: string };
 const NEEDS_CONTENT_VOTES = 'Votes on neighbourhoods need a quick database update first: run content-votes.sql in Supabase.';
@@ -3057,11 +3057,12 @@ export async function voteContent(kind: VoteKind, key: string, vote: 1 | -1 | nu
       .select('*')
       .single<ContentVoteRow>();
     if (error && /relation|schema cache|does not exist/i.test(error.message)) throw new Error(NEEDS_CONTENT_VOTES);
+    if (error && /content_votes_kind_check/i.test(error.message) && (kind === 'card' || kind === 'program')) throw new Error('Votes on cards and programs need a quick database update first: run rewards-stats.sql in Supabase.');
     if (error && /content_votes_kind_check/i.test(error.message)) throw new Error(kind === 'country' ? 'Votes on countries need a quick database update first: run country-saves.sql in Supabase.' : `Votes on ${kind === 'experience' ? 'experiences' : 'cities'} need a quick database update first: run ${kind === 'experience' ? 'experience-votes.sql' : 'city-votes.sql'} in Supabase.`);
     fail(error);
     if (data) createdAt = data.created_at;
   }
-  requestThingStats(kind, key, true);
+  if (kind !== 'card' && kind !== 'program') requestThingStats(kind, key, true);
   return { userId: user.id, vote: vote ?? undefined, note: comment ?? undefined, createdAt };
 }
 
@@ -3070,7 +3071,29 @@ export async function deleteContentVote(kind: VoteKind, key: string) {
   const user = store.selectCurrentUser(storeSnapshot());
   if (!user) throw new Error('Sign in first.');
   if (supabase) fail((await db().from('content_votes').delete().eq('kind', kind).eq('key', key).eq('user_id', user.id)).error);
-  requestThingStats(kind, key, true);
+  if (kind !== 'card' && kind !== 'program') requestThingStats(kind, key, true);
+}
+
+/**
+ * How many travellers have a card or program in their wallet (rewards-stats.sql): one rewards program by
+ * id, or any of some cards (one card, or every card that earns a bank currency). Null until the SQL is run.
+ */
+export async function walletHolders(q: { cards?: string[]; program?: string }): Promise<number | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('wallet_holders', { p_cards: q.cards ?? [], p_program: q.program ?? null });
+  return error || typeof data !== 'number' ? null : data;
+}
+
+export type RewardsStat = { holders: number; ups: number; downs: number };
+
+/** Wallet counts and votes for a list of cards or programs at once (rewards-stats.sql). Empty until it's run. */
+export async function loadRewardsStats(kind: 'card' | 'program', ids: string[]): Promise<Map<string, RewardsStat>> {
+  const out = new Map<string, RewardsStat>();
+  if (!supabase || !ids.length) return out;
+  const { data, error } = await supabase.rpc('rewards_stats', { p_kind: kind, p_ids: ids });
+  if (error || !Array.isArray(data)) return out;
+  for (const r of data as { id: string; holders: number; ups: number; downs: number }[]) out.set(r.id, { holders: r.holders, ups: r.ups, downs: r.downs });
+  return out;
 }
 
 /** Public trips by id, in that order (cached or fetched). */
