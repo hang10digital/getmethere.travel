@@ -854,7 +854,22 @@ type CatalogRow = {
  * first, then anywhere. Uses search_places() (place-search.sql: indexed, fast with millions of rows);
  * until that's run, a plain name match without counts. Never throws: no results instead.
  */
-export async function searchCatalog(typed: string, opts: { category?: 'stay' | 'activity'; near?: string; limit?: number } = {}): Promise<CatalogPlace[]> {
+/** Recent catalog searches, so backspacing or retyping a name shows its places at once. */
+const catalogSearches = new Map<string, Promise<CatalogPlace[]>>();
+
+export function searchCatalog(typed: string, opts: { category?: 'stay' | 'activity'; near?: string; limit?: number } = {}): Promise<CatalogPlace[]> {
+  const key = JSON.stringify([typed.trim().toLowerCase(), opts.category ?? '', opts.near?.trim().toLowerCase() ?? '', opts.limit ?? 6]);
+  const seen = catalogSearches.get(key);
+  if (seen) return seen;
+  const found = searchCatalogNow(typed, opts);
+  catalogSearches.set(key, found);
+  // Nothing found (or the network failed): ask again next time.
+  void found.then((r) => r.length === 0 && catalogSearches.delete(key));
+  if (catalogSearches.size > 100) catalogSearches.delete(catalogSearches.keys().next().value as string);
+  return found;
+}
+
+async function searchCatalogNow(typed: string, opts: { category?: 'stay' | 'activity'; near?: string; limit?: number }): Promise<CatalogPlace[]> {
   const q = typed.trim();
   if (!supabase || q.length < 2) return [];
   const toPlace = (r: CatalogRow): CatalogPlace => ({
