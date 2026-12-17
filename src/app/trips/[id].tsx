@@ -9,6 +9,8 @@ import { CalendarView } from '@/components/calendar-view';
 import { type CostDraft, ItemForm } from '@/components/item-form';
 import { ItemRow, type PlanVotes } from '@/components/item-row';
 import { PlanExtrasContext } from '@/components/plan-line';
+import { TakePlanContext } from '@/components/take-plan';
+import { takePlan } from '@/lib/take-plan';
 import { withChanges, type InlineEdit, type PayDraft, type PlanGuest, type PriceDraft } from '@/components/plan-inline-edit';
 import { IDEAS_FIRST, IdeaGroupTitle, IdeaTools, NO_IDEA_FILTERS, organizeIdeas, ShowMoreIdeas, type IdeaFilters } from '@/components/ideas-tools';
 import { LineIcon } from '@/components/line-icon';
@@ -1347,6 +1349,8 @@ export default function TripScreen() {
   };
   return (
     <PlanExtrasContext.Provider value={planExtras}>
+    {/* Not a trip you plan: each plan and idea gets a + to take just that one into a trip of yours. */}
+    <TakePlanContext.Provider value={editable ? null : takePlan}>
     <Screen
       // An opened plan's pop-up shows the toast itself (it sits above the page).
       overlay={
@@ -2255,6 +2259,7 @@ export default function TripScreen() {
       </Modal>
       </TripPhotosProvider>
     </Screen>
+    </TakePlanContext.Provider>
     </PlanExtrasContext.Provider>
   );
 }

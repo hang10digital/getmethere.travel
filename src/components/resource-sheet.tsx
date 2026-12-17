@@ -3,7 +3,7 @@ import { Link, type Href } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
 import { useCityTrips } from '@/hooks/use-cities';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
@@ -20,6 +20,7 @@ import { loadList, type ListItem } from '@/lib/lists';
 import { formatTime } from '@/lib/prefs';
 import { usePlacePhotoFor, type PhotoSubject } from '@/lib/stored-place-photos';
 import { selectItems, selectTrip, selectUser, useStore, type NewItem } from '@/lib/store';
+import { planHeart, takeablePlan } from '@/lib/take-plan';
 import { RESOURCE_LABEL, resourceHref, sampleDaySource, type TripResource } from '@/lib/trip-resources';
 import type { ItineraryItem } from '@/lib/types';
 
@@ -30,9 +31,11 @@ import { cityHref } from './place-card';
 import { LineIcon } from './line-icon';
 import { photoSubject } from './list-ui';
 import { RouteEntries } from './route-resource';
+import { HeartButton } from './heart-button';
 import { HoverHint } from './hover-hint';
 import { ThemedText } from './themed-text';
 import { TripCover } from './trip-cover';
+import { openTripPicker } from './trip-pick-state';
 
 /** One place in a saved guide, neighbourhood, city or sample day, ready to go onto the trip. */
 type Entry = {
@@ -266,6 +269,32 @@ type Render = (entries: Entry[] | null, empty: string) => ReactNode;
  * A guide, list, neighbourhood, city, trip or sample day as a quick read-only list of its places (Ask AI's
  * quick look): the same loading as the sheet above, without the add buttons or day picker.
  */
+/**
+ * A quick look's Save and + for one entry: Save keeps a real place in My travel → Saved; + puts that one
+ * place or plan into a trip of yours through the shared Add to trip picker (signed-out visitors get the
+ * sign-up sheet first, for either).
+ */
+function PreviewAdd({ entry: e }: { entry: Entry }) {
+  const theme = useTheme();
+  // A real place (or lounge) can also be saved, the same save as its own card.
+  const heart = planHeart(e.plan);
+  return (
+    <View style={styles.previewActions}>
+      {heart ? <HeartButton thing={heart} look="round" /> : null}
+      <HoverHint label="Add to trip" align="right">
+        <Pressable
+          onPress={() => openTripPicker({ name: e.name, where: e.plan.details.location ?? e.plan.details.to, items: [{ ...e.plan, day: null }] })}
+          accessibilityRole="button"
+          accessibilityLabel={`Add ${e.name} to a trip`}
+          hitSlop={8}
+          style={({ pressed }) => [styles.previewAdd, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
+          <LineIcon name="plus" color={Accent} size={15} />
+        </Pressable>
+      </HoverHint>
+    </View>
+  );
+}
+
 export function ResourcePreview({ resource: r }: { resource: TripResource }) {
   const theme = useTheme();
   const render: Render = (entries, empty) => {
@@ -306,6 +335,7 @@ export function ResourcePreview({ resource: r }: { resource: TripResource }) {
                     </ThemedText>
                   ) : null}
                 </View>
+                <PreviewAdd entry={e} />
               </View>
             </View>
           );
@@ -503,16 +533,10 @@ function GuideEntries({ resource: r, render }: { resource: TripResource; render:
   );
 }
 
-/** The plans copied from an item: the plan itself, at its time, not the other traveller's notes, bookings or group. */
+/** The plan copied from an item: the plan itself (place, kind, time and length), never the other traveller's notes, bookings or group. */
 const planOf = (i: ItineraryItem): Entry['plan'] => {
-  const d = i.details;
-  return {
-    category: i.category,
-    subtype: i.subtype,
-    title: i.title,
-    time: i.time,
-    details: { location: d.location, photoUrl: d.photoUrl, googlePlaceId: d.googlePlaceId, everyday: d.everyday, endTime: d.endTime, placeName: d.placeName, idea: d.idea },
-  };
+  const { day: _day, ...plan } = takeablePlan(i);
+  return plan;
 };
 
 /**
@@ -572,20 +596,13 @@ function DayEntries({ resource: r, render, editable, onAddWholeDay }: { resource
   const city = r.location ?? '';
   const entries = stops.map((i): Entry => {
     const stop = dayStop(i, city);
-    const d = i.details;
     return {
       id: i.id,
       name: stop.idea ? i.title : stop.name,
       line: [i.time ? formatTime(i.time) : null, stop.doing ?? (stop.idea ? 'Loose plan' : stop.label)].filter(Boolean).join(' · '),
       photo: stop.place,
       // The plan itself, at its time: not the other traveller's notes, bookings or group.
-      plan: {
-        category: i.category,
-        subtype: i.subtype,
-        title: i.title,
-        time: i.time,
-        details: { location: d.location, photoUrl: d.photoUrl, googlePlaceId: d.googlePlaceId, everyday: d.everyday, endTime: d.endTime, placeName: d.placeName, idea: d.idea },
-      },
+      plan: planOf(i),
     };
   });
   return (
@@ -610,6 +627,8 @@ function DayEntries({ resource: r, render, editable, onAddWholeDay }: { resource
 }
 
 const styles = StyleSheet.create({
+  previewActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  previewAdd: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   panel: { gap: Spacing.three, padding: Spacing.two },
   group: { fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase', paddingTop: Spacing.one },
   add: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
