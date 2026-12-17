@@ -437,6 +437,18 @@ export function BudgetView({
       <View onLayout={(e) => setListWidth(e.nativeEvent.layout.width)}>
         <Section
           title="Prices"
+          right={
+            narrow && !missingTables ? (
+              <Button
+                label="Expense"
+                icon="+"
+                size="sm"
+                variant="tertiary"
+                onPress={() => setEditing('new')}
+                accessibilityLabel="Add an expense that isn't a plan, like gas, groceries or a taxi"
+              />
+            ) : null
+          }
           hint={
             planned.length
               ? narrow
@@ -450,6 +462,50 @@ export function BudgetView({
               : undefined
           }>
           {sum.plans.length || !missingTables ? (
+            narrow ? (
+              // Phones: the filters swipe sideways on one line, so none wrap onto a line of their own.
+              sum.plans.length ? (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.toolbarPhone} contentContainerStyle={styles.toolbarPhoneRow}>
+              {sum.plans.length ? (
+              <Segmented
+                small
+                value={sort}
+                onChange={setSort}
+                accessibilityLabel="Sort plans"
+                options={[
+                  { value: 'date', label: 'By date' },
+                  { value: 'price', label: 'By price', accessibilityLabel: 'Biggest price first' },
+                ]}
+              />
+              ) : null}
+              {unpriced.length ? (
+                <Segmented
+                  small
+                  value={show}
+                  onChange={setShow}
+                  accessibilityLabel="Which plans to show"
+                  options={[
+                    { value: 'all', label: `All (${planned.length})` },
+                    { value: 'todo', label: `No price (${unpriced.length})` },
+                    { value: 'priced', label: `Priced (${planned.length - unpriced.length})` },
+                  ]}
+                />
+              ) : null}
+              {free.length ? (
+                <Segmented
+                  small
+                  value={hideFree ? 'hide' : 'show'}
+                  onChange={(v) => setHideFree(v === 'hide')}
+                  accessibilityLabel="Free plans"
+                  options={[
+                    { value: 'show', label: 'Show free' },
+                    { value: 'hide', label: `Hide free (${free.length})` },
+                  ]}
+                />
+              ) : null}
+                </ScrollView>
+              ) : null
+            ) : (
             <View style={styles.toolbar}>
               {sum.plans.length ? (
               <Segmented
@@ -491,7 +547,7 @@ export function BudgetView({
               {missingTables ? null : (
                 <View style={{ marginLeft: 'auto' }}>
                   <Button
-                    label={narrow ? 'Expense' : 'Add expense'}
+                    label="Add expense"
                     icon="+"
                     size="sm"
                     variant="tertiary"
@@ -501,6 +557,7 @@ export function BudgetView({
                 </View>
               )}
             </View>
+            )
           ) : null}
           {planned.length && !narrow ? (
             <View style={[styles.colHeads, { borderColor: theme.backgroundSelected }]}>
@@ -1377,7 +1434,7 @@ function whoLabel(p: PricedPlan | undefined, item: ItineraryItem, people: Budget
 /**
  * One plan with its price on one compact row: the plan (tap to open it), then, next to the price, whether
  * the price is the Total or Each person's and a circle for who paid. The amount saves on Enter or when you
- * leave the box; clearing it takes the price off. On phones the two small controls sit under the price.
+ * leave the box; clearing it takes the price off. On phones each plan gets more room: title and price on top, the details full width under them.
  */
 function PriceRow({
   item,
@@ -1427,8 +1484,6 @@ function PriceRow({
 }) {
   const theme = useTheme();
   const [draft, setDraft] = useState<string | null>(null);
-  // Phones: who owes / Total-Each / paid by fold under a small "Split" toggle, so the list reads as plans and prices.
-  const [splitOpen, setSplitOpen] = useState(false);
   const cur = cost?.currency ?? currency;
   const run = (p: Promise<unknown>) =>
     p.then(
@@ -1539,6 +1594,7 @@ function PriceRow({
           borderColor: theme.backgroundSelected,
           backgroundColor: theme.background,
         },
+        narrow && styles.priceBoxPhone,
       ]}>
       <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
         {cur}
@@ -1588,50 +1644,63 @@ function PriceRow({
     </Pressable>
   );
   if (narrow) {
-    // Phones: the plan and its price on top, then the split controls on their own line, each with a small
-    // label (there are no column headers here).
-    const controls = cost && (owes || toggle || payer);
+    // Phones: a roomy item, not a squeezed row. The title (up to two lines) and the price box share the top
+    // line; under them, full width, the date and the per-person maths, then who owes, Total/Each and who paid,
+    // always shown so nothing hides behind a toggle.
+    const when = expense
+      ? [item.day ? formatDay(item.day) : '', expenseKind(expense.kind).label].filter(Boolean).join(' · ')
+      : item.day
+        ? formatDay(item.day)
+        : 'Idea';
+    const sums = priced?.custom ? 'Custom split' : maths;
+    const split = cost && (owes || toggle || payer);
     return (
-      <View style={[styles.priceRow, styles.priceRowPhone, { borderColor: theme.backgroundSelected }]}>
-        <View style={styles.controls}>
-          <View style={{ flex: 1 }}>{plan}</View>
-          {controls ? (
-            <Pressable
-              onPress={() => setSplitOpen(!splitOpen)}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: splitOpen }}
-              accessibilityLabel={`${splitOpen ? 'Hide' : 'Show'} who owes and who paid for ${item.title}`}
-              style={[styles.splitToggle, { borderColor: splitWarning ? RED : theme.backgroundSelected }, splitOpen && { backgroundColor: theme.backgroundElement }]}>
-              <LineIcon name="users" size={13} color={splitWarning ? RED : theme.textSecondary} />
-              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }}>
-                {splitOpen ? '▴' : '▾'}
-              </ThemedText>
-            </Pressable>
-          ) : null}
+      <View style={[styles.phoneItem, { borderColor: theme.backgroundSelected }]}>
+        <View style={styles.phoneTop}>
+          <Pressable onPress={onOpen} style={styles.phoneTitle} accessibilityRole="button" accessibilityLabel={`Open ${item.title}`}>
+            <View style={[styles.icon, { backgroundColor: AccentTint }]}>
+              {expense ? <ThemedText style={{ fontSize: 13 }}>{expenseKind(expense.kind).icon}</ThemedText> : <ItemIcon item={item} size={14} />}
+            </View>
+            <ThemedText numberOfLines={2} style={styles.phoneTitleText}>
+              {item.title}
+            </ThemedText>
+          </Pressable>
           {priceBox}
         </View>
-        {controls && splitOpen ? (
-          <View style={styles.phoneControls}>
-            {owes ? (
-              <View style={styles.phoneControl}>
-                <ThemedText type="small" themeColor="textSecondary" style={styles.phoneLabel}>
-                  Owes
-                </ThemedText>
-                {owes}
-              </View>
+        <View style={styles.phoneBody}>
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 13 }}>
+            {[when, going ? '' : who].filter(Boolean).join(' · ')}
+            {sums ? (
+              <ThemedText type="small" style={{ fontSize: 13, fontWeight: '600' }}>
+                {`${when || (!going && who) ? ' · ' : ''}${sums}`}
+              </ThemedText>
             ) : null}
-            {toggle}
-            {payer ? (
-              <View style={styles.phoneControl}>
-                <ThemedText type="small" themeColor="textSecondary" style={styles.phoneLabel}>
-                  Paid by
-                </ThemedText>
-                {payer}
-              </View>
-            ) : null}
-          </View>
-        ) : null}
+          </ThemedText>
+          {splitWarning ? (
+            <ThemedText type="small" style={{ fontSize: 12, color: RED }}>
+              Custom amounts don&apos;t add up to the price any more
+            </ThemedText>
+          ) : null}
+          {split ? (
+            <View style={styles.phoneSplit}>
+              {owes ? (
+                <View style={styles.phoneControl}>
+                  <LineIcon name="users" size={13} color={theme.textSecondary} />
+                  {owes}
+                </View>
+              ) : null}
+              {toggle}
+              {payer ? (
+                <View style={[styles.phoneControl, { marginLeft: 'auto' }]}>
+                  <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                    Paid by
+                  </ThemedText>
+                  {payer}
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
       </View>
     );
   }
@@ -2346,9 +2415,14 @@ const styles = StyleSheet.create({
   menuDone: { alignItems: 'flex-end', paddingHorizontal: Spacing.three, paddingTop: Spacing.two, paddingBottom: Spacing.one },
   menuSplit: { borderTopWidth: 1, marginTop: Spacing.one, paddingTop: Spacing.one },
   splitInput: { width: 96, textAlign: 'right', paddingVertical: 4 },
-  priceRowPhone: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.two },
-  splitToggle: { flexDirection: 'row', alignItems: 'center', gap: 2, borderWidth: 1, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 6 },
-  phoneControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.two },
+  priceBoxPhone: { minHeight: 38, width: 112 },
+  phoneItem: { paddingVertical: Spacing.three, borderBottomWidth: 1, gap: Spacing.one },
+  phoneTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  phoneTitle: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  phoneTitleText: { flex: 1, minWidth: 0, fontSize: 16, lineHeight: 21, fontWeight: '600' },
+  // Details line up under the title, past the 30px icon.
+  phoneBody: { paddingLeft: 38, gap: Spacing.two },
+  phoneSplit: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: Spacing.two },
   phoneControl: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   phoneLabel: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
   guestName: { width: 150, paddingVertical: 4 },
@@ -2364,6 +2438,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
   },
+  toolbarPhone: { flexGrow: 0, marginTop: Spacing.one, marginBottom: Spacing.one },
+  toolbarPhoneRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   toolbar: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two, marginTop: Spacing.one, marginBottom: Spacing.two },
   colHeads: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingBottom: Spacing.one, borderBottomWidth: 1 },
   colHead: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
