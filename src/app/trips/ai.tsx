@@ -108,6 +108,13 @@ export default function PlanWithAiScreen() {
   // The hand-picked city cover first (the same photo as its Recent drafts card), else the best idea found.
   const coverUrl = (where && curatedCover(where.split(',')[0].trim().toLowerCase())?.url) || covers[0]?.url;
 
+  // Phones: the details open under the hero, so bring them into view.
+  useEffect(() => {
+    if (!detailsOpen || !phone || Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const t = setTimeout(() => document.getElementById('ai-trip-details')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+    return () => clearTimeout(t);
+  }, [detailsOpen, phone]);
+
   useEffect(() => {
     if (!plan) return;
     let live = true;
@@ -304,7 +311,7 @@ export default function PlanWithAiScreen() {
   const brief = prompt.trim() || (details.destinations.length ? `A trip to ${details.destinations.join(', ')}` : '');
 
   const detailsPanel = (
-    <View style={[styles.panel, { backgroundColor: theme.backgroundElement }, phone && styles.panelPhone]}>
+    <View nativeID="ai-trip-details" style={[styles.panel, { backgroundColor: theme.backgroundElement }, phone && styles.panelPhone]}>
       <View style={styles.head}>
         <View style={{ gap: 2, flexShrink: 1 }}>
           <ThemedText type="smallBold" style={{ fontSize: 17 }}>Trip details</ThemedText>
@@ -411,6 +418,7 @@ export default function PlanWithAiScreen() {
     setBriefOpen(true);
   };
   const when = days.length ? `${formatDay(days[0])} to ${formatDay(days[days.length - 1])}` : `${items.length} plans`;
+  const meta = [where ? `📍 ${where}` : '', when].filter(Boolean).join('  ·  ');
   const saveLabel = busy === 'saving' ? 'Saving...' : '✓ Save as trip';
   const chatPanel = (sheet: boolean) => (
     <DraftChat
@@ -463,9 +471,8 @@ export default function PlanWithAiScreen() {
       <DraftHero
         title={draft.title}
         where={where}
-        when={when}
+        meta={meta}
         coverUrl={coverUrl}
-        stats={draftStats(items, days)}
         top={<GlassButton label="← All drafts" small onPress={newChat} disabled={!!busy} accessibilityLabel="Back to all drafts" />}
         tools={
           confirmDelete ? null : (
@@ -507,7 +514,16 @@ export default function PlanWithAiScreen() {
           <View style={{ gap: Spacing.three }}>
             {detailsOpen ? detailsPanel : null}
             <ErrorText message={error} />
-            {draft.summary ? <ThemedText style={styles.summary}>{draft.summary}</ThemedText> : null}
+            {/* Under the photo: where and when, the AI's pitch, then the numbers folded away. */}
+            <View style={{ gap: Spacing.two }}>
+              {phone ? (
+                <ThemedText type="smallBold" style={{ fontSize: 15 }}>
+                  {meta}
+                </ThemedText>
+              ) : null}
+              {draft.summary ? <ThemedText style={styles.summary}>{draft.summary}</ThemedText> : null}
+            </View>
+            <GlanceBox stats={draftStats(items, days)} />
             {/* The brief as one quiet line; Start over (or Edit) brings the box back. */}
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
               <ThemedText type="smallBold" themeColor="textSecondary">Your brief: </ThemedText>“{brief}”{'  '}
@@ -537,6 +553,37 @@ export default function PlanWithAiScreen() {
         </ItemSheet>
       ) : null}
     </Screen>
+  );
+}
+
+/** The trip at a glance (3 days, 2 nights, 2 flights...), folded until tapped. */
+function GlanceBox({ stats }: { stats: { n: number; label: string }[] }) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  if (!stats.length) return null;
+  return (
+    <View style={[styles.glance, { borderColor: theme.backgroundSelected }]}>
+      <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.glanceHead} hitSlop={4}>
+        <ThemedText type="smallBold" style={{ flex: 1 }}>
+          Trip at a glance
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {open ? '▴' : '▾'}
+        </ThemedText>
+      </Pressable>
+      {open ? (
+        <View style={styles.glanceGrid}>
+          {stats.map((s) => (
+            <View key={s.label} style={[styles.glanceTile, { backgroundColor: theme.backgroundElement }]}>
+              <ThemedText style={{ fontSize: 20, lineHeight: 24, fontWeight: '800' }}>{s.n}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {s.label}
+              </ThemedText>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -977,6 +1024,10 @@ const styles = StyleSheet.create({
   sheetIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#E3F6F2', alignItems: 'center', justifyContent: 'center' },
   sheetClose: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   summary: { fontSize: 17, lineHeight: 25 },
+  glance: { borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, gap: Spacing.two },
+  glanceHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  glanceGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  glanceTile: { borderRadius: 12, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, minWidth: 92 },
   note: { position: 'absolute', left: Spacing.three, right: Spacing.three, bottom: 80, zIndex: 31, flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three, borderRadius: 16, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 10 },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 30, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingTop: Spacing.two, borderTopWidth: StyleSheet.hairlineWidth },
   chatBubble: { width: 52, height: 52, borderRadius: 26, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
