@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { usePopupEdge } from '@/hooks/use-popup-edge';
 import { useIsAdmin } from '@/lib/admin';
 import { memberOf } from '@/lib/group';
 import { useNotifications } from '@/lib/notifications';
@@ -194,6 +195,7 @@ function ProfileTab({ user }: { user: User }) {
 /** The New trip form as a tall sheet from the bottom, over whatever page you're on. */
 function NewTripSheet({ onClose }: { onClose: () => void }) {
   const theme = useTheme();
+  const edge = usePopupEdge();
   const insets = useSafeAreaInsets();
   const swipe = useSwipeDown(onClose);
   // Starts with the two ways to begin (Mark, 2026-12-17); "Plan it myself" opens the form in the sheet.
@@ -204,7 +206,7 @@ function NewTripSheet({ onClose }: { onClose: () => void }) {
       <View style={styles.newWrap} pointerEvents="box-none">
         <ScrollView
           ref={swipe}
-          style={[styles.newSheet, { backgroundColor: theme.background }]}
+          style={[styles.newSheet, { backgroundColor: theme.background }, edge]}
           contentContainerStyle={{ paddingHorizontal: Spacing.three, paddingBottom: insets.bottom, gap: Spacing.four }}
           keyboardShouldPersistTaps="handled">
           <View>
@@ -267,12 +269,13 @@ function ChoiceCard({ icon, title, note, accent, onPress }: { icon: LineIconName
 /** Explore: the five research sections, one tap each. */
 function ExploreSheet({ open, current, onClose, onGo }: { open: boolean; current: string | null; onClose: () => void; onGo: (href: string) => void }) {
   const theme = useTheme();
+  const edge = usePopupEdge();
   const insets = useSafeAreaInsets();
   const swipe = useSwipeDown(onClose);
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close">
-        <Pressable ref={swipe} onPress={() => {}} style={[styles.sheet, { backgroundColor: theme.background, paddingBottom: Spacing.three + insets.bottom }]}>
+        <Pressable ref={swipe} onPress={() => {}} style={[styles.sheet, { backgroundColor: theme.background, paddingBottom: Spacing.three + insets.bottom }, edge]}>
           <SheetGrab onClose={onClose} style={styles.grab} />
           <ThemedText type="smallBold" style={styles.sheetTitle}>
             Browse

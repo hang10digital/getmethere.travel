@@ -4,6 +4,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } f
 
 import { Accent, AccentTint, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { usePopupEdge } from '@/hooks/use-popup-edge';
 import { MONTH_ORDER } from '@/lib/explore';
 import {
   ALERT_CABINS,
@@ -84,6 +85,7 @@ export function CreateAlertButton({ start, label = 'Create alert', iconOnly }: {
 /** Create a new alert (from `start`) or change one (`editing`). */
 export function AlertSheet({ start, editing, onClose }: { start: NewAlert; editing?: FareAlert; onClose: () => void }) {
   const theme = useTheme();
+  const edge = usePopupEdge();
   const [a, setA] = useState<NewAlert>(start);
   const kindAccess = useAlertsAccess(a.kind);
   // Fare deal alerts: Free gets 1 and Traveller 3 as a taster; past that, the Explorer upsell.
@@ -116,7 +118,7 @@ export function AlertSheet({ start, editing, onClose }: { start: NewAlert; editi
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
       <View style={styles.wrap} pointerEvents="box-none">
-        <ScrollView style={[styles.sheet, { backgroundColor: theme.background }]} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView style={[styles.sheet, { backgroundColor: theme.background }, edge]} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
             <View style={{ gap: 2, flex: 1 }}>
               <ThemedText type="subtitle" style={{ fontSize: 24 }}>

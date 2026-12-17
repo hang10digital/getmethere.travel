@@ -50,6 +50,7 @@ import {
   websiteLabel,
 } from "@/lib/pro";
 import { selectCurrentUser, useStore } from "@/lib/store";
+import { usePopupEdge } from '@/hooks/use-popup-edge';
 
 /**
  * A listed pro planner's page: a photo-led hero with their face and logo, quick facts, what they plan,
@@ -521,6 +522,7 @@ function AskSheet({
   onClose: () => void;
 }) {
   const theme = useTheme();
+  const edge = usePopupEdge();
   const user = useStore(selectCurrentUser);
   const first = page.name.split(" ")[0];
   const [form, setForm] = useState<InquiryInput>({
@@ -556,7 +558,7 @@ function AskSheet({
       />
       <View style={styles.overlay} pointerEvents="box-none">
         <ScrollView
-          style={[styles.sheet, { backgroundColor: theme.background }]}
+          style={[styles.sheet, { backgroundColor: theme.background }, edge]}
           contentContainerStyle={{ padding: Spacing.four }}
         >
           {sent ? (

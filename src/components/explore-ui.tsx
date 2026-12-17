@@ -3,6 +3,7 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindo
 
 import { Accent, AccentTint, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { usePopupEdge } from '@/hooks/use-popup-edge';
 import { popularCountryRank } from '@/lib/popular-countries';
 
 import { LineIcon } from './line-icon';
@@ -714,6 +715,7 @@ function PhoneFilterBar<S extends string>({
   children,
 }: React.ComponentProps<typeof FilterBar<S>>) {
   const theme = useTheme();
+  const edge = usePopupEdge();
   const [open, setOpen] = useState(false);
   const fields = Children.toArray(children).filter(Boolean);
   const hasSheet = fields.length > 0 || sorts.length > 1 || !!end || !!action;
@@ -756,7 +758,7 @@ function PhoneFilterBar<S extends string>({
         <Modal visible transparent animationType="fade" onRequestClose={() => setOpen(false)}>
           <Pressable style={styles.sheetBackdrop} onPress={() => setOpen(false)} accessibilityLabel="Close filters" />
           <View style={styles.sheetWrap} pointerEvents="box-none">
-            <View ref={swipe} style={[styles.sheet, { backgroundColor: theme.background }]}>
+            <View ref={swipe} style={[styles.sheet, { backgroundColor: theme.background }, edge]}>
               <SheetGrab onClose={() => setOpen(false)} style={{ paddingBottom: 0 }} />
               <View style={[styles.sheetHead, { borderBottomColor: theme.backgroundSelected }]}>
                 <Pressable onPress={() => setOpen(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">

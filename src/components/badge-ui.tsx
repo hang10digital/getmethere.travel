@@ -36,6 +36,7 @@ import { GLYPHS, type GlyphName } from "@/lib/badge-glyphs";
 import { formatShortDistance } from "@/lib/prefs";
 import type { User } from "@/lib/types";
 import { WORLD_SHAPES } from "@/lib/world-map-data";
+import { usePopupEdge } from "@/hooks/use-popup-edge";
 
 /**
  * Travel badges, drawn as quiet medallions: a soft tint of the finish (bronze to diamond), a thin ring and
@@ -772,6 +773,7 @@ function LevelsSheet({
   onClose: () => void;
 }) {
   const theme = useTheme();
+  const edge = usePopupEdge();
   return (
     <Modal
       visible={open}
@@ -785,7 +787,7 @@ function LevelsSheet({
         accessibilityLabel="Close"
       >
         <Pressable
-          style={[styles.sheet, { backgroundColor: theme.background }]}
+          style={[styles.sheet, { backgroundColor: theme.background }, edge]}
           onPress={() => {}}
         >
           <View style={styles.sheetHead}>
@@ -1094,6 +1096,7 @@ function RanksSheet({
   onClose: () => void;
 }) {
   const theme = useTheme();
+  const edge = usePopupEdge();
   const r = report.rank;
   return (
     <Modal
@@ -1108,7 +1111,7 @@ function RanksSheet({
         accessibilityLabel="Close"
       >
         <Pressable
-          style={[styles.sheet, { backgroundColor: theme.background }]}
+          style={[styles.sheet, { backgroundColor: theme.background }, edge]}
           onPress={() => {}}
         >
           <View style={styles.sheetHead}>

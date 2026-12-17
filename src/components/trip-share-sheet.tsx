@@ -4,6 +4,7 @@ import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, 
 import { Image } from '@/components/image';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { usePopupEdge } from '@/hooks/use-popup-edge';
 import { lookCards } from '@/lib/card-looks';
 import { CARD_STYLE_LIST, CARD_STYLES, saveCardStyle, savedCardStyle, type CardStyle, type CardStyleId } from '@/lib/card-styles';
 import { leadOf, pollName } from '@/lib/options';
@@ -82,6 +83,7 @@ export function TripShareSheet({
   onClose: () => void;
 }) {
   const theme = useTheme();
+  const edge = usePopupEdge();
   const canDraw = canMakeShareImage();
   const data = useMemo(() => tripShareData(trip, items, photoOf, people), [trip, items, photoOf, people]);
   const left = daysToGo(data);
@@ -136,7 +138,7 @@ export function TripShareSheet({
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={[styles.sheet, { backgroundColor: theme.background }]} onPress={(e) => e.stopPropagation()}>
+        <Pressable style={[styles.sheet, { backgroundColor: theme.background }, edge]} onPress={(e) => e.stopPropagation()}>
           <ScrollView contentContainerStyle={{ gap: Spacing.three }}>
             <View style={styles.head}>
               <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
