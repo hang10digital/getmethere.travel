@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { FollowButton } from './follow-button';
 import { FriendButton } from './friend-button';
+import { MessageButton, PersonSafetyMenu } from './messages-ui';
 import { ShareProfile } from './profile-share';
 import { ProfileTeaser, ProfileView } from './profile-view';
 import { ThemedText } from './themed-text';
@@ -40,6 +41,7 @@ export function PersonProfile({ id }: { id: string }) {
   }
   const actions = (
     <>
+      <MessageButton userId={user.id} onError={setActionError} />
       <FollowButton userId={user.id} onError={setActionError} />
       <FriendButton userId={user.id} onError={setActionError} />
     </>
@@ -64,6 +66,7 @@ export function PersonProfile({ id }: { id: string }) {
               <>
                 {actions}
                 <ShareProfile user={user} icon />
+                <PersonSafetyMenu person={user} />
               </>
             )
           }

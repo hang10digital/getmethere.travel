@@ -19,6 +19,7 @@ import { ITEM_SELECT, itemFromRow, tripFromRow, type ItemRow } from './trip-rows
 import { searchParams } from './explore-search-params';
 import { resetAlerts } from './fare-alerts';
 import { resetNotifications } from './notifications';
+import { resetMessages } from './messages';
 import { isSupabaseConfigured, supabase } from './supabase';
 import type { NewItem } from './store';
 import type { SocialCounts } from './badges';
@@ -381,6 +382,7 @@ export async function setNewPassword(password: string) {
 export async function signOut() {
   resetAlerts();
   resetNotifications();
+  resetMessages();
   if (!supabase) return store.signOut();
   await supabase.auth.signOut();
   store.cacheSession(null);

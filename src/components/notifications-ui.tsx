@@ -140,6 +140,7 @@ const ICONS: Record<NotificationKind, LineIconName> = {
   test: 'bell',
   trip_invite: 'mail',
   comment_reply: 'chat',
+  message: 'chat',
   todo: 'clipboardCheck',
   friend_request: 'userPlus',
   friend_accepted: 'users',

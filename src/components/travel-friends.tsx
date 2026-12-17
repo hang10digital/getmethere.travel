@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Avatar } from '@/components/avatar';
 import { FriendButton } from '@/components/friend-button';
 import { PersonRow } from '@/components/person-row';
+import { MessageButton } from '@/components/messages-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Grid } from '@/components/ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
@@ -165,6 +166,7 @@ function FriendTile({ person, trips, onRemove }: { person: User; trips: number; 
           </ThemedText>
         </Pressable>
       </Link>
+      {confirm ? null : <MessageButton userId={person.id} compact />}
       {confirm ? (
         <View style={styles.confirm}>
           <Pressable onPress={onRemove} hitSlop={6} accessibilityRole="button">

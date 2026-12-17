@@ -12,6 +12,7 @@ import { friendLists, selectCurrentUser, selectFriendships, useStore } from '@/l
 import { AccountMenu } from './account-menu';
 import { LineIcon } from './line-icon';
 import { CountBadge, navHidden, SECTIONS, useNavMode, useNavPlace, useNewTripHref, useTripsWaiting } from './main-nav';
+import { MessagesButton } from './messages-ui';
 import { NotificationBell } from './notifications-ui';
 import { SiteSearchButton } from './site-search';
 import { ThemedText } from './themed-text';
@@ -58,6 +59,7 @@ export function SiteHeader() {
         <View style={[styles.inner, styles.innerSlim]}>
           {brand}
           <View style={styles.tools}>
+            {user ? <MessagesButton userId={user.id} size={22} /> : null}
             <SiteSearchButton />
             {user ? null : <SignIn />}
           </View>
@@ -107,6 +109,7 @@ export function SiteHeader() {
             </Pressable>
           </Link>
           <SiteSearchButton />
+          {user ? <MessagesButton userId={user.id} /> : null}
           {user ? <NotificationBell userId={user.id} /> : null}
           {user ? (
             <AccountMenu compact={compact} user={user} isAdmin={!!isAdmin} supportUnread={supportReplies} friendRequests={friendRequests} />
