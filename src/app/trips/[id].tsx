@@ -113,6 +113,7 @@ import { CheckAction, TripCheckCard, useHiddenCheck, useIgnoredIssues, useTripCh
 import { hotelSearchUrl } from '@/lib/affiliate';
 import { EmailImports, EmailInboxCard } from '@/components/email-import';
 import { LinkImportForm } from '@/components/link-import';
+import { TripFinder } from '@/components/trip-finder';
 import { useEmailImports } from '@/lib/email-import';
 import { CoverPicker } from '@/components/cover-picker';
 import { ClientPanel } from '@/components/client-panel';
@@ -2129,12 +2130,29 @@ export default function TripScreen() {
         {wide ? <View style={styles.sideCol}>{overview(false)}</View> : null}
       </View>
 
-      <Modal visible={adding} transparent animationType="fade" onRequestClose={() => setAdding(false)}>
+      <Modal visible={adding} transparent animationType={winW < 640 ? 'slide' : 'fade'} onRequestClose={() => setAdding(false)}>
         <Pressable style={styles.backdrop} onPress={() => setAdding(false)} />
-        <View style={styles.sheetWrap} pointerEvents="box-none">
-          <View style={styles.sheet}>
+        <View style={[styles.sheetWrap, winW < 640 && styles.sheetWrapPhone]} pointerEvents="box-none">
+          <View style={[styles.sheet, winW < 640 && styles.sheetPhone]}>
             <ItemForm
               sheet
+              onSwipeClose={winW < 640 ? () => setAdding(false) : undefined}
+              findForm={
+                !addDefaults.optionOf && !addDefaults.preset && !trip.archived
+                  ? ({ focus, day }) => (
+                      <TripFinder
+                        trip={trip}
+                        items={items}
+                        days={days}
+                        ideasOnly={contributor}
+                        people={Math.max(1, people.length)}
+                        startDay={day}
+                        focus={focus}
+                        onClose={() => setAdding(false)}
+                      />
+                    )
+                  : undefined
+              }
               key={`${addDefaults.day}-${addDefaults.time}-${addDefaults.idea}-${addDefaults.optionOf?.id ?? ''}-${addDefaults.preset ? 'car' : ''}-${addDefaults.link ? 'link' : ''}`}
               startWithLink={addDefaults.link}
               linkForm={
@@ -2303,4 +2321,7 @@ const styles = StyleSheet.create({
   toast: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four, borderRadius: 14, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three, maxWidth: 520, boxShadow: '0 8px 24px rgba(0,0,0,0.2)' },
   sheetWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: Spacing.three },
   sheet: { width: '100%', maxWidth: MaxContentWidth - 100, maxHeight: '90%', flexShrink: 1 },
+  // Phones: the Add sheet slides up from the bottom, full width (swipe down closes it).
+  sheetWrapPhone: { justifyContent: 'flex-end', padding: 0 },
+  sheetPhone: { maxHeight: '94%' },
 });
