@@ -9,6 +9,7 @@ import { openApply } from '@/lib/card-links';
 import { selectMyWallet, useStore } from '@/lib/store';
 import { CARDS } from '@/lib/wallet';
 
+import { LookLink } from './look-group';
 import { ThemedText } from './themed-text';
 import { Button, Grid } from './ui';
 import { CardTile } from './wallet-ui';
@@ -36,7 +37,7 @@ export function CardGuideTiles({ guides, offers }: { guides: CardGuide[]; offers
         if (!card) return null;
         const offer = currentOffer(g.id);
         return (
-          <Link key={g.id} href={cardGuideHref(g.id)} asChild>
+          <LookLink key={g.id} href={cardGuideHref(g.id)} look={{ kind: 'card', id: g.id, name: cardName(card), fee: g.fee, bestFor: g.bestFor, offer: offer ? `${offer.upTo ? 'Up to ' : ''}${offer.bonus}` : undefined, pros: g.pros.slice(0, 3), cons: g.cons.slice(0, 2) }}>
             <Pressable style={StyleSheet.flatten([styles.tile, { borderColor: theme.backgroundSelected }])}>
               <CardTile card={card} width={96} held={!!wallet?.cards.includes(g.id)} />
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -56,7 +57,7 @@ export function CardGuideTiles({ guides, offers }: { guides: CardGuide[]; offers
                 </ThemedText>
               </View>
             </Pressable>
-          </Link>
+          </LookLink>
         );
       })}
     </Grid>
