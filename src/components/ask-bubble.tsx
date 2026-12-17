@@ -126,7 +126,7 @@ export function AskBubbleHost() {
           big={big}
           open={open && !hidden}
           tabs={tabs}
-          footer={user && !onPage ? `About ${ASK_CREDITS[settings.assistantModel].map(formatCredits).join('–')} credits a question. AI can be wrong, so check details before you book.` : undefined}>
+          footer={user && !onPage ? `About ${ASK_CREDITS[settings.assistantModel].map(formatCredits).join('–')} credits a question (questions about the app are free). AI can be wrong, so check details before you book.` : undefined}>
           {user && canAssist && tripId ? (
             <View style={onTrip ? undefined : styles.gone}>
               <TripAssistantPanel tripId={tripId} user={user} />

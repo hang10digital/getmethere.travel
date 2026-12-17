@@ -57,7 +57,8 @@
     "lint": "expo lint",
     "check:covers": "node scripts/check-covers.mjs",
     "check:badges": "node scripts/check-badges.mjs",
-    "check:api": "node scripts/check-api-imports.mjs"
+    "check:api": "node scripts/check-api-imports.mjs",
+    "check:help": "node scripts/check-help.mjs"
   },
   "private": true
 }
