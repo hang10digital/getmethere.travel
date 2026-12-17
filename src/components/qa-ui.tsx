@@ -88,14 +88,25 @@ export function AskTravellers({ about, limit = 3 }: { about: QaAbout; limit?: nu
   );
 }
 
-/** Questions as rows with a hairline between them. */
-export function QuestionList({ list, showAbout, showCity }: { list: QaQuestion[]; showAbout?: boolean; showCity?: boolean }) {
+/**
+ * Questions as rows with a hairline between them. `shade`: every other row gets a light band instead, so
+ * long lists are easy to scan (Mark, 2026-12-17). `tag`: a small label on a row ("You've been").
+ */
+export function QuestionList({ list, showAbout, showCity, shade, tag }: { list: QaQuestion[]; showAbout?: boolean; showCity?: boolean; shade?: boolean; tag?: (q: QaQuestion) => string | null }) {
   const theme = useTheme();
   return (
     <View style={{ width: '100%' }}>
       {list.map((q, i) => (
-        <View key={q.id} style={i ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.backgroundSelected } : undefined}>
-          <QuestionRow q={q} showAbout={showAbout} showCity={showCity} />
+        <View
+          key={q.id}
+          style={
+            shade
+              ? [styles.band, i % 2 === 1 && { backgroundColor: theme.backgroundElement }]
+              : i
+                ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.backgroundSelected }
+                : undefined
+          }>
+          <QuestionRow q={q} showAbout={showAbout} showCity={showCity} tag={tag?.(q) ?? null} />
         </View>
       ))}
     </View>
@@ -103,7 +114,7 @@ export function QuestionList({ list, showAbout, showCity }: { list: QaQuestion[]
 }
 
 /** One question: the question, what it's about, how many answers, and the best answer's first lines. */
-export function QuestionRow({ q, showAbout, showCity }: { q: QaQuestion; showAbout?: boolean; showCity?: boolean }) {
+export function QuestionRow({ q, showAbout, showCity, tag }: { q: QaQuestion; showAbout?: boolean; showCity?: boolean; tag?: string | null }) {
   const theme = useTheme();
   const top = q.topAnswer;
   const topAuthor = useStore(selectUser(top?.userId ?? ''), top?.userId ?? '');
@@ -121,6 +132,7 @@ export function QuestionRow({ q, showAbout, showCity }: { q: QaQuestion; showAbo
             {q.body}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 13 }} numberOfLines={1}>
+            {tag ? <ThemedText type="small" style={{ fontSize: 13, color: Accent, fontWeight: '600' }}>{tag} · </ThemedText> : null}
             {[where, q.answers ? `${q.answers} ${q.answers === 1 ? 'answer' : 'answers'}` : 'No answers yet', ago(q.createdAt)].filter(Boolean).join(' · ')}
           </ThemedText>
           {top ? (
@@ -219,7 +231,7 @@ export function MembersOnly({ what, cityName }: { what: 'ask' | 'answer'; cityNa
       <ThemedText type="small" themeColor="textSecondary">
         {what === 'ask'
           ? 'Asking is on the Traveller plan and up. Anyone can read the answers.'
-          : `Answering is on the Traveller plan and up, or free for anyone with a past trip to ${cityName ?? 'this city'} in their account.`}
+          : `Answering is on the Traveller plan and up, or free for people who live in ${cityName ?? 'this city'} or have a past trip there in their account.`}
       </ThemedText>
       <View style={{ alignItems: 'flex-start', marginTop: Spacing.one }}>
         <Button label="See plans" size="sm" onPress={() => router.push('/pricing')} />
@@ -232,12 +244,14 @@ export function MembersOnly({ what, cityName }: { what: 'ask' | 'answer'; cityNa
 
 /**
  * Avatar, name and quiet marks that say how much to trust an answer: their rank (only if they show it,
- * Settings → Profile), "Member" for paid plans, and how many trips they've taken to this city.
+ * Settings → Profile), "Member" for paid plans, whether they live there, and how many trips they've taken to this city.
  */
 export function AuthorLine({ userId, cityName, trips, createdAt, rank }: { userId: string; cityName: string; trips?: number; createdAt: string; rank?: boolean }) {
   const author = useStore(selectUser(userId), userId);
   const name = author?.name ?? 'A traveller';
   const member = !!author?.plan && author.plan !== 'free';
+  // Lives here (free members can answer about their home city too).
+  const local = !!author?.homeCity && author.homeCity.split(',')[0].trim().toLowerCase() === cityName.trim().toLowerCase();
   return (
     <View style={styles.author}>
       <Link href={`/people/${userId}` as Href} asChild>
@@ -259,7 +273,7 @@ export function AuthorLine({ userId, cityName, trips, createdAt, rank }: { userI
           ) : null}
         </View>
         <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }} numberOfLines={1}>
-          {[trips ? `Been to ${cityName}${trips > 1 ? ` · ${trips} trips` : ''}` : null, ago(createdAt)].filter(Boolean).join(' · ')}
+          {[local ? `Lives in ${cityName}` : null, trips ? `Been to ${cityName}${trips > 1 ? ` · ${trips} trips` : ''}` : null, ago(createdAt)].filter(Boolean).join(' · ')}
         </ThemedText>
       </View>
     </View>
@@ -430,6 +444,7 @@ export function ReportSheet({ kind, id, onClose, onHidden }: { kind: 'question' 
 export const aboutLink = (q: QaQuestion) => aboutHref(q) as Href;
 
 const styles = StyleSheet.create({
+  band: { paddingHorizontal: Spacing.three, borderRadius: 12 },
   qRow: { flexDirection: 'row', gap: Spacing.three, paddingVertical: Spacing.three, alignItems: 'flex-start' },
   qIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   topAnswer: { borderLeftWidth: 2, paddingLeft: Spacing.two, marginTop: 2 },

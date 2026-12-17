@@ -536,35 +536,65 @@ export function SingleSelect<V extends string | number>({
   options,
   onChange,
   align,
+  find: findBox,
 }: {
   label: string;
   value: V;
   options: Option<V>[];
   onChange: (v: V) => void;
   align?: 'left' | 'right';
+  /** Show a Find box on top. On by itself for long lists (12+ options). */
+  find?: boolean;
 }) {
   const theme = useTheme();
   const inSheet = useContext(InSheet);
   const [open, setOpen] = useState(false);
+  const [find, setFind] = useState('');
   const current = options.find((o) => o.value === value);
+  const long = findBox ?? options.length >= MENU_FIND_FROM;
+  const q = find.trim().toLowerCase();
+  // The first option ("Everywhere", "Any") always stays, so there's a way back.
+  const shown = q ? options.filter((o, i) => i === 0 || o.label.toLowerCase().includes(q)) : options;
+  const findBoxView = (menu: boolean) =>
+    long ? (
+      <View style={[styles.sheetFind, menu && styles.menuFind, { borderColor: theme.backgroundSelected }]}>
+        <LineIcon name="search" size={14} color={theme.textSecondary} />
+        <TextInput
+          value={find}
+          onChangeText={setFind}
+          placeholder={`Find a ${label.toLowerCase()}`}
+          placeholderTextColor={theme.textSecondary}
+          autoCorrect={false}
+          autoFocus={menu && Platform.OS === 'web'}
+          accessibilityLabel={`Find a ${label.toLowerCase()}`}
+          style={[styles.sheetFindInput, { color: theme.text }]}
+        />
+      </View>
+    ) : null;
+  const close = () => {
+    setOpen(false);
+    setFind('');
+  };
   if (inSheet)
     return (
       <SheetSection title={label}>
-        {options.map((o) => (
+        {findBoxView(false)}
+        {shown.map((o) => (
           <Pill key={String(o.value)} label={o.label} selected={o.value === value} onPress={() => onChange(o.value)} />
         ))}
       </SheetSection>
     );
   return (
     <View style={{ zIndex: open ? 50 : 1 }}>
-      <DropButton text={`${label}: ${current?.label ?? ''}`} active={false} open={open} onPress={() => setOpen(!open)} label={`${label}: ${current?.label ?? ''}`} />
-      <Menu open={open} onClose={() => setOpen(false)} align={align}>
-        {options.map((o) => (
+      <DropButton text={`${label}: ${current?.label ?? ''}`} active={false} open={open} onPress={() => (open ? close() : setOpen(true))} label={`${label}: ${current?.label ?? ''}`} />
+      <Menu open={open} onClose={close} align={align}>
+        {findBoxView(true)}
+        {shown.map((o) => (
           <Pressable
             key={String(o.value)}
             onPress={() => {
               onChange(o.value);
-              setOpen(false);
+              close();
             }}
             style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.check, (pressed || hovered) && { backgroundColor: theme.backgroundElement }]}>
             <ThemedText type="small" style={o.value === value ? { color: Accent, fontWeight: '600' } : undefined}>
@@ -572,6 +602,11 @@ export function SingleSelect<V extends string | number>({
             </ThemedText>
           </Pressable>
         ))}
+        {q && shown.length <= 1 ? (
+          <ThemedText type="small" themeColor="textSecondary" style={{ paddingHorizontal: Spacing.three, paddingVertical: Spacing.two }}>
+            No match
+          </ThemedText>
+        ) : null}
       </Menu>
     </View>
   );

@@ -41,7 +41,7 @@ export function qaReasonText(reason: string, cityName?: string): string {
     case 'paid':
       return 'Asking is for verified members (Traveller plan and up). It keeps Q&A free of bots.';
     case 'paid_or_been':
-      return `Answering is for verified members, or anyone who’s been to ${city} on a trip in their account.`;
+      return `Answering is for verified members, people who live in ${city}, or anyone who’s been there on a trip in their account.`;
     case 'gone':
       return 'That question isn’t there any more.';
     case 'blocked':

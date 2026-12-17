@@ -79,7 +79,7 @@ type ListRow = {
   total: number;
 };
 
-export type QaListQuery = { about?: Pick<QaAbout, 'kind' | 'key'>; city?: string; sort?: QaSort; query?: string; limit?: number; offset?: number };
+export type QaListQuery = { about?: Pick<QaAbout, 'kind' | 'key'>; city?: string; /** Any of these city keys (Explore → Questions "For you"). */ cities?: string[]; sort?: QaSort; query?: string; limit?: number; offset?: number };
 
 export async function loadQuestions(q: QaListQuery): Promise<{ list: QaQuestion[]; total: number }> {
   if (!supabase) return demoList(q);
@@ -91,6 +91,8 @@ export async function loadQuestions(q: QaListQuery): Promise<{ list: QaQuestion[
     p_query: q.query?.trim() || null,
     p_limit: q.limit ?? 20,
     p_offset: q.offset ?? 0,
+    // Only sent when used, so the page keeps working before qa-for-you.sql is run.
+    ...(q.cities ? { p_cities: q.cities } : {}),
   });
   if (error) throw new Error(/qa_list|schema cache|function/i.test(error.message) ? NEEDS_QA_SQL : error.message);
   const rows = (data ?? []) as ListRow[];
@@ -310,7 +312,7 @@ let demo: QaFull[] = [
 ];
 
 function demoList(q: QaListQuery) {
-  let list = demo.filter((x) => (!q.about || (x.aboutKind === q.about.kind && x.aboutKey === q.about.key)) && (!q.city || x.cityKey === q.city));
+  let list = demo.filter((x) => (!q.about || (x.aboutKind === q.about.kind && x.aboutKey === q.about.key)) && (!q.city || x.cityKey === q.city) && (!q.cities || q.cities.includes(x.cityKey)));
   if (q.query?.trim()) list = list.filter((x) => `${x.body} ${x.aboutName} ${x.cityName}`.toLowerCase().includes(q.query!.trim().toLowerCase()));
   if (q.sort === 'unanswered') list = list.filter((x) => !x.answerList.length);
   const sorted = [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
