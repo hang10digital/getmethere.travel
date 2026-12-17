@@ -162,7 +162,7 @@ export function FlightTimeline({ j }: { j: Journey }) {
   j.segments.forEach((s, n) => {
     const flight = [s.airline, s.flightNumber].filter(Boolean).join(' ');
     rows.push(
-      <Stop key={`d${n}`} time={s.time} code={s.fromAirport?.code} place={s.fromAirport ? airportLabel(s.fromAirport) : s.from} day={s.day} terminal={s.fromTerminal} first={n === 0} />,
+      <Stop key={`d${n}`} time={s.time} code={s.fromAirport?.code} place={s.fromAirport ? airportLabel(s.fromAirport) : s.from} day={s.day} terminal={s.fromTerminal} first={n === 0} above={n > 0 ? 'dashed' : undefined} below="solid" />,
       <View key={`f${n}`} style={styles.legRow}>
         <View style={styles.rail}>
           <View style={[styles.railLine, { backgroundColor: Accent }]} />
@@ -178,6 +178,8 @@ export function FlightTimeline({ j }: { j: Journey }) {
         terminal={s.toTerminal}
         shift={s.dayShift}
         last={n === j.segments.length - 1}
+        above="solid"
+        below={n === j.segments.length - 1 ? undefined : 'dashed'}
       />,
     );
     const lay = j.layovers[n];
@@ -249,6 +251,8 @@ function Stop({
   shift = 0,
   first,
   last,
+  above,
+  below,
 }: {
   time: string | null;
   code?: string;
@@ -258,13 +262,19 @@ function Stop({
   shift?: number;
   first?: boolean;
   last?: boolean;
+  /** The rail joining the stop above and below: the flight (solid) or a layover (dashed). */
+  above?: 'solid' | 'dashed';
+  below?: 'solid' | 'dashed';
 }) {
   const theme = useTheme();
   const filled = last;
   return (
     <View style={styles.stopRow}>
-      <View style={styles.rail}>
+      {/* The dot sits level with the time; the rail carries on above and below it to the next row. */}
+      <View style={[styles.rail, { marginVertical: -STOP_PAD }]}>
+        <RailBit kind={above} height={STOP_PAD + 4} />
         <View style={[styles.railDot, { borderColor: Accent, backgroundColor: filled ? Accent : first ? theme.background : theme.backgroundSelected }]} />
+        <RailBit kind={below} grow />
       </View>
       {/* The time with its date under it, so the airport gets the rest of the line. */}
       <View style={styles.stopWhen}>
@@ -304,6 +314,19 @@ function Stop({
         ) : null}
       </View>
     </View>
+  );
+}
+
+const STOP_PAD = 5;
+
+function RailBit({ kind, height, grow }: { kind?: 'solid' | 'dashed'; height?: number; grow?: boolean }) {
+  const theme = useTheme();
+  const size = grow ? { flex: 1 } : { flexGrow: 0, flexShrink: 0, flexBasis: height, height };
+  if (!kind) return <View style={size} />;
+  return kind === 'solid' ? (
+    <View style={[styles.railLine, size, { backgroundColor: Accent }]} />
+  ) : (
+    <View style={[styles.railDashed, size, { borderColor: theme.textSecondary }]} />
   );
 }
 
@@ -353,15 +376,15 @@ const styles = StyleSheet.create({
   stop: { position: 'absolute', top: -3, width: 8, height: 8, marginLeft: -4, borderRadius: 4, borderWidth: 2 },
   plane: { position: 'absolute', left: '50%', marginLeft: -8, fontSize: 14, lineHeight: 18, width: 16, textAlign: 'center' },
   stopsText: { textAlign: 'center', fontSize: 12, lineHeight: 16 },
-  stopRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38 },
+  stopRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: STOP_PAD },
   stopWhen: { width: 86 },
   stopTime: { fontSize: 15, lineHeight: 20, fontWeight: '700', fontVariant: ['tabular-nums'] },
   stopDay: { fontSize: 12, lineHeight: 16 },
-  rail: { width: 14, alignItems: 'center', alignSelf: 'stretch', justifyContent: 'center' },
+  rail: { width: 14, alignItems: 'center', alignSelf: 'stretch' },
   railDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
   railLine: { width: 2, flex: 1 },
   railDashed: { width: 0, flex: 1, borderLeftWidth: 2, borderStyle: 'dashed' },
-  legRow: { flexDirection: 'row', gap: 10, minHeight: 30 },
+  legRow: { flexDirection: 'row', gap: 10, minHeight: 32 },
   legText: { flex: 1, alignSelf: 'center', paddingVertical: 4 },
   layover: { flex: 1, marginVertical: 4, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
 });
