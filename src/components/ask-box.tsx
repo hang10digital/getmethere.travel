@@ -1,5 +1,5 @@
 import { useRef, useState, type ComponentRef } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { LineIcon } from '@/components/line-icon';
 import { ThemedText } from '@/components/themed-text';
@@ -54,7 +54,8 @@ export function AskBox({ place }: { place?: string }) {
   };
   if (locked) return <LockedAskBox place={place} ideas={ideas} onTap={go} />;
   return (
-    <View style={[styles.box, { backgroundColor: theme.backgroundElement }]}>
+    // Phones: the box runs edge to edge so the question gets the most room.
+    <View style={[styles.box, phone && styles.boxPhone, { backgroundColor: theme.backgroundElement }]}>
       <View style={styles.head}>
         <ThemedText style={{ fontSize: 18 }}>💬</ThemedText>
         <ThemedText type="smallBold" style={{ fontSize: 16 }}>
@@ -92,15 +93,23 @@ export function AskBox({ place }: { place?: string }) {
           <CharCount value={text} max={ASK_MESSAGE_MAX} />
         </View>
       ) : null}
-      <View style={styles.ideas}>
-        {ideas.map((i) => (
+      {/* Phones: the example questions sit on one line you can swipe. */}
+      {(() => {
+        const chips = ideas.map((i) => (
           <Pressable key={i} onPress={() => fill(i)} accessibilityRole="button" style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.idea, { borderColor: hovered ? Accent : theme.backgroundSelected, backgroundColor: theme.background }]}>
             <ThemedText type="small" numberOfLines={1}>
               {i}
             </ThemedText>
           </Pressable>
-        ))}
-      </View>
+        ));
+        return phone ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.ideasScroll} contentContainerStyle={styles.ideasRow}>
+            {chips}
+          </ScrollView>
+        ) : (
+          <View style={styles.ideas}>{chips}</View>
+        );
+      })()}
     </View>
   );
 }
@@ -152,6 +161,9 @@ const styles = StyleSheet.create({
   lockTag: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 'auto' },
   joinBtn: { height: 38, borderRadius: 19, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   box: { borderRadius: 18, padding: Spacing.three, gap: Spacing.two },
+  boxPhone: { marginHorizontal: -Spacing.four, borderRadius: 0, paddingHorizontal: Spacing.three },
+  ideasScroll: { marginHorizontal: -Spacing.three, flexGrow: 0 },
+  ideasRow: { gap: Spacing.two, paddingHorizontal: Spacing.three },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   field: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, padding: 5, paddingLeft: Spacing.three },
   fieldTall: { borderRadius: 22, alignItems: 'flex-end' },
