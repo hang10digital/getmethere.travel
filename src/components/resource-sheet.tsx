@@ -28,7 +28,6 @@ import { DayPicker } from './day-picker';
 import { useGuidePlaces } from './guide-ui';
 import { ItemSheet } from './item-sheet';
 import type { LookCard } from './ask-quick-look';
-import { HeartButton } from './heart-button';
 import { useLookPush } from './look-push';
 import { cityHref, hasPlacePage } from './place-card';
 import { LineIcon } from './line-icon';
