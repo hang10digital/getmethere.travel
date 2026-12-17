@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { CardStats } from '@/components/card-stats';
 import { DealCard, usePlanTrip } from '@/components/deal-card';
@@ -65,6 +65,9 @@ export type HotelFacts = { stars?: string; price?: string; style?: string };
  */
 export function HotelDealRow({ deal: d, wallet, dream, facts }: { deal: HotelDeal; wallet: Wallet | null; dream: boolean; facts: HotelFacts }) {
   const theme = useTheme();
+  // Wide screens: name, badges and actions sit in fixed columns, so the badges line up down the page and are
+  // cut off on the right when they run out of room. Narrow screens wrap onto two lines as before.
+  const wide = useWindowDimensions().width >= WIDE_ROW;
   const chain = hotelStatus(wallet, d.name);
   const program = hotelProgramOf(d.name);
   const booking = stayBooking({ name: d.name, where: whereOf(d), placeKey: placeKeyOf(d.name, d.city) });
@@ -81,8 +84,8 @@ export function HotelDealRow({ deal: d, wallet, dream, facts }: { deal: HotelDea
   };
   const n = Number(facts.stars) || 0;
   return (
-    <View style={[styles.row, { borderColor: theme.backgroundSelected }]}>
-      <Pressable onPress={() => router.push(href)} accessibilityRole="link" accessibilityLabel={d.name} style={styles.who}>
+    <View style={[styles.row, wide && styles.rowWide, { borderColor: theme.backgroundSelected }]}>
+      <Pressable onPress={() => router.push(href)} accessibilityRole="link" accessibilityLabel={d.name} style={[styles.who, wide && styles.whoWide]}>
         <View style={styles.thumb}>
           <Photo id={d.id} url={url} icon="🏨" height={56} tag={false} standIn={standInFor('stay', sub, d.name)} />
         </View>
@@ -95,8 +98,8 @@ export function HotelDealRow({ deal: d, wallet, dream, facts }: { deal: HotelDea
           </ThemedText>
         </View>
       </Pressable>
-      <View style={styles.middle}>
-        <View style={styles.badges}>
+      <View style={[styles.middle, wide && styles.middleWide]}>
+        <View style={[styles.badges, wide && styles.badgesWide]}>
           {dream ? <Pill text="★ Dream list" accent /> : null}
           {chain?.status ? <Pill icon="wallet" text={`${chain.program.name} · ${chain.status}`} accent /> : program ? <Pill icon="wallet" text={program.name} /> : <Pill text="Independent" />}
           {n ? <Pill text={`${'★'.repeat(n)} ${n}-star`} /> : null}
@@ -109,7 +112,7 @@ export function HotelDealRow({ deal: d, wallet, dream, facts }: { deal: HotelDea
           </ThemedText>
         ) : null}
       </View>
-      <View style={styles.end}>
+      <View style={[styles.end, wide && styles.endWide]}>
         <CardStats stats={{ ...stats, trips: stats?.trips ?? 0 }} save={heart} />
         {booking ? <Button label={`${booking.label} ↗`} size="sm" style={{ alignSelf: 'center' }} onPress={() => openPartner(booking.url, 'hotels')} /> : null}
         <Button label={busy ? 'Planning…' : 'Plan this trip'} size="sm" variant="secondary" style={{ alignSelf: 'center' }} disabled={busy} onPress={plan} />
@@ -117,6 +120,9 @@ export function HotelDealRow({ deal: d, wallet, dream, facts }: { deal: HotelDea
     </View>
   );
 }
+
+/** Screen width from which List rows keep one line with fixed columns. */
+const WIDE_ROW = 900;
 
 function Pill({ icon, text, accent }: { icon?: LineIconName; text: string; accent?: boolean }) {
   const theme = useTheme();
@@ -148,7 +154,12 @@ const styles = StyleSheet.create({
   text: { flex: 1, minWidth: 0, gap: 1 },
   middle: { gap: 4, flexGrow: 1, flexBasis: 300, minWidth: 220 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, flexShrink: 0 },
   pillText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   end: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginLeft: 'auto' },
+  rowWide: { flexWrap: 'nowrap' },
+  whoWide: { flexGrow: 0, flexShrink: 0, flexBasis: 330, width: 330, minWidth: 0 },
+  middleWide: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, overflow: 'hidden' },
+  badgesWide: { flexWrap: 'nowrap' },
+  endWide: { flexShrink: 0 },
 });

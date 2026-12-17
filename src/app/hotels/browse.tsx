@@ -14,7 +14,7 @@ import { Chip, Screen, Segmented } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { townOf, useNextTrip } from '@/lib/hotel-search';
 import { daysUntil } from '@/lib/dates';
-import { hotelStatus, isDream, SAMPLE_HOTEL_DEALS, type HotelDeal } from '@/lib/deals';
+import { hotelStatus, SAMPLE_HOTEL_DEALS, type HotelDeal } from '@/lib/deals';
 import { cityKeyOf, citySlug, placeKeyOf } from '@/lib/discover';
 import { useKnownCities } from '@/hooks/use-cities';
 import { loadCatalogStays, loadPlaceRowLite } from '@/lib/api';
@@ -23,7 +23,7 @@ import { placeInfo } from '@/lib/places';
 import { adminHidden } from '@/lib/travel-place';
 import type { StoredPlaceInfo } from '@/lib/place-info';
 import { PRICE_LEVELS, priceLabel, priceLevel, STAY_STYLES, stayStyle } from '@/lib/stays';
-import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
+import { selectMyWallet, useStore } from '@/lib/store';
 import { hotelProgramOf, programById } from '@/lib/wallet';
 import { usePageMeta } from '@/lib/page-meta';
 import type { AiField } from '@/lib/discover-ai';
@@ -54,7 +54,6 @@ const SORTS: { value: Sort; label: string }[] = [
  */
 export default function HotelsScreen() {
   usePageMeta({ title: 'Hotels', description: 'Find hotels by city and neighbourhood, compare prices, and see where travellers actually stayed.' });
-  const user = useStore(selectCurrentUser);
   const wallet = useStore(selectMyWallet);
   const [query, setQuery] = useState('');
   const [mine, setMine] = useState(false);
@@ -66,7 +65,7 @@ export default function HotelsScreen() {
   const [sort, setSort] = useState<Sort>('picked');
   const [view, setView] = useState<'cards' | 'list'>('cards');
 
-  const dreams = user?.dreamDestinations ?? [];
+  // No Dream list badge here: a dream of "Australia" would tag every Australian hotel in the catalog (Mark, 2026-12-17).
   const { hotels: all, loading } = useAllHotels();
   const q = query.trim().toLowerCase();
   const hasPrograms = !!wallet?.programs.some((p) => programById(p.id)?.kind === 'hotel');
@@ -229,7 +228,7 @@ export default function HotelsScreen() {
             {picked.map(({ deal: d, why }) => (
               <View key={d.id} style={{ flex: 1, gap: Spacing.one }}>
                 <PickWhy why={why} />
-                <HotelDealCard deal={d} wallet={wallet} dream={isDream(dreams, d.city, d.country)} hasCityPage={cityKeys.has(cityKeyOf(d.city) ?? '')} />
+                <HotelDealCard deal={d} wallet={wallet} dream={false} hasCityPage={cityKeys.has(cityKeyOf(d.city) ?? '')} />
               </View>
             ))}
           </CardGrid>
@@ -243,7 +242,7 @@ export default function HotelsScreen() {
               key={d.id}
               deal={d}
               wallet={wallet}
-              dream={isDream(dreams, d.city, d.country)}
+              dream={false}
               facts={{
                 stars: starsOf(d),
                 price: priceOf(d) ? priceLabel(Number(priceOf(d))) : undefined,
@@ -255,7 +254,7 @@ export default function HotelsScreen() {
       ) : (
         <CardGrid>
           {paging.page.map((d) => (
-            <HotelDealCard key={d.id} deal={d} wallet={wallet} dream={isDream(dreams, d.city, d.country)} hasCityPage={cityKeys.has(cityKeyOf(d.city) ?? '')} />
+            <HotelDealCard key={d.id} deal={d} wallet={wallet} dream={false} hasCityPage={cityKeys.has(cityKeyOf(d.city) ?? '')} />
           ))}
         </CardGrid>
       )}
