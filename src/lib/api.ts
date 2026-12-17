@@ -2676,14 +2676,14 @@ export async function loadFamousPlaces(city: string, limit = 60): Promise<Famous
 }
 
 /** A stay from the places catalog, as Hotels → Browse lists it. */
-export type CatalogStay = { cityKey: string; slug: string; name: string; subtype: string; location: string; photoUrl?: string; stars?: number; fame: number };
+export type CatalogStay = { cityKey: string; slug: string; name: string; subtype: string; location: string; photoUrl?: string; stars?: number; fame: number; /** Saves, trips and votes together (content_signal_totals). */ score: number };
 
 /** Most catalog stays Hotels → Browse loads at once. Past this the page needs server-side filters. */
 export const BROWSE_STAYS_MAX = 20_000;
 
 /**
  * Every stay in the places catalog, best known first, a thousand at a time (Supabase sends at most that
- * many rows per call). Uses browse_stays (browse-stays.sql); until that has been run, reads the places
+ * many rows per call), most popular with travellers first. Uses browse_stays (hotel-class-popular.sql); until that has been run, reads the places
  * table directly with the same columns, so the page works either way.
  */
 export async function loadCatalogStays(onPage?: (sofar: CatalogStay[]) => void): Promise<CatalogStay[]> {
@@ -2691,7 +2691,7 @@ export async function loadCatalogStays(onPage?: (sofar: CatalogStay[]) => void):
   const out: CatalogStay[] = [];
   const PAGE = 1000;
   let rpc = true;
-  type Row = { city_key: string; slug: string; name: string; subtype: string | null; location: string | null; photo_url: string | null; stars?: number | null; fame: number | null; info?: { osm?: { stars?: number } } | null };
+  type Row = { city_key: string; slug: string; name: string; subtype: string | null; location: string | null; photo_url: string | null; stars?: number | null; fame: number | null; score?: number | null; info?: { osm?: { stars?: number } } | null };
   for (let from = 0; from < BROWSE_STAYS_MAX; from += PAGE) {
     let rows: Row[] = [];
     if (rpc) {
@@ -2724,6 +2724,7 @@ export async function loadCatalogStays(onPage?: (sofar: CatalogStay[]) => void):
         photoUrl: r.photo_url ?? undefined,
         stars: stars >= 1 && stars <= 5 ? stars : undefined,
         fame: r.fame ?? 0,
+        score: r.score ?? 0,
       });
     }
     onPage?.([...out]);

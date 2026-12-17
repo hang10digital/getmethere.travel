@@ -59,6 +59,8 @@ export type HotelDeal = {
   stars?: number;
   /** How well known it is (catalog), for the default order. */
   fame?: number;
+  /** How popular it is with travellers: saves, trips and votes. */
+  score?: number;
   /** One of our hand picks (the first 30), shown first. */
   pick?: boolean;
 };
