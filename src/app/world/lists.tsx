@@ -1,11 +1,11 @@
-import { useLocalSearchParams } from 'expo-router';
+import { Link, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { AiAnswer, AiPicksHead, AiSearchBar, PickWhy, useAiSearch } from '@/components/ai-search';
 import { FilterBar, MultiSelect, ShowMore } from '@/components/explore-ui';
 import { usePagedSearch, WhereField } from '@/components/library-ui';
-import { ListCard } from '@/components/list-ui';
+import { ListCard, newListHref } from '@/components/list-ui';
 import { CardGrid } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
 import { WorldTabs } from '@/components/world-tabs';
@@ -14,7 +14,7 @@ import { useDebounced } from '@/hooks/use-debounced';
 import { searchLists, type LibrarySort, type ListKind, type ListMaker, type ListSearch, type ListSize, type ListType } from '@/lib/discover-search';
 import type { TravelList } from '@/lib/lists';
 import { AI_JUDGE_MAX, type AiField } from '@/lib/discover-ai';
-import { Spacing } from '@/constants/theme';
+import { Accent, Spacing } from '@/constants/theme';
 import { usePageMeta } from '@/lib/page-meta';
 
 const SORTS: { value: LibrarySort; label: string }[] = [
@@ -126,10 +126,17 @@ export default function DiscoverListsScreen() {
         <MultiSelect label="Type" values={types} options={TYPES} onChange={(v) => setTypes(v as ListType[])} />
         <MultiSelect label="Size" values={sizes} options={SIZES} onChange={(v) => setSizes(v as ListSize[])} />
       </FilterBar>
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+        <Link href={newListHref()}>
+          <ThemedText type="smallBold" style={{ color: Accent }}>
+            ＋ Make a list
+          </ThemedText>
+        </Link>
+      </View>
       <AiAnswer ai={ai} />
       <ErrorText message={found.error} />
       {!fit && !found.loading && found.total === 0 && (
-        <ThemedText themeColor="textSecondary">{filtered ? 'No lists like that yet. Try a wider place, or fewer filters.' : 'No public lists yet. Make one from any city page.'}</ThemedText>
+        <ThemedText themeColor="textSecondary">{filtered ? 'No lists like that yet. Try a wider place, or fewer filters.' : 'No public lists yet. Tap Make a list to be the first.'}</ThemedText>
       )}
       {fit ? (
         <>

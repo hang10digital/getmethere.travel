@@ -25,11 +25,25 @@ export type ListItem = {
   note?: string;
 };
 
+/**
+ * A list can hold whole cities and countries as well as places ("My favourite cities"). Those items'
+ * keys are "city:<city key>" and "country:<code>"; place items keep "<city key>/<slug>".
+ */
+export const cityItemKey = (cityKey: string) => `city:${cityKey}`;
+export const countryItemKey = (code: string) => `country:${code.toUpperCase()}`;
+export const isCityItem = (i: Pick<ListItem, 'placeKey'>) => i.placeKey.startsWith('city:');
+export const isCountryItem = (i: Pick<ListItem, 'placeKey'>) => i.placeKey.startsWith('country:');
+/** A city or country item (not a place). */
+export const isWholeItem = (i: Pick<ListItem, 'placeKey'>) => isCityItem(i) || isCountryItem(i);
+export const cityOfItem = (i: Pick<ListItem, 'placeKey'>) => i.placeKey.slice(5);
+export const countryOfItem = (i: Pick<ListItem, 'placeKey'>) => i.placeKey.slice(8);
+
 export type ListVisibility = 'public' | 'private';
 
 export type TravelList = {
   id: string;
   ownerId: string;
+  /** '' for a list that isn't about one city (e.g. "My favourite cities"). */
   cityKey: string;
   title: string;
   intro?: string;
@@ -99,7 +113,7 @@ const demoVisible = (l: TravelList, me: string | undefined) => l.visibility === 
 type ListRow = {
   id: string;
   owner_id: string;
-  city_key: string;
+  city_key: string | null;
   title: string;
   intro: string | null;
   ranked: boolean;
@@ -125,7 +139,7 @@ function fromRow(r: ListRow): TravelList {
   return {
     id: r.id,
     ownerId: r.owner_id,
-    cityKey: r.city_key,
+    cityKey: r.city_key ?? '',
     title: r.title,
     intro: r.intro ?? undefined,
     ranked: r.ranked,
@@ -262,7 +276,7 @@ export async function createList(ownerId: string, d: ListDraft): Promise<string>
   }
   const { data, error } = await supabase
     .from('lists')
-    .insert({ owner_id: ownerId, city_key: d.cityKey, title: d.title.trim(), intro: d.intro?.trim() || null, ranked: d.ranked, visibility: d.visibility })
+    .insert({ owner_id: ownerId, city_key: d.cityKey || null, title: d.title.trim(), intro: d.intro?.trim() || null, ranked: d.ranked, visibility: d.visibility })
     .select('id')
     .single();
   if (error) throw new Error(friendly(error.message));
@@ -312,4 +326,7 @@ export async function deleteList(id: string) {
 export const listHref = (id: string) => `/lists/${id}` as const;
 
 /** "Top 10 breakfast spots" is ranked; the count of places for a card. */
-export const placesCount = (l: TravelList) => `${l.items.length} ${l.items.length === 1 ? 'place' : 'places'}`;
+export const placesCount = (l: TravelList) => {
+  const word = l.items.some(isWholeItem) ? 'item' : 'place';
+  return `${l.items.length} ${l.items.length === 1 ? word : word + 's'}`;
+};

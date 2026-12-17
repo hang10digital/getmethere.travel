@@ -21,7 +21,7 @@ import type { Trip, User } from '@/lib/types';
 
 import { Avatar } from './avatar';
 import { ProfileBadges, RankEmblem, RankPill } from './badge-ui';
-import { ListCard, useUserLists } from './list-ui';
+import { ListCard, newListHref, useUserLists } from './list-ui';
 import { CardGrid } from './place-card';
 import { ThemedText } from './themed-text';
 import { TripCard, tripDays, TripGrid } from './trip-card';
@@ -528,10 +528,17 @@ function DreamTile({ place, width }: { place: string; width: `${number}%` }) {
 /** Their lists ("Top 10 breakfast spots in San Diego"). Yours include private ones. */
 function UserLists({ userId, own, narrow, width }: { userId: string; own?: boolean; narrow: boolean; width: number }) {
   const { lists } = useUserLists(userId);
-  if (!lists.length) return null;
+  if (!lists.length && !own) return null;
   const cards = lists.map((l) => <ListCard key={l.id} list={l} showOwner={false} />);
   return (
     <Section title={own ? 'Your lists' : 'Lists'}>
+      {own ? (
+        <Link href={newListHref()}>
+          <ThemedText type="smallBold" style={{ color: Accent }}>
+            ＋ Make a list of cities, countries or places
+          </ThemedText>
+        </Link>
+      ) : null}
       {narrow && cards.length > 1 ? <SwipeRow width={width}>{cards}</SwipeRow> : <CardGrid>{cards}</CardGrid>}
     </Section>
   );

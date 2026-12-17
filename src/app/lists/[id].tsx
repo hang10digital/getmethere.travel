@@ -19,15 +19,24 @@ import { LIMITS } from '@/lib/limits';
 import { Accent, Spacing } from '@/constants/theme';
 import { useCityTrips } from '@/hooks/use-cities';
 import { useTheme } from '@/hooks/use-theme';
-import { loadThingCosts } from '@/lib/api';
+import { loadThingCosts, siteSearchNames } from '@/lib/api';
 import { areaNamed, useCityAreas, type CityArea } from '@/lib/areas';
 import { cityKeyFromParam, citySlug, placeMatches, type City } from '@/lib/discover';
+import { flag, searchCountries } from '@/lib/countries';
+import { countryHref } from '@/lib/country-links';
 import { subtypeOf } from '@/lib/item-types';
 import { usePlaceCoords } from '@/lib/place-coords';
 import { costLabel, guessCost, type CostBand } from '@/lib/thing-filters';
 import {
+  cityItemKey,
+  cityOfItem,
   createList,
   deleteList,
+  isCityItem,
+  isCountryItem,
+  isWholeItem,
+  countryItemKey,
+  countryOfItem,
   loadList,
   MAX_LIST_ITEMS,
   placesCount,
@@ -93,9 +102,10 @@ export default function ListScreen() {
 
   return (
     <Screen>
-      {cityKey ? (
-        <BackLink parent={{ label: cityName, href: `/places/${citySlug(cityKey)}` }} title={list.title} />
-      ) : null}
+      <BackLink
+        parent={cityKey ? { label: cityName, href: `/places/${citySlug(cityKey)}` } : { label: 'Lists', href: '/world/lists' }}
+        title={list?.title ?? 'New list'}
+      />
       {editing && user ? (
         <ListEditor
           list={list}
@@ -107,7 +117,7 @@ export default function ListScreen() {
           onDone={(id) => {
             setEditing(false);
             if (isNew && id) router.replace(`/lists/${id}`);
-            if (!id) router.replace(cityKey ? `/places/${citySlug(cityKey)}` : '/world');
+            if (!id) router.replace(cityKey ? `/places/${citySlug(cityKey)}` : '/world/lists');
           }}
         />
       ) : list ? (
@@ -121,6 +131,8 @@ const titleCase = (s: string) => s.replace(/\b\p{L}/gu, (c) => c.toUpperCase());
 
 /** A list item's place page. */
 function itemHref(i: ListItem) {
+  if (isCityItem(i)) return { pathname: '/places/[city]' as const, params: { city: citySlug(cityOfItem(i)) } };
+  if (isCountryItem(i)) return countryHref(countryOfItem(i));
   const [cityKey, key] = [i.placeKey.slice(0, i.placeKey.indexOf('/')), i.placeKey.slice(i.placeKey.indexOf('/') + 1)];
   return {
     pathname: '/places/[city]/[place]' as const,
@@ -133,6 +145,7 @@ const asSaveable = (i: ListItem) => ({ title: i.name, category: i.category ?? ('
 /** A list item's place page as a plain path, for map pins. */
 const itemPath = (i: ListItem) => {
   const h = itemHref(i);
+  if (typeof h === 'string' || !('place' in h.params)) return typeof h === 'string' ? h : `/places/${h.params.city}`;
   return `/places/${h.params.city}/${h.params.place}?name=${encodeURIComponent(i.name)}`;
 };
 
@@ -144,10 +157,10 @@ type ItemFacts = { area?: CityArea; cost?: string };
  */
 function useItemFacts(list: TravelList, city: City | undefined, cityName: string) {
   const areas = useCityAreas(city);
-  const lookups = useMemo(() => list.items.map((i) => ({ key: i.placeKey, name: i.name, town: i.location || cityName })), [list.items, cityName]);
+  const lookups = useMemo(() => list.items.filter((i) => !isWholeItem(i)).map((i) => ({ key: i.placeKey, name: i.name, town: i.location || cityName })), [list.items, cityName]);
   const where = usePlaceCoords(lookups);
   const [known, setKnown] = useState<Record<string, { band: number }>>({});
-  const sig = list.items.map((i) => i.placeKey).join('|');
+  const sig = list.items.filter((i) => !isWholeItem(i)).map((i) => i.placeKey).join('|');
   useEffect(() => {
     let live = true;
     loadThingCosts(sig ? sig.split('|') : []).then((c) => live && setKnown(c));
@@ -159,7 +172,7 @@ function useItemFacts(list: TravelList, city: City | undefined, cityName: string
     const byPlace = new Map<string, CityArea>();
     for (const a of areas) for (const p of [...a.places, ...a.stays]) if (!byPlace.has(placeHeart(p).key)) byPlace.set(placeHeart(p).key, a);
     const out: Record<string, ItemFacts> = {};
-    for (const i of list.items) {
+    for (const i of list.items.filter((x) => !isWholeItem(x))) {
       let area = byPlace.get(i.placeKey);
       if (!area) {
         const found = where[i.placeKey];
@@ -178,7 +191,7 @@ function useItemFacts(list: TravelList, city: City | undefined, cityName: string
     const at = where[i.placeKey]?.at;
     return at ? [{ key: i.placeKey, name: i.name, label: String(n + 1), at, href: itemPath(i) }] : [];
   });
-  const pending = list.items.filter((i) => where[i.placeKey] === undefined).length;
+  const pending = list.items.filter((i) => !isWholeItem(i) && where[i.placeKey] === undefined).length;
   return { facts, pins, pending };
 }
 
@@ -191,7 +204,7 @@ function ListView({ list, city, cityName, mine, onEdit }: { list: TravelList; ci
   const [active, setActive] = useState<string | null>(null);
   const updated = new Date(list.updatedAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
   const { facts, pins, pending } = useItemFacts(list, city, cityName);
-  const { lists: cityLists } = useCityLists(list.cityKey);
+  const { lists: cityLists } = useCityLists(list.cityKey || undefined);
   const more = cityLists.filter((l) => l.id !== list.id && l.visibility === 'public' && l.items.length);
   const byOwner = more.filter((l) => l.ownerId === list.ownerId);
   const others = more.filter((l) => l.ownerId !== list.ownerId);
@@ -235,7 +248,7 @@ function ListView({ list, city, cityName, mine, onEdit }: { list: TravelList; ci
       <ListHero list={list} />
       <View style={{ gap: Spacing.three }}>
         <ThemedText type="small" style={[styles.kicker, { color: Accent }]}>
-          {list.ranked ? `TOP ${list.items.length}` : 'LIST'} · {cityName.toUpperCase()}
+          {list.ranked ? `TOP ${list.items.length}` : 'LIST'}{cityName ? ` · ${cityName.toUpperCase()}` : ''}
         </ThemedText>
         <ThemedText type="title" style={[styles.title, wide ? null : { fontSize: 30, lineHeight: 36 }]}>
           {list.title}
@@ -303,7 +316,7 @@ function ListView({ list, city, cityName, mine, onEdit }: { list: TravelList; ci
       </View>
 
       {byOwner.length > 0 && <MoreLists title={`More from ${owner?.name ?? 'this traveller'}`} lists={byOwner} />}
-      {others.length > 0 && <MoreLists title={`More lists for ${cityName}`} lists={others} />}
+      {others.length > 0 && cityName ? <MoreLists title={`More lists for ${cityName}`} lists={others} /> : null}
     </View>
   );
 }
@@ -372,8 +385,8 @@ function ListActions({ list, mine, signedIn, myId }: { list: TravelList; mine: b
   };
   return (
     <View style={[styles.actions, { backgroundColor: theme.backgroundElement }]}>
-      {list.items.length > 0 && (
-        <SaveToTrip places={list.items.map(asSaveable)} label={`+ Add all ${list.items.length} to a trip`} />
+      {list.items.some((i) => !isWholeItem(i)) && (
+        <SaveToTrip places={list.items.filter((i) => !isWholeItem(i)).map(asSaveable)} label={`+ Add all ${list.items.filter((i) => !isWholeItem(i)).length} to a trip`} />
       )}
       <Row style={{ flexWrap: 'wrap', gap: Spacing.three }}>
         {!mine && (
@@ -428,7 +441,8 @@ function ListEntry({
 }) {
   const theme = useTheme();
   const narrow = useWindowDimensions().width < 600;
-  const kind = subtypeOf(item.category ?? 'activity', item.subtype ?? 'other');
+  const whole = isWholeItem(item);
+  const kind = whole ? { icon: isCityItem(item) ? '🏙️' : '🌍', label: isCityItem(item) ? 'City' : 'Country' } : subtypeOf(item.category ?? 'activity', item.subtype ?? 'other');
   const stats = useThingStats('place', item.placeKey);
   const heart = { kind: 'place' as const, key: item.placeKey, name: item.name, category: item.category, subtype: item.subtype, location: item.location, photoUrl: item.photoUrl };
   const hover = Platform.OS === 'web' ? { onHoverIn: () => onHover(item.placeKey), onHoverOut: () => onHover(null) } : {};
@@ -459,17 +473,17 @@ function ListEntry({
           ) : null}
           {facts?.cost ? <Tag text={facts.cost} /> : null}
         </View>
-        <CardStats stats={stats} save={heart} />
+        {whole ? null : <CardStats stats={stats} save={heart} />}
         {item.note ? (
           <View style={[styles.note, { borderColor: Accent }]}>
             <ThemedText style={{ fontSize: 16, lineHeight: 24 }}>{item.note}</ThemedText>
           </View>
         ) : null}
         <Row style={{ marginTop: Spacing.one, gap: Spacing.four, flexWrap: 'wrap', alignItems: 'center' }}>
-          <SaveToTrip place={asSaveable(item)} quiet />
+          {whole ? null : <SaveToTrip place={asSaveable(item)} quiet />}
           <Link href={itemHref(item)}>
             <ThemedText type="small" themeColor="textSecondary">
-              Details, votes and photos →
+              {whole ? 'Open page →' : 'Details, votes and photos →'}
             </ThemedText>
           </Link>
         </Row>
@@ -529,10 +543,9 @@ function ListEditor({
   const add = (i: ListItem) => setItems((xs) => (xs.some((x) => x.placeKey === i.placeKey) || xs.length >= MAX_LIST_ITEMS ? xs : [...xs, i]));
 
   const save = async () => {
-    if (!cityKey) return setError('Open this from a city page to pick its places.');
     setBusy(true);
     setError(null);
-    const draft: ListDraft = { cityKey, title, intro, ranked, visibility: isPublic ? 'public' : 'private', items };
+    const draft: ListDraft = { cityKey: cityKey ?? '', title, intro, ranked, visibility: isPublic ? 'public' : 'private', items };
     try {
       if (list) {
         await updateList(list.id, draft);
@@ -561,14 +574,14 @@ function ListEditor({
     <View style={{ gap: Spacing.four }}>
       <View style={{ gap: Spacing.one }}>
         <ThemedText type="title" style={styles.title}>
-          {list ? 'Edit list' : `Make a list for ${cityName}`}
+          {list ? 'Edit list' : cityName ? `Make a list for ${cityName}` : 'Make a list'}
         </ThemedText>
         <ThemedText themeColor="textSecondary">
-          Pick places, put them in order and say why each one made it. Add an intro and it reads as a guide.
+          Pick places or whole cities, put them in order and say why each one made it. Add an intro and it reads as a guide.
         </ThemedText>
       </View>
       <View style={{ gap: Spacing.three, maxWidth: 720 }}>
-        <Field label="Title" value={title} onChangeText={setTitle} placeholder={`e.g. Top 10 breakfast spots in ${cityName}`} maxLength={LIMITS.listTitle} />
+        <Field label="Title" value={title} onChangeText={setTitle} placeholder={cityName ? `e.g. Top 10 breakfast spots in ${cityName}` : 'e.g. My favourite cities'} maxLength={LIMITS.listTitle} />
         <View style={{ gap: Spacing.one }}>
           <Row style={{ justifyContent: 'space-between' }}>
             <ThemedText type="smallBold">Intro (optional)</ThemedText>
@@ -601,9 +614,9 @@ function ListEditor({
 
       <View style={{ gap: Spacing.three }}>
         <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
-          Places{items.length ? ` (${items.length})` : ''}
+          On this list{items.length ? ` (${items.length})` : ''}
         </ThemedText>
-        {items.length === 0 ? <ThemedText themeColor="textSecondary">Nothing yet. Add places below.</ThemedText> : null}
+        {items.length === 0 ? <ThemedText themeColor="textSecondary">Nothing yet. Add cities, countries or places below.</ThemedText> : null}
         {items.map((i, n) => (
           <View key={i.placeKey} style={[styles.editRow, { borderColor: theme.backgroundSelected }]}>
             <View style={{ width: 72 }}>
@@ -671,56 +684,77 @@ function IconButton({ label, hint, onPress, disabled }: { label: string; hint: s
 }
 
 /**
- * Where list places come from: your hearts in this city first, then a search over the city's places
- * (things to do and hotels travellers have been to).
+ * Where list items come from: your hearts, then a search over cities, countries and places. In a city's list
+ * the search starts with that city's own places; anywhere else it searches the whole catalogue by name.
  */
 function PlacePicker({ city, cityKey, chosen, onAdd }: { city?: City; cityKey?: string; chosen: ListItem[]; onAdd: (i: ListItem) => void }) {
   const theme = useTheme();
   const hearts = useStore(selectMyHearts);
   const [query, setQuery] = useState('');
+  const [remote, setRemote] = useState<{ q: string; cities: ListItem[]; places: ListItem[] } | null>(null);
+  const q = query.trim();
+  useEffect(() => {
+    if (q.length < 2) return;
+    let live = true;
+    const t = setTimeout(() => {
+      siteSearchNames(q)
+        .then((r) => {
+          if (!live) return;
+          setRemote({
+            q,
+            cities: (r?.cities ?? []).map((c): ListItem => ({ placeKey: cityItemKey(c.key), name: c.name, subtype: 'city', location: c.country })),
+            places: (r?.places ?? []).map((p): ListItem => ({ placeKey: p.placeKey, name: p.name, category: p.category === 'stay' ? 'stay' : 'activity', subtype: p.subtype, location: p.location })),
+          });
+        })
+        .catch(() => live && setRemote({ q, cities: [], places: [] }));
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [q]);
+  const searching = q.length >= 2 && remote?.q !== q;
   const taken = new Set(chosen.map((c) => c.placeKey));
+  const fresh = (xs: ListItem[]) => xs.filter((i, n) => !taken.has(i.placeKey) && xs.findIndex((x) => x.placeKey === i.placeKey) === n);
+
   const fromHearts = hearts
-    .filter((h) => h.kind === 'place' && cityKey && h.key.startsWith(`${cityKey}/`) && !taken.has(h.key))
+    .filter((h) => h.kind === 'place' && (!cityKey || h.key.startsWith(`${cityKey}/`)))
     .map((h): ListItem => ({ placeKey: h.key, name: h.name, category: h.category, subtype: h.subtype, location: h.location, photoUrl: h.photoUrl }));
+  const hearted = fresh(q ? fromHearts.filter((h) => h.name.toLowerCase().includes(q.toLowerCase())) : fromHearts).slice(0, 12);
+
   const all = useMemo(() => (city ? [...city.places, ...city.stays, ...city.dayTrips] : []), [city]);
-  const found = all
-    .filter((p) => placeMatches(p, query))
-    .map(placeAsItem)
-    .filter((i, n, xs) => !taken.has(i.placeKey) && xs.findIndex((x) => x.placeKey === i.placeKey) === n)
-    .slice(0, query ? 12 : 8);
-  const hearted = query ? fromHearts.filter((h) => h.name.toLowerCase().includes(query.toLowerCase())) : fromHearts;
-  return (
-    <View style={[styles.picker, { backgroundColor: theme.backgroundElement }]}>
-      <ThemedText type="smallBold">Add places</ThemedText>
-      <SearchBox value={query} onChange={setQuery} placeholder={city ? `Search places in ${city.name}` : 'Search places'} />
-      {hearted.length > 0 && (
-        <View style={{ gap: Spacing.one }}>
-          <ThemedText type="small" themeColor="textSecondary">
-            From your saves
-          </ThemedText>
-          <View style={styles.choices}>
-            {hearted.slice(0, 12).map((i) => (
-              <Choice key={i.placeKey} item={i} onPress={() => onAdd(i)} />
-            ))}
-          </View>
-        </View>
-      )}
+  const local = city ? all.filter((p) => placeMatches(p, query)).map(placeAsItem) : [];
+  const countries = q.length >= 2 ? searchCountries(q, 4).map((c): ListItem => ({ placeKey: countryItemKey(c.code), name: `${flag(c.code)} ${c.name}`, subtype: 'country', location: c.continent })) : [];
+  const cities = q.length >= 2 && remote?.q === q ? remote.cities : [];
+  const places = fresh(q.length >= 2 ? [...local, ...(remote?.q === q ? remote.places : [])] : local).slice(0, q ? 12 : 8);
+
+  const group = (label: string, items: ListItem[]) =>
+    items.length ? (
       <View style={{ gap: Spacing.one }}>
         <ThemedText type="small" themeColor="textSecondary">
-          {query ? 'Matching places' : 'Popular with travellers'}
+          {label}
         </ThemedText>
-        {found.length ? (
-          <View style={styles.choices}>
-            {found.map((i) => (
-              <Choice key={i.placeKey} item={i} onPress={() => onAdd(i)} />
-            ))}
-          </View>
-        ) : (
-          <ThemedText type="small" themeColor="textSecondary">
-            {city ? 'Nothing matches. Places get here when travellers add them to a trip.' : 'Loading places…'}
-          </ThemedText>
-        )}
+        <View style={styles.choices}>
+          {items.map((i) => (
+            <Choice key={i.placeKey} item={i} onPress={() => onAdd(i)} />
+          ))}
+        </View>
       </View>
+    ) : null;
+  const nothing = !hearted.length && !fresh(countries).length && !fresh(cities).length && !places.length;
+  return (
+    <View style={[styles.picker, { backgroundColor: theme.backgroundElement }]}>
+      <ThemedText type="smallBold">Add cities, countries or places</ThemedText>
+      <SearchBox value={query} onChange={setQuery} placeholder={city ? `Search ${city.name}, or any city, country or place` : 'Search a city, country or place'} />
+      {group('From your saves', hearted)}
+      {group('Countries', fresh(countries))}
+      {group('Cities', fresh(cities))}
+      {group(q ? 'Matching places' : city ? 'Popular with travellers' : '', places)}
+      {nothing ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          {searching ? 'Searching…' : q.length >= 2 ? 'Nothing matches. Try another spelling.' : 'Type a city, country or place to add it.'}
+        </ThemedText>
+      ) : null}
     </View>
   );
 }
