@@ -3,6 +3,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { FindPlannerLink } from '@/components/planner-ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LineIcon } from '@/components/line-icon';
+import { useTabBarSpace } from '@/components/main-nav';
+import { SheetGrab, useSwipeDown } from '@/components/swipe-sheet';
+import { justChangedId } from '@/components/just-changed';
 import { ThemedText } from '@/components/themed-text';
 import { useMic } from '@/components/mic-button';
 import { Button, ErrorText, Screen, Segmented } from '@/components/ui';
@@ -37,7 +42,7 @@ import { useMyFamily } from '@/lib/family';
 import { AiTripDetails, detailsSummary } from '@/components/ai-trip-details';
 import { CheckAction, TripCheckCard, useTripCheck } from '@/components/trip-check';
 import { fixAllAsk } from '@/lib/trip-check';
-import { AiHero, AiModeTabs, AiTripCards, chipIcon, CreditsBadge, DraftButton, DraftHero, GlassButton, GlassIconButton, DraftingLoader, DraftTips, ExampleCards, HowItWorks, QuietLinks, RecentDraftCards } from '@/components/ai-planner-home';
+import { AiHero, AiModeTabs, AiTripCards, CreditsBadge, DraftButton, DraftHero, GlassButton, GlassIconButton, DraftingDays, DraftingLoader, DraftTips, ExampleCards, HowItWorks, QuietLinks, RecentDraftCards } from '@/components/ai-planner-home';
 import { ItemRow } from '@/components/item-row';
 import { CompactRow, DayHeader, dayPlaces, ItemSheet, PhotoDay, SpanMarkerRow } from '@/components/itinerary-views';
 import { spanMarkers, type SpanMarker } from '@/lib/essentials';
@@ -70,6 +75,15 @@ export default function PlanWithAiScreen() {
   const [chatText, setChatText] = useState('');
   // Once there is a draft the brief folds into one line, so the chat is where you carry on.
   const [briefOpen, setBriefOpen] = useState(false);
+  // Below desktop width the chat is a bottom sheet (like Ask AI), opened by the ✨ button in the sticky bar.
+  const [chatOpen, setChatOpen] = useState(false);
+  // "Your trip is drafted" note after a new draft, for a few seconds.
+  const [drafted, setDrafted] = useState(false);
+  useEffect(() => {
+    if (!drafted) return;
+    const t = setTimeout(() => setDrafted(false), 9000);
+    return () => clearTimeout(t);
+  }, [drafted]);
   const width = useWindowDimensions().width;
   const wide = width >= 1000;
   const phone = width < 640;
@@ -135,6 +149,9 @@ export default function PlanWithAiScreen() {
     try {
       const d = await draftTrip(ask, details);
       setDraft(d);
+      // A short note says where the plan is and what the ✨ chat can do (phones and tablets; desktop shows the chat).
+      setChatOpen(false);
+      setDrafted(!wide);
       if (d.id) setRecent((r) => [{ id: d.id!, prompt: ask, details, draft: d, createdAt: new Date().toISOString() }, ...r].slice(0, 20));
       const left = d.credits?.left;
       if (credits && typeof left === 'number') {
@@ -156,6 +173,8 @@ export default function PlanWithAiScreen() {
     setBusy('refining');
     setError(null);
     setChatText('');
+    // Show the change happening in the chat (Fix with AI, Update plan from Trip details...).
+    if (!wide) setChatOpen(true);
     const shown = draft;
     const before = from ? { ...from, id: shown.id } : shown;
     // Show their message straight away.
@@ -214,6 +233,7 @@ export default function PlanWithAiScreen() {
     if (busy) return;
     setDraft({ ...r.draft, id: r.id });
     setBriefOpen(false);
+    setChatOpen(false);
     setPrev(null);
     setPrompt(r.prompt);
     if (r.details && typeof r.details === 'object' && 'pace' in r.details) setDetails(withDetails(details, r.details));
@@ -229,6 +249,7 @@ export default function PlanWithAiScreen() {
   // A new chat starts from the profile again: each draft keeps its own details (family trip, solo trip...).
   const newChat = () => {
     setDraft(null);
+    setChatOpen(false);
     setBriefOpen(false);
     setPrev(null);
     setDetails(profileDetails(user));
@@ -334,6 +355,7 @@ export default function PlanWithAiScreen() {
           editing={!!draft}
           tabs={draft ? undefined : <AiModeTabs current="plan" />}
           badge={credits ? <CreditsBadge credits={credits} perDraft={perDraft} onDark /> : null}
+          loading={busy === 'drafting' ? <DraftingLoader brief={brief} onHero /> : undefined}
           action={
             <View style={[styles.actions, phone && { flexGrow: 1, flexWrap: 'nowrap' }]}>
               {draft ? <DraftButton label="Cancel" quiet onPress={() => setBriefOpen(false)} disabled={!!busy} /> : null}
@@ -346,11 +368,10 @@ export default function PlanWithAiScreen() {
             </View>
           }
         />
-        {detailsOpen ? detailsPanel : null}
+        {detailsOpen && busy !== 'drafting' ? detailsPanel : null}
         <ErrorText message={error} />
-        {busy === 'drafting' ? (
-          <DraftingLoader brief={brief} />
-        ) : draft ? null : (
+        {busy === 'drafting' ? <DraftingDays /> : null}
+        {busy === 'drafting' || draft ? null : (
           <>
             {recent.length ? (
               <RecentDraftCards
@@ -386,19 +407,75 @@ export default function PlanWithAiScreen() {
   };
   const startOver = () => {
     setDetailsOpen(false);
+    setChatOpen(false);
     setBriefOpen(true);
   };
-  const when = `${days.length ? `${formatDay(days[0])} to ${formatDay(days[days.length - 1])} · ` : ''}${items.length} plans`;
+  const when = days.length ? `${formatDay(days[0])} to ${formatDay(days[days.length - 1])}` : `${items.length} plans`;
+  const saveLabel = busy === 'saving' ? 'Saving...' : '✓ Save as trip';
+  const chatPanel = (sheet: boolean) => (
+    <DraftChat
+      draft={draft}
+      text={chatText}
+      onText={setChatText}
+      onSend={refine}
+      busy={busy === 'refining'}
+      perChange={perChange}
+      wide={wide}
+      onClose={sheet ? () => setChatOpen(false) : undefined}
+      onShowChange={
+        sheet && changed.size
+          ? () => {
+              setChatOpen(false);
+              // The first ringed plan, in the plan's order (web).
+              const first = items.find((i) => changed.has(i.id));
+              if (first && Platform.OS === 'web' && typeof document !== 'undefined')
+                setTimeout(() => document.getElementById(justChangedId(first.id))?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
+            }
+          : undefined
+      }
+      feedback={draft.chat?.length ? <AiFeedbackBar key={`${draft.id}:${draft.chat.length}`} onRate={rateDraft} onRetry={retryDraft} retrying={!!busy} /> : null}
+    />
+  );
   return (
-    <Screen key="draft">
+    <Screen
+      key="draft"
+      overlay={
+        wide ? undefined : (
+          <>
+            {/* Save from anywhere, and the ✨ chat button beside it (the Ask AI bubble's look). */}
+            {drafted && !chatOpen ? (
+              <DraftedNote
+                onChat={() => {
+                  setDrafted(false);
+                  setChatOpen(true);
+                }}
+                onClose={() => setDrafted(false)}
+              />
+            ) : null}
+            {chatOpen ? null : <DraftBar saveLabel={saveLabel} onSave={save} onChat={() => {
+                  setDrafted(false);
+                  setChatOpen(true);
+                }} busy={!!busy} refining={busy === 'refining'} />}
+            {chatOpen ? <ChatSheet onClose={() => setChatOpen(false)}>{chatPanel(true)}</ChatSheet> : null}
+          </>
+        )
+      }>
       <DraftHero
         title={draft.title}
         where={where}
         when={when}
-        summary={draft.summary}
         coverUrl={coverUrl}
-        stats={draftStats(items, days, ideas.length)}
+        stats={draftStats(items, days)}
         top={<GlassButton label="← All drafts" small onPress={newChat} disabled={!!busy} accessibilityLabel="Back to all drafts" />}
+        tools={
+          confirmDelete ? null : (
+            <>
+              <GlassIconButton icon="sliders" label={detailsOpen ? 'Hide trip details' : 'Edit trip details'} on={detailsOpen} onPress={() => setDetailsOpen((o) => !o)} disabled={!!busy} />
+              <GlassIconButton icon="refresh" label="Start over with a new brief" onPress={startOver} disabled={!!busy} />
+              <GlassIconButton icon="trash" label="Delete this draft" danger onPress={() => setConfirmDelete(true)} disabled={!!busy} />
+            </>
+          )
+        }
         actions={
           confirmDelete ? (
             <>
@@ -406,16 +483,9 @@ export default function PlanWithAiScreen() {
               <Button label="Delete" variant="danger" onPress={removeDraft} />
               <GlassButton label="Keep it" onPress={() => setConfirmDelete(false)} />
             </>
-          ) : (
-            <>
-              <GlassIconButton icon="sliders" label={detailsOpen ? 'Hide trip details' : 'Edit trip details'} on={detailsOpen} onPress={() => setDetailsOpen((o) => !o)} disabled={!!busy} />
-              <GlassIconButton icon="refresh" label="Start over with a new brief" onPress={startOver} disabled={!!busy} />
-              <GlassIconButton icon="trash" label="Delete this draft" danger onPress={() => setConfirmDelete(true)} disabled={!!busy} />
-              <View style={phone ? { flex: 1 } : undefined}>
-                <DraftButton label={busy === 'saving' ? 'Saving...' : '✓ Save as trip'} onPress={save} disabled={!!busy} compact={phone} />
-              </View>
-            </>
-          )
+          ) : wide ? (
+            <DraftButton label={saveLabel} onPress={save} disabled={!!busy} />
+          ) : null
         }
       />
 
@@ -437,29 +507,14 @@ export default function PlanWithAiScreen() {
           <View style={{ gap: Spacing.three }}>
             {detailsOpen ? detailsPanel : null}
             <ErrorText message={error} />
-            <View style={[styles.brief, { backgroundColor: theme.backgroundElement }]}>
-              <ThemedText style={[styles.quoteMark, { color: Accent }]}>“</ThemedText>
-              <View style={{ flex: 1, gap: Spacing.two, minWidth: 0 }}>
-                <View style={styles.briefHead}>
-                  <ThemedText style={[styles.kicker, { color: theme.textSecondary }]}>YOUR BRIEF</ThemedText>
-                  <Pressable onPress={startOver} disabled={!!busy} accessibilityRole="button" hitSlop={8}>
-                    <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>Edit brief</ThemedText>
-                  </Pressable>
-                </View>
-                <ThemedText style={styles.briefText} numberOfLines={3}>
-                  {brief}
-                </ThemedText>
-                {chips.length ? (
-                  <Pressable onPress={() => setDetailsOpen((o) => !o)} accessibilityRole="button" accessibilityLabel="Edit trip details" style={styles.briefChips}>
-                    {chips.map((c) => (
-                      <View key={c} style={[styles.miniChip, { backgroundColor: theme.background }]}>
-                        <ThemedText type="small" style={{ fontSize: 13 }}>{[chipIcon(c), c].filter(Boolean).join(' ')}</ThemedText>
-                      </View>
-                    ))}
-                  </Pressable>
-                ) : null}
-              </View>
-            </View>
+            {draft.summary ? <ThemedText style={styles.summary}>{draft.summary}</ThemedText> : null}
+            {/* The brief as one quiet line; Start over (or Edit) brings the box back. */}
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+              <ThemedText type="smallBold" themeColor="textSecondary">Your brief: </ThemedText>“{brief}”{'  '}
+              <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }} onPress={busy ? undefined : startOver} accessibilityRole="button">
+                Edit
+              </ThemedText>
+            </ThemedText>
             {busy === 'refining' ? null : (
               <TripCheckCard
                 issues={issues}
@@ -471,19 +526,10 @@ export default function PlanWithAiScreen() {
             )}
           </View>
         }
-        chat={
-          <DraftChat
-            draft={draft}
-            text={chatText}
-            onText={setChatText}
-            onSend={refine}
-            busy={busy === 'refining'}
-            perChange={perChange}
-            wide={wide}
-            feedback={draft.chat?.length ? <AiFeedbackBar key={`${draft.id}:${draft.chat.length}`} onRate={rateDraft} onRetry={retryDraft} retrying={!!busy} /> : null}
-          />
-        }
+        chat={wide ? chatPanel(false) : null}
       />
+      {/* Room for the sticky bar, so the last day isn't hidden under it. */}
+      {wide ? null : <View style={{ height: 64 }} />}
 
       {openItem ? (
         <ItemSheet onClose={() => setOpenItem(null)}>
@@ -491,6 +537,67 @@ export default function PlanWithAiScreen() {
         </ItemSheet>
       ) : null}
     </Screen>
+  );
+}
+
+/** Phones and tablets: Save as trip, always in reach at the bottom, with the ✨ chat button beside it. */
+function DraftBar({ saveLabel, onSave, onChat, busy, refining }: { saveLabel: string; onSave: () => void; onChat: () => void; busy: boolean; refining: boolean }) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const tabSpace = useTabBarSpace();
+  return (
+    <View style={[styles.bar, { backgroundColor: theme.background, borderTopColor: theme.backgroundSelected, paddingBottom: Spacing.two + (tabSpace ? 0 : insets.bottom) }]}>
+      <View style={{ flex: 1 }}>
+        <DraftButton label={saveLabel} onPress={onSave} disabled={busy} block />
+      </View>
+      <Pressable
+        onPress={onChat}
+        accessibilityRole="button"
+        accessibilityLabel="Change this plan with AI"
+        style={({ pressed }) => [styles.chatBubble, { transform: [{ scale: pressed ? 0.96 : 1 }] }]}>
+        {refining ? <ActivityIndicator color="#ffffff" size="small" /> : <ThemedText style={{ fontSize: 22, lineHeight: 26 }}>✨</ThemedText>}
+      </Pressable>
+    </View>
+  );
+}
+
+/** Just after a draft: where it is and what the ✨ chat does, above the bar for a few seconds. */
+function DraftedNote({ onChat, onClose }: { onChat: () => void; onClose: () => void }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.note, { backgroundColor: theme.text }]} accessibilityLiveRegion="polite">
+      <View style={{ flex: 1, gap: 2 }}>
+        <ThemedText type="smallBold" style={{ color: theme.background }}>
+          ✨ Your trip is drafted below
+        </ThemedText>
+        <ThemedText type="small" style={{ color: theme.background, opacity: 0.85 }}>
+          Chat with AI to change it, swap things or get ideas.{' '}
+          <ThemedText type="smallBold" style={{ color: '#7FD8C6' }} onPress={onChat} accessibilityRole="button">
+            Open chat
+          </ThemedText>
+        </ThemedText>
+      </View>
+      <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dismiss">
+        <LineIcon name="x" color={theme.background} size={16} />
+      </Pressable>
+    </View>
+  );
+}
+
+/** The draft's chat as a bottom sheet (the Ask AI bubble's pattern): swipe down, ✕ or tap outside to close. */
+function ChatSheet({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  const theme = useTheme();
+  const swipe = useSwipeDown(onClose);
+  const insets = useSafeAreaInsets();
+  const tabSpace = useTabBarSpace();
+  return (
+    <View style={styles.cover}>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close the chat" />
+      <View ref={swipe} style={[styles.sheet, { backgroundColor: theme.background, paddingBottom: tabSpace ? 0 : insets.bottom }]} accessibilityViewIsModal>
+        <SheetGrab onClose={onClose} />
+        {children}
+      </View>
+    </View>
   );
 }
 
@@ -542,7 +649,7 @@ function DraftView({
     if (view === 'photos') return <PhotoDay items={group} onOpen={onOpen} highlight={changed} />;
     const ring = (i: ItineraryItem, node: React.ReactNode) =>
       changed.has(i.id) ? (
-        <View key={i.id} style={[styles.changed, { borderColor: Accent }]}>
+        <View key={i.id} nativeID={justChangedId(i.id)} style={[styles.changed, { borderColor: Accent }]}>
           <View style={[styles.changedTag, { backgroundColor: Accent }]}>
             <ThemedText style={styles.changedTagText}>✨ Just changed</ThemedText>
           </View>
@@ -569,12 +676,9 @@ function DraftView({
     <View style={{ gap: Spacing.four, flex: wide ? 1 : undefined, minWidth: 0 }}>
       {wide ? top : null}
       <View style={styles.planHead}>
-        <View style={{ gap: 2, flexShrink: 1 }}>
-          <ThemedText style={styles.sectionTitle}>Day by day</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            Tap a plan for details. Nothing is booked or saved yet.
-          </ThemedText>
-        </View>
+        <ThemedText style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1}>
+          Day by day
+        </ThemedText>
         <View style={styles.planTools}>
           {allDays.length > 1 ? (
             <Pressable onPress={() => setFolded(folded.size ? new Set() : new Set(allDays))} hitSlop={8} accessibilityRole="button">
@@ -664,8 +768,8 @@ function DraftView({
   );
 }
 
-/** The draft at a glance, for the hero: 5 days · 4 nights · 2 flights · 2 stays · 9 things to do · 2 ideas. */
-function draftStats(items: ItineraryItem[], days: string[], ideas: number) {
+/** The draft at a glance, for the hero: 5 days · 4 nights · 2 flights · 2 stays · 9 things to do. */
+function draftStats(items: ItineraryItem[], days: string[]) {
   const span = days.length ? daysBetween(days[0], days[days.length - 1]).length : 0;
   const stays = items.filter((i) => i.category === 'stay');
   const nights = stays.reduce((n, s) => n + (s.day && s.details.endDay && s.details.endDay > s.day ? daysBetween(s.day, s.details.endDay).length - 1 : 1), 0);
@@ -676,10 +780,8 @@ function draftStats(items: ItineraryItem[], days: string[], ideas: number) {
     [span, 'day', 'days'],
     [nights, 'night', 'nights'],
     [flights, 'flight', 'flights'],
-    [travel.length - flights, 'other journey', 'other journeys'],
     [stays.length, 'stay', 'stays'],
     [todo, 'thing to do', 'things to do'],
-    [ideas, 'idea', 'ideas'],
   ];
   return stats.filter(([n]) => n > 0).map(([n, one, many]) => ({ n, label: n === 1 ? one : many }));
 }
@@ -694,8 +796,14 @@ function DraftChat({
   perChange,
   feedback,
   wide,
+  onClose,
+  onShowChange,
 }: {
   wide: boolean;
+  /** In a bottom sheet (phones, tablets): a plain header with ✕, and the chat fills the sheet. */
+  onClose?: () => void;
+  /** After a change in the sheet: close it and scroll to the ringed plan. */
+  onShowChange?: () => void;
   draft: TripDraft;
   text: string;
   onText: (t: string) => void;
@@ -714,8 +822,22 @@ function DraftChat({
   const scroller = useRef<ScrollViewInstance>(null);
   const screenH = useWindowDimensions().height;
   const maxHeight = Math.max(440, screenH - (wide ? 140 : 160));
+  const sheet = !!onClose;
   return (
-    <View style={[styles.chat, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, maxHeight }]}>
+    <View style={sheet ? styles.chatSheet : [styles.chat, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, maxHeight }]}>
+      {sheet ? (
+        <View style={[styles.sheetHead, { borderBottomColor: theme.backgroundSelected }]}>
+          <View style={styles.sheetIcon}>
+            <ThemedText style={{ fontSize: 14 }}>✨</ThemedText>
+          </View>
+          <ThemedText type="smallBold" style={{ fontSize: 17, flex: 1 }} numberOfLines={1}>
+            Change this plan
+          </ThemedText>
+          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close the chat" hitSlop={10} style={styles.sheetClose}>
+            <LineIcon name="x" color={theme.text} size={18} />
+          </Pressable>
+        </View>
+      ) : (
       <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.chatHead}>
         <View style={styles.chatAvatarLg}>
           <ThemedText style={{ fontSize: 20, lineHeight: 24 }}>✨</ThemedText>
@@ -725,6 +847,7 @@ function DraftChat({
           <ThemedText style={styles.chatSub}>Ask for any change. I update the plan and keep the rest.</ThemedText>
         </View>
       </LinearGradient>
+      )}
       <ScrollView
         ref={scroller}
         style={{ flexShrink: 1 }}
@@ -750,6 +873,13 @@ function DraftChat({
             ),
           )}
           {!busy && chat[chat.length - 1]?.role === 'assistant' ? <View style={{ paddingLeft: 36 }}>{feedback}</View> : null}
+          {!busy && onShowChange ? (
+            <Pressable onPress={onShowChange} accessibilityRole="button" style={({ pressed }) => [styles.showChange, { borderColor: Accent, opacity: pressed ? 0.7 : 1 }]}>
+              <ThemedText type="small" style={{ color: Accent, fontWeight: '800' }}>
+                See the change in your plan ↓
+              </ThemedText>
+            </Pressable>
+          ) : null}
           {busy ? (
             <View style={styles.aiRow}>
               <View style={[styles.chatAvatar, { backgroundColor: theme.backgroundElement }]}>
@@ -767,7 +897,12 @@ function DraftChat({
         {followups.length ? (
           <View style={{ gap: Spacing.one }}>
             <ThemedText style={[styles.kicker, { color: theme.textSecondary }]}>TRY ASKING</ThemedText>
-            <View style={styles.suggests}>
+            <ScrollView
+              horizontal={sheet}
+              scrollEnabled={sheet}
+              showsHorizontalScrollIndicator={false}
+              style={sheet ? styles.suggestScroll : undefined}
+              contentContainerStyle={[styles.suggests, sheet && styles.suggestRow]}>
               {followups.map((f) => (
                 <Pressable
                   key={f}
@@ -780,7 +915,7 @@ function DraftChat({
                   </ThemedText>
                 </Pressable>
               ))}
-            </View>
+            </ScrollView>
           </View>
         ) : null}
       </ScrollView>
@@ -806,10 +941,7 @@ function DraftChat({
             style={[styles.chatInput, { color: theme.text }]}
           />
           <ErrorText message={micError} />
-          <View style={styles.composerBar}>
-            <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1, fontSize: 12 }}>
-              ~{formatCredits(perChange)} credits a change
-            </ThemedText>
+          <View style={[styles.composerBar, { justifyContent: 'flex-end' }]}>
             {mic}
             <Pressable
               onPress={() => {
@@ -824,6 +956,10 @@ function DraftChat({
             </Pressable>
           </View>
         </View>
+        {/* Small and grey under the box, like Ask AI's footer. */}
+        <ThemedText themeColor="textSecondary" style={styles.cost}>
+          About {formatCredits(perChange)} credits a change
+        </ThemedText>
       </View>
     </View>
   );
@@ -836,6 +972,17 @@ const styles = StyleSheet.create({
   changedTag: { position: 'absolute', top: -11, left: 12, zIndex: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2 },
   changedTagText: { color: '#ffffff', fontSize: 11, lineHeight: 16, fontWeight: '800', letterSpacing: 0.3 },
   changeNote: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 12, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  chatSheet: { flexShrink: 1, minHeight: 0 },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.two, borderBottomWidth: StyleSheet.hairlineWidth },
+  sheetIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#E3F6F2', alignItems: 'center', justifyContent: 'center' },
+  sheetClose: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  summary: { fontSize: 17, lineHeight: 25 },
+  note: { position: 'absolute', left: Spacing.three, right: Spacing.three, bottom: 80, zIndex: 31, flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three, borderRadius: 16, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 10 },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 30, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingTop: Spacing.two, borderTopWidth: StyleSheet.hairlineWidth },
+  chatBubble: { width: 52, height: 52, borderRadius: 26, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  cover: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 60, justifyContent: 'flex-end' },
+  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.4)' },
+  sheet: { maxHeight: '88%', borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 18, shadowOffset: { width: 0, height: -4 }, elevation: 10 },
   chat: {
     borderWidth: 1,
     borderRadius: 20,
@@ -857,6 +1004,10 @@ const styles = StyleSheet.create({
   bubble: { borderRadius: 16, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, maxWidth: '88%' },
   aiBubble: { borderBottomLeftRadius: 4, flexShrink: 1 },
   userBubble: { alignSelf: 'flex-end', borderBottomRightRadius: 4 },
+  showChange: { alignSelf: 'flex-start', marginLeft: 36, borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
+  // In the sheet the suggestions are one swipe row, so the chat and the box get the room.
+  suggestScroll: { marginHorizontal: -Spacing.three, flexGrow: 0 },
+  suggestRow: { flexWrap: 'nowrap', paddingHorizontal: Spacing.three },
   suggests: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   suggest: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   composer: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
@@ -870,6 +1021,7 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
   },
   composerBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, padding: Spacing.two, paddingLeft: Spacing.three },
+  cost: { fontSize: 11, lineHeight: 15, textAlign: 'center', marginTop: 6 },
   send: { borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
   panel: { borderRadius: 18, padding: Spacing.four, gap: Spacing.three },
   // Phones: thinner side padding, since the fields sit straight in this card.

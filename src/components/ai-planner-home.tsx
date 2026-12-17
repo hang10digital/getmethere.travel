@@ -207,6 +207,7 @@ export function AiHero({
   badge,
   editing,
   tabs,
+  loading,
 }: {
   prompt: string;
   onPrompt: (t: string) => void;
@@ -223,6 +224,8 @@ export function AiHero({
   editing?: boolean;
   /** Plan a trip / Ask anything switch, in place of the eyebrow. */
   tabs?: ReactNode;
+  /** While a draft is written: shown in place of the prompt box, so it's on screen without scrolling. */
+  loading?: ReactNode;
 }) {
   const theme = useTheme();
   const width = useWindowDimensions().width;
@@ -255,49 +258,53 @@ export function AiHero({
               : 'Say where, roughly when and what you love. You get a full day-by-day plan to edit, and nothing is saved until you say so.'}
           </ThemedText>
         </View>
-        <View style={[styles.promptCard, { backgroundColor: theme.background }]}>
-          <TextInput
-            value={prompt}
-            onChangeText={onPrompt}
-            multiline
-            maxLength={max}
-            placeholder={listening ? 'Listening… describe your trip' : "10 days in Japan in April, leaving from LA. We love food and hiking, not too rushed."}
-            placeholderTextColor={theme.textSecondary}
-            style={[styles.promptInput, { color: theme.text }, phone && { fontSize: 17, lineHeight: 24, minHeight: 150, padding: Spacing.three }]}
-            accessibilityLabel="Describe your trip"
-          />
-          {micError ? (
-            <View style={{ paddingHorizontal: Spacing.three, paddingBottom: Spacing.two }}>
-              <ErrorText message={micError} />
-            </View>
-          ) : null}
-          <View style={[styles.promptBar, { borderTopColor: theme.backgroundSelected }]}>
-            <View style={[styles.chips, phone && styles.chipsPhone]}>
-              {chips.map((c) => (
-                <Pressable key={c} onPress={onDetails} accessibilityRole="button" accessibilityLabel={`Trip detail: ${c}. Edit trip details`} style={[styles.ctxChip, { backgroundColor: theme.backgroundElement }]}>
-                  <ThemedText type="small" style={{ fontSize: 13 }} numberOfLines={1}>
-                    {[chipIcon(c), c].filter(Boolean).join(' ')}
+        {loading ?? (
+          <View style={[styles.promptCard, { backgroundColor: theme.background }]}>
+            <TextInput
+              value={prompt}
+              onChangeText={onPrompt}
+              multiline
+              maxLength={max}
+              placeholder={listening ? 'Listening… describe your trip' : "10 days in Japan in April, leaving from LA. We love food and hiking, not too rushed."}
+              placeholderTextColor={theme.textSecondary}
+              style={[styles.promptInput, { color: theme.text }, phone && { fontSize: 17, lineHeight: 24, minHeight: 130, padding: Spacing.three }]}
+              accessibilityLabel="Describe your trip"
+            />
+            {micError ? (
+              <View style={{ paddingHorizontal: Spacing.three, paddingBottom: Spacing.two }}>
+                <ErrorText message={micError} />
+              </View>
+            ) : null}
+            {/* Inside the box: the details as chips, then the count and the mic. On phones the Draft button gets its own full-width row. */}
+            <View style={[styles.promptBar, phone && styles.promptBarPhone, { borderTopColor: theme.backgroundSelected }]}>
+              <View style={[styles.chips, phone && styles.chipsPhone]}>
+                {chips.map((c) => (
+                  <Pressable key={c} onPress={onDetails} accessibilityRole="button" accessibilityLabel={`Trip detail: ${c}. Edit trip details`} style={[styles.ctxChip, { backgroundColor: theme.backgroundElement }]}>
+                    <ThemedText type="small" style={{ fontSize: 13 }} numberOfLines={1}>
+                      {[chipIcon(c), c].filter(Boolean).join(' ')}
+                    </ThemedText>
+                  </Pressable>
+                ))}
+                <Pressable
+                  onPress={onDetails}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: detailsOpen }}
+                  style={[styles.ctxChip, styles.ctxEdit, { borderColor: detailsOpen ? Accent : theme.backgroundSelected }]}>
+                  <ThemedText type="small" style={{ fontSize: 13, color: Accent, fontWeight: '700' }} numberOfLines={1}>
+                    {detailsOpen ? 'Hide trip details ▴' : detailCount ? 'Edit trip details' : '+ Trip details'}
                   </ThemedText>
                 </Pressable>
-              ))}
-              <Pressable
-                onPress={onDetails}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: detailsOpen }}
-                style={[styles.ctxChip, styles.ctxEdit, { borderColor: detailsOpen ? Accent : theme.backgroundSelected }]}>
-                <ThemedText type="small" style={{ fontSize: 13, color: Accent, fontWeight: '700' }}>
-                  {detailsOpen ? 'Hide trip details ▴' : detailCount ? 'Edit trip details' : '+ Trip details'}
-                </ThemedText>
-              </Pressable>
+              </View>
+              <View style={[styles.promptActions, phone && { gap: Spacing.one, flexWrap: 'nowrap' }]}>
+                <CharCount value={prompt} max={max} />
+                {mic}
+                {phone ? null : action}
+              </View>
             </View>
-            <View style={[styles.promptActions, phone && { width: '100%', justifyContent: 'space-between' }]}>
-              <CharCount value={prompt} max={max} />
-              {mic}
-              {action}
-            </View>
+            {phone ? <View style={styles.promptActionPhone}>{action}</View> : null}
           </View>
-        </View>
-        {editing ? null : (
+        )}
+        {editing || loading ? null : (
           <ThemedText style={styles.tipLine}>
             ⓘ Best results: say how long, roughly when, who’s going, your pace and one or two must-sees.
           </ThemedText>
@@ -328,34 +335,36 @@ export function chipIcon(c: string) {
 
 /**
  * The draft's hero: the same big photo, glass and white type as the start page, so the step after
- * "Draft my trip" feels like the same place. Back link and credits on top, then the title, the
- * AI's one-line pitch, the trip at a glance as glass tiles, and the actions (Save as trip leads).
+ * "Draft my trip" feels like the same place. On phones it runs edge to edge like the start hero.
+ * Kept calm: back link and the small icon tools on one top row, then the title, one meta line and the trip at a
+ * glance as one quiet line. The AI's pitch sits under the photo (trips/ai.tsx), so the cover stays a photo. `actions` (Save as trip on wide screens, or Delete?) sits last.
  */
 export function DraftHero({
   title,
   where,
   when,
-  summary,
   coverUrl,
   top,
+  tools,
   stats,
   actions,
 }: {
   title: string;
   where?: string;
-  /** "Tue, Feb 16 to Sat, Feb 20 · 17 plans" */
+  /** "Tue, Feb 16 to Sat, Feb 20" */
   when: string;
-  summary?: string;
   coverUrl?: string;
-  /** Back link and credits badge. */
+  /** Back link, top left. */
   top: ReactNode;
+  /** Small round icon buttons, top right (details, start over, delete). */
+  tools?: ReactNode;
   /** The numbers: 5 days, 4 nights... */
   stats: { n: number; label: string }[];
-  actions: ReactNode;
+  actions?: ReactNode;
 }) {
   const phone = useWindowDimensions().width < 640;
   return (
-    <View style={[styles.hero, styles.draftHero, phone && { minHeight: 0 }]}>
+    <View style={[styles.hero, styles.draftHero, phone && [styles.heroPhone, styles.heroBleedTop, { minHeight: 400 }]]}>
       <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       {coverUrl ? <Image source={{ uri: coverUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={400} accessibilityLabel={where} /> : null}
       <LinearGradient
@@ -365,33 +374,32 @@ export function DraftHero({
         pointerEvents="none"
       />
       <View style={[styles.heroInner, styles.draftHeroInner, phone && { padding: Spacing.three, paddingTop: Spacing.three, gap: Spacing.three }]}>
-        <View style={styles.heroTop}>{top}</View>
-        <View style={{ flexGrow: 1, minHeight: phone ? Spacing.five : Spacing.five }} />
-        <View style={{ gap: Spacing.two, maxWidth: 1080 }}>
-          <View style={styles.draftEyebrow}>
-            <ThemedText style={styles.draftEyebrowText}>✨ YOUR AI DRAFT · NOT SAVED YET</ThemedText>
-          </View>
-          <ThemedText style={[styles.headline, styles.draftTitle, phone && { fontSize: 30, lineHeight: 36 }]}>{title}</ThemedText>
-          <ThemedText style={styles.draftMeta}>
-            {where ? `📍 ${where}  ·  ` : ''}
-            {when}
-          </ThemedText>
-          {summary ? <ThemedText style={[styles.sub, phone && { fontSize: 15, lineHeight: 22 }]}>{summary}</ThemedText> : null}
+        <View style={[styles.heroTop, { flexWrap: 'nowrap' }]}>
+          {top}
+          {tools ? <View style={styles.draftActions}>{tools}</View> : null}
         </View>
-        {/* One row: the trip at a glance on the left, the actions on the right (wraps on phones). */}
+        <View style={{ flexGrow: 1, minHeight: phone ? Spacing.six : Spacing.five }} />
+        <View style={{ gap: Spacing.two, maxWidth: 1080 }}>
+          <ThemedText style={styles.draftEyebrowText}>✨ AI DRAFT · NOT SAVED YET</ThemedText>
+          <ThemedText style={[styles.headline, styles.draftTitle, phone && { fontSize: 28, lineHeight: 34 }]}>{title}</ThemedText>
+          <ThemedText style={styles.draftMeta} numberOfLines={phone ? 2 : 1}>
+            {[where ? `📍 ${where}` : '', when].filter(Boolean).join('  ·  ')}
+          </ThemedText>
+        </View>
+        {/* The trip at a glance as one quiet line, the actions beside it on wide screens. */}
         <View style={styles.draftBottom}>
           {stats.length ? (
-            <View style={styles.statRow} accessibilityRole="summary">
-              {stats.map((s) => (
-                <View key={s.label} style={styles.statPill}>
-                  <ThemedText style={styles.statText}>
-                    <ThemedText style={[styles.statText, { fontWeight: '800' }]}>{s.n}</ThemedText> {s.label}
-                  </ThemedText>
-                </View>
+            <ThemedText style={styles.statLine} accessibilityRole="summary">
+              {stats.map((s, n) => (
+                <ThemedText key={s.label} style={styles.statLine}>
+                  {n ? '  ·  ' : ''}
+                  {/* Non-breaking spaces, so "8 things to do" never splits over two lines. */}
+                  <ThemedText style={[styles.statLine, { fontWeight: '800' }]}>{s.n}</ThemedText>{`\u00a0${s.label.replace(/ /g, '\u00a0')}`}
+                </ThemedText>
               ))}
-            </View>
+            </ThemedText>
           ) : null}
-          <View style={[styles.draftActions, phone && { width: '100%' }]}>{actions}</View>
+          {actions ? <View style={[styles.draftActions, phone && { width: '100%', flexWrap: 'wrap' }]}>{actions}</View> : null}
         </View>
       </View>
     </View>
@@ -580,7 +588,9 @@ function SectionHead({ title, sub, right }: { title: string; sub?: string; right
   return (
     <View style={{ gap: 2 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three }}>
-        <ThemedText style={[styles.sectionTitle, { flexShrink: 1 }]}>{title}</ThemedText>
+        <ThemedText style={[styles.sectionTitle, { flexShrink: 1 }]} numberOfLines={1}>
+          {title}
+        </ThemedText>
         {right}
       </View>
       {sub ? (
@@ -666,13 +676,13 @@ export function RecentDraftCards({ drafts, onOpen, onRemove }: { drafts: SavedDr
   return (
     <View style={{ gap: Spacing.three }}>
       <SectionHead
-        title="Pick up where you left off"
-        sub="Drafts you haven’t saved yet. Only you see them, and we keep your last 20 for 90 days."
+        title="Your drafts"
+        sub="Not saved yet. Only you see them, and we keep your last 20 for 90 days."
         right={
           drafts.length > 6 ? (
             <Pressable onPress={() => setAll((a) => !a)} accessibilityRole="button" hitSlop={6}>
               <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
-                {all ? 'Show fewer' : `Show all ${drafts.length}`}
+                {all ? 'Show fewer' : `View all ${drafts.length}`}
               </ThemedText>
             </Pressable>
           ) : null
@@ -758,13 +768,13 @@ export function AiTripCards() {
   return (
     <View style={{ gap: Spacing.three }}>
       <SectionHead
-        title="Trips you made with AI"
-        sub="Drafts you saved as trips. They’re real trips now, so they’re also in My travel with all your others."
+        title="Your AI trips"
+        sub="Drafts you saved. They’re real trips now, in My travel with the rest."
         right={
           total > row ? (
             <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" hitSlop={6}>
               <ThemedText type="small" style={link}>
-                {open ? 'Show fewer' : `Show all ${total}`}
+                {open ? 'Show fewer' : `View all ${total}`}
               </ThemedText>
             </Pressable>
           ) : null
@@ -798,26 +808,18 @@ const MESSAGES = [
 ];
 
 /** While a draft is written (about a minute): a plane on its way, what the planner is doing, and the days taking shape. */
-export function DraftingLoader({ brief }: { brief: string }) {
+export function DraftingLoader({ brief, onHero }: { brief: string; /** In the hero, in place of the prompt box (white card). */ onHero?: boolean }) {
   const theme = useTheme();
   const [step, setStep] = useState(0);
   const [fly] = useState(() => new Animated.Value(0));
   const [progress] = useState(() => new Animated.Value(0));
-  const [pulse] = useState(() => new Animated.Value(0));
   const [fade] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     const loop = Animated.loop(Animated.timing(fly, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.quad), useNativeDriver: native }));
-    const glow = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 900, useNativeDriver: native }),
-        Animated.timing(pulse, { toValue: 0, duration: 900, useNativeDriver: native }),
-      ]),
-    );
     // Eases towards the end over about a minute, but never claims to be done.
     const bar = Animated.timing(progress, { toValue: 0.92, duration: 60000, easing: Easing.out(Easing.cubic), useNativeDriver: false });
     loop.start();
-    glow.start();
     bar.start();
     const t = setInterval(() => {
       Animated.timing(fade, { toValue: 0, duration: 250, useNativeDriver: native }).start(() => {
@@ -827,23 +829,26 @@ export function DraftingLoader({ brief }: { brief: string }) {
     }, 6500);
     return () => {
       loop.stop();
-      glow.stop();
       bar.stop();
       clearInterval(t);
     };
-  }, [fly, progress, pulse, fade]);
+  }, [fly, progress, fade]);
 
   const [track, setTrack] = useState(0);
   const x = fly.interpolate({ inputRange: [0, 1], outputRange: [24, Math.max(24, track - 72)] });
   const y = fly.interpolate({ inputRange: [0, 0.5, 1], outputRange: [6, -10, 6] });
-  const skeleton = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] });
 
   return (
-    <View style={[styles.loader, { backgroundColor: theme.backgroundElement }]} accessibilityLiveRegion="polite" accessibilityLabel="Planning your trip. This takes about a minute.">
+    <View
+      style={[styles.loader, { backgroundColor: onHero ? theme.background : theme.backgroundElement }, onHero && styles.loaderHero]}
+      accessibilityLiveRegion="polite"
+      accessibilityLabel="Planning your trip. This takes about a minute.">
       <View style={{ gap: Spacing.one }}>
-        <ThemedText style={styles.sectionTitle}>Planning your trip</ThemedText>
+        <ThemedText style={styles.sectionTitle} numberOfLines={1}>
+          Planning your trip
+        </ThemedText>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-          “{brief}”
+          About a minute · “{brief}”
         </ThemedText>
       </View>
       <View style={styles.flight} onLayout={(e) => setTrack(e.nativeEvent.layout.width)}>
@@ -857,26 +862,46 @@ export function DraftingLoader({ brief }: { brief: string }) {
       <View style={[styles.barTrack, { backgroundColor: theme.backgroundSelected }]}>
         <Animated.View style={[styles.barFill, { width: progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
       </View>
-      <Animated.View style={{ opacity: fade, flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.two }}>
-        <ThemedText type="smallBold">{MESSAGES[step]}</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          About a minute
+      {/* One line: what the planner is doing now. */}
+      <Animated.View style={{ opacity: fade }}>
+        <ThemedText type="smallBold" numberOfLines={1}>
+          {MESSAGES[step]}
         </ThemedText>
       </Animated.View>
-      <Grid minWidth={200} max={3} rowGap={Spacing.three}>
-        {[0, 1, 2].map((d) => (
-          <Animated.View key={d} style={[styles.skelDay, { backgroundColor: theme.background, opacity: skeleton }]}>
-            <View style={[styles.skelPhoto, { backgroundColor: theme.backgroundSelected }]} />
-            <ThemedText type="smallBold" themeColor="textSecondary">
-              Day {d + 1}
-            </ThemedText>
-            <View style={[styles.skelLine, { backgroundColor: theme.backgroundSelected, width: '85%' }]} />
-            <View style={[styles.skelLine, { backgroundColor: theme.backgroundSelected, width: '60%' }]} />
-            <View style={[styles.skelLine, { backgroundColor: theme.backgroundSelected, width: '72%' }]} />
-          </Animated.View>
-        ))}
-      </Grid>
+      {onHero ? null : <DraftingDays />}
     </View>
+  );
+}
+
+/** The days taking shape, faint and pulsing: under the loader, or under the hero while the loader sits in it. */
+export function DraftingDays() {
+  const theme = useTheme();
+  const [pulse] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const glow = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 900, useNativeDriver: native }),
+        Animated.timing(pulse, { toValue: 0, duration: 900, useNativeDriver: native }),
+      ]),
+    );
+    glow.start();
+    return () => glow.stop();
+  }, [pulse]);
+  const skeleton = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] });
+  return (
+    <Grid minWidth={200} max={3} rowGap={Spacing.three}>
+      {[0, 1, 2].map((d) => (
+        <Animated.View key={d} style={[styles.skelDay, { backgroundColor: theme.backgroundElement, opacity: skeleton }]}>
+          <View style={[styles.skelPhoto, { backgroundColor: theme.backgroundSelected }]} />
+          <ThemedText type="smallBold" themeColor="textSecondary">
+            Day {d + 1}
+          </ThemedText>
+          <View style={[styles.skelLine, { backgroundColor: theme.backgroundSelected, width: '85%' }]} />
+          <View style={[styles.skelLine, { backgroundColor: theme.backgroundSelected, width: '60%' }]} />
+          <View style={[styles.skelLine, { backgroundColor: theme.backgroundSelected, width: '72%' }]} />
+        </Animated.View>
+      ))}
+    </Grid>
   );
 }
 
@@ -909,17 +934,14 @@ const styles = StyleSheet.create({
   // Only when nothing sits above it (editing a brief shows ← Back to this draft first).
   heroBleedTop: { marginTop: -Spacing.four },
   // One line you can swipe, instead of chips wrapping onto a second row.
-  chipsPhone: { flexWrap: 'nowrap', flexBasis: 'auto', width: '100%', ...(Platform.OS === 'web' ? ({ overflowX: 'auto', scrollbarWidth: 'none' } as object) : null) },
+  chipsPhone: { flexWrap: 'nowrap', flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, ...(Platform.OS === 'web' ? ({ overflowX: 'auto', scrollbarWidth: 'none' } as object) : null) },
   draftHero: { minHeight: 380 },
   draftHeroInner: { flexGrow: 1, paddingTop: Spacing.four },
-  draftEyebrow: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
-  draftEyebrowText: { color: '#ffffff', fontSize: 11, lineHeight: 14, fontWeight: '800', letterSpacing: 1.2 },
+  draftEyebrowText: { color: 'rgba(255,255,255,0.9)', fontSize: 11, lineHeight: 14, fontWeight: '800', letterSpacing: 1.2, ...onPhotoText },
+  statLine: { color: 'rgba(255,255,255,0.92)', fontSize: 14, lineHeight: 20, fontWeight: '600', flexShrink: 1, ...onPhotoText },
   draftTitle: { fontSize: 42, lineHeight: 48 },
-  draftMeta: { color: '#ffffff', fontSize: 15, lineHeight: 21, fontWeight: '700' },
+  draftMeta: { color: '#ffffff', fontSize: 15, lineHeight: 21, fontWeight: '700', ...onPhotoText },
   draftBottom: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three },
-  statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, flexShrink: 1 },
-  statPill: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
-  statText: { color: '#ffffff', fontSize: 13, lineHeight: 18, fontWeight: '600' },
   draftActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   glassIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
   glassBtn: { borderRadius: Radius.button + 2, paddingVertical: 13, paddingHorizontal: 20, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
@@ -965,6 +987,9 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, flexShrink: 1, flexGrow: 1, flexBasis: 300 },
   ctxChip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, maxWidth: 260 },
   ctxEdit: { borderWidth: 1, backgroundColor: 'transparent' },
+  // Phones: chips swipe on the left, count + mic stay on the right of the same line.
+  promptBarPhone: { flexWrap: 'nowrap', borderTopWidth: 0, gap: Spacing.two, paddingVertical: Spacing.two, paddingRight: Spacing.two },
+  promptActionPhone: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.three },
   promptActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexWrap: 'wrap' },
   draftBtn: { borderRadius: Radius.button + 2, paddingVertical: 14, paddingHorizontal: 26, alignItems: 'center' },
   draftShadow: { shadowColor: Accent, shadowOpacity: 0.45, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4 },
@@ -989,6 +1014,7 @@ const styles = StyleSheet.create({
   draftPill: { position: 'absolute', left: Spacing.two, bottom: Spacing.two, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   remove: { position: 'absolute', top: Spacing.two, right: Spacing.two, width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
   loader: { borderRadius: 24, padding: Spacing.four, gap: Spacing.four },
+  loaderHero: { borderRadius: 18, gap: Spacing.three, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
   flight: { height: 44, justifyContent: 'center' },
   dashes: { position: 'absolute', left: 28, right: 28, top: 22, borderTopWidth: 2, borderStyle: 'dashed', opacity: 0.35 },
   pin: { position: 'absolute', top: 8, fontSize: 22, lineHeight: 28 },
