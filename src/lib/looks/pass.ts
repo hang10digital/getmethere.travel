@@ -192,22 +192,26 @@ function stubRow(src: string | undefined, x: number, y: number, w: number, h: nu
   return out;
 }
 
-/** A luggage tag: rounded top with a hole and string, photo, name and nights. */
-function tag(src: string | undefined, cx: number, y: number, w: number, h: number, angle: number, name: string, line: string): string {
-  const x = cx - w / 2;
-  const t = fit(name.toUpperCase(), w - 60, 36, 2, { weight: 800, min: 20 });
-  const l = fit(line.toUpperCase(), w - 60, 22, 1, { weight: 700, min: 14 });
-  const textH = blockH(t, 1.06) + 16 + 22;
-  const ph = h - 130 - textH - 40;
-  const body = `M${x} ${y + 70} L${x + 60} ${y} L${x + w - 60} ${y} L${x + w} ${y + 70} L${x + w} ${y + h - 22} Q${x + w} ${y + h} ${x + w - 22} ${y + h} L${x + 22} ${y + h} Q${x} ${y + h} ${x} ${y + h - 22} Z`;
+/** A luggage tag lying on its side: notched end with hole and string on the left, wide photo, then name and nights. */
+function sideTag(src: string | undefined, x: number, y: number, w: number, h: number, angle: number, name: string, line: string): string {
+  const pw = Math.round(Math.min((h - 40) * 1.5, w * 0.48));
+  const px = x + 84;
+  const tx = px + pw + 34;
+  const tw = x + w - 30 - tx;
+  const t = fit(name.toUpperCase(), tw, 40, 3, { weight: 800, min: 22 });
+  const l = fit(line.toUpperCase(), tw, 24, 1, { weight: 700, min: 14 });
+  const textH = blockH(t, 1.06) + 18 + l.size;
+  const ty = y + (h - textH) / 2;
+  const cy = y + h / 2;
+  const body = `M${x + 60} ${y} L${x + w - 22} ${y} Q${x + w} ${y} ${x + w} ${y + 22} L${x + w} ${y + h - 22} Q${x + w} ${y + h} ${x + w - 22} ${y + h} L${x + 60} ${y + h} L${x} ${y + h - 56} L${x} ${y + 56} Z`;
   return (
-    `<g transform="rotate(${angle} ${cx} ${y})">` +
-    `<path d="M${cx} ${y + 48} C${cx - 30} ${y - 40} ${cx + 50} ${y - 70} ${cx + 10} ${y - 110}" fill="none" stroke="${S.accent}" stroke-width="5"/>` +
+    `<g transform="rotate(${angle} ${x + w / 2} ${cy})">` +
+    `<path d="M${x + 38} ${cy} C${x - 10} ${cy - 40} ${x - 40} ${cy + 50} ${x - 80} ${cy + 20}" fill="none" stroke="${S.accent}" stroke-width="5"/>` +
     `<path d="${body}" fill="${PAPER()}" stroke="${S.panel}" stroke-width="2"/>` +
-    `<circle cx="${cx}" cy="${y + 48}" r="16" fill="${S.bg}" stroke="${S.ink}" stroke-width="4"/>` +
-    pic(src, x + 30, y + 100, w - 60, ph, { r: 14 }) +
-    block(t, x + 30, y + 100 + ph + 28, { weight: 800, lh: 1.06 }).svg +
-    text(x + 30, y + h - 34, l.size, l.lines[0] ?? '', { weight: 700, fill: S.accent, spacing: 2 }) +
+    `<circle cx="${x + 38}" cy="${cy}" r="15" fill="${S.bg}" stroke="${S.ink}" stroke-width="4"/>` +
+    pic(src, px, y + 20, pw, h - 40, { r: 12 }) +
+    block(t, tx, ty, { weight: 800, lh: 1.06 }).svg +
+    text(tx, ty + blockH(t, 1.06) + 18 + l.size * 0.8, l.size, l.lines[0] ?? '', { weight: 700, fill: S.accent, spacing: 2 }) +
     `</g>`
   );
 }
@@ -329,20 +333,15 @@ export const pass: LookCards = {
     const { width: W, height: H } = POST;
     const h0 = head(W, 'Baggage claim', 'Where we stayed', i, n);
     const list = d.stays.slice(0, 4);
-    const top = h0.bottom + 150;
+    // Tags lie sideways, one under the other, so every photo is a wide landscape crop.
+    const gap = 34;
+    const room = H - h0.bottom - 70 - 50;
+    const rowH = Math.min(330, (room - gap * (list.length - 1)) / Math.max(1, list.length));
+    const top = h0.bottom + 70 + (room - rowH * list.length - gap * (list.length - 1)) / 2;
     let out = h0.svg;
-    if (list.length <= 2) {
-      const w = list.length === 1 ? 520 : 440;
-      list.forEach((s, k) => {
-        const cx = list.length === 1 ? W / 2 : k === 0 ? W / 2 - 250 : W / 2 + 250;
-        out += tag(get(p, s.photo), cx, top, w, H - top - 60, k ? 3 : -3, s.name, s.nights ? plural(s.nights, 'night') : (s.town ?? ''));
-      });
-    } else {
-      const w = (W - 112 - 40 * (list.length - 1)) / list.length;
-      list.forEach((s, k) => {
-        out += tag(get(p, s.photo), 56 + w / 2 + k * (w + 40), top + (k % 2) * 40, w, H - top - 100, k % 2 ? 3 : -3, s.name, s.nights ? plural(s.nights, 'night') : (s.town ?? ''));
-      });
-    }
+    list.forEach((s, k) => {
+      out += sideTag(get(p, s.photo), 96, top + k * (rowH + gap), W - 96 - 56, rowH, k % 2 ? 1.2 : -1.2, s.name, [s.town, s.nights ? plural(s.nights, 'night') : ''].filter(Boolean).join(' · '));
+    });
     return svg(POST, out);
   },
   stats(d, _p, i, n) {
