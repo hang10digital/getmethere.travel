@@ -245,7 +245,7 @@ export function StaysScreen({ areaKey }: { /** Just one neighbourhood's hotels (
 
       {onWeb && !wide && (
         <Segmented
-          options={[{ value: 'list', label: 'List' }, { value: 'map', label: 'Map' }]}
+          options={[{ value: 'list', label: 'List', icon: 'list' }, { value: 'map', label: 'Map', icon: 'map' }]}
           value={showMap ? 'map' : 'list'}
           onChange={(v) => setShowMap(v === 'map')}
         />

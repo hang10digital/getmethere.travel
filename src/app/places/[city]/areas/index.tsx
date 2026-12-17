@@ -57,8 +57,8 @@ export default function AreasScreen() {
           <Segmented
             accessibilityLabel="Show neighbourhoods as"
             options={[
-              { value: 'cards', label: 'Cards' },
-              { value: 'map', label: 'Map' },
+              { value: 'cards', label: 'Cards', icon: 'grid' },
+              { value: 'map', label: 'Map', icon: 'map' },
             ]}
             value={view}
             onChange={setView}

@@ -191,9 +191,10 @@ function HotelPointsScreenBody() {
       value={view}
       onChange={setView}
       options={[
-        { value: 'cards', label: 'Cards' },
-        { value: 'list', label: 'List' },
+        { value: 'cards', label: 'Cards', icon: 'grid' },
+        { value: 'list', label: 'List', icon: 'list' },
       ]}
+      small
     />
   );
 
