@@ -13,6 +13,7 @@ import { askToJoin } from '@/lib/join-prompt';
 import { ago } from '@/lib/notifications';
 import {
   aboutHref,
+  answerQuestion,
   askQuestion,
   QaError,
   qaReasonText,
@@ -25,6 +26,7 @@ import {
   voteAnswer,
   type QaAbout,
   type QaAnswer,
+  type QaFull,
   type QaQuestion,
   type QaReportReason,
 } from '@/lib/qa';
@@ -444,7 +446,84 @@ export function ReportSheet({ kind, id, onClose, onHidden }: { kind: 'question' 
 /** Link to what a question is about, for its page. */
 export const aboutLink = (q: QaQuestion) => aboutHref(q) as Href;
 
+/** Your answer: the box when you may answer, the members note when you can't, or a sign-in prompt. `compact` = quick look. */
+export function AnswerBox({ q, onAnswered, compact }: { q: Pick<QaFull, 'id' | 'cityName'>; onAnswered: () => void; compact?: boolean }) {
+  const theme = useTheme();
+  const user = useStore(selectCurrentUser);
+  const { can, refresh } = useCanPost('answer', { question: q.id }, !!user);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!user) {
+    return (
+      <View style={[styles.answerBox, { borderColor: theme.backgroundSelected }]}>
+        <ThemedText type="smallBold">Been to {q.cityName}? Help this traveller out.</ThemedText>
+        <View style={{ alignItems: 'flex-start' }}>
+          <Button label="Answer" variant="secondary" onPress={() => askToJoin({ reason: 'qanda' })} />
+        </View>
+      </View>
+    );
+  }
+  if (!can || can.reason === 'answered') return null;
+  if (can.reason === 'paid_or_been') return <MembersOnly what="answer" cityName={q.cityName} />;
+  if (can.reason) {
+    return (
+      <ThemedText type="small" themeColor="textSecondary">
+        {qaReasonText(can.reason, q.cityName)}
+      </ThemedText>
+    );
+  }
+
+  const send = async () => {
+    const problem = qaProblem('answer', text);
+    if (problem) return setError(problem);
+    setBusy(true);
+    setError(null);
+    try {
+      await answerQuestion(q.id, text.trim());
+      setText('');
+      refresh();
+      onAnswered();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Couldn’t post that.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <ThemedText type="subtitle" style={styles.answerH2}>
+        Your answer
+      </ThemedText>
+      <TextInput
+        value={text}
+        onChangeText={setText}
+        maxLength={QA_LIMITS.answer}
+        multiline
+        placeholder={can.trips ? `What did you find on your trip to ${q.cityName}?` : 'Share what you know'}
+        placeholderTextColor={theme.textSecondary}
+        style={[styles.answerInput, compact && { minHeight: 90 }, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
+      />
+      <View style={styles.answerBoxFoot}>
+        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, flexShrink: 1 }}>
+          No links or contact details. Answers are checked before they go up.
+        </ThemedText>
+        <CharCount value={text} max={QA_LIMITS.answer} />
+      </View>
+      <ErrorText message={error} />
+      <View style={{ alignItems: 'flex-start' }}>
+        <Button label={busy ? 'Checking…' : 'Post answer'} onPress={send} disabled={busy || text.trim().length < QA_LIMITS.min} />
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  answerH2: { fontSize: 20, lineHeight: 26 },
+  answerBox: { borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: Spacing.two },
+  answerInput: { borderWidth: 1, borderRadius: 12, padding: Spacing.three, minHeight: 120, fontSize: 16, textAlignVertical: 'top' },
+  answerBoxFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two, marginTop: -Spacing.one },
   band: { paddingHorizontal: Spacing.three, borderRadius: 12 },
   qRow: { flexDirection: 'row', gap: Spacing.three, paddingVertical: Spacing.three, alignItems: 'flex-start' },
   qIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginTop: 1 },

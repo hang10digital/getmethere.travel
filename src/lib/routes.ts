@@ -3,6 +3,7 @@
  * (list_routes, route_by_slug, route_trip_ids, route_ideas, route_countries). Until that SQL is run (and in demo
  * mode) the same numbers are worked out here from the public trips already loaded.
  */
+import { routeName } from '@/lib/route-name';
 import { loadPeople, loadPublicTrips, loadTripsById } from './api';
 import * as store from './store';
 import { supabase } from './supabase';
@@ -367,7 +368,12 @@ export async function routeCountries(): Promise<{ country: string; routes: numbe
 // ---------------------------------------------------------------------------------------------------------------
 // Words
 
-export const routeTitle = (r: Pick<Route, 'names'>) => r.names.join(' → ');
+export { routeName };
+
+export const routeTitle = (r: Pick<Route, 'names'>) => routeName(r.names);
+
+/** Every stop in order, for descriptions and search ("Rome → Florence → Venice → Milan"). */
+export const routeStopsLine = (r: Pick<Route, 'names'>) => r.names.join(' → ');
 
 /** "3 + 2 + 2 nights" style line: "8 nights · 3 cities". */
 export function routeLengthLine(r: Pick<Route, 'days' | 'stops'>): string {

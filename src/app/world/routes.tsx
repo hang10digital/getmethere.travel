@@ -38,7 +38,7 @@ import {
   ROUTE_LENGTHS,
   ROUTE_MODE_OPTIONS,
   ROUTE_STOP_COUNTS,
-  routeTitle,
+  routeStopsLine,
   searchRoutes,
   type Route,
   type RouteLength,
@@ -222,7 +222,7 @@ export default function RoutesScreen() {
       id: (r) => r.key,
       label: (r) =>
         [
-          routeTitle(r),
+          routeStopsLine(r),
           r.nights.some((n) => n > 0)
             ? `nights ${r.names.map((n, i) => `${n} ${r.nights[i]}`).join(", ")}`
             : "",

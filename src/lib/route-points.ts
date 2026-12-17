@@ -25,7 +25,7 @@ export type LegTimes = {
   km: number;
   /** Driving minutes (roads, else a guess), when it's a drive people would make (under ~1,200 km). */
   driveMin: number | null;
-  /** Rough flying minutes, when it's far enough to fly (over ~300 km). */
+  /** Rough flying minutes (shown for flights, and as the guess past ~300 km with no road). */
   flyMin: number | null;
   /** Whether driveMin came from real roads. */
   roads: boolean;
@@ -42,7 +42,7 @@ export async function legTimes(points: (LatLng | null)[]): Promise<(LegTimes | n
     const km = metresBetween(a, b) / 1000;
     const road = table?.seconds[at(n)]?.[at(n + 1)] ?? null;
     const driveMin = km > 1200 ? null : road != null ? Math.round(road / 60) : Math.round(((km * 1.3) / 75) * 60);
-    const flyMin = km < 300 ? null : Math.round(40 + (km / 800) * 60);
+    const flyMin = Math.round(40 + (km / 800) * 60);
     return { km: Math.round(km), driveMin, flyMin, roads: road != null };
   });
 }
@@ -63,7 +63,7 @@ export function legTimeLine(t: LegTimes | null, mode: RouteMode): string {
   if (!t) return '';
   const road = t.driveMin;
   const time =
-    mode === 'flight' || (road == null && t.flyMin != null)
+    mode === 'flight' || (road == null && t.flyMin != null && t.km >= 300)
       ? t.flyMin != null
         ? `~${minutesLabel(t.flyMin)} flight`
         : ''
@@ -75,6 +75,6 @@ export function legTimeLine(t: LegTimes | null, mode: RouteMode): string {
             ? `~${minutesLabel(Math.round((road * 1.15) / 5) * 5)} by bus`
             : mode === 'ferry'
               ? ''
-              : `${t.roads ? '' : '~'}${minutesLabel(road)} drive`;
+              : `${t.roads ? '' : '~'}${minutesLabel(road)} ${mode === 'car' ? 'drive' : 'by road'}`;
   return [time, `${t.km.toLocaleString('en-US')} km`].filter(Boolean).join(' · ');
 }

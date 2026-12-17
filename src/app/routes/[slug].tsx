@@ -21,7 +21,7 @@ import { usePageMeta } from '@/lib/page-meta';
 import { MODE_ICON, MODE_LABEL, type RouteMode } from '@/lib/route-facts';
 import { buildHref, type PlanStop } from '@/lib/route-plan';
 import { cityPoint, legTimeLine, legTimes, type LegTimes } from '@/lib/route-points';
-import { loadRoute, routeBestMonths, routeIdeas, routeModesLine, routeTitle, routeTrips, searchRoutes, type Route, type RouteIdea } from '@/lib/routes';
+import { loadRoute, routeBestMonths, routeIdeas, routeModesLine, routeStopsLine, routeTitle, routeTrips, searchRoutes, type Route, type RouteIdea } from '@/lib/routes';
 import type { Trip } from '@/lib/types';
 
 // Leaflet only loads on pages with a map.
@@ -57,7 +57,7 @@ function RoutePage({ route }: { route: Route }) {
   usePageTitle(title);
   usePageMeta({
     title: `${title}: route guide`,
-    description: `${route.travellers} travellers took ${title}${countries.length ? ` (${countries.join(', ')})` : ''}. Nights in each city, how they got between them, the best months and their trips.`,
+    description: `${route.travellers} travellers took ${routeStopsLine(route)}${countries.length ? ` (${countries.join(', ')})` : ''}. Nights in each city, how they got between them, the best months and their trips.`,
   });
   const [trips, setTrips] = useState<{ trip: Trip; whole: boolean }[]>([]);
   const [ideas, setIdeas] = useState<RouteIdea[]>([]);

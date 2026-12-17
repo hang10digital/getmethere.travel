@@ -40,6 +40,7 @@ import { askCardPath, PHOTO_CARD_KINDS } from '@/lib/ask-cards';
 import { useMic } from '@/components/mic-button';
 import { useGrowingInput } from '@/hooks/use-growing-input';
 import { nearLimit } from '@/lib/limits';
+import { routeName } from '@/lib/route-name';
 import { askTripAssistant, generalIdeas, useAskBubbleBig, useIdeas, setPanelChat, takeBubbleAsk, useBubbleAsk, useNewPanelChat, type AskPage } from '@/lib/ask-bubble';
 import type { User } from '@/lib/types';
 
@@ -1186,7 +1187,7 @@ function PhotoCard({ card, onOpen }: { card: AskLookCard; onOpen: () => void }) 
     plus = <AddToTripButton thing={{ kind: 'day', key: dayHeartKey(card.cityKey, card.dayId), name: card.title, location: card.cityKey }} />;
   } else if (card.kind === 'route') {
     kicker = `ROUTE · ${card.names.length} CITIES`;
-    title = card.names.join(' → ');
+    title = routeName(card.names);
     sub = [card.days ? `${card.days} nights` : '', `${card.travellers} ${card.travellers === 1 ? 'traveller' : 'travellers'}`].filter(Boolean).join(' · ');
     image = <LinearGradient colors={['#0B5D73', '#3b6fa8']} style={StyleSheet.absoluteFill} />;
   } else if (card.kind === 'area') {
