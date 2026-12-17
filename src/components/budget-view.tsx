@@ -294,7 +294,7 @@ export function BudgetView({
 
       {/* The total, big and simple, with your part and where you stand. */}
       <View style={[styles.hero, { backgroundColor: theme.backgroundElement }]}>
-        <View style={[styles.heroMain, narrow && { flexBasis: 170 }]}>
+        <View style={[styles.heroMain, narrow && { flexBasis: '100%' }]}>
           <ThemedText type="small" themeColor="textSecondary" style={styles.kicker}>
             Trip cost
           </ThemedText>
@@ -359,7 +359,7 @@ export function BudgetView({
         </View>
 
         {/* How much of the budget is used, as a small ring, with the budget itself edited in place. */}
-        <View style={[styles.heroRing, narrow && { width: 92 }]}>
+        <View style={[styles.heroRing, narrow && { width: 'auto', flexBasis: '100%', flexDirection: 'row', justifyContent: 'flex-start', gap: Spacing.three }]}>
           {target ? (
             <>
               <Ring
@@ -372,14 +372,17 @@ export function BudgetView({
                   {sum.total === null ? '—' : `${Math.round((sum.total / target) * 100)}%`}
                 </ThemedText>
               </Ring>
-              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, textAlign: 'center' }}>
+            </>
+          ) : null}
+          <View style={{ alignItems: narrow ? 'flex-start' : 'center', gap: Spacing.one, flexShrink: 1 }}>
+          {target ? (
+              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, textAlign: narrow ? 'left' : 'center' }}>
                 {sum.total === null
                   ? `of ${formatMoney(target, currency)}`
                   : sum.total > target
                     ? `${formatMoney(sum.total - target, currency)} over ${formatMoney(target, currency)}`
                     : `${formatMoney(target - sum.total, currency)} left of ${formatMoney(target, currency)}`}
               </ThemedText>
-            </>
           ) : null}
           {targetDraft !== null ? (
             <TextInput
@@ -404,6 +407,7 @@ export function BudgetView({
               </ThemedText>
             </Pressable>
           )}
+          </View>
         </View>
 
         {/* Where the money goes. */}
