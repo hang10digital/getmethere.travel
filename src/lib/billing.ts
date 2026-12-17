@@ -13,11 +13,11 @@ import type { PlanId, Trip } from './types';
 
 /** Free uses you've had this calendar month (UTC), by kind. Demo mode has none. */
 export async function myMonthUsage(): Promise<Record<MeteredUse, number> | null> {
-  if (!supabase) return { flight_lookup: 0, flight_search: 0, flight_watch: 0 };
+  if (!supabase) return { flight_lookup: 0, flight_search: 0, flight_watch: 0, voice: 0 };
   const { data, error } = await supabase.rpc('my_usage');
   if (error || !data) return null;
   const d = data as Partial<Record<MeteredUse, number>>;
-  return { flight_lookup: d.flight_lookup ?? 0, flight_search: d.flight_search ?? 0, flight_watch: d.flight_watch ?? 0 };
+  return { flight_lookup: d.flight_lookup ?? 0, flight_search: d.flight_search ?? 0, flight_watch: d.flight_watch ?? 0, voice: d.voice ?? 0 };
 }
 
 /** Bytes stored in each of your own trips' Files (my-trip-storage.sql). Empty when it can't be read. */

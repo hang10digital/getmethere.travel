@@ -541,6 +541,16 @@ export const APP_HELP: AppHelp[] = [
     ask: 'What can Ask AI do?',
   },
   {
+    id: 'voice',
+    title: 'Ask by voice',
+    group: 'ai',
+    path: '/ask',
+    where: 'The 🎙 mic beside any Ask AI or AI planner box',
+    how: 'Tap the mic, talk (pauses are fine), then tap the red stop button: your words are written out in the box to check before sending. Every plan gets free voice questions each month, then each uses a few Travel credits; after that the mic uses your browser’s own dictation.',
+    keywords: ['voice', 'microphone', 'mic', 'speak', 'talk', 'dictation', 'dictate', 'speech to text', 'voice input', 'mic not working'],
+    ask: 'Can I ask by voice?',
+  },
+  {
     id: 'ai-planner',
     travel: true,
     title: 'AI trip planner',
