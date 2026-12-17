@@ -10,7 +10,7 @@ import { cityKeyOf, citySlug, type City } from '@/lib/discover';
 import { useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 
-import { areaPageHref } from './area-ui';
+import { areaPageHref } from '@/lib/page-links';
 import { ThemedText } from './themed-text';
 
 /**

@@ -4,14 +4,15 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { daysBetween, daysUntil, formatDay } from '@/lib/dates';
-import { itemFacts, itemWhen, spanMarkers, type SpanMarker } from '@/lib/essentials';
+import { itemWhen, spanMarkers, type SpanMarker } from '@/lib/essentials';
+import { itemFacts } from '@/lib/item-facts';
 import { itemTime } from '@/lib/item-types';
 import { formatTime } from '@/lib/prefs';
 import type { ItineraryItem } from '@/lib/types';
 
 import { ItemIcon } from './item-icon';
 import { ThemedText } from './themed-text';
-import { localToday } from './today-view';
+import { localToday } from '@/lib/local-today';
 
 const mapsUrl = (item: ItineraryItem) => {
   const d = item.details;

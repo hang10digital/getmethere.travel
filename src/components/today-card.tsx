@@ -13,7 +13,7 @@ import type { ItineraryItem } from '@/lib/types';
 
 import { FlightLiveStatus } from './flight-status';
 import { LineIcon, type LineIconName } from './line-icon';
-import { localToday } from './today-view';
+import { localToday } from '@/lib/local-today';
 import { ThemedText } from './themed-text';
 
 /**

@@ -18,7 +18,7 @@ import { sendReport, useDataStatusVersion } from '@/lib/data-status';
 import { hostOf, tierNote } from '@/lib/source-tiers';
 import { selectCurrentUser, useStore } from '@/lib/store';
 
-import { ItemSheet } from './itinerary-views';
+import { ItemSheet } from './item-sheet';
 import { ThemedText } from './themed-text';
 import { Button, Chip, ErrorText, Field } from './ui';
 

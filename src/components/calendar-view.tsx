@@ -12,7 +12,7 @@ import type { ItineraryItem, Trip } from '@/lib/types';
 import { jumpTo } from './guide-ui';
 import { CompactRow, Expander, SpanMarkerRow } from './itinerary-views';
 import { ItemIcon } from './item-icon';
-import { localToday } from './today-view';
+import { localToday } from '@/lib/local-today';
 import { ThemedText } from './themed-text';
 import { formatTime } from '@/lib/prefs';
 

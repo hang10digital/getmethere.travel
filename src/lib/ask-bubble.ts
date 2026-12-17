@@ -1,7 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
-import { ASK_MESSAGE_MAX } from './ai-ask';
-import { APP_HELP } from './app-help';
+import { ASK_MESSAGE_MAX } from './ask-href';
 import { pageLabel } from './nav-trail';
 
 /*
@@ -238,8 +237,12 @@ export function pageStarters(page: AskPage): string[] {
   if (parts[0] === 'hotels') return ['Which area should I stay in?', 'Is a hotel or a rental better?', 'How do I get a room upgrade?', 'Is it cheaper to book direct?', 'Best family-friendly resorts', 'Boutique hotels worth the splurge'];
   // Settings, plans, support and your profile: questions about the app itself (free answers from the help map).
   if (['settings', 'pricing', 'support', 'account', 'credits', 'pro', 'saved', 'alerts', 'notifications', 'people'].includes(parts[0] ?? '')) {
-    const groups = parts[0] === 'pricing' || parts[0] === 'credits' || parts[0] === 'pro' ? ['account', 'ai', 'together'] : parts[0] === 'alerts' || parts[0] === 'notifications' ? ['alerts', 'account'] : ['account', 'profile', 'points', 'trips'];
-    return APP_HELP.filter((h) => groups.includes(h.group) && !h.travel).map((h) => h.ask);
+    // Written out here (not read from lib/app-help.ts) so this light module doesn't pull the help map into every page.
+    if (parts[0] === 'pricing' || parts[0] === 'credits' || parts[0] === 'pro')
+      return ['What plan am I on?', 'What do the paid plans include?', 'How do Travel credits work?', 'What plan do I need to invite friends?', 'Can I save my Known Traveler Number?', 'Can we split costs on a trip?'];
+    if (parts[0] === 'alerts' || parts[0] === 'notifications')
+      return ['How do I set a fare alert?', 'Will it tell me if my flight is delayed?', 'Can it tell me if my hotel price drops?', 'How do I stop the emails?'];
+    return ['Where do I see my profile?', 'Can I save my Known Traveler Number?', 'How do I share a trip?', 'How do I switch to dark mode?', 'How do I delete my account?', 'Where are the places I saved?', 'How do I contact support?'];
   }
   if (parts[0] === 'discover') return ['Where should I go next?', 'Best long weekend trips', 'Where is warm next month?', 'Trips like the ones I saved', 'Underrated cities in Europe', 'Best road trips in the US'];
   return [];
