@@ -237,6 +237,8 @@ export function TripChat({
       </View>
 
       {ready ? (
+        // The box sits on a strip of page colour, so messages scrolling behind it never show under or around it.
+        <View style={[styles.composerDock, { backgroundColor: theme.background }]}>
         <View style={[styles.composer, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
           {about ? (
             <View style={[styles.aboutChip, { backgroundColor: theme.backgroundElement }]}>
@@ -258,6 +260,7 @@ export function TripChat({
             placeholder={about ? `Say something about ${about.title}` : 'Message everyone, @ to mention someone or a plan'}
             onSend={(text) => send(text)}
           />
+        </View>
         </View>
       ) : null}
       <ErrorText message={error} />
@@ -476,6 +479,31 @@ function Message({
   const [hover, setHover] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const size = reply ? 24 : 36;
+  // Reply and Delete sit on the name line, at its right end (under the message for a grouped one), so the
+  // message keeps the full width (Mark, 2026-12-16: a column beside it squeezed the text on phones).
+  const actions = onReply || canDelete ? (
+    <View style={[styles.actions, grouped && styles.actionsUnder]}>
+      {/* Delete first (quiet until hovered), so Reply always sits at the right edge. */}
+      {canDelete ? (
+        <Pressable
+          onPress={() => (replies && !confirm ? setConfirm(true) : onDelete())}
+          hitSlop={8}
+          style={{ opacity: hover || confirm ? 1 : 0.0001 }}
+          accessibilityLabel={confirm ? `Delete message and ${replies} ${replies === 1 ? 'reply' : 'replies'}` : 'Delete message'}>
+          <ThemedText type="small" themeColor={confirm ? undefined : 'textSecondary'} style={[{ fontSize: 12 }, confirm && { color: '#c0392b' }]}>
+            {confirm ? `Delete with ${replies} ${replies === 1 ? 'reply' : 'replies'}?` : 'Delete'}
+          </ThemedText>
+        </Pressable>
+      ) : null}
+      {onReply ? (
+        <Pressable onPress={onReply} hitSlop={8} accessibilityLabel={`Reply to ${mine ? 'your message' : author.name}`}>
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+            Reply
+          </ThemedText>
+        </Pressable>
+      ) : null}
+    </View>
+  ) : null;
   return (
     <View
       style={[styles.message, reply && styles.reply, grouped && { paddingTop: 2 }, (mentionsMe || fresh) && styles.mentioned, reply && (mentionsMe || fresh) && { marginRight: 0 }]}
@@ -503,6 +531,7 @@ function Message({
             <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
               {clock(comment.createdAt)}
             </ThemedText>
+            {actions}
           </View>
         )}
         {item ? (
@@ -528,26 +557,7 @@ function Message({
             ),
           )}
         </ThemedText>
-      </View>
-      <View style={styles.actions}>
-        {onReply ? (
-          <Pressable onPress={onReply} hitSlop={8} accessibilityLabel={`Reply to ${mine ? 'your message' : author.name}`}>
-            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-              Reply
-            </ThemedText>
-          </Pressable>
-        ) : null}
-        {canDelete ? (
-          <Pressable
-            onPress={() => (replies && !confirm ? setConfirm(true) : onDelete())}
-            hitSlop={8}
-            style={{ opacity: hover || confirm ? 1 : 0.0001 }}
-            accessibilityLabel={confirm ? `Delete message and ${replies} ${replies === 1 ? 'reply' : 'replies'}` : 'Delete message'}>
-            <ThemedText type="small" themeColor={confirm ? undefined : 'textSecondary'} style={[{ fontSize: 12 }, confirm && { color: '#c0392b' }]}>
-              {confirm ? `Delete with ${replies} ${replies === 1 ? 'reply' : 'replies'}?` : 'Delete'}
-            </ThemedText>
-          </Pressable>
-        ) : null}
+        {grouped ? actions : null}
       </View>
     </View>
   );
@@ -616,11 +626,13 @@ const styles = StyleSheet.create({
   foldText: { fontSize: 13, fontWeight: '600' },
   faces: { flexDirection: 'row' },
   face: { borderWidth: 2, borderRadius: 999 },
-  actions: { flexDirection: 'row', gap: Spacing.three, alignItems: 'flex-start', paddingTop: 2 },
+  actions: { flexDirection: 'row', gap: Spacing.three, alignItems: 'center', marginLeft: 'auto', paddingLeft: Spacing.two },
+  actionsUnder: { marginLeft: 0, paddingLeft: 0 },
   replyBox: { borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.two, paddingVertical: 2, marginTop: Spacing.two },
   meta: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
   itemRef: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.two, paddingVertical: 2, marginVertical: 2, maxWidth: '100%' },
-  composer: { borderWidth: 1, borderRadius: 20, padding: Spacing.two, gap: Spacing.two, position: 'sticky' as 'relative', bottom: Spacing.two },
+  composerDock: { position: 'sticky' as 'relative', bottom: 0, paddingTop: Spacing.two, paddingBottom: Spacing.two, zIndex: 5 },
+  composer: { borderWidth: 1, borderRadius: 20, padding: Spacing.two, gap: Spacing.two },
   aboutChip: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: 4, maxWidth: '100%' },
   mentioned: { backgroundColor: 'rgba(14,159,139,0.07)', borderRadius: 12, marginHorizontal: -Spacing.two, paddingHorizontal: Spacing.two, paddingBottom: Spacing.two },
   mention: { color: Accent, fontWeight: '600' },
