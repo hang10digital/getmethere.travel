@@ -896,6 +896,41 @@ export async function searchCatalog(typed: string, opts: { category?: 'stay' | '
 }
 
 /**
+ * The header search's quick name matches (site-search.sql): cities by name, best match first, and places with
+ * a word starting with what was typed. null when that SQL hasn't been run yet, so the caller can fall back.
+ */
+export async function siteSearchNames(typed: string): Promise<{ cities: { key: string; name: string; country?: string; tripCount: number }[]; places: CatalogPlace[] } | null> {
+  const q = typed.trim();
+  if (!supabase || q.length < 2) return { cities: [], places: [] };
+  const missing = (e: { message: string } | null) => !!e && /function|schema cache|does not exist/i.test(e.message);
+  const [c, p] = await Promise.all([
+    db().rpc('site_search_cities', { p_q: q, p_limit: 5 }),
+    q.length >= 3 ? db().rpc('site_search_places', { p_q: q, p_limit: 12 }) : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (missing(c.error) || missing(p.error)) return null;
+  return {
+    cities: ((c.error ? [] : c.data ?? []) as { city_key: string; name: string; country: string | null; trips: number }[]).map((r) => ({
+      key: r.city_key,
+      name: r.name,
+      country: r.country ?? undefined,
+      tripCount: Number(r.trips),
+    })),
+    places: ((p.error ? [] : p.data ?? []) as Omit<CatalogRow, 'saves' | 'ups' | 'downs' | 'trips'>[]).map((r) => ({
+      placeKey: `${r.city_key}/${r.slug}`,
+      name: r.name,
+      category: r.category,
+      subtype: r.subtype ?? undefined,
+      location: r.location ?? undefined,
+      googlePlaceId: r.google_place_id ?? undefined,
+      saves: 0,
+      ups: 0,
+      downs: 0,
+      trips: 0,
+    })),
+  };
+}
+
+/**
  * Stored photos of these places (place_photos_for in scale-page-reads.sql), into the store. Before that SQL
  * has run, falls back to loading every stored photo once.
  */

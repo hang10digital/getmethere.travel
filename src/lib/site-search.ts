@@ -7,7 +7,7 @@ import type { Href } from 'expo-router';
 
 import { airlineGuideCodes, airlineHref, airlineInfo } from './airline-guide';
 import { airportHref, airportInfo, guideCodes } from './airport-guide';
-import { findCities, searchCatalog } from './api';
+import { findCities, searchCatalog, siteSearchNames } from './api';
 import { COUNTRIES, flag } from './countries';
 import { countryHref } from './country-links';
 import { citySlug } from './discover';
@@ -39,8 +39,10 @@ export const GROUP_ORDER: SearchKind[] = ['city', 'country', 'place', 'shortcut'
 const CAPS: Record<SearchKind, number> = { city: 5, country: 3, place: 6, shortcut: 2, airport: 4, airline: 3, hotel: 4, rewards: 3, article: 5, tool: 3 };
 
 /**
- * How well `text` fits the typed words: every word has to appear. 3 when the whole text starts with
- * the query, 2 when each word starts a word in it, 1 when they are only inside words, 0 for no match.
+ * How well `text` fits the typed words: every word has to appear. 4 for the whole text, 3 when the text
+ * starts with the query as whole words ("Rome Fiumicino"), 2.5 when every word is a whole word in it
+ * ("Catacombs of Rome"), 2 when each word only starts a word ("Römerberg"), 1 when they are inside words
+ * (long words only), 0 for no match.
  */
 export function matchScore(query: string, ...texts: (string | undefined)[]): number {
   const q = norm(query).trim();
@@ -51,12 +53,64 @@ export function matchScore(query: string, ...texts: (string | undefined)[]): num
     if (!raw) continue;
     const t = norm(raw);
     if (!words.every((w) => t.includes(w))) continue;
-    const score = t === q ? 4 : t.startsWith(q) ? 3 : words.every((w) => t.startsWith(w) || t.includes(` ${w}`)) ? 2 : 1;
-    // Short words only count at the start of a word: "sfo" isn't "KingSFOrd".
-    if (score === 1 && words.some((w) => w.length < 4)) continue;
+    const tWords = t.split(/[^a-z0-9]+/).filter(Boolean);
+    const score =
+      t === q
+        ? 4
+        : t.startsWith(q) && !/[a-z0-9]/.test(t[q.length] ?? ' ')
+          ? 3
+          : words.every((w) => tWords.includes(w))
+            ? 2.5
+            : words.every((w) => tWords.some((x) => x.startsWith(w)))
+              ? 2
+              : 1;
+    // Only long words count inside a word: "rome" isn't "PROMEnade", "sfo" isn't "KingSFOrd".
+    if (score === 1 && words.some((w) => w.length < 5)) continue;
     best = Math.max(best, score);
   }
   return best;
+}
+
+/** Typing slips (letters swapped, missing, extra or wrong) between two words, stopping early past `max`. */
+function editDistance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev2: number[] = [];
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], prev2[j - 2] + 1);
+    }
+    if (Math.min(...row) > max) return max + 1;
+    prev2 = prev;
+    prev = row;
+  }
+  return prev[b.length];
+}
+
+/**
+ * A close typo of a long word: same first letter, one slip for 5–7 letters, two from 8. Also against the
+ * start of a longer word. "tower" isn't "power".
+ */
+function closeTypo(w: string, x: string): boolean {
+  if (w.length < 5 || w[0] !== x[0]) return false;
+  const max = w.length >= 8 ? 2 : 1;
+  return editDistance(w, x, max) <= max || (x.length > w.length && editDistance(w, x.slice(0, w.length), max) <= max);
+}
+
+/**
+ * Like matchScore, but a close typo of a long word still counts, a little below a real match ("colloseum"
+ * finds the Colosseum). The database's fuzzy search sends those along with plenty of weak look-alikes.
+ */
+export function fuzzyScore(query: string, text: string): number {
+  const exact = matchScore(query, text);
+  if (exact) return exact;
+  const words = norm(query).trim().split(' ').filter(Boolean);
+  const tWords = norm(text).split(/[^a-z0-9]+/).filter(Boolean);
+  if (!words.length) return 0;
+  const ok = words.every((w) => tWords.some((x) => x.startsWith(w) || closeTypo(w, x)));
+  return ok ? 1.5 : 0;
 }
 
 let airportList: { code: string; name: string; city: string; country?: string }[] | null = null;
@@ -106,13 +160,21 @@ export function searchLocal(query: string): SearchHit[] {
 export async function searchRemote(query: string): Promise<SearchHit[]> {
   const q = query.trim();
   if (q.length < 2) return [];
+  // Name matches (site-search.sql). Before that SQL is run: the city search, which also finds cities by their
+  // things to do ("rome" → Nice's Promenade des Anglais), with plenty asked for and only name matches kept.
+  const quick = await siteSearchNames(q).catch(() => ({ cities: [], places: [] }));
   const [cities, places] = await Promise.all([
-    findCities({ query: q, sort: 'popular' }, 0, CAPS.city).catch(() => ({ cities: [] })),
-    searchCatalog(q, { limit: CAPS.place }).catch(() => []),
+    quick ? { cities: quick.cities.map((c) => ({ ...c, hits: [] as string[] })) } : findCities({ query: q, sort: 'popular' }, 0, 60).catch(() => ({ cities: [] })),
+    // When no place has a word starting with it, the loose search, for typos of longer words ("colloseum").
+    quick?.places.length ? quick.places : quick && q.length < 5 ? [] : searchCatalog(q, { limit: 10 }).catch(() => []),
   ]);
   const hits: SearchHit[] = [];
-  for (const c of cities.cities) {
-    const score = matchScore(q, c.name) || 1;
+  const named = cities.cities
+    .map((c) => ({ c, score: c.hits.length ? 0 : matchScore(q, c.name) }))
+    .filter((x) => x.score >= 2)
+    // Best name match first, then the most trips (the order they came in).
+    .sort((a, b) => b.score - a.score);
+  for (const { c, score } of named) {
     hits.push({ kind: 'city', title: c.name, note: [c.country, c.tripCount ? `${c.tripCount} trip${c.tripCount === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '), href: `/places/${citySlug(c.key)}` as Href, score: score + 1 });
     // Shortcuts for the best city: its trips and lists.
     if (hits.length === 1 && score >= 3) {
@@ -121,6 +183,9 @@ export async function searchRemote(query: string): Promise<SearchHit[]> {
     }
   }
   for (const p of places) {
+    // The database matches loosely (look-alike words); keep real matches and close typos only.
+    const score = fuzzyScore(q, p.name);
+    if (!score) continue;
     const i = p.placeKey.indexOf('/');
     hits.push({
       kind: 'place',
@@ -130,7 +195,7 @@ export async function searchRemote(query: string): Promise<SearchHit[]> {
         pathname: '/places/[city]/[place]',
         params: { city: citySlug(p.placeKey.slice(0, i)), place: p.placeKey.slice(i + 1), name: p.name, cat: p.category, ...(p.subtype ? { sub: p.subtype } : {}), ...(p.location ? { where: p.location } : {}) },
       } as Href,
-      score: (matchScore(q, p.name) || 1) + (p.saves || p.trips ? 0.5 : 0),
+      score: score + (p.saves || p.trips ? 0.25 : 0),
     });
   }
   return hits;
