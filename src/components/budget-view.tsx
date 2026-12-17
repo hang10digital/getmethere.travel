@@ -52,6 +52,7 @@ import { Avatar } from './avatar';
 import { PayHandlesEditor, PayWith } from './pay-links';
 import { HoverHint } from './hover-hint';
 import { ItemIcon } from './item-icon';
+import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 import { Button, Chip, Segmented } from './ui';
 
@@ -1401,6 +1402,8 @@ function PriceRow({
 }) {
   const theme = useTheme();
   const [draft, setDraft] = useState<string | null>(null);
+  // Phones: who owes / Total-Each / paid by fold under a small "Split" toggle, so the list reads as plans and prices.
+  const [splitOpen, setSplitOpen] = useState(false);
   const cur = cost?.currency ?? currency;
   const run = (p: Promise<unknown>) =>
     p.then(
@@ -1567,9 +1570,23 @@ function PriceRow({
       <View style={[styles.priceRow, styles.priceRowPhone, { borderColor: theme.backgroundSelected }]}>
         <View style={styles.controls}>
           <View style={{ flex: 1 }}>{plan}</View>
+          {controls ? (
+            <Pressable
+              onPress={() => setSplitOpen(!splitOpen)}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: splitOpen }}
+              accessibilityLabel={`${splitOpen ? 'Hide' : 'Show'} who owes and who paid for ${item.title}`}
+              style={[styles.splitToggle, { borderColor: splitWarning ? RED : theme.backgroundSelected }, splitOpen && { backgroundColor: theme.backgroundElement }]}>
+              <LineIcon name="users" size={13} color={splitWarning ? RED : theme.textSecondary} />
+              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11 }}>
+                {splitOpen ? '▴' : '▾'}
+              </ThemedText>
+            </Pressable>
+          ) : null}
           {priceBox}
         </View>
-        {controls ? (
+        {controls && splitOpen ? (
           <View style={styles.phoneControls}>
             {owes ? (
               <View style={styles.phoneControl}>
@@ -2302,6 +2319,7 @@ const styles = StyleSheet.create({
   menuSplit: { borderTopWidth: 1, marginTop: Spacing.one, paddingTop: Spacing.one },
   splitInput: { width: 96, textAlign: 'right', paddingVertical: 4 },
   priceRowPhone: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.two },
+  splitToggle: { flexDirection: 'row', alignItems: 'center', gap: 2, borderWidth: 1, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 6 },
   phoneControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.two },
   phoneControl: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   phoneLabel: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
