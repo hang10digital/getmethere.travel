@@ -1,7 +1,7 @@
 import { YearInTravelBanner } from '@/components/year-banner';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { FilterBar, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
 import { NextTrip } from '@/components/next-trip';
@@ -113,6 +113,8 @@ export default function MyTravelScreen() {
   const users = useStore((s) => s.users);
   const [rsvpError, setRsvpError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [findOpen, setFindOpen] = useState(false);
+  const theme = useTheme();
   // New chat messages on each trip, shown on its card.
   useLoad(loadUnreadComments, user?.id ?? '');
   // Plans on each trip: what's booked sets its stage, and the cards show where it goes.
@@ -285,11 +287,40 @@ export default function MyTravelScreen() {
         // card sits as high up the page as it can. No stage jump links; the rows below say the same.
         <View style={{ gap: Spacing.two, marginTop: -Spacing.three, zIndex: 5 }}>
           <View style={styles.phoneHead}>
-            <ThemedText type="subtitle" style={{ fontSize: 26, lineHeight: 32, flexShrink: 1 }} numberOfLines={1}>
-              My travel
-            </ThemedText>
-            {/* Phones: no ✨ AI (the bubble does that), no New trip with the bottom + there, no second search icon
-                next to the header's. Lots of trips get a find box instead. */}
+            {findOpen || query ? (
+              <>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <SearchBox compact autoFocus value={query} onChange={setQuery} placeholder="Find a trip" />
+                </View>
+                <Pressable
+                  onPress={() => {
+                    setQuery('');
+                    setFindOpen(false);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close search"
+                  hitSlop={8}>
+                  <LineIcon name="x" color={theme.textSecondary} size={20} />
+                </Pressable>
+              </>
+            ) : (
+              <>
+                <ThemedText type="subtitle" style={{ fontSize: 26, lineHeight: 32, flexShrink: 1 }} numberOfLines={1}>
+                  My travel
+                </ThemedText>
+                {/* A small search bubble on the title line (Mark, 2026-12-17), so the next trip sits higher. */}
+                {tripCount >= MANY_TRIPS ? (
+                  <Pressable
+                    onPress={() => setFindOpen(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Find a trip"
+                    style={[styles.findBubble, { borderColor: theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}>
+                    <LineIcon name="search" color={theme.text} size={18} />
+                  </Pressable>
+                ) : null}
+              </>
+            )}
+            {/* Phones: no ✨ AI (the bubble does that), no New trip with the bottom + there. */}
             {navMode !== 'tabs' ? (
               <View style={styles.phoneActions}>
                 <Button label="New trip" icon="+" size="sm" onPress={() => router.push(canCreate ? '/trips/new' : plan.id === 'free' ? '/pricing' : '/trips')}
@@ -297,7 +328,6 @@ export default function MyTravelScreen() {
               </View>
             ) : null}
           </View>
-          {tripCount >= MANY_TRIPS ? <SearchBox compact value={query} onChange={setQuery} placeholder="Find a trip" /> : null}
         </View>
       ) : (
       <View style={styles.header}>
@@ -421,6 +451,7 @@ const styles = StyleSheet.create({
   headerEnd: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
   searchSlot: { width: 240, maxWidth: '100%' },
   phoneHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  findBubble: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginRight: 'auto' },
   phoneActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 0 },
   jumps: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.two, rowGap: 2 },
 });
