@@ -2,7 +2,7 @@ import { Image } from '@/components/image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -132,7 +132,7 @@ export function HomeSlider({ slides }: { slides: Slide[] }) {
   return (
     <View
       // Vertical page scrolling stays with the browser; sideways moves are ours.
-      style={[styles.slider, { height }, Platform.OS === 'web' ? ({ touchAction: 'pan-y' } as object) : null]}
+      style={[styles.slider, phone && styles.sliderPhone, { height }, Platform.OS === 'web' ? ({ touchAction: 'pan-y' } as object) : null]}
       // Pause while the pointer is over it (web), so nobody loses a slide mid-read; swipe to move.
       {...web}
       {...swipe}
@@ -285,31 +285,35 @@ export function QuickDoors() {
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const narrow = width < 640;
-  return (
-    <View style={styles.doors}>
-      {DOORS.map((d) => (
-        <Link key={d.label} href={d.href} asChild>
-          <Pressable
-            style={StyleSheet.flatten([styles.door, narrow && styles.doorNarrow, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }])}>
-            <View style={[styles.doorIcon, { backgroundColor: theme.backgroundElement }]}>
-              <LineIcon name={d.icon} size={18} color={theme.text} />
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              {/* Two lines on phones so "Points & miles" isn't cut to "Points & …". */}
-              <ThemedText type="smallBold" numberOfLines={narrow ? 2 : 1}>
-                {d.label}
-              </ThemedText>
-              {!narrow ? (
-                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 12, lineHeight: 16 }}>
-                  {d.hint}
-                </ThemedText>
-              ) : null}
-            </View>
-          </Pressable>
-        </Link>
-      ))}
-    </View>
-  );
+  // Phones: one row that scrolls sideways, a bit over two tiles in view so the next one peeks out.
+  const tileW = Math.round((Math.min(width, 640) - Spacing.four * 2 - Spacing.two * 2) / 2.2);
+  const tiles = DOORS.map((d) => (
+    <Link key={d.label} href={d.href} asChild>
+      <Pressable
+        style={StyleSheet.flatten([styles.door, narrow && [styles.doorNarrow, { width: tileW, flexBasis: 'auto', flexGrow: 0 }], { borderColor: theme.backgroundSelected, backgroundColor: theme.background }])}>
+        <View style={[styles.doorIcon, { backgroundColor: theme.backgroundElement }]}>
+          <LineIcon name={d.icon} size={18} color={theme.text} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <ThemedText type="smallBold" numberOfLines={1}>
+            {d.label}
+          </ThemedText>
+          {!narrow ? (
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 12, lineHeight: 16 }}>
+              {d.hint}
+            </ThemedText>
+          ) : null}
+        </View>
+      </Pressable>
+    </Link>
+  ));
+  if (narrow)
+    return (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.doorsScroll} contentContainerStyle={styles.doorsRow}>
+        {tiles}
+      </ScrollView>
+    );
+  return <View style={styles.doors}>{tiles}</View>;
 }
 
 // ---- Guides ------------------------------------------------------------------------------------------
@@ -404,6 +408,8 @@ export function NewsCard({ post }: { post: NewsPost }) {
 
 const styles = StyleSheet.create({
   slider: { borderRadius: 24, overflow: 'hidden', backgroundColor: '#1d2a30' },
+  // Phones: edge to edge and up to the header (Home has no greeting there).
+  sliderPhone: { borderRadius: 0, marginHorizontal: -Spacing.four, marginTop: -Spacing.four },
   slideText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.five, paddingBottom: Spacing.four + 2, gap: Spacing.two },
   // Phones and tablets: full width, dots moved to the top corner so the words can sit right at the bottom.
   slideTextPhone: { padding: Spacing.four, paddingBottom: Spacing.four - 2, gap: 6 },
@@ -430,6 +436,9 @@ const styles = StyleSheet.create({
   doors: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   door: { flexGrow: 1, flexBasis: 170, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2 },
   doorNarrow: { flexBasis: 140, paddingHorizontal: Spacing.two + 2 },
+  // Bleeds to the screen edges so tiles scroll out of view, not into the page margin.
+  doorsScroll: { marginHorizontal: -Spacing.four, flexGrow: 0 },
+  doorsRow: { gap: Spacing.two, paddingHorizontal: Spacing.four },
   doorIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   guidePhoto: { height: 170, borderRadius: 16, overflow: 'hidden' },
 });

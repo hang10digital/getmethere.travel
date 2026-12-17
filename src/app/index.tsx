@@ -1,6 +1,6 @@
 import { Link, Redirect, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { FollowButton } from '@/components/follow-button';
@@ -83,6 +83,7 @@ function shuffled<T>(list: T[], seed: number): T[] {
 export default function HomeScreen() {
   usePageMeta({ title: 'Plan trips, copy real itineraries, find flight deals', description: 'A free trip planner: city guides, places to see and eat, real itineraries from travellers you can copy, flight deals and hotel prices. Plan with friends and keep every booking in one place.' });
   const params = useLocalSearchParams<{ view?: string }>();
+  const phoneHome = useWindowDimensions().width < 640;
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
   const myTrips = useStore(selectMyTrips);
@@ -294,14 +295,17 @@ export default function HomeScreen() {
 
   return (
     <Screen>
-      <View style={s.hello}>
-        <ThemedText type="subtitle" style={{ fontSize: 26, lineHeight: 32 }}>
-          {greeting()}, {user.name.split(' ')[0]}
-        </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {todayLabel(today)}
-        </ThemedText>
-      </View>
+      {/* Phones: no greeting or date, so the slider starts right under the header. */}
+      {phoneHome ? null : (
+        <View style={s.hello}>
+          <ThemedText type="subtitle" style={{ fontSize: 26, lineHeight: 32 }}>
+            {greeting()}, {user.name.split(' ')[0]}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {todayLabel(today)}
+          </ThemedText>
+        </View>
+      )}
 
       <WelcomeCard />
 
