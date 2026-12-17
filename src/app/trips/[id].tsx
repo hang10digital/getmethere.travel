@@ -2037,42 +2037,43 @@ export default function TripScreen() {
           {!album.missingTable && !trip.archived ? <TripAlbumSetting url={album.url} onSave={album.save} onRemove={album.remove} onError={setError} /> : null}
           {isOwner && (
             <Card>
-              <Row style={{ alignItems: 'center', justifyContent: 'space-between' }}>
-                <View style={{ flex: 1, minWidth: 0 }}>
+              {/* Title + button on one line, the note full width under it (no squeezed two-column text on phones). */}
+              <View style={{ gap: 2 }}>
+                <Row style={{ alignItems: 'center', justifyContent: 'space-between' }}>
                   <ThemedText type="smallBold">{trip.archived ? 'Archived' : 'Archive trip'}</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    Tucks it away from My travel and Home. Still open by link, and still counts toward your limit and profile.
-                  </ThemedText>
-                </View>
-                <Button label={trip.archived ? 'Unarchive' : 'Archive'} size="sm" variant="secondary" onPress={() => run(() => updateTrip(trip.id, { archived: !trip.archived }))} />
-              </Row>
+                  <Button label={trip.archived ? 'Unarchive' : 'Archive'} size="sm" variant="secondary" onPress={() => run(() => updateTrip(trip.id, { archived: !trip.archived }))} />
+                </Row>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Tucks it away from My travel and Home. Still open by link, and still counts toward your limit and profile.
+                </ThemedText>
+              </View>
               <View style={[styles.settingsDivider, { backgroundColor: theme.backgroundSelected }]} />
-              <Row style={{ alignItems: 'center', justifyContent: 'space-between' }}>
-                <View style={{ flex: 1, minWidth: 0 }}>
+              <View style={{ gap: 2 }}>
+                <Row style={{ alignItems: 'center', justifyContent: 'space-between' }}>
                   <ThemedText type="smallBold">Delete trip</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {confirmingDelete ? `Delete "${trip.title}" and everything in it for good? This can't be undone.` : 'Removes the trip and everything in it for everyone.'}
-                  </ThemedText>
-                </View>
-                {confirmingDelete ? (
-                  <Row style={{ alignItems: 'center' }}>
-                    <Button label="Cancel" size="sm" variant="tertiary" onPress={() => setConfirmingDelete(false)} />
-                    <Button
-                      label="Delete for good"
-                      size="sm"
-                      variant="danger"
-                      onPress={() =>
-                        run(async () => {
-                          await deleteTrip(trip.id);
-                          router.replace('/trips');
-                        })
-                      }
-                    />
-                  </Row>
-                ) : (
-                  <Button label="Delete" size="sm" variant="dangerOutline" onPress={() => setConfirmingDelete(true)} />
-                )}
-              </Row>
+                  {confirmingDelete ? (
+                    <Row style={{ alignItems: 'center' }}>
+                      <Button label="Cancel" size="sm" variant="tertiary" onPress={() => setConfirmingDelete(false)} />
+                      <Button
+                        label="Delete for good"
+                        size="sm"
+                        variant="danger"
+                        onPress={() =>
+                          run(async () => {
+                            await deleteTrip(trip.id);
+                            router.replace('/trips');
+                          })
+                        }
+                      />
+                    </Row>
+                  ) : (
+                    <Button label="Delete" size="sm" variant="dangerOutline" onPress={() => setConfirmingDelete(true)} />
+                  )}
+                </Row>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {confirmingDelete ? `Delete "${trip.title}" and everything in it for good? This can't be undone.` : 'Removes the trip and everything in it for everyone.'}
+                </ThemedText>
+              </View>
             </Card>
           )}
         </>

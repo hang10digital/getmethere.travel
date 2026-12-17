@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ItemRow } from '@/components/item-row';
 import { ThemedText } from '@/components/themed-text';
@@ -284,7 +284,7 @@ export function EmailInboxCard({ trip, user }: { trip: Trip; user: User }) {
             value={address}
             copied={copied === address}
             onCopy={() => address && copy(address)}
-            extra={{ icon: 'refresh', label: 'Get a new address', onPress: () => setConfirmReset(true) }}
+            extra={{ icon: 'refresh', label: 'Get a new address', text: 'New address', onPress: () => setConfirmReset(true) }}
           />
           <ThemedText type="small" themeColor="textSecondary">
             Forward from {user.email || 'the email you sign in with'}
@@ -325,18 +325,15 @@ export function CopyField({
   value: string | null;
   copied: boolean;
   onCopy: () => void;
-  /** A small icon button beside Copy (e.g. refresh for a new address), with a tooltip. */
-  extra?: { icon: LineIconName; label: string; onPress: () => void };
+  /** A small icon link on the label line (e.g. refresh for a new address), with a tooltip. */
+  extra?: { icon: LineIconName; label: string; text?: string; onPress: () => void };
 }) {
   const theme = useTheme();
   return (
     <View style={{ gap: Spacing.one }}>
-      <ThemedText type="small" themeColor="textSecondary">
-        {label}
-      </ThemedText>
-      <View style={[styles.copyBox, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
-        <ThemedText selectable style={styles.copyText}>
-          {value ?? 'Loading…'}
+      <View style={styles.copyLabelRow}>
+        <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
+          {label}
         </ThemedText>
         {extra ? (
           <Pressable
@@ -346,10 +343,21 @@ export function CopyField({
             // @ts-expect-error title is a web-only prop that react-native-web passes to the DOM
             title={extra.label}
             hitSlop={6}
-            style={({ pressed }) => ({ padding: 6, opacity: pressed ? 0.6 : 1 })}>
-            <LineIcon name={extra.icon} color={theme.textSecondary} size={16} />
+            style={({ pressed }) => [styles.copyExtra, { opacity: pressed ? 0.6 : 1 }]}>
+            <LineIcon name={extra.icon} color={theme.textSecondary} size={13} />
+            {extra.text ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                {extra.text}
+              </ThemedText>
+            ) : null}
           </Pressable>
         ) : null}
+      </View>
+      <View style={[styles.copyBox, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+        {/* One line, cut with … : people copy it rather than type it. */}
+        <ThemedText selectable numberOfLines={1} style={styles.copyText}>
+          {value ?? 'Loading…'}
+        </ThemedText>
         <Pressable
           onPress={onCopy}
           disabled={!value}
@@ -511,8 +519,10 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.one },
   notice: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 12, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
   copyBox: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 10, paddingLeft: Spacing.three, padding: 4 },
-  // minWidth 0 and break-all keep a long address from pushing the Copy button off a phone screen.
-  copyText: { flex: 1, minWidth: 0, fontFamily: Fonts.mono, fontSize: 14, ...(Platform.OS === 'web' ? ({ wordBreak: 'break-all' } as object) : null) },
+  // minWidth 0 + one line keep a long address from pushing the Copy button off a phone screen.
+  copyText: { flex: 1, minWidth: 0, fontFamily: Fonts.mono, fontSize: 14 },
+  copyLabelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  copyExtra: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   copyBtn: { borderRadius: 7, paddingVertical: 6, paddingHorizontal: Spacing.three },
   senderRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   input: { borderWidth: 1, borderRadius: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 16 },

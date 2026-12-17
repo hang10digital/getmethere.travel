@@ -144,8 +144,9 @@ export default function SavedScreen() {
     <Screen>
       <View style={{ gap: 4 }}>
         <Row style={{ alignItems: 'baseline', gap: Spacing.two }}>
-          <ThemedText type="subtitle" style={{ fontSize: 30, lineHeight: 36 }}>
-            Saved
+          {/* Not just "Saved": the Saved tab right above already says that. */}
+          <ThemedText type="subtitle" style={{ fontSize: 26, lineHeight: 32 }}>
+            Your saved items
           </ThemedText>
           {all.length ? (
             <ThemedText type="small" themeColor="textSecondary">
