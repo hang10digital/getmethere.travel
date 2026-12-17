@@ -24,7 +24,7 @@ import { onPhotoText, PhotoScrim } from './photo-scrim';
 import { ThemedText } from './themed-text';
 import { LineIcon } from './line-icon';
 import { formatTime } from '@/lib/prefs';
-import { TakePlanButton, useTakePlan } from './take-plan';
+import { TakeColumn, TakePlanButton, useTakePlan } from './take-plan';
 export { ItemSheet } from './item-sheet';
 
 export type ItineraryView = 'day' | 'photos' | 'calendar' | 'map' | 'cards' | 'list';
@@ -219,7 +219,7 @@ export function CompactRow({
       <WhoFaces item={item} column={!narrow} notEveryone={narrow} />
     </Pressable>
     {onSchedule && !item.day ? <MoveToItinerary onPress={onSchedule} label="Move" /> : null}
-    <TakePlanButton item={item} />
+    <TakeColumn item={item} />
     </View>
   );
 }
@@ -272,7 +272,7 @@ export function PlainTile({ item, onPress, onSchedule }: { item: ItineraryItem; 
       ) : null}
     </Pressable>
     {onSchedule && !item.day ? <MoveToItinerary onPress={onSchedule} /> : null}
-    <TakePlanButton item={item} />
+    <TakeColumn item={item} top={<BookNudge item={item} />} />
     </View>
   );
 }
@@ -421,7 +421,7 @@ export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: 
         <WhoFaces item={item} />
       </View>
     </Pressable>
-    <TakePlanButton item={item} />
+    <TakeColumn item={item} top={<BookNudge item={item} />} />
     </View>
   );
 }
@@ -429,6 +429,8 @@ export function TransitStrip({ item, onPress }: { item: ItineraryItem; onPress: 
 /** The quiet type line atop a plan: its icon and "DRIVE", "HOTEL", "FLIGHT · ALASKA AS12", with ✓ Booked / To book at the right. */
 export function TypeLine({ item, label }: { item: ItineraryItem; label?: ReactNode }) {
   const toBook = usePlanExtras(item).toBook;
+  // Someone else's trip: the booking link sits in the right column instead (TakeColumn).
+  const take = !!useTakePlan();
   return (
     <View style={styles.flightHead}>
       <ItemIcon item={item} size={14} />
@@ -436,7 +438,7 @@ export function TypeLine({ item, label }: { item: ItineraryItem; label?: ReactNo
         {label ?? planLabel(item)}
       </ThemedText>
       <BookingTag item={item} toBook={toBook} />
-      <BookNudge item={item} />
+      {take ? null : <BookNudge item={item} />}
     </View>
   );
 }
@@ -468,7 +470,7 @@ export function PlanRow({ item, onPress, onSchedule }: { item: ItineraryItem; on
         {thumb ? <Image source={{ uri: thumb }} style={styles.planThumb} contentFit="cover" transition={150} /> : null}
       </Pressable>
       {onSchedule && !item.day ? <MoveToItinerary onPress={onSchedule} label="Move" /> : null}
-      <TakePlanButton item={item} />
+      <TakeColumn item={item} top={<BookNudge item={item} />} />
     </View>
   );
 }
