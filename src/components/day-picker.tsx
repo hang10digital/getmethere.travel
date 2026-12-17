@@ -9,7 +9,7 @@ import { suggestDays, summarizeDays } from '@/lib/suggest-day';
 import type { ItineraryItem } from '@/lib/types';
 
 import { DateField } from './date-field';
-import { ItemSheet } from './itinerary-views';
+import { ItemSheet } from './item-sheet';
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 import { Button } from './ui';

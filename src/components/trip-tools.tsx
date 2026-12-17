@@ -10,7 +10,7 @@ import { kmlFileName, MAX_VENUES, tripKml } from '@/lib/trip-kml';
 import type { ItineraryItem, Trip } from '@/lib/types';
 
 import { CalendarFeedSheet } from './calendar-feed-sheet';
-import { ItemSheet } from './itinerary-views';
+import { ItemSheet } from './item-sheet';
 import { LineIcon, type LineIconName } from './line-icon';
 import { ThemedText } from './themed-text';
 import { SideCard } from './trip-overview';

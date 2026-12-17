@@ -5,6 +5,8 @@ import { dedupeNotes } from './ask-notes';
 import { getPrefs } from './prefs';
 import { supabase } from './supabase';
 
+export { ASK_MESSAGE_MAX, askHref } from './ask-href';
+
 export type { AskCard };
 
 /** One message in an Ask AI conversation (ai_ask_messages, ai-ask.sql). Private to the person asking. */
@@ -23,15 +25,6 @@ export type AskMessage = {
 };
 
 export type AskChat = { chatId: string; title: string; messages: number; lastAt: string };
-
-/** Longest question (api/ask.ts MAX_MESSAGE matches): a question, not a pasted essay. */
-export const ASK_MESSAGE_MAX = 500;
-
-/** /ask, asking `q` straight away when there is one. */
-export const askHref = (q?: string) => {
-  const m = q?.trim().slice(0, ASK_MESSAGE_MAX);
-  return m ? `/ask?q=${encodeURIComponent(m)}` : '/ask';
-};
 
 /** A new conversation's id. */
 export const newChatId = () =>

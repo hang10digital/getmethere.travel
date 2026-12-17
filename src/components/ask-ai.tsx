@@ -14,7 +14,7 @@ import { AddToTripButton } from '@/components/save-to-trip';
 import { ThemedText } from '@/components/themed-text';
 import { TopUpCredits } from '@/components/top-up-credits';
 import { ResourceCover } from '@/components/trip-resources-ui';
-import { openTripPicker } from '@/components/trip-picker';
+import { openTripPicker } from '@/components/trip-pick-state';
 import { CharCount, ErrorText } from '@/components/ui';
 import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -35,7 +35,7 @@ import { useHotelSearch } from '@/lib/hotel-search';
 import { askToJoin } from '@/lib/join-prompt';
 import { formatTime } from '@/lib/prefs';
 import { standInFor } from '@/lib/stock-photos';
-import { PHOTO_CARD_KINDS } from '@/lib/ask-cards';
+import { askCardPath, PHOTO_CARD_KINDS } from '@/lib/ask-cards';
 import { useMic } from '@/components/mic-button';
 import { useGrowingInput } from '@/hooks/use-growing-input';
 import { nearLimit } from '@/lib/limits';
@@ -384,7 +384,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
             ))}
           </View>
           {credits && !outOfCredits ? (
-            <ThemedText style={[styles.creditLine, { color: 'rgba(255,255,255,0.75)', textAlign: 'left' }]}>{`About ${perAsk} credits a question. AI can be wrong, so check details before you book.`}</ThemedText>
+            <ThemedText style={[styles.creditLine, { color: 'rgba(255,255,255,0.75)', textAlign: 'left' }]}>{`About ${perAsk} credits a question (questions about the app are free). AI can be wrong, so check details before you book.`}</ThemedText>
           ) : null}
         </AskHero>
         <ErrorText message={error ?? micError} />
@@ -513,7 +513,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
         {composer(false)}
         {credits && !outOfCredits && !panel ? (
           <ThemedText themeColor="textSecondary" style={styles.creditLine}>
-            {`About ${perAsk} credits a question. AI can be wrong, so check details before you book.`}
+            {`About ${perAsk} credits a question (questions about the app are free). AI can be wrong, so check details before you book.`}
           </ThemedText>
         ) : null}
       </View>
@@ -1060,7 +1060,7 @@ function AnswerCards({ cards, narrow, inPanel }: { cards: AskCard[]; narrow?: bo
   // Beside the side panel; over the large popup.
   const bigPanel = useAskBubbleBig();
   const photo = cards.filter((c): c is LookCard => (PHOTO_CARD_KINDS as readonly string[]).includes(c.kind));
-  const wide = cards.filter((c) => c.kind === 'flights' || c.kind === 'hotels' || c.kind === 'directions' || c.kind === 'compare' || c.kind === 'tripchange');
+  const wide = cards.filter((c) => c.kind === 'flights' || c.kind === 'hotels' || c.kind === 'directions' || c.kind === 'compare' || c.kind === 'tripchange' || c.kind === 'app');
   return (
     <View style={{ gap: Spacing.three, paddingLeft: phone ? 0 : 44 }}>
       {photo.length ? (
@@ -1076,6 +1076,8 @@ function AnswerCards({ cards, narrow, inPanel }: { cards: AskCard[]; narrow?: bo
           <CompareCard key={`w${i}`} card={c} narrow={phone} />
         ) : c.kind === 'tripchange' ? (
           <TripChangeCard key={`w${i}`} card={c} />
+        ) : c.kind === 'app' ? (
+          <AppPageCard key={`w${i}`} card={c} />
         ) : null,
       )}
     </View>
@@ -1295,6 +1297,34 @@ function WideCard({ icon, title, sub, children, more }: { icon: string; title: s
       </View>
       {children}
     </View>
+  );
+}
+
+/** "Open Travel documents"; trip features asked about away from a trip open My travel; "Share a trip" → "Open". */
+const appOpenLabel = (card: Extract<AskCard, { kind: 'app' }>) =>
+  card.path === '/trips' && card.where.startsWith('On a') ? 'Open My travel' : /^(Share|Invite|Add|Start|Change|Delete|Archive|Print|Split|Check|Duplicate|Make|Claim|Find|Sign|Edit|Forward)\b/.test(card.title) || card.title.length > 28 ? 'Open' : `Open ${card.title}`;
+
+/** A page of the app (questions about getmethere itself): where it is, the plan it needs, and Open. */
+function AppPageCard({ card }: { card: Extract<AskCard, { kind: 'app' }> }) {
+  const path = askCardPath(card);
+  const open = () => path && router.push(path as never);
+  return (
+    <Pressable onPress={open} disabled={!path} accessibilityRole="link" accessibilityLabel={`Open ${card.title}`}>
+      <WideCard icon="🧭" title={card.title} sub={card.where}>
+        {card.plan ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {card.plan}
+          </ThemedText>
+        ) : null}
+        {path ? (
+          <View style={[styles.bookBtn, { alignSelf: 'flex-start', paddingHorizontal: Spacing.four }]}>
+            <ThemedText type="small" style={{ color: '#ffffff', fontWeight: '800' }}>
+              {appOpenLabel(card)}
+            </ThemedText>
+          </View>
+        ) : null}
+      </WideCard>
+    </Pressable>
   );
 }
 

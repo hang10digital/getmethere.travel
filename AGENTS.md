@@ -39,3 +39,7 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## App help map (keep it current)
+
+Ask AI answers "where is… / can I… / what plan do I need" questions, and Help & support shows quick answers, from `src/lib/app-help.ts`. Whenever you add, move, rename or remove a feature or page, or change which plans get it, add, fix or remove its line there (where it is in the words on screen, a one-line how-to, plan gates from `plans.ts`). Then run `npm run check:help` with typecheck and lint: it fails when a help line opens a page that no longer exists, or a new top-level page has no line.
