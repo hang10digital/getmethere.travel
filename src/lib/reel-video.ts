@@ -400,9 +400,14 @@ function lookShot(ctx: CanvasRenderingContext2D, scene: ReelScene, s: Shot, n: n
   } else {
     ctx.fillStyle = st.bg;
     ctx.fillRect(0, 0, W, H);
-    const pw = Math.round(W * 0.74);
+    // Polaroid and label measured together and centred in the frame; the photo as big as fits.
+    const tf = fitCanvas(st, ctx, s.title.toUpperCase(), W - 160 - 70, 54, 2, 700);
+    const rest = 80 + tf.lines.length * tf.size * 1.25 + 34;
+    const pw = Math.round(Math.min(W * 0.8, (H - 300 - rest) / (1.1 + 0.26)));
     const ph = Math.round(pw * 1.1);
-    const cy = 170 + (ph + pw * 0.26) / 2;
+    const fh0 = ph + Math.round(pw * 0.06) + Math.round(pw * 0.2);
+    const top = Math.max(150, (H - fh0 - rest) / 2);
+    const cy = top + fh0 / 2;
     const fh = polaroid(st, ctx, s.img, W / 2 + (n % 2 ? 14 : -14), cy, pw, ph, n % 2 ? 3 : -3, s.caption, 1.04 + 0.1 * p);
     ctx.globalAlpha = a * inT;
     tape(st, ctx, s.title, W / 2, cy + fh / 2 + 80 + (1 - inT) * 20, W - 160, 54);
