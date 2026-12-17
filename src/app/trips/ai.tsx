@@ -1,5 +1,5 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { FindPlannerLink } from '@/components/planner-ui';
@@ -45,7 +45,7 @@ import { CheckAction, TripCheckCard, useTripCheck } from '@/components/trip-chec
 import { fixAllAsk } from '@/lib/trip-check';
 import { AiHero, AiModeTabs, AiTripCards, CreditsBadge, DraftButton, DraftHero, GlassButton, GlassIconButton, DraftingDays, DraftingLoader, DraftTips, ExampleCards, HowItWorks, QuietLinks, RecentDraftCards } from '@/components/ai-planner-home';
 import { ItemRow } from '@/components/item-row';
-import { CompactRow, DayHeader, dayPlaces, ItemSheet, PhotoDay, SpanMarkerRow } from '@/components/itinerary-views';
+import { CompactRow, DayHeader, dayPlaces, Expander, PhotoDay, SpanMarkerRow } from '@/components/itinerary-views';
 import { spanMarkers, type SpanMarker } from '@/lib/essentials';
 import { TripPhotosProvider, useTripPhotos } from '@/lib/place-photos';
 import { rateAi } from '@/lib/ai-feedback';
@@ -96,7 +96,6 @@ export default function PlanWithAiScreen() {
   const plan = user?.plan;
   const settings = useAiSettings();
   const [details, setDetails] = useState<TripDetails>(() => profileDetails(user ?? {}));
-  const [openItem, setOpenItem] = useState<ItineraryItem | null>(null);
   const [recent, setRecent] = useState<SavedDraft[]>([]);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const myFamily = useMyFamily(user?.id);
@@ -519,7 +518,6 @@ export default function PlanWithAiScreen() {
           setRemoved([]);
         }}
         wide={wide}
-        onOpen={setOpenItem}
         top={
           <View style={{ gap: Spacing.three }}>
             {detailsOpen && !phone ? detailsPanel : null}
@@ -557,11 +555,6 @@ export default function PlanWithAiScreen() {
       {/* Room for the sticky bar, so the last day isn't hidden under it. */}
       {wide ? null : <View style={{ height: 64 }} />}
 
-      {openItem ? (
-        <ItemSheet onClose={() => setOpenItem(null)}>
-          <ItemRow item={openItem} defaultOpen cost={costs.get(openItem.id)} />
-        </ItemSheet>
-      ) : null}
     </Screen>
   );
 }
@@ -676,7 +669,6 @@ function DraftView({
   removed,
   onClearChanges,
   wide,
-  onOpen,
   top,
   chat,
 }: {
@@ -691,7 +683,6 @@ function DraftView({
   removed: string[];
   onClearChanges: () => void;
   wide: boolean;
-  onOpen: (i: ItineraryItem) => void;
   /** The brief, trip check and details panel, above the plan. */
   top: React.ReactNode;
   chat: React.ReactNode;
@@ -702,8 +693,16 @@ function DraftView({
   const byTime = (a: ItineraryItem, b: ItineraryItem) => (a.time || '99').localeCompare(b.time || '99');
   // Cards by default (the trip page's expandable rows): compact for long trips. Photos and List on demand.
   const [view, setView] = useState<DraftLayout>('cards');
+  // Photos and List open a plan in place, as on the trip page: the same card, under what was tapped, one
+  // at a time. `openId` is a plan's id, or "day|kind|id" for a Tonight / check-out band.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const toggleOpen = (key: string) => setOpenId((o) => (o === key ? null : key));
+  const openCard = (i: ItineraryItem, from: 'tile' | 'band' | 'row' = 'row') => (
+    <ItemRow key={i.id} item={i} cost={costs.get(i.id)} expanded onToggle={() => setOpenId(null)} accent={from !== 'row'} hidePhoto={from === 'tile'} />
+  );
   const show = (group: ItineraryItem[]) => {
-    if (view === 'photos') return <PhotoDay items={group} onOpen={onOpen} highlight={changed} />;
+    if (view === 'photos')
+      return <PhotoDay items={group} onOpen={(i) => toggleOpen(i.id)} openId={openId} renderOpen={openCard} highlight={changed} />;
     const ring = (i: ItineraryItem, node: React.ReactNode) =>
       changed.has(i.id) ? (
         <View key={i.id} nativeID={justChangedId(i.id)} style={[styles.changed, { borderColor: Accent }]}>
@@ -715,7 +714,14 @@ function DraftView({
       ) : (
         <View key={i.id}>{node}</View>
       );
-    if (view === 'list') return <View>{group.map((i) => ring(i, <CompactRow item={i} onPress={() => onOpen(i)} />))}</View>;
+    if (view === 'list')
+      return (
+        <View>
+          {group.map((i) =>
+            ring(i, openId === i.id ? <View style={styles.listOpen}>{openCard(i)}</View> : <CompactRow item={i} onPress={() => toggleOpen(i.id)} />),
+          )}
+        </View>
+      );
     return <View style={{ gap: Spacing.two }}>{group.map((i) => ring(i, <ItemRow item={i} cost={costs.get(i.id)} />))}</View>;
   };
   // Every day from the first to the last, so a day with only a hotel night still shows where you sleep.
@@ -769,7 +775,18 @@ function DraftView({
           const group = items.filter((i) => i.day === day).sort(byTime);
           // As on the trip page: check-outs before the day's plans, "🌙 Tonight · Night 2 of 3" after them.
           const { morning, evening } = spanMarkers(items, day);
-          const bands = (ms: SpanMarker[]) => ms.map((m) => <SpanMarkerRow key={`${m.kind}|${m.item.id}`} marker={m} onPress={() => onOpen(m.item)} />);
+          const bands = (ms: SpanMarker[]) =>
+            ms.map((m) => {
+              const key = `${day}|${m.kind}|${m.item.id}`;
+              const band = <SpanMarkerRow key={key} marker={m} onPress={() => toggleOpen(key)} open={openId === key} />;
+              if (openId !== key) return band;
+              return (
+                <Fragment key={key}>
+                  {band}
+                  <Expander pointAt={24}>{openCard(m.item, 'band')}</Expander>
+                </Fragment>
+              );
+            });
           const fold = folded.has(day);
           const tight = view === 'list' || fold || folded.has(allDays[n - 1]);
           return (
@@ -1023,6 +1040,7 @@ function DraftChat({
 }
 
 const styles = StyleSheet.create({
+  listOpen: { marginVertical: Spacing.two },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   chatCol: { width: 380, gap: Spacing.three },
   changed: { borderWidth: 2, borderRadius: 16, padding: 3, paddingTop: 14, marginTop: 8 },
