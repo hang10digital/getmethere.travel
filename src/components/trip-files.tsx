@@ -279,15 +279,17 @@ function FileAiState({ state, canRead, onRead }: { state: AiState; canRead: bool
 function AiReadRow({ canRead, auto, onAuto }: { canRead: boolean; auto: boolean; onAuto: (on: boolean) => void }) {
   const theme = useTheme();
   return (
+    // One column: the words, then the switch on its own line with its label beside it (no narrow side
+    // column squeezing the text on phones).
     <View style={[styles.aiRow, { backgroundColor: theme.backgroundElement }]}>
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ gap: 2 }}>
         <ThemedText type="small" style={{ fontWeight: '700' }}>
           ✨ Turn tickets into plans
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
           {canRead
-            ? 'AI reads e-tickets, boarding passes and confirmations (PDFs or photos) and finds the plans in them for you to check and add. Each read uses a few Travel credits.'
-            : 'With Explorer and up, AI reads e-tickets and confirmations you upload and turns them into plans.'}{' '}
+            ? 'Upload an e-ticket, boarding pass or booking confirmation (a PDF, photo or screenshot) and AI finds the plans in it for you to check and add. Each read uses a few Travel credits.'
+            : 'With Explorer and up, AI reads e-tickets, confirmations and screenshots you upload and turns them into plans.'}{' '}
           {canRead ? null : (
             <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }} onPress={() => router.push('/pricing')}>
               See plans →
@@ -296,9 +298,9 @@ function AiReadRow({ canRead, auto, onAuto }: { canRead: boolean; auto: boolean;
         </ThemedText>
       </View>
       {canRead ? (
-        <View style={{ alignItems: 'center', gap: 2 }}>
+        <View style={styles.aiSwitch}>
           <Switch value={auto} onValueChange={onAuto} trackColor={{ true: Accent, false: theme.backgroundSelected }} accessibilityLabel="Read new uploads with AI" />
-          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 11, lineHeight: 14, textAlign: 'center', maxWidth: 90 }}>
+          <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
             Read new uploads automatically
           </ThemedText>
         </View>
@@ -308,7 +310,8 @@ function AiReadRow({ canRead, auto, onAuto }: { canRead: boolean; auto: boolean;
 }
 
 const styles = StyleSheet.create({
-  aiRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 12, padding: Spacing.three },
+  aiRow: { gap: Spacing.two, borderRadius: 12, padding: Spacing.three },
+  aiSwitch: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   aiState: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   aiText: { fontSize: 12, lineHeight: 16 },
   track: { height: 6, borderRadius: 3, overflow: 'hidden' },

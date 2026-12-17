@@ -46,7 +46,7 @@ export function ProgramsTab({ kind }: { kind: 'airline' | 'hotel' }) {
         more={{ href: '/rewards/cards', label: 'Compare all cards' }}>
         <CardGuideTiles guides={cards} />
       </CitySection>
-      <CitySection title="How-tos" note="Short, visual guides to getting more from your points." more={{ href: '/rewards/learn', label: 'All how-tos' }}>
+      <CitySection title="How-tos" note="Short, visual guides to getting more from your points." more={{ href: '/rewards/learn', label: 'View all' }}>
         <LearnTiles guides={howTos} />
       </CitySection>
       <ToolsRow />
@@ -116,7 +116,7 @@ export function BankPrograms() {
 
 export function ToolsRow() {
   return (
-    <CitySection title="Tools" note="Quick answers before you book with points or move them." more={{ href: '/rewards/tools', label: 'All points tools' }}>
+    <CitySection title="Tools" note="Quick answers before you book with points or move them." more={{ href: '/rewards/tools', label: 'View all' }}>
       <Grid minWidth={200} max={5} rowGap={Spacing.three}>
         {POINTS_TOOLS.map((t) => (
           <ToolCard key={t.slug} title={t.title} note={t.note} icon={t.icon} href={pointsToolHref(t.slug) as Href} />

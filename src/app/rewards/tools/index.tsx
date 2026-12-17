@@ -41,7 +41,7 @@ export default function PointsToolsHub() {
       <CitySection title="Right now">
         <ToolRail slug="transfers" grid />
       </CitySection>
-      <CitySection title="Guides to go with them" more={{ href: '/rewards', label: 'All rewards guides' }}>
+      <CitySection title="Guides to go with them" more={{ href: '/rewards', label: 'View all' }}>
         <LearnTiles guides={guides} />
       </CitySection>
     </Screen>

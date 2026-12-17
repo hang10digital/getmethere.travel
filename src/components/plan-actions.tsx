@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, ScrollView, useWindowDimensions } from 'react-native';
 
 import { Danger, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -148,6 +148,8 @@ export function PlanMoves({ title, ...a }: PlanActionHandlers & { title: string 
   };
   const poll = buttons.filter((b) => b.onPress && POLL_KEYS.includes(b.key));
   const [pollOpen, setPollOpen] = useState(false);
+  // Phones: shorter labels and one line that slides sideways if it still doesn't fit, never a second line.
+  const narrow = useWindowDimensions().width < 560;
   if (!shown.length && !poll.length && !buttons.some((b) => b.onPress && STEP_KEYS.includes(b.key))) return null;
   const button = (b: { key: string; icon: LineIconName; label: string; a11y: string; onPress?: () => void }) => (
     <Pressable
@@ -159,13 +161,13 @@ export function PlanMoves({ title, ...a }: PlanActionHandlers & { title: string 
       style={({ pressed }) => [styles.button, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
       <LineIcon name={b.icon} color={theme.textSecondary} size={14} />
       <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
-        {b.label}
+        {narrow && b.key === 'idea' ? 'Ideas' : b.label}
       </ThemedText>
     </Pressable>
   );
   return (
     <View style={{ marginBottom: Spacing.two, gap: Spacing.two }}>
-      <View style={[styles.row, { marginBottom: 0 }]}>
+      <Line narrow={narrow}>
         {stepper('Day', 'before', 'after')}
         {stepper('Time', 'up', 'down')}
         {shown.map(button)}
@@ -183,11 +185,11 @@ export function PlanMoves({ title, ...a }: PlanActionHandlers & { title: string 
             ]}>
             <LineIcon name="sliders" color={theme.textSecondary} size={14} />
             <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
-              {a.inPoll ? 'Poll' : 'Group vote'} {pollOpen ? '▴' : '▾'}
+              {a.inPoll ? 'Poll' : narrow ? 'Vote' : 'Group vote'} {pollOpen ? '▴' : '▾'}
             </ThemedText>
           </Pressable>
         ) : null}
-      </View>
+      </Line>
       {pollOpen ? (
         <View style={[styles.menu, { borderColor: theme.backgroundSelected }]}>
           {poll.map((b) => (
@@ -214,6 +216,16 @@ export function PlanMoves({ title, ...a }: PlanActionHandlers & { title: string 
         </View>
       ) : null}
     </View>
+  );
+}
+
+/** The action buttons: wrapping on wide screens, one sideways-scrolling line on phones. */
+function Line({ narrow, children }: { narrow: boolean; children: React.ReactNode }) {
+  if (!narrow) return <View style={[styles.row, { marginBottom: 0 }]}>{children}</View>;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.row, { flexWrap: 'nowrap', marginBottom: 0 }]}>
+      {children}
+    </ScrollView>
   );
 }
 

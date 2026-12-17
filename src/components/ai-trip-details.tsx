@@ -93,7 +93,7 @@ export function AiTripDetails({ value, onChange }: { value: TripDetails; onChang
   );
 
   return (
-    <View style={[styles.panel, { borderColor: theme.backgroundSelected }]}>
+    <View style={wide ? [styles.panel, { borderColor: theme.backgroundSelected }] : null /* phones: no box in a box */}>
       {line(
         'Where to',
         wide ? 'Up to 8' : undefined,
@@ -278,7 +278,7 @@ export function AiTripDetails({ value, onChange }: { value: TripDetails; onChang
 /** A small labelled group of chips inside a line. */
 function Mini({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <View style={{ gap: Spacing.one }}>
+    <View style={{ gap: Spacing.one, flexShrink: 1, maxWidth: '100%' }}>
       <ThemedText type="small" themeColor="textSecondary">
         {label}
       </ThemedText>

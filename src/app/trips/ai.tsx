@@ -282,7 +282,7 @@ export default function PlanWithAiScreen() {
   const brief = prompt.trim() || (details.destinations.length ? `A trip to ${details.destinations.join(', ')}` : '');
 
   const detailsPanel = (
-    <View style={[styles.panel, { backgroundColor: theme.backgroundElement }]}>
+    <View style={[styles.panel, { backgroundColor: theme.backgroundElement }, phone && styles.panelPhone]}>
       <View style={styles.head}>
         <View style={{ gap: 2, flexShrink: 1 }}>
           <ThemedText type="smallBold" style={{ fontSize: 17 }}>Trip details</ThemedText>
@@ -334,12 +334,13 @@ export default function PlanWithAiScreen() {
           tabs={draft ? undefined : <AiModeTabs current="plan" />}
           badge={credits ? <CreditsBadge credits={credits} perDraft={perDraft} onDark /> : null}
           action={
-            <View style={styles.actions}>
+            <View style={[styles.actions, phone && { flexGrow: 1, flexWrap: 'nowrap' }]}>
               {draft ? <DraftButton label="Cancel" quiet onPress={() => setBriefOpen(false)} disabled={!!busy} /> : null}
               <DraftButton
                 label={busy === 'drafting' ? 'Planning...' : draft ? `Redraft whole trip · ~${formatCredits(perDraft)}` : '✨ Draft my trip'}
                 onPress={run}
                 disabled={!!busy}
+                block={phone}
               />
             </View>
           }
@@ -870,6 +871,8 @@ const styles = StyleSheet.create({
   composerBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, padding: Spacing.two, paddingLeft: Spacing.three },
   send: { borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
   panel: { borderRadius: 18, padding: Spacing.four, gap: Spacing.three },
+  // Phones: thinner side padding, since the fields sit straight in this card.
+  panelPhone: { padding: Spacing.three, marginHorizontal: -Spacing.two },
   actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three },
   brief: { flexDirection: 'row', borderRadius: 18, padding: Spacing.three, paddingLeft: Spacing.two, gap: Spacing.two },
   quoteMark: { fontSize: 48, lineHeight: 52, fontWeight: '800', width: 32, textAlign: 'center', marginTop: -4 },

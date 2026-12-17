@@ -100,7 +100,7 @@ export default function NewsScreen() {
         rail={<LatestNews skip={n.id} />}
       />
 
-      <CitySection title="More on this topic" more={{ href: '/resources/news', label: 'All news' }}>
+      <CitySection title="More on this topic" more={{ href: '/resources/news', label: 'View all' }}>
         <NewsTiles posts={[...NEWS.filter((o) => o.id !== n.id && n.tags.some((t) => o.tags.includes(t))), ...NEWS.filter((o) => o.id !== n.id && !n.tags.some((t) => o.tags.includes(t)))].slice(0, 3)} />
       </CitySection>
     </Screen>

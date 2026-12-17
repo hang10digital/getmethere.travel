@@ -348,11 +348,14 @@ export function ItemRow({
   const showThumb = !!thumbUrl && !open && (!j || width >= 640);
   // One grey line of essentials, the same as every other view: when, where, price, booked, files, comments, votes.
   const toBook = usePlanExtras(item).toBook;
+  // A closed card with no photo puts its time in a column on the right (big, easy to scan down a day) with
+  // the faces under it, so the left side is just the type, the name and one quiet line.
+  const timeCol = !j && !showThumb && !open && !!item.time && item.category !== 'stay';
   const meta = planFacts(
     item,
     { cost, files: attachments?.length, comments, up: votes?.up.length, down: votes?.down.length, toBook },
     // Booked / To book sit as a status tag on the type line instead (BookingTag).
-    { flightDrawn: !!j, open, booked: false },
+    { flightDrawn: !!j, open, booked: false, when: !timeCol },
   ).join(' · ');
   const statusTag = <BookingTag item={item} toBook={toBook} />;
 
@@ -413,8 +416,23 @@ export function ItemRow({
               {meta}
             </ThemedText>
           ) : null}
-          <WhoFaces item={item} />
+          {timeCol ? null : <WhoFaces item={item} />}
         </View>
+        {timeCol ? (
+          <View style={styles.timeCol}>
+            <ThemedText type="smallBold" style={styles.timeBig} numberOfLines={1}>
+              {formatTime(item.time)}
+            </ThemedText>
+            {item.details.endTime ? (
+              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16 }} numberOfLines={1}>
+                {`to ${formatTime(item.details.endTime)}`}
+              </ThemedText>
+            ) : null}
+            <View style={{ marginTop: Spacing.one }}>
+              <WhoFaces item={item} bare />
+            </View>
+          </View>
+        ) : null}
         {showThumb ? <Image source={{ uri: thumbUrl }} style={styles.photo} contentFit="cover" transition={150} /> : null}
         {locked ? null : (
           <ThemedText type="small" themeColor="textSecondary" style={styles.chevron}>
@@ -773,6 +791,8 @@ const styles = StyleSheet.create({
   timeline: { borderRadius: 12, padding: Spacing.three },
   typeLabel: { fontSize: 11, lineHeight: 15, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.7 },
   photo: { width: 64, height: 64, borderRadius: 10 },
+  timeCol: { alignItems: 'flex-end', gap: 1, paddingTop: 1, maxWidth: 110 },
+  timeBig: { fontSize: 15, lineHeight: 20 },
   actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: Spacing.two, marginTop: Spacing.one },
   iconButton: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginRight: -Spacing.one },
   comment: { flexDirection: 'row', alignItems: 'center', gap: 4 },

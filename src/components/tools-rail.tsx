@@ -132,7 +132,7 @@ function BankValues() {
 function SweetSpots() {
   const picks = SWEET_SPOTS.filter((s) => s.kind === 'flight').slice(0, 3);
   return (
-    <RailBox title="Sweet spots to try" more={{ href: '/rewards/sweet-spots', label: 'All sweet spots' }}>
+    <RailBox title="Sweet spots to try" more={{ href: '/rewards/sweet-spots', label: 'View all' }}>
       {picks.map((s) => {
         const p = rewardsById(s.program);
         return <Row key={s.id} href="/rewards/sweet-spots" logo={p ? <MarkLogo mark={rewardsMark(p)} size={24} /> : null} title={s.title} sub={`${s.price} · ${p ? fullName(p) : s.program}`} />;
@@ -144,7 +144,7 @@ function SweetSpots() {
 function StatusPrograms() {
   const ids = Object.keys(STATUS_GOALS);
   return (
-    <RailBox title="Status guides" more={{ href: '/rewards', label: 'All programs' }}>
+    <RailBox title="Status guides" more={{ href: '/rewards', label: 'View all' }}>
       {ids.map((id) => {
         const r = rewardsById(id);
         if (!r) return null;

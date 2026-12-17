@@ -155,10 +155,10 @@ export default function CountriesScreen() {
     {
       key: 'entry' as const,
       title: 'Your passport',
-      hint: passports.length ? 'Entry rules for your passport (Settings → Travel info). Check before you book.' : undefined,
+      aiHint: 'Entry rules for the traveller’s passport',
       options: passports.length ? ENTRY_OPTIONS : [],
     },
-    { key: 'flight' as const, title: `Flight from ${home ?? 'home'}`, hint: 'Rough non-stop flying time to the nearest main airport.', options: home ? FLIGHT_TIMES.map((f) => ({ value: f.value, label: f.label })) : [] },
+    { key: 'flight' as const, title: `Flight from ${home ?? 'home'}`, aiHint: 'Rough non-stop flying time to the nearest main airport', options: home ? FLIGHT_TIMES.map((f) => ({ value: f.value, label: f.label })) : [] },
   ];
 
   // ✨ AI search: the question becomes these same filters, then a stronger model keeps the countries that fit.
@@ -170,7 +170,7 @@ export default function CountriesScreen() {
     { key: 'budget', label: 'Budget', kind: 'multi', options: BUDGETS.map((b) => ({ value: b.value, label: `${b.label} (${b.hint})` })), hint: 'Day-to-day cost on the ground, not flights', get: () => filters.budget, set: (v) => set('budget', v) },
     ...more
       .filter((m) => m.options.length)
-      .map((m): AiField => ({ key: m.key, label: m.title, kind: 'multi', options: m.options, hint: m.hint, get: () => filters[m.key], set: (v) => set(m.key, v) })),
+      .map((m): AiField => ({ key: m.key, label: m.title, kind: 'multi', options: m.options, hint: 'aiHint' in m ? m.aiHint : undefined, get: () => filters[m.key], set: (v) => set(m.key, v) })),
   ];
   const describe = (c: CountryEntry) => {
     const a = attributesFor(c.code);
@@ -246,7 +246,7 @@ export default function CountriesScreen() {
         <MultiSelect label="Best in" values={filters.month} options={opts(MONTH_ORDER)} onChange={(v) => set('month', v)} />
         <MultiSelect label="Budget" values={filters.budget} options={BUDGETS.map((b) => ({ value: b.value, label: b.label, hint: b.hint }))} onChange={(v) => set('budget', v)} />
         <MoreFilters
-          sections={more.map((m) => ({ title: m.title, hint: m.hint, options: m.options, values: filters[m.key], onChange: (v) => set(m.key, v) }))}
+          sections={more.map((m) => ({ title: m.title, options: m.options, values: filters[m.key], onChange: (v) => set(m.key, v) }))}
           onClear={() => setFilters((f) => ({ ...f, ...Object.fromEntries(MORE_KEYS.map((k) => [k, []])) }))}
         />
       </FilterBar>

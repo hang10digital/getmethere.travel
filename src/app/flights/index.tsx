@@ -87,14 +87,14 @@ export default function FlightsHomeScreen() {
       <HomeSlider slides={slides} />
 
       {rest.length ? (
-        <Shelf title={from ? `More deals from ${from}` : 'More flight deals'} more={{ href: '/flights/deals', label: 'All deals' }}>
+        <Shelf title={from ? `More deals from ${from}` : 'More flight deals'} more={{ href: '/flights/deals', label: 'View all' }}>
           {rest.map((d) => (
             <FlightDealCard key={d.id} deal={d} dream={isDream(dreams, d.toCity, d.country)} />
           ))}
         </Shelf>
       ) : null}
 
-      <Shelf title="Compare airlines" hint="Bag fees, legroom, basic fares and more, side by side" more={{ href: '/resources/compare', label: 'All comparisons' }}>
+      <Shelf title="Compare airlines" hint="Bag fees, legroom, basic fares and more, side by side" more={{ href: '/resources/compare', label: 'View all' }}>
         {compare.map((h) => (
           <HowtoCard key={h.id} howto={h} />
         ))}
@@ -112,7 +112,7 @@ export default function FlightsHomeScreen() {
         ))}
       </Shelf>
 
-      <CitySection title="Popular airports" note="Terminals, security, lounges and getting into town." more={{ href: '/flights/airports', label: 'All airports' }}>
+      <CitySection title="Popular airports" note="Terminals, security, lounges and getting into town." more={{ href: '/flights/airports', label: 'View all' }}>
         <Grid minWidth={260} max={3} rowGap={Spacing.three}>
           {airports.map((a) => (
             <AirportTile key={a.code} a={a} />
@@ -120,7 +120,7 @@ export default function FlightsHomeScreen() {
         </Grid>
       </CitySection>
 
-      <CitySection title="Airline guides" note="Cabins, bags, Wi-Fi and loyalty for each airline." more={{ href: '/flights/airlines', label: 'All airlines' }}>
+      <CitySection title="Airline guides" note="Cabins, bags, Wi-Fi and loyalty for each airline." more={{ href: '/flights/airlines', label: 'View all' }}>
         <Grid minWidth={260} max={3} rowGap={Spacing.three}>
           {airlines.map((a) => (
             <AirlineTile key={a.code} a={a} />

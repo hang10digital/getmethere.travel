@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -139,6 +139,8 @@ export function ItemForm({
   sheet?: boolean;
 }) {
   const theme = useTheme();
+  // Phones: the where-to switch shows just its labels (the hints wrapped unevenly), and the kind tiles are slimmer.
+  const narrowForm = useWindowDimensions().width < 560;
   const start = initial ?? preset;
   const [category, setCategory] = useState<Category | null>(start?.category ?? defaultCategory ?? null);
   const [subtype, setSubtype] = useState(start?.subtype ?? defaultSubtype ?? '');
@@ -673,9 +675,11 @@ export function ItemForm({
               <ThemedText type="smallBold" style={{ color: on ? theme.text : theme.textSecondary }}>
                 {o.label}
               </ThemedText>
-              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-                {o.hint}
-              </ThemedText>
+              {narrowForm ? null : (
+                <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                  {o.hint}
+                </ThemedText>
+              )}
             </Pressable>
           );
         })}
@@ -733,8 +737,9 @@ export function ItemForm({
               style={[
                 styles.category,
                 { borderColor: selected ? Accent : theme.backgroundSelected, backgroundColor: theme.background },
+                narrowForm && styles.categoryNarrow,
               ]}>
-              <ThemedText style={styles.categoryIcon}>{c.icon}</ThemedText>
+              <ThemedText style={[styles.categoryIcon, narrowForm && { fontSize: 18, lineHeight: 22 }]}>{c.icon}</ThemedText>
               <ThemedText type="smallBold">{c.label}</ThemedText>
             </Pressable>
           );
@@ -1408,7 +1413,7 @@ const styles = StyleSheet.create({
   choice: { borderWidth: 1, borderRadius: 10, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, gap: 2 },
   moreToggle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderTopWidth: 1, paddingTop: Spacing.three },
   placeSeg: { flexDirection: 'row', borderWidth: 1, borderRadius: 12, padding: 3, gap: 3 },
-  placeSegItem: { flex: 1, alignItems: 'center', borderRadius: 9, borderWidth: 1, borderColor: 'transparent', paddingVertical: Spacing.one + 2 },
+  placeSegItem: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 9, borderWidth: 1, borderColor: 'transparent', paddingVertical: Spacing.one + 2 },
   sheet: { borderRadius: 18, overflow: 'hidden', maxHeight: '100%', flexShrink: 1, width: '100%' },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.three, paddingVertical: Spacing.three, borderBottomWidth: 1 },
   sheetBody: { flexGrow: 0, flexShrink: 1 },
@@ -1427,6 +1432,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   categoryIcon: { fontSize: 22, lineHeight: 28 },
+  categoryNarrow: { flexBasis: 60, paddingVertical: Spacing.one + 2, borderRadius: 12, borderWidth: 1.5 },
   segment: { flexDirection: 'row', borderWidth: 1, borderRadius: Spacing.two, padding: 2, alignSelf: 'flex-end' },
   segmentOption: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two - 1, borderRadius: Spacing.two - 2 },
 });

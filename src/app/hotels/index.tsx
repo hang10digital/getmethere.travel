@@ -104,7 +104,7 @@ export default function HotelsHomeScreen() {
       <HomeSlider slides={slides} />
 
       {rest.length ? (
-        <Shelf title="More hotels we like" hint="Your status shows on the chains you belong to" more={{ href: '/hotels/browse', label: 'All hotels' }}>
+        <Shelf title="More hotels we like" hint="Your status shows on the chains you belong to" more={{ href: '/hotels/browse', label: 'View all' }}>
           {rest.slice(0, 12).map((d) => (
             <HotelDealCard key={d.id} deal={d} wallet={wallet} dream={isDream(dreams, d.city, d.country)} hasCityPage={cityKeys.has(cityKeyOf(d.city) ?? '')} />
           ))}
@@ -112,12 +112,12 @@ export default function HotelsHomeScreen() {
       ) : null}
 
       {offers.length ? (
-        <CitySection title="Hotel card offers" note="Welcome offers on hotel credit cards. Deadlines first, each with the day we checked it." more={{ href: '/rewards/cards', label: 'All cards' }}>
+        <CitySection title="Hotel card offers" note="Welcome offers on hotel credit cards. Deadlines first, each with the day we checked it." more={{ href: '/rewards/cards', label: 'View all' }}>
           <CardGuideTiles guides={offers.slice(0, 6)} offers />
         </CitySection>
       ) : null}
 
-      <CitySection title="The big hotel groups" note="Each group’s brands, its points program and your status in it." more={{ href: '/hotels/brands', label: 'All brands' }}>
+      <CitySection title="The big hotel groups" note="Each group’s brands, its points program and your status in it." more={{ href: '/hotels/brands', label: 'View all' }}>
         <Grid minWidth={260} max={3} rowGap={Spacing.three}>
           {groups.map((b) => (
             <BrandTile key={b.id} b={b} />

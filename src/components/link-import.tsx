@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Image } from '@/components/image';
 import { ThemedText } from '@/components/themed-text';
@@ -30,6 +30,7 @@ export function LinkImportForm({
   submitLabel?: string;
 }) {
   const theme = useTheme();
+  const narrow = useWindowDimensions().width < 560;
   const [url, setUrl] = useState(initialUrl);
   const [shots, setShots] = useState<Screenshot[]>([]);
   const [busy, setBusy] = useState(false);
@@ -71,8 +72,9 @@ export function LinkImportForm({
   return (
     <View style={{ gap: Spacing.three }}>
       <ThemedText type="small" themeColor="textSecondary">
-        Saw a great spot on TikTok, Instagram, YouTube, a blog or a friend&apos;s Google Maps list? Paste the link and we&apos;ll pull out the places it mentions for you
-        to check and add to Ideas. Each read uses a few Travel credits.
+        {narrow
+          ? 'Paste a TikTok, Instagram, YouTube, blog or Google Maps link and we’ll find the places in it. Uses a few Travel credits.'
+          : 'Saw a great spot on TikTok, Instagram, YouTube, a blog or a friend’s Google Maps list? Paste the link and we’ll pull out the places it mentions for you to check and add to Ideas. Each read uses a few Travel credits.'}
       </ThemedText>
       <Field
         label="Link"
@@ -97,6 +99,20 @@ export function LinkImportForm({
         </ThemedText>
       ) : null}
 
+      {/* Phones, before any screenshot: one slim dashed button instead of a heading, a hint and a tall tile. */}
+      {narrow && !shots.length && !askShot ? (
+        <Pressable
+          onPress={addShots}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.addRow, { borderColor: theme.backgroundSelected }, pressed && { backgroundColor: theme.backgroundElement }]}>
+          <ThemedText type="smallBold" style={{ color: Accent }}>
+            + Or add screenshots
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            up to 4
+          </ThemedText>
+        </Pressable>
+      ) : (
       <View style={{ gap: Spacing.two }}>
         <View style={styles.shotHead}>
           <ThemedText type="smallBold">{askShot ? 'Add a screenshot instead' : 'Or add screenshots'}</ThemedText>
@@ -132,6 +148,7 @@ export function LinkImportForm({
           ) : null}
         </View>
       </View>
+      )}
 
       <ErrorText message={error} />
       {noCredits ? (
@@ -154,6 +171,7 @@ export function LinkImportForm({
 }
 
 const styles = StyleSheet.create({
+  addRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.two, borderWidth: 1, borderStyle: 'dashed', borderRadius: 10, paddingVertical: Spacing.two + 2 },
   shotHead: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two, flexWrap: 'wrap' },
   shots: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   shot: { width: 72, height: 96, borderRadius: 10, borderWidth: 1, overflow: 'hidden' },

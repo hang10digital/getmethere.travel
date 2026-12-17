@@ -339,7 +339,7 @@ export default function HomeScreen() {
       </View>
 
       {deals.length > 0 && (
-        <Shelf title={dealsFrom ? `Flight deals from ${dealsFrom.split(',')[0]}` : 'Flight deals'} more={{ href: '/flights/deals', label: 'All deals' }}>
+        <Shelf title={dealsFrom ? `Flight deals from ${dealsFrom.split(',')[0]}` : 'Flight deals'} more={{ href: '/flights/deals', label: 'View all' }}>
           {deals.map((d) => (
             <FlightDealCard key={d.id} deal={d} dream={isDream(dreams, d.toCity, d.country)} />
           ))}
@@ -347,7 +347,7 @@ export default function HomeScreen() {
       )}
 
       {soon.length > 0 && (
-        <Shelf title="Happening soon" hint={eventPlaces.join(' · ')} more={{ href: eventsHref(soon[0].cityKey), label: 'All events' }}>
+        <Shelf title="Happening soon" hint={eventPlaces.join(' · ')} more={{ href: eventsHref(soon[0].cityKey), label: 'View all' }}>
           {soon.map((e) => (
             <EventCard key={e.id} event={e} cityName={titleCase(e.cityKey)} />
           ))}
@@ -370,13 +370,13 @@ export default function HomeScreen() {
         </Shelf>
       )}
 
-      <Shelf title="Travel how-tos" hint="Insurance, passports, bag fees, money abroad and more" more={{ href: '/resources', label: 'All resources' }}>
+      <Shelf title="Travel how-tos" hint="Insurance, passports, bag fees, money abroad and more" more={{ href: '/resources', label: 'View all' }}>
         {howtos.map((h) => (
           <HowtoCard key={h.id} howto={h} />
         ))}
       </Shelf>
 
-      <Shelf title="Travel news" hint="Rule changes, airline news and points moves, with sources" more={{ href: '/resources/news', label: 'All news' }}>
+      <Shelf title="Travel news" hint="Rule changes, airline news and points moves, with sources" more={{ href: '/resources/news', label: 'View all' }}>
         {NEWS.slice(0, 6).map((n) => (
           <NewsCard key={n.id} post={n} />
         ))}
@@ -426,7 +426,7 @@ export default function HomeScreen() {
       )}
 
       {mayLike.length > 0 && (
-        <Shelf title="Trips you may like" more={{ href: '/world/trips', label: 'All trips' }}>
+        <Shelf title="Trips you may like" more={{ href: '/world/trips', label: 'View all' }}>
           {mayLike.map(({ trip, why }) => (
             <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={why} />
           ))}
@@ -434,7 +434,7 @@ export default function HomeScreen() {
       )}
 
       {styleCities.length > 0 && (
-        <Shelf title={`Cities for ${listOf(styles_.map((x) => x.toLowerCase()))}`} more={{ href: '/world/cities', label: 'All cities' }}>
+        <Shelf title={`Cities for ${listOf(styles_.map((x) => x.toLowerCase()))}`} more={{ href: '/world/cities', label: 'View all' }}>
           {styleCities.map((c) => (
             <CityCard key={c.key} city={c} />
           ))}

@@ -98,7 +98,7 @@ export default function CitiesHomeScreen() {
       <HomeSlider slides={slides} />
 
       {countries.length > 0 && (
-        <Shelf title="Popular countries" hint="Where travellers go most" more={{ href: '/world/countries', label: 'All countries' }}>
+        <Shelf title="Popular countries" hint="Where travellers go most" more={{ href: '/world/countries', label: 'View all' }}>
           {countries.slice(0, 12).map((c) => (
             <CountryTile key={c.code} country={c} />
           ))}
@@ -106,7 +106,7 @@ export default function CitiesHomeScreen() {
       )}
 
       {popularRow.length > 0 && (
-        <Shelf title="Popular cities" hint="Where travellers are going" more={{ href: '/world/cities', label: 'All cities' }}>
+        <Shelf title="Popular cities" hint="Where travellers are going" more={{ href: '/world/cities', label: 'View all' }}>
           {popularRow.map((c) => (
             <CityCard key={c.key} city={c} />
           ))}
@@ -114,7 +114,7 @@ export default function CitiesHomeScreen() {
       )}
 
       {beachRow.length > 0 && (
-        <Shelf title="Cities for the beach" hint="Where travellers spend their days by the water" more={{ href: '/world/cities', label: 'All cities' }}>
+        <Shelf title="Cities for the beach" hint="Where travellers spend their days by the water" more={{ href: '/world/cities', label: 'View all' }}>
           {beachRow.map((c) => (
             <CityCard key={c.key} city={c} />
           ))}
@@ -122,7 +122,7 @@ export default function CitiesHomeScreen() {
       )}
 
       {foodRow.length > 0 && (
-        <Shelf title="Cities for food" hint="Where eating is half the trip" more={{ href: '/world/cities', label: 'All cities' }}>
+        <Shelf title="Cities for food" hint="Where eating is half the trip" more={{ href: '/world/cities', label: 'View all' }}>
           {foodRow.map((c) => (
             <CityCard key={c.key} city={c} />
           ))}
@@ -130,7 +130,7 @@ export default function CitiesHomeScreen() {
       )}
 
       {soon.length > 0 && (
-        <Shelf title="Happening soon" hint="The world’s biggest festivals, carnivals and seasons" more={{ href: '/world/events', label: 'All events' }}>
+        <Shelf title="Happening soon" hint="The world’s biggest festivals, carnivals and seasons" more={{ href: '/world/events', label: 'View all' }}>
           {soon.map((e) => (
             <EventCard key={e.id} event={e} cityName={popular.find((c) => c.key === e.cityKey)?.name ?? e.cityName} showPlace />
           ))}
@@ -146,7 +146,7 @@ export default function CitiesHomeScreen() {
       )}
 
       {lists.length > 0 && (
-        <Shelf title="Lists travellers made" hint="Favourite spots, ranked and explained" more={{ href: '/world/lists', label: 'All lists' }}>
+        <Shelf title="Lists travellers made" hint="Favourite spots, ranked and explained" more={{ href: '/world/lists', label: 'View all' }}>
           {lists.map((l) => (
             <ListCard key={l.id} list={l} showCity />
           ))}

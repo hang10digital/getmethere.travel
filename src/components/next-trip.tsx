@@ -15,6 +15,7 @@ import type { ItineraryItem, Trip, User } from '@/lib/types';
 
 import { Avatar } from './avatar';
 import { LineIcon, type LineIconName } from './line-icon';
+import { onPhotoText } from './photo-scrim';
 import { ThemedText } from './themed-text';
 import { shortRange, tripDays } from './trip-card';
 import { TripCover } from './trip-cover';
@@ -122,7 +123,9 @@ export function NextTrip({ trip, items, today, stage }: { trip: Trip; items: Iti
   const going = [trip.ownerId, ...membersOf(trip).filter((m) => m.rsvp === 'going').map((m) => m.userId)];
   const faces = going.map((id) => users.find((u) => u.id === id)).filter((u): u is User => !!u);
   const nights = Math.max(0, dayDiff(start, end));
-  const badge = when.now ? 'Happening now' : stage === 'booked' ? '✓ Booked' : stage === 'planning' ? 'Planning · not booked yet' : null;
+  // The badge carries the status and the dates, so the photo only needs the trip's name over it.
+  const status = when.now ? 'Happening now' : stage === 'booked' ? '✓ Booked' : stage === 'planning' ? 'Not booked yet' : null;
+  const badge = [status, shortRange(start, end)].filter(Boolean).join(' · ');
   const href = `/trips/${trip.id}` as const;
 
   return (
@@ -130,19 +133,15 @@ export function NextTrip({ trip, items, today, stage }: { trip: Trip; items: Iti
       <Link href={href} asChild>
         <Pressable style={wide ? { flex: 1.55 } : undefined} accessibilityLabel={`${trip.title}, ${when.big} ${when.small}`}>
           {/* Wide: the photo stretches to the card's height so the two sides line up. */}
-          <TripCover trip={trip} height={wide ? 340 : 230} style={wide ? { height: '100%', minHeight: 300 } : undefined}>
-            {badge ? (
-              <View style={styles.badge}>
-                <ThemedText style={styles.badgeText}>{badge}</ThemedText>
-              </View>
-            ) : null}
+          <TripCover hero trip={trip} height={wide ? 340 : 230} style={wide ? { height: '100%', minHeight: 300 } : undefined}>
+            <View style={styles.badge}>
+              <ThemedText style={styles.badgeText} numberOfLines={1}>
+                {badge}
+              </ThemedText>
+            </View>
             <View style={styles.overlay}>
-              <ThemedText style={styles.kicker}>{when.now ? 'YOU’RE ON THIS TRIP' : 'NEXT UP'}</ThemedText>
               <ThemedText style={[styles.title, !wide && { fontSize: 26, lineHeight: 31 }]} numberOfLines={2}>
                 {trip.title}
-              </ThemedText>
-              <ThemedText style={styles.sub} numberOfLines={1}>
-                {[shortRange(start, end), trip.destination].filter(Boolean).join(' · ')}
               </ThemedText>
             </View>
           </TripCover>
@@ -232,12 +231,10 @@ export function NextTrip({ trip, items, today, stage }: { trip: Trip; items: Iti
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.three },
-  badge: { position: 'absolute', top: Spacing.three, left: Spacing.three, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  badge: { position: 'absolute', top: Spacing.three, left: Spacing.three, maxWidth: '85%', backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   badgeText: { color: '#10302a', fontSize: 12, lineHeight: 17, fontWeight: '700' },
-  overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, gap: 4 },
-  kicker: { color: 'rgba(255,255,255,0.88)', fontSize: 12, lineHeight: 16, fontWeight: '800', letterSpacing: 1.2 },
-  title: { color: '#ffffff', fontSize: 34, lineHeight: 40, fontWeight: '800' },
-  sub: { color: 'rgba(255,255,255,0.92)', fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, paddingBottom: Spacing.three, gap: 4 },
+  title: { color: '#ffffff', fontSize: 34, lineHeight: 40, fontWeight: '800', ...onPhotoText },
   panel: { borderRadius: 20, borderWidth: 1, padding: Spacing.four, gap: Spacing.three },
   panelNarrow: { padding: Spacing.three },
   top: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },

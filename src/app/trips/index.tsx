@@ -1,7 +1,7 @@
 import { YearInTravelBanner } from '@/components/year-banner';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { FilterBar, SearchBox, ShowMore, usePaging } from '@/components/explore-ui';
 import { NextTrip } from '@/components/next-trip';
@@ -103,6 +103,7 @@ export default function MyTravelScreen() {
   const show = params.show ?? '';
   const narrow = useWindowDimensions().width < 700;
   const navMode = useNavMode();
+  const theme = useTheme();
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
   const allTrips = useStore(selectMyTripsAll);
@@ -113,6 +114,7 @@ export default function MyTravelScreen() {
   const users = useStore((s) => s.users);
   const [rsvpError, setRsvpError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   // New chat messages on each trip, shown on its card.
   useLoad(loadUnreadComments, user?.id ?? '');
   // Plans on each trip: what's booked sets its stage, and the cards show where it goes.
@@ -280,37 +282,69 @@ export default function MyTravelScreen() {
           </FilterBar>
         </View>
       ) : (
+      narrow ? (
+        // Phones: one tight row (title, then search / AI / new trip as small buttons) so the next trip's
+        // card sits as high up the page as it can. No stage jump links; the rows below say the same.
+        <View style={{ gap: Spacing.two, marginTop: -Spacing.three, zIndex: 5 }}>
+          <View style={styles.phoneHead}>
+            <ThemedText type="subtitle" style={{ fontSize: 26, lineHeight: 32, flexShrink: 1 }} numberOfLines={1}>
+              My travel
+            </ThemedText>
+            <View style={styles.phoneActions}>
+              {tripCount > 0 ? (
+                <Pressable
+                  onPress={() => {
+                    if (searchOpen) setQuery('');
+                    setSearchOpen(!searchOpen);
+                  }}
+                  style={[styles.iconBtn, { borderColor: theme.backgroundSelected }, searchOpen && { backgroundColor: theme.backgroundSelected }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={searchOpen ? 'Close search' : 'Search your trips'}>
+                  <LineIcon name="search" size={16} color={theme.text} />
+                </Pressable>
+              ) : null}
+              <Button label="✨ AI" size="sm" variant="secondary" accessibilityLabel="Plan with AI" onPress={() => router.push(canCreate ? '/trips/ai' : '/pricing')} />
+              {navMode !== 'tabs' ? null : (
+                <Button label="New trip" icon="+" size="sm" onPress={() => router.push(canCreate ? '/trips/new' : plan.id === 'free' ? '/pricing' : '/trips')}
+                  disabled={!canCreate && plan.id !== 'free'} />
+              )}
+            </View>
+          </View>
+          {searchOpen && tripCount > 0 ? <SearchBox compact value={query} onChange={setQuery} placeholder="Search your trips" /> : null}
+        </View>
+      ) : (
       <View style={styles.header}>
-        <View style={{ gap: 4, flexShrink: 1 }}>
-          <ThemedText type="subtitle" style={{ fontSize: 30, lineHeight: 36 }}>
-            My travel
-          </ThemedText>
-          {!current && jumps.length > 0 ? (
-            <View style={styles.jumps}>
-              {jumps.map((j, i) => (
-                <ThemedText key={j.id} type="small" themeColor="textSecondary">
-                  {i > 0 ? '·  ' : ''}
-                  <ThemedText type="small" style={{ fontWeight: '600' }} themeColor="text" onPress={() => scrollToId(j.id, true)} accessibilityRole="link">
-                    {j.label}
-                  </ThemedText>{' '}
-                  {j.n}
-                </ThemedText>
-              ))}
-            </View>
-          ) : null}
+          <View style={{ gap: 4, flexShrink: 1 }}>
+            <ThemedText type="subtitle" style={{ fontSize: 30, lineHeight: 36 }}>
+              My travel
+            </ThemedText>
+            {!current && jumps.length > 0 ? (
+              <View style={styles.jumps}>
+                {jumps.map((j, i) => (
+                  <ThemedText key={j.id} type="small" themeColor="textSecondary">
+                    {i > 0 ? '·  ' : ''}
+                    <ThemedText type="small" style={{ fontWeight: '600' }} themeColor="text" onPress={() => scrollToId(j.id, true)} accessibilityRole="link">
+                      {j.label}
+                    </ThemedText>{' '}
+                    {j.n}
+                  </ThemedText>
+                ))}
+              </View>
+            ) : null}
+          </View>
+          <View style={[styles.headerEnd, narrow && { width: '100%' }]}>
+            {!current && tripCount > 0 ? (
+              <View style={[styles.searchSlot, narrow && { width: '100%' }]}>
+                <SearchBox compact value={query} onChange={setQuery} placeholder="Search your trips" />
+              </View>
+            ) : null}
+            <Button label="✨ Plan with AI" variant="secondary" onPress={() => router.push(canCreate ? '/trips/ai' : '/pricing')} />
+            {/* Wide screens have + New trip in the header, phones the + tab, so the page only repeats it on phones. */}
+            {navMode !== 'tabs' ? null : <Button label="New trip" onPress={() => router.push(canCreate ? '/trips/new' : plan.id === 'free' ? '/pricing' : '/trips')}
+              disabled={!canCreate && plan.id !== 'free'} />}
+          </View>
         </View>
-        <View style={[styles.headerEnd, narrow && { width: '100%' }]}>
-          {!current && tripCount > 0 ? (
-            <View style={[styles.searchSlot, narrow && { width: '100%' }]}>
-              <SearchBox compact value={query} onChange={setQuery} placeholder="Search your trips" />
-            </View>
-          ) : null}
-          <Button label="✨ Plan with AI" variant="secondary" onPress={() => router.push(canCreate ? '/trips/ai' : '/pricing')} />
-          {/* Wide screens have + New trip in the header, phones the + tab, so the page only repeats it on phones. */}
-          {navMode !== 'tabs' ? null : <Button label="New trip" onPress={() => router.push(canCreate ? '/trips/new' : plan.id === 'free' ? '/pricing' : '/trips')}
-            disabled={!canCreate && plan.id !== 'free'} />}
-        </View>
-      </View>
+      )
       )}
       {!current && plan.tripLimit !== null && owned >= plan.tripLimit - Math.min(5, Math.ceil(plan.tripLimit * 0.2)) && (
         <ThemedText type="small" themeColor="textSecondary">
@@ -396,6 +430,9 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, zIndex: 5 },
   headerEnd: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
   searchSlot: { width: 240, maxWidth: '100%' },
+  phoneHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  phoneActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 0 },
+  iconBtn: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   jumps: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.two, rowGap: 2 },
 });
 
@@ -405,7 +442,7 @@ function GetInspired() {
   if (!trips.length) return null;
   return (
     <View nativeID="inspired">
-      <Shelf title="Get inspired" hint="Trips other travellers love. Copy any and make it yours." more={{ href: '/world/trips', label: 'All trips' }}>
+      <Shelf title="Get inspired" hint="Trips other travellers love. Copy any and make it yours." more={{ href: '/world/trips', label: 'View all' }}>
         {trips.map((trip) => (
           <TripCard key={trip.id} trip={trip} facts={facts.get(trip.id)} note={facts.get(trip.id)?.places[0] ?? ''} />
         ))}

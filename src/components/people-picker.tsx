@@ -20,6 +20,9 @@ const selectUsers = (s: State) => s.users;
  * Pick who's coming: travel friends as one-tap photo tiles, a search for any traveller, and email
  * addresses for people who aren't on Getmethere yet. `exclude` hides people already on the trip.
  */
+const FIRST_FRIENDS = 7;
+const MORE_FRIENDS = 16;
+
 export function PeoplePicker({
   selected,
   onChange,
@@ -38,6 +41,7 @@ export function PeoplePicker({
   const users = useStore(selectUsers);
   const friendships = useStore(selectFriendships);
   const [query, setQuery] = useState('');
+  const [room, setRoom] = useState(FIRST_FRIENDS);
   useLoad(() => Promise.all([loadFriends(), loadAllPeople()]), me?.id ?? '');
 
   const { friends: friendIds } = friendLists(friendships, me?.id ?? null);
@@ -65,12 +69,17 @@ export function PeoplePicker({
   };
 
   const picked = selected.map((id) => users.find((u) => u.id === id)).filter((u): u is User => !!u);
+  // Lots of friends (200+): picked ones first, then the first 8, with a "+N more" tile; search finds the rest.
+  const ordered = [...friends.filter((f) => selected.includes(f.id)), ...friends.filter((f) => !selected.includes(f.id))];
+  const cut = Math.max(room, ordered.filter((f) => selected.includes(f.id)).length);
+  const tiles = ordered.slice(0, cut);
+  const more = ordered.length - tiles.length;
 
   return (
     <View style={{ gap: Spacing.three, zIndex: 20 }}>
       {friends.length > 0 ? (
         <View style={styles.tiles}>
-          {friends.map((f) => {
+          {tiles.map((f) => {
             const on = selected.includes(f.id);
             return (
               <Pressable key={f.id} onPress={() => toggle(f.id)} style={styles.tile} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={f.name}>
@@ -88,6 +97,18 @@ export function PeoplePicker({
               </Pressable>
             );
           })}
+          {more > 0 ? (
+            <Pressable onPress={() => setRoom(cut + MORE_FRIENDS)} style={styles.tile} accessibilityRole="button" accessibilityLabel={`Show ${Math.min(more, MORE_FRIENDS)} more travel friends`}>
+              <View style={[styles.ring, { borderColor: 'transparent' }]}>
+                <View style={[styles.moreTile, { backgroundColor: theme.backgroundElement }]}>
+                  <ThemedText type="smallBold">+{more}</ThemedText>
+                </View>
+              </View>
+              <ThemedText type="small" numberOfLines={1} themeColor="textSecondary" style={{ textAlign: 'center' }}>
+                More
+              </ThemedText>
+            </Pressable>
+          ) : null}
         </View>
       ) : (
         <ThemedText type="small" themeColor="textSecondary">
@@ -175,6 +196,7 @@ function Chip({ label, user, onRemove }: { label: string; user?: User; onRemove:
 }
 
 const styles = StyleSheet.create({
+  moreTile: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   tile: { width: 64, alignItems: 'center', gap: 4 },
   ring: { borderWidth: 2, borderRadius: 30, padding: 2 },

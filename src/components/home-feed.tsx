@@ -1,7 +1,7 @@
 import { Image } from '@/components/image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
@@ -65,7 +65,7 @@ function SlidePhoto({ slide }: { slide: Slide }) {
 /**
  * The top of Home: a big photo slider of what's worth a look right now (a guide, an event near home, the
  * best fare from home, a trip people like, the AI Planner). It moves on by itself every few seconds,
- * stops while the pointer is over it, and has dots and arrows to pick a slide.
+ * stops while the pointer is over it, and has dots and arrows to pick a slide (or swipe on touch screens).
  */
 export function HomeSlider({ slides }: { slides: Slide[] }) {
   const { width } = useWindowDimensions();
@@ -82,15 +82,60 @@ export function HomeSlider({ slides }: { slides: Slide[] }) {
     const t = setTimeout(() => setAt((i) => (i + 1) % n), SLIDE_MS);
     return () => clearTimeout(t);
   }, [at, paused, n]);
+  // Swipe left/right with a finger (phones, tablets). A swipe that moved the slider must not also open
+  // the slide's link, so the click that follows it is swallowed.
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const swipedAt = useRef(0);
   if (!n) return null;
   const go = (d: number) => setAt((i) => (i + d + n) % n);
   const current = slides[index];
+  const point = (e: { nativeEvent: { pageX?: number; pageY?: number; changedTouches?: ArrayLike<{ pageX: number; pageY: number }> } }) => {
+    const t = e.nativeEvent.changedTouches?.[0];
+    return { x: t?.pageX ?? e.nativeEvent.pageX ?? 0, y: t?.pageY ?? e.nativeEvent.pageY ?? 0 };
+  };
+  const swipe = {
+    onTouchStart: (e: Parameters<typeof point>[0]) => {
+      touch.current = point(e);
+      setPaused(true);
+    },
+    onTouchEnd: (e: Parameters<typeof point>[0]) => {
+      const from = touch.current;
+      touch.current = null;
+      setPaused(false);
+      if (!from || n < 2) return;
+      const to = point(e);
+      const dx = to.x - from.x;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(to.y - from.y) * 1.5) {
+        swipedAt.current = Date.now();
+        go(dx < 0 ? 1 : -1);
+      }
+    },
+    onTouchCancel: () => {
+      touch.current = null;
+      setPaused(false);
+    },
+  };
+  const web =
+    Platform.OS === 'web'
+      ? ({
+          onMouseEnter: () => setPaused(true),
+          onMouseLeave: () => setPaused(false),
+          onClickCapture: (e: { preventDefault: () => void; stopPropagation: () => void }) => {
+            if (Date.now() - swipedAt.current < 400) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+          },
+        } as object)
+      : {};
   const height = width >= 1080 ? 460 : width >= 720 ? 400 : 340;
   return (
     <View
-      style={[styles.slider, { height }]}
-      // Pause while the pointer is over it (web), so nobody loses a slide mid-read.
-      {...(Platform.OS === 'web' ? ({ onMouseEnter: () => setPaused(true), onMouseLeave: () => setPaused(false) } as object) : {})}
+      // Vertical page scrolling stays with the browser; sideways moves are ours.
+      style={[styles.slider, { height }, Platform.OS === 'web' ? ({ touchAction: 'pan-y' } as object) : null]}
+      // Pause while the pointer is over it (web), so nobody loses a slide mid-read; swipe to move.
+      {...web}
+      {...swipe}
       accessibilityRole="none"
       accessibilityLabel="Featured">
       {slides.map((s, i) => (

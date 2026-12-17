@@ -109,7 +109,7 @@ export default function RewardsHomeScreen() {
 
       <HomeSlider slides={slides} />
 
-      <CitySection title="Transfer bonuses on now" note={`Extra points for moving bank points to a partner. Checked ${shortDate(BONUSES_CHECKED)}.`} more={{ href: '/rewards/bonuses', label: 'All bonuses' }}>
+      <CitySection title="Transfer bonuses on now" note={`Extra points for moving bank points to a partner. Checked ${shortDate(BONUSES_CHECKED)}.`} more={{ href: '/rewards/bonuses', label: 'View all' }}>
         {bonuses.length ? (
           <Grid minWidth={260} max={3} rowGap={Spacing.three}>
             {bonuses.map((b) => (
@@ -122,7 +122,7 @@ export default function RewardsHomeScreen() {
       </CitySection>
 
       {ending.length ? (
-        <CitySection title="Card offers with a deadline" note="Welcome offers the issuer says end on a set date. Soonest first." more={{ href: '/rewards/cards', label: 'All cards' }}>
+        <CitySection title="Card offers with a deadline" note="Welcome offers the issuer says end on a set date. Soonest first." more={{ href: '/rewards/cards', label: 'View all' }}>
           <CardGuideTiles guides={ending} offers />
         </CitySection>
       ) : null}
