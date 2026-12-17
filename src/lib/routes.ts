@@ -56,6 +56,9 @@ export type RouteSearch = {
   months?: number[];
   /** How travellers went: routes with any hop mostly by one of these. */
   modes?: RouteMode[];
+  /** The first / last stop's city, country or continent (start of the name), as most travellers went. */
+  from?: string;
+  to?: string;
   sort?: RouteSort;
 };
 
@@ -212,7 +215,9 @@ function localSearch(s: RouteSearch): Route[] {
       (!s.stops?.length || s.stops.some((n) => (n === '4' ? r.stops.length >= 4 : r.stops.length === Number(n)))) &&
       (!s.lengths?.length || s.lengths.some((l) => (l === 'short' ? r.days <= 7 : l === 'mid' ? r.days >= 8 && r.days <= 14 : r.days >= 15))) &&
       (!s.months?.length || s.months.some((m) => r.monthCounts[m] > 0)) &&
-      (!s.modes?.length || r.modes.some((m) => !!m && s.modes!.includes(m))),
+      (!s.modes?.length || r.modes.some((m) => !!m && s.modes!.includes(m))) &&
+      (!s.from?.trim() || [r.names[0], r.countries[0]].some((w) => !!w && plain(w).startsWith(plain(s.from!)))) &&
+      (!s.to?.trim() || [r.names[r.names.length - 1], r.countries[r.names.length - 1]].some((w) => !!w && plain(w).startsWith(plain(s.to!)))),
   );
   const sort = s.sort ?? 'popular';
   out = out.sort(
@@ -228,6 +233,8 @@ function localSearch(s: RouteSearch): Route[] {
   );
   return out;
 }
+
+const plain = (t: string) => t.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 async function localReady() {
   if (supabase) await loadPublicTrips();
@@ -246,6 +253,8 @@ export async function searchRoutes(s: RouteSearch, offset: number, limit: number
       p_months: s.months?.length ? s.months : null,
       // Only sent when picked, so the tab still loads before route-modes-filter.sql is run.
       ...(s.modes?.length ? { p_modes: s.modes } : {}),
+      ...(s.from?.trim() ? { p_from: s.from.trim() } : {}),
+      ...(s.to?.trim() ? { p_to: s.to.trim() } : {}),
       p_sort: s.sort ?? 'popular',
       p_limit: limit,
       p_offset: offset,

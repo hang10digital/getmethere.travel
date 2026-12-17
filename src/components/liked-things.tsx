@@ -122,6 +122,7 @@ export function useSavedShelves(): TravelGroup[] {
       })),
     },
     { value: 'countries', label: 'Countries', title: 'Saved countries', entries: of((h) => h.kind === 'country').map(card('🌍', 'landmarks')) },
+    { value: 'routes', label: 'Routes', title: 'Saved routes', hint: 'City-to-city routes travellers took.', entries: of((h) => h.kind === 'route').map(card('🧭', 'landmarks')) },
     { value: 'cities', label: 'Cities', title: 'Saved cities', entries: of((h) => h.kind === 'city').map(card('📍', 'landmarks')) },
     { value: 'guides', label: 'Guides', title: 'Saved guides', hint: 'Our written city and neighbourhood guides, to read again before you go.', entries: of((h) => h.kind === 'guide').map(card('📖', 'landmarks')) },
     { value: 'areas', label: 'Neighbourhoods', title: 'Saved neighbourhoods', entries: of((h) => h.kind === 'area').map(card('🏘️', 'neighbourhoods')) },
@@ -158,7 +159,7 @@ export function useSavedShelves(): TravelGroup[] {
 
 /** "City guide", "Neighbourhood", "Day out": what a saved city, area, list, day, experience, event or guide is. */
 function savedKindLabel(h: Heart) {
-  return { country: 'Country', city: 'City', area: 'Neighbourhood', list: 'List', day: 'Day out', experience: 'Experience', event: 'Event', guide: h.key.includes('|') ? 'Neighbourhood guide' : 'City guide' }[h.kind as string] ?? '';
+  return { route: 'Route', country: 'Country', city: 'City', area: 'Neighbourhood', list: 'List', day: 'Day out', experience: 'Experience', event: 'Event', guide: h.key.includes('|') ? 'Neighbourhood guide' : 'City guide' }[h.kind as string] ?? '';
 }
 
 /** What My travel → Saved says when nothing is saved yet. */

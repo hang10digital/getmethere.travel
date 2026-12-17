@@ -69,7 +69,7 @@ export function SaveToTrip({
   const open = () => {
     if (!list.length) return;
     openTripPicker({
-      name: list.length === 1 ? list[0].title : `${list.length} places`,
+      name: name ?? (list.length === 1 ? list[0].title : `${list.length} places`),
       where,
       items: list,
       newTripTitle,
@@ -156,7 +156,10 @@ export function AddToTripButton({
   newTripTitle,
   tip,
   label = 'Add to trip',
+  name,
 }: {
+  /** What the picker calls it ("Tokyo → Kyoto"); default the one item's title, or "N places". */
+  name?: string;
   /** Hover label and screen reader name. */
   label?: string;
   thing?: TripSaveable;

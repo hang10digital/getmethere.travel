@@ -8,8 +8,8 @@ import { countryHref } from './country-links';
 import { citySlug, slug } from './discover';
 import type { Category } from './types';
 
-export type HeartKind = 'place' | 'lounge' | 'city' | 'area' | 'list' | 'day' | 'experience' | 'guide' | 'event' | 'country';
-export const HEART_KINDS: HeartKind[] = ['place', 'lounge', 'city', 'area', 'list', 'day', 'experience', 'guide', 'event', 'country'];
+export type HeartKind = 'place' | 'lounge' | 'city' | 'area' | 'list' | 'day' | 'experience' | 'guide' | 'event' | 'country' | 'route';
+export const HEART_KINDS: HeartKind[] = ['place', 'lounge', 'city', 'area', 'list', 'day', 'experience', 'guide', 'event', 'country', 'route'];
 
 /** The keys of the newer kinds. Areas and days carry their city so a heart can link back. */
 export const cityHeartKey = (cityKey: string) => cityKey;
@@ -44,6 +44,8 @@ export function heartHref(h: Pick<Heart, 'kind' | 'key'>): string {
       return `/lists/${h.key}`;
     case 'lounge':
       return `/lounges/${h.key}`;
+    case 'route':
+      return `/routes/${h.key}`;
     default:
       return '/';
   }
