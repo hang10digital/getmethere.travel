@@ -12,7 +12,7 @@ import { askToJoin } from '@/lib/join-prompt';
 import { HoverHint } from './hover-hint';
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
-import { openTripPicker } from './trip-picker';
+import { openTripPicker } from './trip-pick-state';
 import { pickTripFor } from './trip-save';
 
 /** Anything that can be saved as an idea: a place, or a festival or season. */

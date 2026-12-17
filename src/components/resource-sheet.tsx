@@ -25,7 +25,7 @@ import type { ItineraryItem } from '@/lib/types';
 
 import { DayPicker } from './day-picker';
 import { useGuidePlaces } from './guide-ui';
-import { ItemSheet } from './itinerary-views';
+import { ItemSheet } from './item-sheet';
 import { cityHref } from './place-card';
 import { LineIcon } from './line-icon';
 import { photoSubject } from './list-ui';

@@ -1,23 +1,22 @@
 import { Link, Redirect, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { FollowButton } from '@/components/follow-button';
 import { EventCard, eventHref, eventsHref } from '@/components/event-ui';
-import { guideHref } from '@/components/guide-ui';
+import { guideHref } from '@/lib/page-links';
 import { FlightDealCard } from '@/components/flight-deal-card';
 import { IdeaIconRow } from '@/components/home-cards';
 import { AskBox } from '@/components/ask-box';
-import { GuideCard, guideEntries, HomeSlider, HowtoCard, NewsCard, QuickDoors, TripStrip, type Slide } from '@/components/home-feed';
+import { GuideCard, guideEntries, HomeSlider, QuickDoors, TripStrip, type Slide } from '@/components/home-feed';
 import { CityCard, PlacePhoto } from '@/components/place-card';
 import { PublicHome } from '@/components/home-public';
-import { BonusCard } from '@/components/bonus-card';
 import { Shelf } from '@/components/shelf';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trip-card';
 import { WelcomeCard } from '@/components/welcome-ui';
-import { localToday } from '@/components/today-view';
+import { localToday } from '@/lib/local-today';
 import { ErrorText, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
@@ -54,26 +53,17 @@ import {
 } from '@/lib/store';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
 import { usePageMeta } from '@/lib/page-meta';
-import { NEWS } from '@/lib/news-data';
-import { liveBonuses } from '@/lib/transfer-bonuses';
-import { TRAVEL_HOWTOS } from '@/lib/travel-howtos';
+import { shuffled } from '@/lib/seeded-shuffle';
+
+// How-tos, news and points bonuses sit lower down and bring a lot of article data, so they load just after
+// the top of Home is on screen (Mark, 2026-12-17: 3-4 s loads on phones).
+const HomeReading = lazy(() => import('@/components/home-reading').then((m) => ({ default: m.HomeReading })));
 
 const selectAllItems = (s: State) => s.items;
 const selectAllUsers = (s: State) => s.users;
 const selectAllTrips = (s: State) => s.trips;
 const SHELF_MAX = 8;
 
-/** A seeded shuffle (same seed, same order): Home gets a fresh order each visit, steady while the page is open. */
-function shuffled<T>(list: T[], seed: number): T[] {
-  let x = Math.floor(seed * 2147483646) + 1;
-  const rand = () => ((x = (x * 48271) % 2147483647) - 1) / 2147483646;
-  const out = [...list];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
 
 /**
  * Home for signed-in travellers: the trip they're on or going on next, then public trips and cities
@@ -206,7 +196,6 @@ export default function HomeScreen() {
   const guidePool = guideEntries(eventCityKeys);
   const yours = guidePool.filter((g) => eventCityKeys.includes(g.cityKey));
   const guides = [...shuffled(yours, seed + 0.33), ...shuffled(guidePool.filter((g) => !eventCityKeys.includes(g.cityKey)), seed + 0.44)].slice(0, SHELF_MAX);
-  const howtos = shuffled(TRAVEL_HOWTOS, seed + 0.99).slice(0, SHELF_MAX);
 
   // The slider: one of each kind of thing worth a look, so it reads like a front page and not like My travel.
   // Candidates of each kind; one or two of each are picked fresh on every visit, never the same city twice.
@@ -377,25 +366,9 @@ export default function HomeScreen() {
         </Shelf>
       )}
 
-      <Shelf title="Travel how-tos" hint="Insurance, passports, bag fees, money abroad and more" more={{ href: '/resources', label: 'View all' }}>
-        {howtos.map((h) => (
-          <HowtoCard key={h.id} howto={h} />
-        ))}
-      </Shelf>
-
-      <Shelf title="Travel news" hint="Rule changes, airline news and points moves, with sources" more={{ href: '/resources/news', label: 'View all' }}>
-        {NEWS.slice(0, 6).map((n) => (
-          <NewsCard key={n.id} post={n} />
-        ))}
-      </Shelf>
-
-      {liveBonuses().length > 0 && (
-        <Shelf title="Points bonuses right now" hint="Extra points for moving card points to an airline or hotel" more={{ href: '/rewards', label: 'Rewards' }}>
-          {liveBonuses().map((b) => (
-            <BonusCard key={`${b.from}-${b.to}`} b={b} />
-          ))}
-        </Shelf>
-      )}
+      <Suspense fallback={null}>
+        <HomeReading seed={seed} max={SHELF_MAX} />
+      </Suspense>
 
       <ErrorText message={followError} />
       {followed.length > 0 && (

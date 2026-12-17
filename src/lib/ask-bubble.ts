@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
-import { ASK_MESSAGE_MAX } from './ai-ask';
+import { ASK_MESSAGE_MAX } from './ask-href';
 import { pageLabel } from './nav-trail';
 
 /*

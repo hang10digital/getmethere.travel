@@ -11,11 +11,9 @@ import type { ItineraryItem, Trip } from '@/lib/types';
 import { SpanMarkerRow } from './itinerary-views';
 import { ThemedText } from './themed-text';
 
-/** Today's date as YYYY-MM-DD in the viewer's own time zone. */
-export function localToday(now = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
+import { localToday } from '@/lib/local-today';
+
+export { localToday };
 
 /** True while the trip is happening, so the trip page can open straight to Today. */
 export function isTripOngoing(trip: Trip): boolean {

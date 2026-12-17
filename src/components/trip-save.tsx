@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
@@ -10,7 +10,10 @@ import { askToJoin } from '@/lib/join-prompt';
 import { useTabBarSpace } from './main-nav';
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
-import { openTripPicker, TripPickerHost } from './trip-picker';
+import { openTripPicker, subscribeTripPick, tripPickerOpened } from './trip-pick-state';
+
+// The picker's code loads the first time it's opened, not with every page (Mark, 2026-12-17: 3-4 s loads).
+const TripPickerHost = lazy(() => import('./trip-picker').then((m) => ({ default: m.TripPickerHost })));
 
 /**
  * Save to a trip: keeps a guide, neighbourhood, city or sample day with a trip you're planning (its
@@ -71,8 +74,19 @@ export function TripSaveHost() {
   return (
     <>
       <TripSaveBar />
-      <TripPickerHost />
+      <LazyTripPicker />
     </>
+  );
+}
+
+/** Mounts the picker once something has asked for it, and keeps it (its Undo note outlives the sheet). */
+function LazyTripPicker() {
+  const opened = useSyncExternalStore(subscribeTripPick, tripPickerOpened, () => false);
+  if (!opened) return null;
+  return (
+    <Suspense fallback={null}>
+      <TripPickerHost />
+    </Suspense>
   );
 }
 

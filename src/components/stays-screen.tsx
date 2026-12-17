@@ -20,7 +20,7 @@ import { stayBooking } from '@/lib/place-booking';
 import { HotelPriceMap } from '@/components/hotel-price-map';
 import { selectThingStats, useStore, type State } from '@/lib/store';
 import { AreaMissing, areaPlace, useAreaFeatured, useAreaScope } from '@/components/area-scope';
-import { areaHref } from '@/components/area-ui';
+import { areaHref } from '@/lib/page-links';
 import { usePageTitle } from '@/lib/nav-trail';
 import { usePageMeta } from '@/lib/page-meta';
 

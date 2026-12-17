@@ -1,6 +1,6 @@
 import type { Href } from 'expo-router';
 
-import { HowtoCard } from '@/components/home-feed';
+import { HowtoCard } from '@/components/reading-cards';
 import { Shelf } from '@/components/shelf';
 import { comparesIn, COMPARE_TOPICS, type CompareTopic } from '@/lib/travel-howtos';
 

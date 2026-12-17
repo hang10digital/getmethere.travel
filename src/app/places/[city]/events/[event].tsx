@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { onPhotoText } from '@/components/photo-scrim';
 import { CityMissing, useCity } from '@/components/city-ui';
 import { CardStats } from '@/components/card-stats';
-import { areaHref } from '@/components/area-ui';
+import { areaHref } from '@/lib/page-links';
 import { EventCard, eventAsPlan, eventHeart, eventsHref } from '@/components/event-ui';
 import { useThingStats } from '@/components/heart-button';
 import { HeroTop, heroUp } from '@/components/hero-top';
