@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { ASK_MESSAGE_MAX } from './ai-ask';
+import { APP_HELP } from './app-help';
 import { pageLabel } from './nav-trail';
 
 /*
@@ -235,6 +236,11 @@ export function pageStarters(page: AskPage): string[] {
   if (parts[0] === 'rewards') return ['Which card should I get first?', 'How do I use my points well?', 'Best way to fly business on points', 'Transfer partners worth knowing', 'Are my points about to expire?', 'Points or cash for this trip?'];
   if (parts[0] === 'flights') return ['When is the cheapest time to fly?', 'Is a layover worth the savings?', 'Best seats for a long flight', 'Cheapest places to fly next month', 'Is basic economy worth it?', 'How far ahead should I book?', 'Best ways to beat jet lag'];
   if (parts[0] === 'hotels') return ['Which area should I stay in?', 'Is a hotel or a rental better?', 'How do I get a room upgrade?', 'Is it cheaper to book direct?', 'Best family-friendly resorts', 'Boutique hotels worth the splurge'];
+  // Settings, plans, support and your profile: questions about the app itself (free answers from the help map).
+  if (['settings', 'pricing', 'support', 'account', 'credits', 'pro', 'saved', 'alerts', 'notifications', 'people'].includes(parts[0] ?? '')) {
+    const groups = parts[0] === 'pricing' || parts[0] === 'credits' || parts[0] === 'pro' ? ['account', 'ai', 'together'] : parts[0] === 'alerts' || parts[0] === 'notifications' ? ['alerts', 'account'] : ['account', 'profile', 'points', 'trips'];
+    return APP_HELP.filter((h) => groups.includes(h.group) && !h.travel).map((h) => h.ask);
+  }
   if (parts[0] === 'discover') return ['Where should I go next?', 'Best long weekend trips', 'Where is warm next month?', 'Trips like the ones I saved', 'Underrated cities in Europe', 'Best road trips in the US'];
   return [];
 }

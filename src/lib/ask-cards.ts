@@ -31,7 +31,9 @@ export type AskCard =
   | { kind: 'howto'; path: string; title: string; blurb: string; travel?: boolean; photo?: string; sections?: string[] }
   | { kind: 'flights'; from: string; to: string; depart: string; return?: string; adults?: number; cabin?: string }
   | { kind: 'hotels'; where: string; checkin: string; checkout: string; adults: number }
-  | { kind: 'directions'; from: string; to: string; mode: 'transit' | 'driving' | 'walking' };
+  | { kind: 'directions'; from: string; to: string; mode: 'transit' | 'driving' | 'walking' }
+  /** A page of the app itself (Ask AI answering "where is…" / "can I…"; lib/app-help.ts): where it is, how, and the plan it needs. */
+  | { kind: 'app'; id: string; title: string; where: string; how: string; path: string; plan?: string };
 
 /** Same as slug() in lib/discover.ts (kept here so api/ask.ts doesn't pull in the app's data layer). */
 export const linkSlug = (s: string) =>
@@ -73,6 +75,8 @@ export function askCardPath(card: AskCard): string | null {
       return `/rewards/cards/${card.id}`;
     case 'event':
       return `${cityPath(card.cityKey)}/events/${card.id.slice(card.id.indexOf('|') + 1)}`;
+    case 'app':
+      return /^\/[A-Za-z0-9/_?=&.-]*$/.test(card.path) ? card.path : null;
     case 'howto':
       return /^\/rewards\/[a-z0-9/-]*$/.test(card.path) || /^\/how-to\/[a-z0-9-]+(\?[A-Za-z0-9=&.]*)?$/.test(card.path) || /^\/news\/[a-z0-9-]+$/.test(card.path) || /^\/resources\/[a-z0-9/-]*$/.test(card.path) ? card.path : null;
     default:

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ListRow } from '@/components/admin-ui';
+import { HelpAnswers } from '@/components/help-answers';
 import { StatusTag, TextArea, UnreadDot } from '@/components/support-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
@@ -62,8 +63,12 @@ export default function SupportScreen() {
     <Screen>
       <View style={{ gap: Spacing.one }}>
         <ThemedText type="subtitle">Help & support</ThemedText>
-        <ThemedText themeColor="textSecondary">Questions, problems or ideas. Send us a note and a real person will get back to you.</ThemedText>
+        <ThemedText themeColor="textSecondary">Find where things are below, or send us a note and a real person will get back to you.</ThemedText>
       </View>
+
+      <HelpAnswers signedIn={!!user} />
+
+      <ThemedText type="smallBold">Still stuck? Send us a note</ThemedText>
 
       <View style={styles.columns}>
         <View style={styles.main}>
