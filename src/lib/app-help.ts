@@ -740,6 +740,17 @@ export const APP_HELP: AppHelp[] = [
     ask: 'Where can I see other people’s trips?',
   },
   {
+    id: 'questions',
+    title: 'Ask travellers (questions and answers)',
+    group: 'explore',
+    path: '/world/questions',
+    where: 'Ask travellers on any city, neighbourhood or place page, or Explore → Questions',
+    how: 'Anyone can read. Asking and answering is for verified members (Traveller plan and up), which keeps it bot-free; on Free you can answer questions about cities you have a past trip to. Posts are checked before they go up, links and contact details aren’t allowed, and you get a 🔔 when someone answers.',
+    plans: PAID,
+    keywords: ['ask travellers', 'questions', 'q&a', 'ask a question', 'answer a question', 'forum', 'ask locals', 'traveller questions', 'report an answer'],
+    ask: 'How do I ask other travellers a question?',
+  },
+  {
     id: 'lists',
     title: 'Make a list or guide',
     group: 'explore',
