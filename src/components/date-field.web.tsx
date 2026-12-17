@@ -41,6 +41,9 @@ export function DateField({
           // Date and time inputs have different natural sizes; pin both so a row lines up.
           height: 42,
           width: '100%',
+          minWidth: 0,
+          maxWidth: '100%',
+          display: 'block',
           boxSizing: 'border-box',
           fontSize: 16,
           fontFamily: 'inherit',
@@ -54,5 +57,5 @@ export function DateField({
 }
 
 const styles = StyleSheet.create({
-  field: { gap: Spacing.one, flexGrow: 1, flexBasis: 0, minWidth: 160 },
+  field: { gap: Spacing.one, flexGrow: 1, flexBasis: 0, minWidth: 0 },
 });

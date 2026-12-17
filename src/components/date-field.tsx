@@ -22,7 +22,7 @@ export function DateField({
 }) {
   return (
     // Equal shares of the row, so a date and a time line up with the row below.
-    <View style={{ flexGrow: 1, flexBasis: 0, minWidth: 160 }}>
+    <View style={{ flexGrow: 1, flexBasis: 0, minWidth: 0 }}>
     <Field
       label={label}
       value={value}

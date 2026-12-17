@@ -655,10 +655,13 @@ export function ItemForm({
   };
   const goBack = () => {
     setError(null);
-    if (step === 'travel' || swap || !category || (step === 'how' && category !== 'travel')) {
+    // One step back at a time: find/own → how (or travel for non-flights) → travel → type.
+    if (swap || !category || step === 'travel' || step === 'how' && category !== 'travel') {
       setSwap(null);
       setStep('type');
-    } else if (category === 'travel' && (step === 'how' || !isFlight || contributor)) setStep('travel');
+    } else if (step === 'how') setStep('travel');
+    else if (step === 'find') setStep('how');
+    else if (category === 'travel' && (!isFlight || contributor)) setStep('travel');
     else if (!canFind(category)) setStep('type');
     else setStep('how');
   };
@@ -691,16 +694,17 @@ export function ItemForm({
                   : 'Add something else';
 
   const heading = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flex: 1, minWidth: 0 }}>
-      {back ? (
-        <Pressable onPress={goBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
-          <ThemedText style={{ fontSize: 24, lineHeight: 26 }}>‹</ThemedText>
-        </Pressable>
-      ) : null}
+    <Pressable
+      onPress={back ? goBack : undefined}
+      disabled={!back}
+      accessibilityRole={back ? 'button' : undefined}
+      accessibilityLabel={back ? 'Back' : undefined}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flex: 1, minWidth: 0, minHeight: 40 }}>
+      {back ? <ThemedText style={{ fontSize: 28, lineHeight: 30 }}>‹</ThemedText> : null}
       <ThemedText type="smallBold" style={{ fontSize: 18 }} numberOfLines={1}>
         {initial ? 'Edit' : (wizTitle ?? headingText ?? 'Add to your trip')}
       </ThemedText>
-    </View>
+    </Pressable>
   );
   const pickPlace = (idea: boolean) => {
     setSwap(null);
