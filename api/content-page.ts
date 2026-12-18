@@ -29,6 +29,9 @@ import { learnById, learnCover, LEARN, type LearnBlock, type LearnGuide } from '
 import { articleLd, breadcrumbLd, crumbsFor, faqLd, faqsIn, isoDay, metaDescription, SITE, siteLd } from '../src/lib/seo';
 import { howtoById, howtoTab, TRAVEL_HOWTOS } from '../src/lib/travel-howtos';
 import { widgetText } from '../src/lib/widget-text';
+import { AREA_SEEDS } from '../src/lib/areas-data';
+import { autoLink, type LinkClaims } from '../src/lib/auto-links';
+import { supabaseConfig } from './_profile';
 
 type Json = Record<string, unknown>;
 
@@ -56,7 +59,7 @@ function airlinePhoto(code: string): { url: string } | null {
   if (!p) return null;
   return { url: p.width > 1280 ? commonsThumb(p.file, p.path, 1280) : `https://upload.wikimedia.org/wikipedia/commons/${p.path}/${encodeURIComponent(p.file.replace(/ /g, '_'))}` };
 }
-type Page = { title: string; description: string; image?: string; type?: 'article' | 'website'; ld: Json[]; body: string };
+type Page = { title: string; description: string; image?: string; type?: 'article' | 'website'; ld: Json[]; body: string; crumbs?: { name: string; path: string }[] };
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const slug = (s: string) =>
@@ -69,8 +72,11 @@ const slug = (s: string) =>
     .replace(/^-|-$/g, '');
 
 /** **bold** and [label](/path) to HTML, the rest escaped. */
+// The page being drawn, for automatic links (first mention only, never to itself). Set by pageFor.
+let linking: { claims: LinkClaims; self: string } | null = null;
+
 function rich(text: string): string {
-  return esc(text)
+  return esc(linking ? autoLink(text, linking.claims, linking.self) : text)
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, label: string, href: string) => `<a href="${href.replace(/"/g, '')}">${label}</a>`)
     .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
@@ -333,8 +339,151 @@ function countryGuidePage(countrySlug: string): Page | null {
   ]);
 }
 
-function pageFor(path: string): Page | null {
+
+// ── Pages built from the database (read with the publishable key: only what a signed-out visitor sees) ──
+
+type PlaceRow = { city_key: string; slug: string; name: string; category: string; subtype: string | null; location: string | null; photo_url: string | null; description: string | null; lat: number | null; lng: number | null };
+
+async function rest<T>(path: string, extra: Record<string, string> = {}): Promise<T | null> {
+  const c = supabaseConfig();
+  if (!c) return null;
+  try {
+    const res = await fetch(`${c.url}/rest/v1/${path}`, { headers: { apikey: c.key, Authorization: `Bearer ${c.key}`, ...extra } });
+    return res.ok ? ((await res.json()) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+const PLACE_COLS = 'city_key,slug,name,category,subtype,location,photo_url,description,lat,lng';
+const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
+/** "san-diego" → the places table's city key ("san diego"); "-" matches a space or any one character. */
+async function cityKeyFor(citySlug: string): Promise<string | null> {
+  if (!/^[a-z0-9-]{1,80}$/.test(citySlug)) return null;
+  const rows = await rest<{ city_key: string }[]>(`places?select=city_key&city_key=ilike.${encodeURIComponent(citySlug.replace(/-/g, '_'))}&limit=20`);
+  return rows?.find((r) => slug(r.city_key) === citySlug)?.city_key ?? null;
+}
+
+const KIND: Record<string, string> = { stay: 'Where to stay', activity: 'Things to see and do', travel: 'Getting around', other: 'More places' };
+const isEat = (p: PlaceRow) => /food|restaurant|cafe|bar|bakery|drink/i.test(p.subtype ?? '');
+const placeHref = (p: PlaceRow) => `/places/${slug(p.city_key)}/${p.slug}`;
+const ldType = (p: PlaceRow) => (p.category === 'stay' ? (p.subtype === 'hotel' ? 'Hotel' : 'LodgingBusiness') : isEat(p) ? 'Restaurant' : 'TouristAttraction');
+
+async function cityPage(citySlug: string): Promise<Page | null> {
+  const key = await cityKeyFor(citySlug);
+  if (!key) return null;
+  const places = (await rest<PlaceRow[]>(`places?select=${PLACE_COLS}&city_key=eq.${encodeURIComponent(key)}&order=fame.desc.nullslast,name&limit=120`)) ?? [];
+  if (!places.length) return null;
+  const name = titleCase(key);
+  const base = `/places/${citySlug}`;
+  const groups = new Map<string, PlaceRow[]>();
+  for (const p of places) {
+    const g = p.category === 'activity' && isEat(p) ? 'Where to eat and drink' : (KIND[p.category] ?? KIND.other);
+    groups.set(g, [...(groups.get(g) ?? []), p]);
+  }
+  const areas = AREA_SEEDS[key] ?? [];
+  const guide = GUIDE_SEEDS[key];
+  const description = guide?.dek ?? `Plan a trip to ${name}: things to do, where to eat and stay, neighbourhoods, sample days and real itineraries from travellers.`;
+  const body = [
+    `<p>City guide</p>`,
+    `<h1>${esc(name)} travel guide</h1>`,
+    `<p>${rich(description)}</p>`,
+    guide ? `<p><a href="${base}/guide">Read the ${esc(name)} guide</a></p>` : '',
+    ...[...groups].map(([g, list]) => `<h2>${esc(g)}</h2>${list.length ? `<ul>${list.slice(0, 30).map((p) => `<li><a href="${placeHref(p)}">${esc(p.name)}</a>${p.description ? `: ${esc(metaDescription(p.description, 140) ?? '')}` : ''}</li>`).join('')}</ul>` : ''}`),
+    areas.length ? `<h2>Neighbourhoods</h2>${areas.map((a) => `<h3><a href="${base}/areas/${slug(a.name)}">${esc(a.name)}</a></h3><p>${esc(a.blurb)}</p>`).join('')}` : '',
+    `<h2>More about ${esc(name)}</h2>`,
+    list([`[See and do](${base}/see-and-do)`, `[Eat and drink](${base}/eat-and-drink)`, `[Where to stay](${base}/stays)`, `[Trips to ${name}](${base}/trips)`, `[Sample days](${base}/days)`, `[Events](${base}/events)`]),
+  ].join('\n');
+  return {
+    title: `${name} travel guide`,
+    description,
+    type: 'website',
+    ld: [
+      { '@context': 'https://schema.org', '@type': ['City', 'TouristDestination'], name },
+      { '@context': 'https://schema.org', '@type': 'ItemList', name: `Places in ${name}`, itemListElement: places.slice(0, 30).map((p, i) => ({ '@type': 'ListItem', position: i + 1, name: p.name, url: placeHref(p) })) },
+    ],
+    body,
+  };
+}
+
+async function placePage(citySlug: string, placeSlug: string): Promise<Page | null> {
+  if (!/^[a-z0-9-]{1,160}$/.test(placeSlug)) return null;
+  const key = await cityKeyFor(citySlug);
+  if (!key) return null;
+  const rows = await rest<PlaceRow[]>(`places?select=${PLACE_COLS}&city_key=eq.${encodeURIComponent(key)}&slug=eq.${placeSlug}&limit=1`);
+  const p = rows?.[0];
+  if (!p) return null;
+  const town = (p.location || titleCase(key)).split(',')[0].trim();
+  const nearby = ((await rest<PlaceRow[]>(`places?select=${PLACE_COLS}&city_key=eq.${encodeURIComponent(key)}&category=eq.${p.category}&slug=neq.${placeSlug}&order=fame.desc.nullslast&limit=8`)) ?? []);
+  const description = p.description ?? `${p.name} in ${town}: what travellers say, photos, when to go and how to book. Add it to your trip on getmethere.travel.`;
+  const body = [
+    `<p>${esc(p.category === 'stay' ? 'Place to stay' : isEat(p) ? 'Place to eat and drink' : 'Place to see')} · ${esc(town)}</p>`,
+    `<h1>${esc(p.name)}</h1>`,
+    p.photo_url ? `<img src="${esc(p.photo_url)}" alt="${esc(`${p.name}, ${town}`)}" width="960">` : '',
+    `<p>${esc(description)}</p>`,
+    nearby.length ? `<h2>More ${p.category === 'stay' ? 'places to stay' : 'places'} in ${esc(town)}</h2><ul>${nearby.map((n) => `<li><a href="${placeHref(n)}">${esc(n.name)}</a></li>`).join('')}</ul>` : '',
+    `<h2>Plan your trip</h2>`,
+    list([`[${titleCase(key)} travel guide](/places/${citySlug})`, `[Things to see and do in ${titleCase(key)}](/places/${citySlug}/see-and-do)`, `[Where to stay in ${titleCase(key)}](/places/${citySlug}/stays)`]),
+  ].join('\n');
+  return {
+    title: `${p.name}, ${town}`,
+    description,
+    crumbs: [
+      { name: 'Home', path: '/' },
+      { name: 'Cities', path: '/world/cities' },
+      { name: titleCase(key), path: `/places/${citySlug}` },
+      { name: p.name, path: placeHref(p) },
+    ],
+    image: p.photo_url ?? undefined,
+    ld: [
+      {
+        '@context': 'https://schema.org',
+        '@type': ldType(p),
+        name: p.name,
+        ...(p.description ? { description: p.description } : {}),
+        ...(p.photo_url ? { image: p.photo_url } : {}),
+        address: { '@type': 'PostalAddress', addressLocality: town },
+        ...(p.lat != null && p.lng != null ? { geo: { '@type': 'GeoCoordinates', latitude: p.lat, longitude: p.lng } } : {}),
+      },
+    ],
+    body,
+  };
+}
+
+type ListRow = { id: string; city_key: string; title: string; intro: string | null; ranked: boolean; cover_url: string | null; updated_at: string; list_items: { name: string; note: string | null; position: number; place_key: string | null; location: string | null }[] };
+
+async function listPage(id: string): Promise<Page | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const rows = await rest<ListRow[]>(`lists?select=id,city_key,title,intro,ranked,cover_url,updated_at,list_items(name,note,position,place_key,location)&id=eq.${id}&visibility=eq.public&limit=1`);
+  const l = rows?.[0];
+  if (!l) return null;
+  const items = [...l.list_items].sort((a, b) => a.position - b.position);
+  const city = titleCase(l.city_key);
+  const href = (k: string | null) => (k && k.includes('/') ? `/places/${slug(k.split('/')[0])}/${k.split('/')[1]}` : null);
+  const description = l.intro ?? `${l.title}: ${items.length} places in ${city}, picked by a traveller.`;
+  const body = [
+    `<p>A list from a traveller · ${esc(city)}</p>`,
+    `<h1>${esc(l.title)}</h1>`,
+    l.intro ? `<p>${esc(l.intro)}</p>` : '',
+    `<${l.ranked ? 'ol' : 'ul'}>${items.map((it) => `<li><h2>${href(it.place_key) ? `<a href="${href(it.place_key)}">${esc(it.name)}</a>` : esc(it.name)}</h2>${it.note ? `<p>${esc(it.note)}</p>` : ''}</li>`).join('')}</${l.ranked ? 'ol' : 'ul'}>`,
+    `<h2>More in ${esc(city)}</h2>`,
+    list([`[${city} travel guide](/places/${slug(l.city_key)})`, `[More lists for ${city}](/places/${slug(l.city_key)}/lists)`]),
+  ].join('\n');
+  return {
+    title: l.title,
+    description,
+    image: l.cover_url ?? undefined,
+    ld: [{ '@context': 'https://schema.org', '@type': 'ItemList', name: l.title, numberOfItems: items.length, itemListElement: items.map((it, i) => ({ '@type': 'ListItem', position: i + 1, name: it.name, ...(href(it.place_key) ? { url: href(it.place_key) } : {}) })) }],
+    body,
+  };
+}
+
+/** City sub-pages the app draws itself: no server copy (yet), so they get the plain shell. */
+const CITY_SUBPAGES = new Set(['guide', 'areas', 'events', 'see-and-do', 'eat-and-drink', 'stays', 'trips', 'things-to-do', 'days', 'lists', 'experiences', 'people', 'day-trips']);
+
+async function pageFor(path: string): Promise<Page | null> {
   const p = path.replace(/\/+$/, '').split('/').filter(Boolean).map((s) => decodeURIComponent(s));
+  linking = { claims: new Map(), self: path.replace(/\/+$/, '') };
   if (p[0] === 'how-to' && p.length === 2) return howtoPage(p[1]);
   if (p[0] === 'rewards' && p[1] === 'learn' && p.length === 3) return learnPage(p[2]);
   if (p[0] === 'airports' && p.length === 2) return airportPage(p[1]);
@@ -342,6 +491,9 @@ function pageFor(path: string): Page | null {
   if (p[0] === 'news' && p.length === 2) return newsPage(p[1]);
   if (p[0] === 'places' && p[2] === 'guide' && p.length === 3) return cityGuidePage(p[1].toLowerCase());
   if (p[0] === 'countries' && p[2] === 'guide' && p.length === 3) return countryGuidePage(p[1].toLowerCase());
+  if (p[0] === 'places' && p.length === 2) return cityPage(p[1].toLowerCase());
+  if (p[0] === 'places' && p.length === 3 && !CITY_SUBPAGES.has(p[2])) return placePage(p[1].toLowerCase(), p[2]);
+  if (p[0] === 'lists' && p.length === 2) return listPage(p[1]);
   return null;
 }
 
@@ -361,13 +513,13 @@ async function appShell(origin: string): Promise<string | null> {
 }
 
 /** The <head> tags and the hidden article for a page. Exported for the local check script. */
-export function renderPage(html: string, origin: string, path: string): string {
-  const page = pageFor(path);
+export async function renderPage(html: string, origin: string, path: string): Promise<string> {
+  const page = await pageFor(path);
   if (!page) return html;
   const clean = path.replace(/\/+$/, '');
   const url = `${origin}${clean}`;
   const description = metaDescription(page.description) ?? '';
-  const crumbs = crumbsFor(clean, page.title);
+  const crumbs = page.crumbs ?? crumbsFor(clean, page.title);
   const ld = [siteLd(origin), ...page.ld, breadcrumbLd(crumbs, origin)].map((d) => JSON.stringify(d).replace(/</g, '\\u003c'));
   const head = [
     `<title>${esc(page.title)} · ${SITE}</title>`,
@@ -398,7 +550,7 @@ export async function GET(request: Request): Promise<Response> {
   const html = await appShell(origin);
   if (!html) return Response.redirect(`${origin}/`, 302);
   const path = url.searchParams.get('p') ?? '/';
-  return new Response(renderPage(html, origin, path), {
+  return new Response(await renderPage(html, origin, path), {
     headers: {
       'content-type': 'text/html; charset=utf-8',
       // The data ships with each deploy; cache at the edge for an hour.

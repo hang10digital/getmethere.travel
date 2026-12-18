@@ -80,6 +80,18 @@
       "destination": "/api/content-page?p=/countries/:country/guide"
     },
     {
+      "source": "/places/:city",
+      "destination": "/api/content-page?p=/places/:city"
+    },
+    {
+      "source": "/places/:city/:place",
+      "destination": "/api/content-page?p=/places/:city/:place"
+    },
+    {
+      "source": "/lists/:id",
+      "destination": "/api/content-page?p=/lists/:id"
+    },
+    {
       "source": "/((?!_expo/|assets/|api/).*)",
       "destination": "/index.html"
     }

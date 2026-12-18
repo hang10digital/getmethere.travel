@@ -1,10 +1,11 @@
-import { Link, type Href } from 'expo-router';
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Link, usePathname, type Href } from 'expo-router';
+import { createContext, Fragment, useContext, useMemo, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
+import { autoLink, type LinkClaims } from '@/lib/auto-links';
 
 import { Contents } from './guide-contents';
 import { JumpMenu } from './jump-menu';
@@ -32,7 +33,25 @@ export const sectionId = (heading: string) =>
 
 /** The reading layout: intro, sections and an end, with the facts and contents beside them on wide screens. */
 /** `rail`: extra boxes for the side column on wide screens (after the sections elsewhere). */
-export function ArticleColumns({ intro, glance, sections, end, rail }: { intro?: ReactNode; glance?: GlanceFact[]; sections: ArticleSection[]; end?: ReactNode; rail?: ReactNode }) {
+/** Inside an article, Rich links the first mention of airlines, airports and programs we have pages for. */
+const AutoLinks = createContext<{ claims: LinkClaims; self: string } | null>(null);
+
+/** Turns on automatic links (lib/auto-links.ts) for the Rich text inside it. ArticleColumns does this. */
+export function AutoLinkScope({ children }: { children: ReactNode }) {
+  const self = usePathname();
+  const value = useMemo(() => ({ claims: new Map() as LinkClaims, self }), [self]);
+  return <AutoLinks.Provider value={value}>{children}</AutoLinks.Provider>;
+}
+
+export function ArticleColumns(props: { intro?: ReactNode; glance?: GlanceFact[]; sections: ArticleSection[]; end?: ReactNode; rail?: ReactNode }) {
+  return (
+    <AutoLinkScope>
+      <Columns {...props} />
+    </AutoLinkScope>
+  );
+}
+
+function Columns({ intro, glance, sections, end, rail }: { intro?: ReactNode; glance?: GlanceFact[]; sections: ArticleSection[]; end?: ReactNode; rail?: ReactNode }) {
   const wide = useWindowDimensions().width >= 1000;
   const box = glance?.length ? <GlanceBox facts={glance} twoUp={!wide} /> : null;
   const contents = sections.filter((s) => s.heading);
@@ -105,8 +124,10 @@ export function GlanceBox({ facts, twoUp, title = 'At a glance' }: { facts: Glan
 }
 
 /** Plain text with **bold** and [label](/path) links. */
-export function Rich({ text, style, small }: { text: string; style?: object; small?: boolean }) {
+export function Rich({ text: given, style, small }: { text: string; style?: object; small?: boolean }) {
   const base = small ? styles.smallBody : styles.body;
+  const scope = useContext(AutoLinks);
+  const text = scope ? autoLink(given, scope.claims, scope.self) : given;
   const parts = text.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/g).filter(Boolean);
   return (
     <ThemedText style={[base, style]}>
