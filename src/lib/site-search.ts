@@ -14,11 +14,12 @@ import { citySlug } from './discover';
 import { norm } from './geo';
 import { hotelBrandHref, hotelBrands, subBrandHref, subBrandsOf } from './hotel-brands';
 import { rewardsHref, rewardsPrograms } from './rewards';
+import { AIRPORTS, LOUNGES } from './lounges';
 import { LEARN } from './rewards-learn';
 import { TRAVEL_HOWTOS, howtoPath } from './travel-howtos';
 import { ALL_TOOLS } from './travel-tools';
 
-export type SearchKind = 'city' | 'country' | 'place' | 'airport' | 'airline' | 'hotel' | 'rewards' | 'article' | 'tool' | 'shortcut';
+export type SearchKind = 'city' | 'country' | 'place' | 'airport' | 'lounge' | 'airline' | 'hotel' | 'rewards' | 'article' | 'tool' | 'shortcut';
 export type SearchHit = { kind: SearchKind; title: string; note?: string; href: Href; icon?: string; score: number };
 export type SearchGroup = { kind: SearchKind; title: string; hits: SearchHit[] };
 
@@ -28,6 +29,7 @@ const GROUP_TITLES: Record<SearchKind, string> = {
   country: 'Countries',
   place: 'Places',
   airport: 'Airports',
+  lounge: 'Lounges',
   airline: 'Airlines',
   hotel: 'Hotel groups and brands',
   rewards: 'Rewards programs',
@@ -35,8 +37,8 @@ const GROUP_TITLES: Record<SearchKind, string> = {
   tool: 'Tools',
 };
 /** Group order on screen. */
-export const GROUP_ORDER: SearchKind[] = ['city', 'country', 'place', 'shortcut', 'airport', 'airline', 'hotel', 'rewards', 'article', 'tool'];
-const CAPS: Record<SearchKind, number> = { city: 5, country: 3, place: 6, shortcut: 3, airport: 4, airline: 3, hotel: 4, rewards: 3, article: 5, tool: 3 };
+export const GROUP_ORDER: SearchKind[] = ['city', 'country', 'place', 'shortcut', 'airport', 'lounge', 'airline', 'hotel', 'rewards', 'article', 'tool'];
+const CAPS: Record<SearchKind, number> = { city: 5, country: 3, place: 6, shortcut: 3, airport: 4, lounge: 4, airline: 3, hotel: 4, rewards: 3, article: 5, tool: 3 };
 
 /**
  * How well `text` fits the typed words: every word has to appear. 4 for the whole text, 3 when the text
@@ -138,6 +140,12 @@ export function searchLocal(query: string): SearchHit[] {
   for (const c of COUNTRIES) add(code === c.code ? 3 : matchScore(q, c.name), { kind: 'country', title: c.name, href: countryHref(c.code), icon: flag(c.code) });
   for (const a of airports()) {
     add(code === a.code ? 5 : matchScore(q, a.name, a.city), { kind: 'airport', title: `${a.code} · ${a.name}`, note: [a.city, a.country].filter(Boolean).join(', '), href: airportHref(a.code) });
+  }
+  // Lounges: "Centurion SFO", "Polaris Chicago", "Admirals Club DFW". Name plus airport code, city and terminal.
+  for (const l of LOUNGES) {
+    const ap = AIRPORTS.find((x) => x.code === l.airport);
+    const text = [l.name, l.airport, ap?.city, ap?.name, l.terminal, 'lounge'].filter(Boolean).join(' ');
+    add(matchScore(q, l.name, text), { kind: 'lounge', title: `${l.name} · ${l.airport}`, note: l.where ?? l.terminal, href: `/lounges/${l.id}` as Href });
   }
   for (const a of airlines()) {
     add(code === a.code ? 4 : matchScore(q, a.name, a.loyalty), { kind: 'airline', title: a.name, note: [a.code, a.country].filter(Boolean).join(' · '), href: airlineHref(a.code) });

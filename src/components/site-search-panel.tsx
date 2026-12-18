@@ -17,6 +17,7 @@ const KIND_ICONS: Record<SearchKind, LineIconName> = {
   place: 'tag',
   shortcut: 'route',
   airport: 'plane',
+  lounge: 'utensils',
   airline: 'plane',
   hotel: 'bed',
   rewards: 'gift',
