@@ -114,7 +114,7 @@ export const COMPARE: CompareSection[] = [
       { label: 'Trip recap and Year in travel', hint: 'A photo reel and journal of a finished trip, and your year in numbers.', values: all() },
       { label: 'Print or save the trip as a PDF', values: paid() },
       { label: 'Add the trip to your calendar', hint: 'Google, Apple or Outlook.', values: all() },
-      { label: 'Trip templates', hint: 'Save a trip and reuse it with new dates.', values: all() },
+      { label: 'Duplicate a trip, or copy a shared one', hint: 'Trip tools → Duplicate trip makes a private copy you can change. Copy trip does the same for trips others share.', values: all() },
     ],
   },
   {
