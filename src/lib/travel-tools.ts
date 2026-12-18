@@ -22,7 +22,7 @@ export const TOOL_GROUPS: { title: string; note: string; items: ToolLink[] }[] =
       { href: '/resources/tools/layover', icon: 'clock', title: 'Layover checker', note: 'Is your connection long enough?' },
       { href: '/resources/tools/compensation', icon: 'banknote', title: 'Delay compensation checker', note: 'What you’re owed under EU261, UK and US rules.' },
       { href: '/resources/tools/flight-distance', icon: 'plane', title: 'Flight distance and CO₂', note: 'Miles, flying time and carbon between any two airports.' },
-      { href: '/resources/tools/carry-on', icon: 'luggage', title: 'Carry-on size checker', note: 'Will your bag fit? Checked against every big US airline.' },
+      { href: '/resources/tools/carry-on', icon: 'luggage', title: 'Carry-on size checker', note: 'Will your bag fit? US airlines and Europe’s budget airlines.' },
       { href: '/resources/tools/landing-time', icon: 'planeLanding', title: 'Landing time', note: 'What time and day you land, in local time.' },
       { href: '/resources/tools/pet-fees', icon: 'heart', title: 'Pet fee checker', note: 'What each airline charges for a pet in the cabin, and the rules.' },
       { href: '/resources/tools/precheck-or-global-entry', icon: 'shield', title: 'PreCheck or Global Entry?', note: 'Three questions to the fast-lane program that fits you.' },

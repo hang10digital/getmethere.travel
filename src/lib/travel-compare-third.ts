@@ -85,67 +85,7 @@ export const THIRD_COMPARES: TravelHowto[] = [
   },
   checked('airline-meals'),
   checked('family-seating-by-airline'),
-  {
-    id: 'budget-airlines-europe-asia',
-    group: 'services',
-    title: 'Budget airlines in Europe and Asia compared',
-    blurb: 'Ryanair, easyJet, Wizz Air, AirAsia, Scoot and more: what the free bag is, the fees that catch people out, and when the train is better.',
-    cover: { file: 'Ryanair_B737-800_Cabin.jpg', path: '2/2f', credit: 'Ruthann, CC BY' },
-    keywords: ['ryanair', 'easyjet', 'wizz', 'wizz air', 'vueling', 'transavia', 'volotea', 'eurowings', 'airasia', 'air asia', 'scoot', 'jetstar', 'cebu pacific', 'vietjet', 'indigo', 'peach', 'budget airline', 'budget airlines', 'low cost airline', 'low-cost airline', 'cheap flights in europe', 'cheap flights in asia'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'luggage', label: 'Free bag in Europe', value: 'Under-seat bag only' },
-      { icon: 'luggage', label: 'Free bag in Asia', value: 'Usually 7 kg carry-on' },
-      { icon: 'tag', label: 'Biggest trap', value: 'Bag fees at the gate' },
-      { icon: 'pin', label: 'Watch for', value: 'Far-out airports' },
-    ],
-    sections: [
-      {
-        heading: 'Europe',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Airline', 'Free with the cheapest fare', 'Watch out for'],
-            rows: [
-              ['Ryanair', 'One under-seat bag, 40 × 30 × 20 cm', 'Paying at the airport to check in or print a boarding pass; bag fees at the gate'],
-              ['easyJet', 'One under-seat bag, 45 × 36 × 20 cm', 'Big cabin bags cost extra unless you have Plus or a better fare'],
-              ['Wizz Air', 'One under-seat bag, 40 × 30 × 20 cm', 'Gate bag fees; flights from smaller airports'],
-              ['Vueling, Transavia, Volotea, Eurowings', 'An under-seat bag; cabin bag on higher fares', 'Each has its own sizes: measure yours'],
-            ],
-            note: 'Checked December 2026. Sizes are the maximum; airlines check them at the gate.',
-          },
-          { kind: 'warn', title: 'The airport may not be the city', text: 'Paris Beauvais is 85 km from Paris, Barcelona Girona about 100 km from Barcelona, and Milan Bergamo about 50 km from Milan. Add the bus or train to the price and the time.' },
-        ],
-      },
-      {
-        heading: 'Asia and Australia',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Airline', 'Where', 'Free carry-on'],
-            rows: [
-              ['AirAsia', 'Southeast Asia, from Kuala Lumpur and Bangkok', '7 kg in total, cabin bag plus a small bag'],
-              ['Scoot', 'From Singapore', '10 kg in total on most fares'],
-              ['Jetstar', 'Australia, New Zealand, Japan', '7 kg in total'],
-              ['Cebu Pacific', 'The Philippines', '7 kg in total'],
-              ['VietJet', 'Vietnam and the region', '7 kg in total'],
-              ['IndiGo', 'India', '7 kg, one bag'],
-              ['Peach, Zipair, Spring Japan', 'Japan', '7 kg in total (Zipair flies long-haul too)'],
-            ],
-            note: 'Checked December 2026. Many Asian airlines weigh carry-ons at check-in or the gate.',
-          },
-        ],
-      },
-      {
-        heading: 'How to keep it cheap',
-        blocks: [
-          { kind: 'checklist', items: ['Add bags when you book: it’s the cheapest time.', 'Check in online and keep the boarding pass on your phone.', 'Use a soft under-seat bag you can squeeze into the sizer.', 'Compare with the train: in Europe it often wins on time door to door for trips under about 4 hours.'] },
-        ],
-      },
-    ],
-    tools: [L.sizes, L.rail, L.bags],
-  },
+  checked('budget-airlines-europe-asia'),
   checked('hotel-programs-compared'),
   checked('no-foreign-fee-cards'),
   checked('adapters-and-power-banks'),

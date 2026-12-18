@@ -5,6 +5,7 @@ import { ESIM_SELLERS, planLabel } from './esim-prices';
 import { FX_ROWS } from './fx-fees';
 import { TTP_PROGRAMS } from './trusted-travel';
 import { STATUS_PROGRAMS } from './airline-status';
+import { BUDGET_BAGS, EU_BAG_RULE, FAR_AIRPORTS } from './budget-bags';
 import { BY_GENERATION, CFAR, COMPREHENSIVE, MEDICAL_PER_DAY } from './insurance-costs';
 import { feeDollars } from './card-guides';
 import { cardsWith, cardTitle, PERK_KINDS, perkText } from './card-perks';
@@ -71,6 +72,12 @@ export function widgetText(id: string): string {
       ].join('\n');
     case 'status':
       return STATUS_PROGRAMS.map((p) => `${p.airline} status (${p.year}): ${p.tiers.map((t) => `${t.name} needs ${t.needs}: ${t.bags} free bags, ${t.upgrades}, ${t.alliance}${t.lounges !== 'None' ? `, ${t.lounges}` : ''}`).join('; ')}. ${p.earn} ${p.note}`).join('\n');
+    case 'budget-bag':
+      return [
+        ...BUDGET_BAGS.map((a) => `${a.name} free under-seat bag: ${a.free.join(' x ')} cm${a.kg !== 'Not set' ? `, ${a.kg}` : ''}. Bigger cabin bag: ${a.cabin}.`),
+        ...FAR_AIRPORTS.map((a) => `${a.airport} is ${a.km} km from ${a.city}: ${a.coach}.`),
+        `EU plan: ${EU_BAG_RULE}`,
+      ].join('\n');
     default:
       return '';
   }

@@ -4,6 +4,7 @@ import { BASIC_FARES, BASIC_FARES_READ } from './basic-fares';
 import { DAY_PASSES, LOUNGE_PASSES_READ, PP_TIERS, PP_VISIT, PP_VISIT_NOW } from './lounge-passes';
 import { cheapestPlan, ESIM_READ, ESIM_SELLERS } from './esim-prices';
 import { FX_READ } from './fx-fees';
+import { BUDGET_BAGS, BUDGET_BAGS_READ, EU_BAG_RULE, FAR_AIRPORTS, litresCm } from './budget-bags';
 import { STATUS_PROGRAMS, STATUS_READ } from './airline-status';
 import { BY_GENERATION, INSURANCE_READ } from './insurance-costs';
 import { cardGuide, cardGuideHref, feeDollars, type CardGuide } from './card-guides';
@@ -3388,4 +3389,134 @@ const airlineStatus: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus];
+
+const budgetAirlines: TravelHowto = {
+  id: 'budget-airlines-europe-asia',
+  group: 'services',
+  title: 'Budget airlines in Europe and Asia: free bags, fees and far-out airports',
+  blurb: 'Ryanair, easyJet, Wizz Air, Volotea, Vueling and Eurowings in Europe, and AirAsia, Scoot, Jetstar, IndiGo, Cebu Pacific and more in Asia: what the free bag is, what a bigger one costs, the fees that catch people out, and a check to see if your bag flies free.',
+  cover: { file: 'Ryanair_B737-800_Cabin.jpg', path: '2/2f', credit: 'Ruthann, CC BY' },
+  keywords: ['ryanair', 'easyjet', 'wizz', 'wizz air', 'vueling', 'transavia', 'volotea', 'eurowings', 'airasia', 'air asia', 'scoot', 'jetstar', 'cebu pacific', 'vietjet', 'indigo', 'peach', 'hk express', 'budget airline', 'budget airlines', 'low cost airline', 'low-cost airline', 'cheap flights in europe', 'cheap flights in asia', 'ryanair bag size', 'easyjet bag size', 'wizz air bag size', 'under seat bag size', 'beauvais', 'girona', 'bergamo', 'eu hand luggage rule'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: BUDGET_BAGS_READ,
+  glance: [
+    { icon: 'luggage', label: 'Free in Europe', value: 'Under-seat bag only' },
+    { icon: 'luggage', label: 'Most generous', value: 'easyJet 45 × 36 × 20 cm' },
+    { icon: 'tag', label: 'Biggest trap', value: 'Paying for bags at the airport' },
+    { icon: 'pin', label: 'Watch for', value: 'Airports 45–75 km out' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'On Europe’s low-cost airlines the cheapest fare includes **one small bag that fits under the seat**, usually **40 × 30 × 20 cm**. easyJet’s is the biggest at 45 × 36 × 20 cm. A wheelie cabin bag for the overhead bin costs extra, usually by buying Priority or a bundle, and it costs most at the airport (easyJet charges £60 there).' },
+        { kind: 'p', text: 'In Asia, budget airlines like AirAsia, IndiGo and HK Express usually include a **carry-on of about 7 kg**, often with a small personal item too, and some weigh it strictly. The other catch is the airport: Paris Beauvais is 69 km from Paris and Barcelona Girona 74 km from Barcelona, so add the coach to the fare.' },
+        { kind: 'p', text: 'Change is coming: the EU plans to make an under-seat bag and a cabin bag part of every standard ticket, from **October 2027 at the earliest**.' },
+      ],
+    },
+    {
+      heading: 'Will your bag fly free?',
+      blocks: [{ kind: 'widget', id: 'budget-bag' }],
+    },
+    {
+      heading: 'Europe: the free bag and the paid one',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Free bag (cm)', 'Weight', 'Bigger cabin bag'],
+          rows: BUDGET_BAGS.map((a) => [`**${a.name}**`, a.free.join(' × '), a.kg, a.cabin]),
+          note: 'Wizz Air and easyJet from their own baggage pages; Ryanair from the Irish Times (January 2026); Volotea, Vueling and Eurowings from The Flight Club (February 2026). Measure the bag packed: airlines check sizes at the gate.',
+        },
+        {
+          kind: 'bars',
+          suffix: ' L',
+          items: BUDGET_BAGS.map((a) => ({ label: a.name, value: litresCm(a.free) })),
+          note: 'How much the biggest free under-seat bag holds, worked out from each airline’s maximum size.',
+        },
+        { kind: 'note', title: 'The EU rule on hand luggage', text: `${EU_BAG_RULE} Airlines can set the cabin bag size, and Ryanair says it will allow the extra bag on all its flights. easyJet and Wizz Air hadn’t decided (Which?, September 2026).` },
+      ],
+    },
+    {
+      heading: 'The airport may not be the city',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airport', 'From the city', 'Getting in'],
+          rows: FAR_AIRPORTS.map((a) => [`**${a.airport}**`, `${a.km} km from ${a.city}`, a.coach]),
+          note: 'From Wikipedia. All three are big Ryanair and Wizz Air bases.',
+        },
+        { kind: 'tip', title: 'Price the whole trip', text: 'Add the coach fare and time to each leg before you pick the cheaper flight. A flight into the main airport can cost less door to door.' },
+      ],
+    },
+    {
+      heading: 'Asia: who flies where',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Based in', 'Free carry-on', 'Checked bag from'],
+          rows: [
+            ['**AirAsia**', 'Malaysia, flying across Asia', 'Carry-on + personal item, 7 kg, strictly weighed', '$24 (20 kg)'],
+            ['**IndiGo**', 'India, adding Southeast Asia', 'Carry-on + personal item, 7 kg', 'First bag included'],
+            ['**HK Express**', 'Hong Kong', 'Carry-on up to 7 kg', '$30 (20 kg)'],
+            ['**Spring Airlines**', 'China', 'One carry-on up to 7 kg', '$72 (20 kg)'],
+            ['**flydubai**', 'Dubai', 'Carry-on up to 7 kg + personal item', '$30'],
+            ['**Air Arabia**', 'Sharjah, UAE', 'Carry-on up to 10 kg + personal item', '$10'],
+            ['**Jetstar**', 'Australia, Asia, Hawaii', 'Carry-on + personal item', '$39 ahead, $61 at the airport (20 kg)'],
+            ['**Scoot**', 'Singapore', 'Carry-on, strict on size', '$21'],
+            ['**Cebu Pacific**', 'The Philippines', 'Carry-on', '$17 (20 kg)'],
+            ['**Peach**', 'Japan (Osaka, Okinawa)', 'Carry-on + personal item', '$15 (20 kg)'],
+          ],
+          note: 'From Going’s Asia budget airline guide (March 2026). Prices are starting prices in US dollars and move with the route.',
+        },
+      ],
+    },
+    {
+      heading: 'How to keep it cheap',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Add bags when you book', text: 'The airport price is the highest: Jetstar’s checked bag is $39 ahead and $61 at the airport, and easyJet’s large cabin bag £60 at the airport.' },
+            { title: 'Pack to the free bag', text: 'A soft 40 × 30 × 20 cm bag works on all six European airlines above. Check yours with the tool above.' },
+            { title: 'Weigh it in Asia', text: 'AirAsia is strict on its 7 kg limit, so weigh the bag at home.' },
+            { title: 'Watch the extras', text: 'Seats, meals and other extras add up. Going found taxes and fees nearly double some Spring Airlines fares, and Cebu Pacific adds extras at booking that you need to untick.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'What size bag is free on Ryanair?', a: 'One small bag up to 40 × 30 × 20 cm that fits under the seat. A 10 kg cabin bag comes with Priority, from €9.49.' },
+            { q: 'Which European budget airline has the biggest free bag?', a: 'easyJet: 45 × 36 × 20 cm and up to 15 kg, about a third more space than the 40 × 30 × 20 cm bag on Ryanair, Wizz Air, Volotea and Vueling.' },
+            { q: 'Is the EU making cabin bags free?', a: 'It plans to: an under-seat bag and a cabin bag included with standard tickets on EU airlines and flights from EU airports, from October 2027 at the earliest. The start date hasn’t been set.' },
+            { q: 'How far is Beauvais from Paris?', a: '69 km. The coach to Porte Maillot takes about 75 minutes.' },
+            { q: 'What is the carry-on limit on Asian budget airlines?', a: 'Usually about 7 kg for the carry-on (AirAsia, IndiGo, HK Express, Spring Airlines, flydubai), and several add a small personal item. Air Arabia allows 10 kg.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/carry-on', icon: 'luggage', title: 'Carry-on size checker', note: 'US and budget airlines, one bag.' },
+    { href: '/how-to/carry-on-sizes', icon: 'luggage', title: 'Carry-on sizes by airline', note: 'Every big US airline.' },
+    { href: '/how-to/checked-bag-fees', icon: 'tag', title: 'Checked bag fees', note: 'What US airlines charge.' },
+  ],
+  sources: [
+    { label: 'Wizz Air: baggage', url: 'https://wizzair.com/en-gb/information-and-services/travel-information/baggage' },
+    { label: 'easyJet: cabin bags', url: 'https://www.easyjet.com/en/help/baggage/cabin-bags' },
+    { label: 'Irish Times: Ryanair and Aer Lingus hand luggage (Jan 2026)', url: 'https://www.irishtimes.com/transport/2026/01/09/hand-luggage-rules-aer-lingus-ryanair' },
+    { label: 'The Flight Club: free bag sizes on low-cost airlines (Feb 2026)', url: 'https://www.theflightclub.it/en/2026/02/free-baggage-low-cost-size/' },
+    { label: 'Which?: hand luggage rules for 2027 (Sep 2026)', url: 'https://www.which.co.uk/news/article/hand-luggage-rules-asJod7l44izZ' },
+    { label: 'Going: Asia budget airlines (Mar 2026)', url: 'https://www.going.com/guides/asia-budget-airlines' },
+    { label: 'Wikipedia: Beauvais–Tillé Airport', url: 'https://en.wikipedia.org/wiki/Beauvais%E2%80%93Till%C3%A9_Airport' },
+    { label: 'Wikipedia: Girona–Costa Brava Airport', url: 'https://en.wikipedia.org/wiki/Girona%E2%80%93Costa_Brava_Airport' },
+    { label: 'Wikipedia: Milan Bergamo Airport', url: 'https://en.wikipedia.org/wiki/Orio_al_Serio_International_Airport' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines];
