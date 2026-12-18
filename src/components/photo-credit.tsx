@@ -27,6 +27,6 @@ export function PhotoCredit({ credit, link }: { credit?: string | null; link?: s
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', right: 8, bottom: 6, maxWidth: '60%', backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
-  wrapTop: { position: 'absolute', right: 8, top: 8, maxWidth: '55%', backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  wrapTop: { position: 'absolute', right: 8, top: 8, maxWidth: '48%', backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   text: { color: '#ffffff', fontSize: 10, lineHeight: 13, opacity: 0.9 },
 });

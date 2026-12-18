@@ -1,5 +1,5 @@
 import { Link, type Href } from 'expo-router';
-import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { useBack } from '@/lib/nav-trail';
@@ -20,11 +20,13 @@ export function HeroTop({ links, title, children }: { links: { label: string; hr
   const parent = links[0];
   const back = useBack(parent, { title });
   const rest = links.slice(1);
+  // On phones the photo credit sits in the top right corner, so the back button keeps to the left ~40%.
+  const phone = useWindowDimensions().width < 640;
   return (
     <View style={styles.bar} pointerEvents="box-none">
-      <View style={styles.links} pointerEvents="box-none">
+      <View style={[styles.links, { maxWidth: phone ? '40%' : '60%' }]} pointerEvents="box-none">
         {back.label ? (
-          <Pressable accessibilityRole="link" accessibilityLabel={`Back to ${back.label}`} style={styles.pill} onPress={back.go}>
+          <Pressable accessibilityRole="link" accessibilityLabel={`Back to ${back.label}`} style={[styles.pill, styles.pillFit]} onPress={back.go}>
             <ThemedText type="small" style={styles.label} numberOfLines={1}>
               ← {back.label}
             </ThemedText>
@@ -47,8 +49,8 @@ export function HeroTop({ links, title, children }: { links: { label: string; hr
 export function BackLink({ parent, same = [], title, style }: { parent: { label: string; href: Href }; same?: string[]; title?: string; style?: StyleProp<ViewStyle> }) {
   const back = useBack(parent, { same, title });
   return (
-    <Pressable accessibilityRole="link" accessibilityLabel={`Back to ${back.label}`} hitSlop={8} style={[{ alignSelf: 'flex-start', marginBottom: -10 }, style]} onPress={back.go}>
-      <ThemedText type="small" themeColor="textSecondary">
+    <Pressable accessibilityRole="link" accessibilityLabel={`Back to ${back.label}`} hitSlop={8} style={[{ alignSelf: 'flex-start', maxWidth: '70%', marginBottom: -10 }, style]} onPress={back.go}>
+      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
         ← {back.label}
       </ThemedText>
     </Pressable>
@@ -79,5 +81,6 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)' } as object) : null),
   },
+  pillFit: { flexShrink: 1, maxWidth: '100%' },
   label: { color: '#ffffff', fontWeight: '600', fontSize: 12, lineHeight: 16 },
 });
