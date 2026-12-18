@@ -585,7 +585,7 @@ export const PLANE_GUIDES: TravelHowto[] = PLANE_SPECS.map((s) => {
         heading: 'Versions side by side',
         blocks: [
           { kind: 'table', head: ['Version', 'Seats', 'Range (mi)', 'Length'], rows: x.versions.map((v) => [v.name, v.seats, miles(v.rangeMi), v.length]), note: `Maker’s figures via Wikipedia. Seat width: ${x.widthNote}` },
-          ...(ranges ? [{ kind: 'bars' as const, suffix: ' mi', items: x.versions.map((v) => ({ label: v.name, value: v.rangeMi })), note: 'Furthest each version flies, in miles, with a typical load.' }] : []),
+          ...(ranges ? [{ kind: 'bars' as const, items: x.versions.map((v) => ({ label: v.name, value: v.rangeMi })), note: 'Furthest each version flies, in miles, with a typical load.' }] : []),
         ],
       },
       {
@@ -608,7 +608,7 @@ export const PLANE_GUIDES: TravelHowto[] = PLANE_SPECS.map((s) => {
           { kind: 'airlines', codes: x.tiles },
           {
             kind: 'table',
-            head: ['Fact', ''],
+            head: ['Fact', 'Detail'],
             rows: [
               ['Made by', s.makes],
               ['First flight', s.firstFlight],
@@ -622,7 +622,7 @@ export const PLANE_GUIDES: TravelHowto[] = PLANE_SPECS.map((s) => {
       {
         heading: 'Questions people ask',
         blocks: [
-          { kind: 'faq', items: [...x.faq, { q: `How do I know if my flight is on a${/^[AE]/.test(s.short) ? 'n' : ''} ${s.short}?`, a: 'The aircraft is shown in the flight details or on the seat map when you book. Airlines can swap planes, so check again a few days before you fly.' }] },
+          { kind: 'faq', items: [...x.faq, ...(x.faq.some((f) => /my flight/i.test(f.q)) ? [] : [{ q: `How do I know if my flight is on a${/^[AE]/.test(s.short) ? 'n' : ''} ${s.short}?`, a: 'The aircraft is shown in the flight details or on the seat map when you book. Airlines can swap planes, so check again a few days before you fly.' }])] },
         ],
       },
     ],
