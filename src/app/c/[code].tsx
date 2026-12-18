@@ -25,13 +25,12 @@ import {
   approveClientTrip,
   type ClientFeedback,
   type ClientTrip,
-  formatPhone,
   loadClientTrip,
-  phoneHref,
   pickClientOption,
   websiteHref,
   websiteLabel,
 } from '@/lib/pro';
+import { formatPhone, phoneHref } from '@/lib/phone';
 import type { ItineraryItem } from '@/lib/types';
 
 /**

@@ -42,14 +42,13 @@ import {
   askPlanner,
   type InquiryInput,
   loadPlannerPage,
-  formatPhone,
   type PlannerPage,
-  phoneHref,
   PRICE_LEVELS,
   type SampleTrip,
   websiteHref,
   websiteLabel,
 } from "@/lib/pro";
+import { formatPhone, phoneHref } from "@/lib/phone";
 import { selectCurrentUser, useStore } from "@/lib/store";
 import { usePopupEdge } from '@/hooks/use-popup-edge';
 

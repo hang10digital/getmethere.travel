@@ -779,6 +779,36 @@ export async function loadPlaceRowLite(placeKey: string) {
   );
 }
 
+/** loadPlaceRowLite for many places in one request (Hotels → Browse's picks were 30 requests). */
+export async function loadPlaceRowsLite(placeKeys: string[]) {
+  const rows = store.getState().placeRows;
+  const want = [...new Set(placeKeys)].filter((k) => !placeRowJobs.has(k) && rows?.[k] === undefined);
+  if (!want.length) return;
+  if (!supabase) return want.forEach((k) => store.cachePlaceRow(k, null));
+  want.forEach((k) => placeRowJobs.add(k));
+  const { data, error } = await db()
+    .from('places')
+    .select('city_key, slug, name, category, subtype, location, google_place_id, info')
+    .in('slug', [...new Set(want.map((k) => splitKey(k).slug))]);
+  const found = new Map(((error ? [] : data) ?? []).map((r) => [`${r.city_key}/${r.slug}`, r as PlaceRow]));
+  for (const k of want) {
+    const r = found.get(k);
+    store.cachePlaceRow(
+      k,
+      r
+        ? {
+            name: r.name,
+            category: r.category ?? undefined,
+            subtype: r.subtype ?? undefined,
+            location: r.location ?? undefined,
+            googlePlaceId: r.google_place_id ?? undefined,
+            info: r.info ?? undefined,
+          }
+        : null,
+    );
+  }
+}
+
 /**
  * Saves a place's details from free sources (OpenStreetMap, Wikipedia) so later visitors read them from
  * the database (place-info.sql). Fills or refreshes only (180 days); best effort, signed-in only.
@@ -2066,7 +2096,14 @@ export async function markCommentsRead(tripId: string) {
 
 /** Unread chat messages on each of your trips, for My travel. */
 export async function loadUnreadComments() {
-  if (!supabase) return;
+  // Signed out there are none (the call only answered 401 on every page). The header and My travel both
+  // ask at once: share one call.
+  if (!supabase || !store.selectCurrentUser(storeSnapshot())) return;
+  unreadLoad ??= loadUnreadNow().finally(() => (unreadLoad = null));
+  return unreadLoad;
+}
+let unreadLoad: Promise<void> | null = null;
+async function loadUnreadNow() {
   const { data, error } = await db().rpc('unread_trip_comments');
   if (error) return;
   // trip-chat-mentions.sql adds the mentions column; before it's run there are none.

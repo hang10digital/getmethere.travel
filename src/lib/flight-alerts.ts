@@ -285,8 +285,16 @@ export function useTripFlightStatus(tripId: string | undefined, active: boolean)
   useEffect(() => {
     if (!tripId || !active) return;
     void loadTrip(tripId);
-    const timer = setInterval(() => void loadTrip(tripId, true), REFRESH_MS);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') void loadTrip(tripId, true);
+    }, REFRESH_MS);
+    // Skipped while hidden, so catch up as soon as the page is back in front.
+    const onShow = () => document.visibilityState === 'visible' && void loadTrip(tripId);
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onShow);
+    return () => {
+      clearInterval(timer);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onShow);
+    };
   }, [tripId, active]);
   return tripId && active ? (cache.get(tripId)?.byKey ?? null) : null;
 }

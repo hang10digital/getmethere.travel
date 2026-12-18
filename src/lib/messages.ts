@@ -384,7 +384,10 @@ export function useInbox(userId?: string | null): { inbox: Conversation[] | null
       void loadBlocks();
     }
     void loadInbox();
-    const timer = setInterval(() => void loadInbox(true), REFRESH_MS);
+    // Only while the page is in front: a hidden tab catches up on focus below.
+    const timer = setInterval(() => {
+      if (Platform.OS !== 'web' || typeof document === 'undefined' || document.visibilityState !== 'hidden') void loadInbox(true);
+    }, REFRESH_MS);
     const onFocus = () => void loadInbox();
     let off = () => {};
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
