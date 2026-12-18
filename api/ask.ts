@@ -200,7 +200,7 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
     input_schema: obj(
       {
         through: s('A country, or a city that must be on the route, e.g. "Italy" or "Kyoto".'),
-        cities: { type: 'string', enum: ['any', '3', '4'], description: 'How many cities on the route (routes always have 3 or more); 4 means 4 or more.' },
+        cities: { type: 'string', enum: ['any', '3-4', '5-6', '7+'], description: 'How many cities on the route (routes always have 3 or more).' },
         month: s('A month name if it matters, e.g. "May". Usually empty.'),
         travel: { type: 'string', enum: ['any', 'flight', 'train', 'bus', 'car', 'ferry'], description: 'Only routes travellers did (partly) this way, e.g. "train" for rail trips, "car" for road trips. Usually any.' },
       },
@@ -792,7 +792,9 @@ async function searchRoutes(ctx: Ctx, input: Record<string, unknown>): Promise<s
   if (!through) return 'Say which country or city.';
   const city = cityKeyOf(through);
   // Multi-city routes only (3+ stops), as in Explore: a single A to B leg isn't a route (Mark, 2026-12-18).
-  const cities = ['3', '4'].includes(str(input.cities)) ? [Number(str(input.cities))] : [3, 4];
+  const all = Array.from({ length: 18 }, (_, i) => i + 3);
+  const want = str(input.cities);
+  const cities = want === '3-4' ? [3, 4] : want === '5-6' ? [5, 6] : want === '7+' ? all.filter((n) => n >= 7) : all;
   const m = ROUTE_MONTHS.indexOf(str(input.month, 12));
   const travel = str(input.travel, 10);
   const modes = ['flight', 'train', 'bus', 'car', 'ferry'].includes(travel) ? { p_modes: [travel] } : {};

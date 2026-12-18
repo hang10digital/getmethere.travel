@@ -18,6 +18,7 @@ import { CardStats } from './card-stats';
 import { CitySection } from './city-ui';
 import { AddToTripButton } from './save-to-trip';
 import { CardGrid, Photo } from './place-card';
+import { Grid } from './ui';
 import { Shelf } from './shelf';
 import { ThemedText } from './themed-text';
 
@@ -270,7 +271,8 @@ export function HowPeopleGetHere({ city, name }: { city: string; name: string })
   const shown = all ? rows : rows.slice(0, ARRIVALS_SHOWN);
   return (
     <CitySection title={`How people get to ${name}`} note={`Where travellers came from on their trips, and how they got here.`}>
-      <View style={styles.arrivals}>
+      {/* Equal columns, three at most, so every row lines up (Mark: not 4 boxes over 2 wide ones). */}
+      <Grid minWidth={260} max={3}>
         {shown.map((a) => {
           const r = a.route;
           const top = a.ways[0]?.mode ?? r.modes[0] ?? '';
@@ -321,7 +323,7 @@ export function HowPeopleGetHere({ city, name }: { city: string; name: string })
             </Link>
           );
         })}
-      </View>
+      </Grid>
       {rows.length > ARRIVALS_SHOWN ? (
         <Pressable onPress={() => setAll((v) => !v)} accessibilityRole="button">
           <ThemedText type="smallBold" style={{ color: Accent }}>
@@ -357,8 +359,7 @@ const styles = StyleSheet.create({
   lineStop: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
   nightPill: { borderRadius: 8, paddingHorizontal: 5, paddingVertical: 1 },
   nightText: { fontSize: 11, lineHeight: 15, fontWeight: '600' },
-  arrivals: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  arrival: { flexGrow: 1, flexBasis: 300, maxWidth: '100%', borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: Spacing.two },
+  arrival: { flex: 1, borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: Spacing.two },
   arrivalHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.two },
   ways: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   way: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
