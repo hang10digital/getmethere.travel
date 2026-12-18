@@ -5,6 +5,8 @@ import { cheapestPlan, ESIM_READ, ESIM_SELLERS } from './esim-prices';
 import { PET_RULES, PET_RULES_READ } from './pet-rules';
 import { ROAMING_PLANS, ROAMING_READ } from './phone-roaming';
 import { CARRY_ON_ABROAD, CARRY_ON_LIMITS, CARRY_ON_READ, dimsLabel } from './carry-on';
+import { POINT_VALUES } from './points';
+import { REWARDS } from './rewards-data';
 import type { Tool } from './rewards-learn';
 import type { TravelHowto } from './travel-howtos';
 
@@ -2010,4 +2012,156 @@ const esims: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims];
+const HOTEL_PROGRAMS: { id: string; hotels: string; base?: number; awards: string }[] = [
+  { id: 'marriott', hotels: '9,400+ (2025)', base: 10, awards: 'Priced by demand; 5th night free' },
+  { id: 'hilton', hotels: '9,158 (2025)', base: 10, awards: 'Varies by hotel and date; 5th night free with status' },
+  { id: 'hyatt', hotels: '1,335 (2023)', base: 5, awards: 'Set chart: 3,000–75,000 a night' },
+  { id: 'ihg', hotels: '7,109 (2026)', base: 10, awards: 'Priced by demand; 4th night free with an IHG card' },
+  { id: 'accor', hotels: '5,700 (2025)', awards: 'Fixed: 2,000 points = €40 off' },
+  { id: 'wyndham', hotels: '9,286 (2024)', base: 10, awards: 'From 5,000 a bedroom a night' },
+  { id: 'choice', hotels: '7,586 (2024)', base: 10, awards: 'Varies by hotel and date' },
+];
+const hotelProgram = (id: string) => REWARDS.find((r) => r.id === id);
+const tierAt = (id: string, i: number) => {
+  const t = hotelProgram(id)?.tiers;
+  if (!t?.length) return '—';
+  const x = i < 0 ? t[t.length + i] : t[i];
+  return x ? `${x.name}: ${x.needs}` : '—';
+};
+const programLink = (id: string) => `[${hotelProgram(id)?.name ?? id}](/rewards/${id})`;
+
+const hotelPrograms: TravelHowto = {
+  id: 'hotel-programs-compared',
+  group: 'services',
+  title: 'Hotel loyalty programs compared',
+  blurb: 'Marriott Bonvoy, Hilton Honors, World of Hyatt, IHG One Rewards, ALL Accor, Wyndham Rewards and Choice Privileges side by side: how many hotels, what you earn, what points are worth, how award nights are priced and how many nights each status tier takes.',
+  cover: { file: 'Hotel_Lobby_20080327_large.jpg', path: 'd/df', credit: 'WiNG, CC BY' },
+  keywords: ['hotel loyalty', 'hotel program', 'hotel programs', 'best hotel program', 'best hotel loyalty program', 'hotel points', 'marriott vs hilton', 'hilton vs marriott', 'hyatt vs marriott', 'hyatt vs hilton', 'ihg vs marriott', 'which hotel chain', 'hotel status', 'bonvoy vs honors', 'hotel rewards compared', 'wyndham rewards', 'choice privileges', 'all accor'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: '2026-12-18',
+  glance: [
+    { icon: 'trending', label: 'Most back per dollar', value: 'Hyatt and Wyndham' },
+    { icon: 'globe', label: 'Most hotels', value: 'Marriott, Wyndham, Hilton' },
+    { icon: 'up', label: 'Easiest first tier', value: 'Wyndham, Choice: 5 nights' },
+    { icon: 'lightbulb', label: 'Tip', value: 'Pick one and stick to it' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'The best hotel program is the one with hotels where you actually stay. If that’s anywhere, **Marriott Bonvoy** and **Hilton Honors** have over 9,000 hotels each. If you can choose, **World of Hyatt** gives the most back: fewer hotels (about 1,300), but its points are worth more than twice as much and it publishes an award chart, so you know the price before you book. **Wyndham** and **Choice** are strongest for road trips and simpler hotels, and their first status tier takes only 5 nights.' },
+        { kind: 'p', text: 'Points counts aren’t comparable across programs: Hilton gives 10 points a dollar but each is worth about half a cent, while Hyatt gives 5 points a dollar worth nearly 2 cents each. The chart below turns that into what you get back for each dollar.' },
+      ],
+    },
+    {
+      heading: 'Side by side',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Program', 'Hotels', 'Base earning', 'Award nights', 'Point worth'],
+          rows: HOTEL_PROGRAMS.map((p) => [
+            programLink(p.id),
+            p.hotels,
+            p.base ? `${p.base} a dollar` : 'By brand, per €10',
+            p.awards,
+            POINT_VALUES[p.id] ? `${POINT_VALUES[p.id]}¢` : '—',
+          ]),
+          note: 'Hotel counts from each company’s Wikipedia entry (year in brackets). Earning and award rules from each program’s own pages, read December 2026. Point worth is our estimate for good, typical uses (the same values our calculators use).',
+        },
+        {
+          kind: 'bars',
+          unit: '',
+          suffix: '¢',
+          items: HOTEL_PROGRAMS.filter((p) => p.base && POINT_VALUES[p.id])
+            .map((p) => ({ label: hotelProgram(p.id)?.name ?? p.id, value: Math.round((p.base ?? 0) * POINT_VALUES[p.id] * 10) / 10, href: `/rewards/${p.id}` }))
+            .sort((a, b) => b.value - a.value),
+          note: 'Base points for each dollar spent at the hotel, times our value per point. Before status bonuses and credit card points. Accor’s earning depends on the brand, so it’s left out.',
+        },
+      ],
+    },
+    {
+      heading: 'Status: how many nights each tier takes',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Program', 'First tier', 'Mid tier', 'Top tier'],
+          rows: HOTEL_PROGRAMS.map((p) => [programLink(p.id), tierAt(p.id, 0), tierAt(p.id, 1), tierAt(p.id, -1)]),
+          note: 'Nights in one calendar year, from each program’s own pages. Marriott’s top tier, Ambassador, also needs $23,000 of spending. Accor counts Status Points (25 per €10 spent); Diamond needs 26,000.',
+        },
+        { kind: 'tip', title: 'Status the easy way', text: 'Hotel credit cards hand out status without the nights: the Marriott Bonvoy Brilliant card gives Platinum, and Wyndham’s Earner Business card gives Diamond. Check our [program guides](/rewards/hotels) for which cards give what.' },
+      ],
+    },
+    {
+      heading: 'Program by program',
+      blocks: [
+        { kind: 'p', text: `**${programLink('marriott')}.** ${hotelProgram('marriott')?.summary ?? ''} ${hotelProgram('marriott')?.earn[0] ?? ''} Book five award nights and pay points for four.` },
+        { kind: 'p', text: `**${programLink('hilton')}.** ${hotelProgram('hilton')?.summary ?? ''} ${hotelProgram('hilton')?.earn[0] ?? ''} Status now counts spending as well as nights.` },
+        { kind: 'p', text: `**${programLink('hyatt')}.** ${hotelProgram('hyatt')?.summary ?? ''} ${hotelProgram('hyatt')?.uses[0] ?? ''} Top-tier Globalists get club lounge or full breakfast and no resort fees.` },
+        { kind: 'p', text: `**${programLink('ihg')}.** ${hotelProgram('ihg')?.summary ?? ''} ${hotelProgram('ihg')?.earn[0] ?? ''} Milestone Rewards from 20 nights let you pick perks like breakfast or lounge access.` },
+        { kind: 'p', text: `**${programLink('accor')}.** ${hotelProgram('accor')?.summary ?? ''}` },
+        { kind: 'p', text: `**${programLink('wyndham')}.** ${hotelProgram('wyndham')?.summary ?? ''} Free nights start at 5,000 points a bedroom a night.` },
+        { kind: 'p', text: `**${programLink('choice')}.** ${hotelProgram('choice')?.summary ?? ''} For 2026 every tier needs 5 fewer nights, with a new top tier, Titanium, at 55 nights.` },
+      ],
+    },
+    {
+      heading: 'Which one is for you',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'trending', title: 'World of Hyatt', tag: 'Most value', text: 'Fewer hotels, but points go furthest and top status includes breakfast and lounges. Best if Hyatts are where you travel, or you earn Chase or Bilt points.' },
+            { icon: 'globe', title: 'Marriott, Hilton or IHG', tag: 'Hotels everywhere', text: 'A hotel in almost every city. Points are worth less each, but free fifth or fourth nights on awards help.' },
+            { icon: 'bed', title: 'Wyndham or Choice', tag: 'Road trips', text: 'Lots of simple hotels along highways and in small towns, and status after 5 nights.' },
+            { icon: 'pin', title: 'ALL Accor', tag: 'Europe', text: 'Strongest in Europe. Points take a fixed €40 per 2,000 off any bill, so they’re easy to value.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Moving card points to hotels',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Program', 'Card points that transfer in'],
+          rows: HOTEL_PROGRAMS.map((p) => [programLink(p.id), hotelProgram(p.id)?.earn[1] ?? '—']),
+          note: 'From each program’s own pages and the card issuers’ transfer lists, December 2026.',
+        },
+        { kind: 'warn', title: 'Hilton and Marriott transfers rarely pay', text: 'Hilton and Marriott points are worth well under a cent each, so moving bank points (worth about 1.5¢ or more) into them usually loses value unless there’s a transfer bonus. Hyatt at 1:1 is the usual exception.' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Which hotel loyalty program is best?', a: 'For value per dollar, World of Hyatt; for the most hotels, Marriott Bonvoy or Hilton Honors; for road trips and quick status, Wyndham Rewards or Choice Privileges. Pick the one whose hotels you’ll use most and keep your stays there.' },
+            { q: 'Marriott or Hilton?', a: 'Both earn 10 points a dollar at most hotels, and award prices at both vary by hotel and date. Marriott points are worth a little more each by our estimate (0.75¢ vs 0.5¢). Hilton’s mid tier, Gold, includes a daily food and drink credit or breakfast, and since 2026 counts spending toward status.' },
+            { q: 'Do hotel points expire?', a: 'Marriott, Hilton and Hyatt points expire after 24 months with no activity. IHG points expire after 12 months with no activity unless you have status. Choice points don’t expire while you’re Elite.' },
+            { q: 'How many nights do I need for hotel status?', a: 'First tiers take 5 nights (Wyndham, Choice) to 10 (Marriott, Hilton, Hyatt, IHG, Accor). Top tiers take 40 nights at Wyndham to 100 nights plus $23,000 at Marriott (Ambassador).' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/rewards/hotels', icon: 'globe', title: 'Hotel program guides', note: 'Earning, status and best uses.' },
+    { href: '/hotels/points', icon: 'bed', title: 'Hotels on points', note: 'Where your points go furthest.' },
+    { href: '/rewards/tools/status', icon: 'up', title: 'Status calculator', note: 'How far you are from the next tier.' },
+  ],
+  sources: [
+    { label: 'Marriott Bonvoy', url: 'https://www.marriott.com/loyalty.mi' },
+    { label: 'Hilton Honors', url: 'https://www.hilton.com/en/hilton-honors/' },
+    { label: 'World of Hyatt', url: 'https://world.hyatt.com' },
+    { label: 'IHG One Rewards', url: 'https://www.ihg.com/onerewards' },
+    { label: 'ALL Accor', url: 'https://all.accor.com' },
+    { label: 'Wyndham Rewards: member levels and terms', url: 'https://www.wyndhamhotels.com/wyndham-rewards/terms/member-levels' },
+    { label: 'Choice Privileges: 2026 changes', url: 'https://www.choicehotels.com/choice-privileges/new-rewards' },
+    { label: 'NerdWallet: Hilton award pricing (Jul 2026)', url: 'https://www.nerdwallet.com/travel/learn/your-guide-to-the-hilton-honors-award-chart' },
+    { label: 'NerdWallet: Wyndham Rewards elite status (Jan 2026)', url: 'https://www.nerdwallet.com/travel/learn/the-complete-guide-to-wyndham-rewards-elite-status' },
+    { label: 'Wikipedia: Marriott, Hilton, Hyatt, IHG, Accor, Wyndham and Choice hotel counts', url: 'https://en.wikipedia.org/wiki/Marriott_International' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms];
