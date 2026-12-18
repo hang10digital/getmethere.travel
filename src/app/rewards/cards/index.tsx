@@ -30,7 +30,7 @@ type Kind = 'all' | CardKind;
 type Fee = 'any' | 'none' | 'low' | 'mid' | 'premium';
 type Sort = 'offer' | 'earning' | 'fee' | 'popular' | 'votes';
 
-const KIND_ICON: Record<CardKind, React.ComponentProps<typeof LineIcon>['name']> = { bank: 'wallet', cash: 'banknote', airline: 'plane', hotel: 'bed' };
+const KIND_ICON: Record<CardKind, React.ComponentProps<typeof LineIcon>['name']> = { bank: 'gift', cash: 'banknote', airline: 'plane', hotel: 'bed' };
 
 const SORTS: { value: Sort; label: string }[] = [
   { value: 'offer', label: 'Best offer' },
@@ -266,26 +266,33 @@ function CardRow({ r, stat, wide, phone, held, picked, full, onPick }: { r: Row;
       {opens(
         <Pressable style={[styles.rowMain, phone && styles.rowMainPhone]} accessibilityRole="link" accessibilityLabel={`${cardName(card)} guide`}>
           <View style={phone ? { alignSelf: 'center' } : undefined}>
-            <CardTile card={card} width={wide ? 128 : phone ? Math.min(screenW - 64, 320) : 104} held={held} />
+            <CardTile card={card} width={wide ? 128 : phone ? Math.min(screenW - 64, 280) : 104} held={held} />
           </View>
           <View style={{ flex: phone ? undefined : 1, minWidth: 0, gap: phone ? 4 : 2 }}>
-            <View style={styles.meta}>
-              <LineIcon name={KIND_ICON[g.kind]} color={theme.textSecondary} size={14} />
+            {phone ? (
+              <View style={styles.meta}>
+                <HoverHint label={CARD_KIND_LABELS[g.kind]} style={styles.stat}>
+                  <LineIcon name={KIND_ICON[g.kind]} color={theme.textSecondary} size={16} />
+                </HoverHint>
+                {issuerMark ? (
+                  <HoverHint label={card.issuer} style={styles.stat}>
+                    <MarkLogo mark={issuerMark} size={18} />
+                  </HoverHint>
+                ) : null}
+                <RowStats stat={stat} inline />
+              </View>
+            ) : (
               <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-                {CARD_KIND_LABELS[g.kind]}
+                {CARD_KIND_LABELS[g.kind]} · {card.issuer}
               </ThemedText>
-              {issuerMark ? <MarkLogo mark={issuerMark} size={16} /> : null}
-              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, flexShrink: 1 }} numberOfLines={1}>
-                {card.issuer}
-              </ThemedText>
-            </View>
+            )}
             <ThemedText type="smallBold" style={{ fontSize: 17 }}>
               {cardName(card)}
             </ThemedText>
             <ThemedText type="small" numberOfLines={2}>
               {g.bestFor}
             </ThemedText>
-            <RowStats stat={stat} />
+            {phone ? null : <RowStats stat={stat} />}
           </View>
         </Pressable>
       )}
@@ -320,14 +327,14 @@ function CardRow({ r, stat, wide, phone, held, picked, full, onPick }: { r: Row;
  * The community line under a card row: its vote score and how many travellers have it in their wallet, always
  * shown (0 too) like the icon rows on other cards. Counts only, never who (rewards-stats.sql).
  */
-function RowStats({ stat }: { stat?: RewardsStat }) {
+function RowStats({ stat, inline }: { stat?: RewardsStat; inline?: boolean }) {
   const theme = useTheme();
   const ups = stat?.ups ?? 0;
   const votes = ups + (stat?.downs ?? 0);
   const percent = votes ? Math.round((ups / votes) * 100) : 0;
   const holders = stat?.holders ?? 0;
   return (
-    <View style={styles.stats}>
+    <View style={[styles.stats, inline && { marginTop: 0 }]}>
       <HoverHint label={votes ? `${percent}% voted it up (${votes} ${votes === 1 ? 'vote' : 'votes'})` : 'No votes yet · open it to vote'} style={styles.stat}>
         <LineIcon name="up" color={votes ? Accent : theme.textSecondary} fill={votes ? Accent : undefined} size={14} />
         <ThemedText type="small" themeColor={votes ? undefined : 'textSecondary'} style={styles.statNum}>
@@ -353,8 +360,11 @@ function Fact({ label, value, note, accent, small, wideCol, phone, full }: { pho
       </ThemedText>
       <ThemedText type="smallBold" style={accent ? { color: Accent } : undefined} numberOfLines={2}>
         {value}
+        {note && phone && full ? (
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 13, fontWeight: '400' }}>{`  ${note}`}</ThemedText>
+        ) : null}
       </ThemedText>
-      {note && !(phone && !full) ? (
+      {note && !phone ? (
         <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
           {note}
         </ThemedText>
@@ -378,7 +388,7 @@ const styles = StyleSheet.create({
   rowWide: { flexDirection: 'row', alignItems: 'center' },
   rowMain: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 4, flex: 1.4, minWidth: 0 },
   rowMainPhone: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.two + 2 },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: Spacing.two },
   factsWide: { flex: 1.6, flexWrap: 'nowrap' },
   fact: { minWidth: 96, flex: 1, gap: 1 },
