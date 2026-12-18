@@ -4,8 +4,10 @@
  * trackers (Roame, AwardHack, Going), add new bonuses with their end dates, move ended ones into RECENT
  * and update CHECKED. Never copy anyone's text: just the bank, partner, size and dates.
  *
- * Checked 15 December 2026 against Roame (14 Dec), AwardHack (14 Dec) and Going (4 Dec). "Usual" sizes
- * come from AwardHack's bonus history since 2017.
+ * Checked 18 December 2026 against Going (16 Dec), Thrifty Traveler (4 Dec) and One Mile at a Time; each live
+ * bonus lists the pages it was read on. Banks show bonuses only to signed-in members, so a bonus needs two
+ * dated trackers that agree; one that only one tracker lists is left out. "Usual" sizes come from
+ * AwardHack's bonus history since 2017.
  */
 
 export type BankId = 'chase-ur' | 'amex-mr' | 'capital-one-miles' | 'citi-ty' | 'bilt-points';
@@ -23,18 +25,32 @@ export type TransferBonus = {
   /** The usual size of this bank's bonus to this partner, when it has a history. */
   usual?: string;
   note?: string;
+  /** Dated pages the bonus was read on. */
+  sources?: { label: string; url: string }[];
 };
 
-export const BONUSES_CHECKED = '2026-12-15';
+export const BONUSES_CHECKED = '2026-12-18';
 
 export const LIVE_BONUSES: TransferBonus[] = [
-  { from: 'chase-ur', to: 'virgin-atlantic', bonus: 40, ends: '2026-12-30', usual: '30%', note: 'Bigger than Chase’s usual 30% to Virgin.' },
-  { from: 'amex-mr', to: 'lifemiles', bonus: 10, ends: '2026-12-16', usual: '15%', note: 'Smaller than Amex’s usual 15% to LifeMiles.' },
-  { from: 'capital-one-miles', to: 'Copa ConnectMiles', bonus: 30, ends: '2026-12-31', note: 'Capital One’s normal rate to Copa is 2:1.5, so check what the bonus gets you.' },
+  {
+    from: 'chase-ur',
+    to: 'virgin-atlantic',
+    bonus: 40,
+    starts: '2026-11-16',
+    ends: '2026-12-30',
+    usual: '30%',
+    note: 'Bigger than Chase’s usual 30% to Virgin.',
+    sources: [
+      { label: 'One Mile at a Time: Chase to Virgin Atlantic 40% bonus, 16 Nov to 30 Dec 2026 (17 Nov 2026)', url: 'https://onemileatatime.com/deals/chase-virgin-atlantic-transfer-bonus/' },
+      { label: 'Going: current transfer bonuses (16 Dec 2026)', url: 'https://www.going.com/guides/credit-card-transfer-bonuses' },
+      { label: 'Thrifty Traveler: all ongoing transfer bonuses (4 Dec 2026)', url: 'https://thriftytraveler.com/guides/credit-card/all-ongoing-credit-card-transfer-bonuses' },
+    ],
+  },
 ];
 
 /** Bonuses that ended in the last couple of months: a guide to what comes round. */
 export const RECENT_BONUSES: TransferBonus[] = [
+  { from: 'amex-mr', to: 'lifemiles', bonus: 10, ends: '2026-12-16' },
   { from: 'capital-one-miles', to: 'qatar', bonus: 15, ends: '2026-12-14' },
   { from: 'amex-mr', to: 'marriott', bonus: 35, ends: '2026-12-11' },
   { from: 'chase-ur', to: 'ihg', bonus: 80, ends: '2026-12-03' },
