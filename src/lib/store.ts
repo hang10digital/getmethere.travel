@@ -306,12 +306,14 @@ export const selectUser = (id: string) => (s: State) => s.users.find((u) => u.id
 export const selectUsers = (s: State) => s.users;
 export const selectPublicTrips = (s: State) =>
   s.trips.filter((t) => t.visibility === 'public').sort((a, b) => b.likes + b.copies * 3 - (a.likes + a.copies * 3));
-/** Every trip you're on, archived ones included (My travel's Archived section, profile numbers and badges). */
+/** Every trip you're on, archived ones included. Only My travel's Archived section wants these: archived trips are
+ * locked (trip-archive-lock.sql), so they never count in profile numbers, badges or the trip cap. */
 export const selectMyTripsAll = (s: State) =>
   s.trips.filter((t) => t.ownerId === s.currentUserId || (s.currentUserId && t.memberIds.includes(s.currentUserId)));
-/** Trips you're on that aren't archived: the shelves, Home, trip pickers. */
+/** Trips you're on that aren't archived: the shelves, Home, trip pickers, profile numbers and badges. */
 export const selectMyTrips = (s: State) => selectMyTripsAll(s).filter((t) => !t.archived);
-export const selectOwnedTripCount = (s: State) => s.trips.filter((t) => t.ownerId === s.currentUserId).length;
+/** Trips counted against your plan's cap: the ones you own, past ones too, archived ones not. */
+export const selectOwnedTripCount = (s: State) => s.trips.filter((t) => t.ownerId === s.currentUserId && !t.archived).length;
 export const selectTrip = (id: string) => (s: State) => s.trips.find((t) => t.id === id) ?? null;
 export const selectItems = (tripId: string) => (s: State) => s.items.filter((i) => i.tripId === tripId);
 export const selectLiked = (tripId: string) => (s: State) => s.likedTripIds.includes(tripId);
@@ -441,6 +443,9 @@ export function createTrip(input: NewTrip): Trip {
 }
 
 export function updateTrip(id: string, patch: TripPatch) {
+  // Unarchiving needs room under the cap (guard_archived_trip in trip-archive-lock.sql).
+  const before = selectTrip(id)(state);
+  if (before?.archived && patch.archived === false && !canCreateTrip(requireUser().plan, selectOwnedTripCount(state))) throw new PlanLimitError();
   setState({ ...state, trips: state.trips.map((t) => (t.id === id ? withDates({ ...t, ...patch }, state.items) : t)) });
 }
 
