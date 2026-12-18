@@ -1,4 +1,5 @@
 import { Image } from '@/components/image';
+import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -12,7 +13,7 @@ import { contentEdits, pickSitePhoto, resetContent, saveContent } from '@/lib/si
 import { exactHotelUrl, isBookingHotelUrl, ticketsUrl } from '@/lib/affiliate';
 import { isTiqetsUrl, stayBooking, stayBookingEdit } from '@/lib/place-booking';
 import { selectCurrentUser, useStore } from '@/lib/store';
-import { adminHidden, checkTravelPlace } from '@/lib/travel-place';
+import { adminHidden, checkTravelPlace, HIDDEN_WHY, hiddenReason, type HiddenWhy } from '@/lib/travel-place';
 import { NETWORK_NAMES, type Network } from '@/lib/wallet';
 
 import { useSwipeDown } from './swipe-sheet';
@@ -459,50 +460,136 @@ export function PlaceBookingEditor({
 }
 
 /**
- * Admins: whether a place shows up for other travellers (city pages, Things to do, Explore, list ideas),
- * and a button to hide it or show it anyway. Everyday stops (a barber, the gym) are hidden by the rules in
- * travel-rules.ts; an admin's choice beats them (site_content kind 'place', data.hidden true or false).
- * Renders nothing for anyone who isn't an admin.
+ * Admin tools for one place, in a quiet strip under the place's hero: hide it from the site (with a reason,
+ * e.g. closed or now condos), change its photo, fix its booking or tickets link, and a link to every hidden
+ * place. Renders nothing for anyone who isn't an admin.
  */
-export function PlaceVisibility({ placeKey, name }: { placeKey: string; name: string }) {
+export function AdminPlaceBar({
+  placeKey,
+  name,
+  town,
+  booking,
+  onEditPhoto,
+}: {
+  placeKey: string;
+  name: string;
+  town?: string;
+  /** Which booking editor fits: hotels get Booking, things to do get Tickets. */
+  booking?: 'stay' | 'tickets';
+  onEditPhoto?: () => void;
+}) {
   const admin = useAdmin();
+  const theme = useTheme();
+  const [sheet, setSheet] = useState<'hide' | 'booking' | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!admin) return null;
   const choice = adminHidden(placeKey);
   const rules = checkTravelPlace(name);
   const hidden = choice ?? !rules.travel;
-  const why = choice !== undefined ? 'an admin chose this' : rules.reason;
+  const { why, note } = hiddenReason(placeKey);
+  const whyLabel = choice ? (HIDDEN_WHY.find((w) => w.id === why)?.label ?? 'hidden by an admin') : choice === undefined ? rules.reason : null;
   const label = `Explore listing for ${name}`;
-  const run = (work: () => Promise<void>) => async () => {
+  // Show again: clear the admin's row when the rules list it anyway, else save "shown".
+  const show = async () => {
     setBusy(true);
     setError(null);
     try {
-      await work();
+      if (rules.travel) await resetContent('place', placeKey, label);
+      else await saveContent('place', placeKey, { hidden: false }, label);
     } catch (e) {
       setError((e as Error).message);
     }
     setBusy(false);
   };
-  // When the new state is what the rules say anyway, clear the admin's row; otherwise save the choice.
-  const flip = run(async () => {
-    const next = !hidden;
-    if (next === !rules.travel) {
-      if (choice !== undefined) await resetContent('place', placeKey, label);
-    } else await saveContent('place', placeKey, { hidden: next }, label);
-  });
   return (
-    <View style={{ gap: 4 }}>
-      <Row>
+    <View style={[styles.adminBar, { borderColor: hidden ? '#D93F3F' : theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}>
+      <View style={styles.adminBarRow}>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.kicker}>
+          ADMIN
+        </ThemedText>
         {hidden ? (
-          <ThemedText type="small" style={{ color: '#D93F3F', fontWeight: '600' }}>
-            Hidden from Explore{why ? ` (${why})` : ''}. Travellers keep it on their own trips.
+          <ThemedText type="small" style={{ color: '#D93F3F', fontWeight: '600', flexShrink: 1 }}>
+            Hidden from the site{whyLabel ? `: ${whyLabel}` : ''}
+            {note ? ` (${note})` : ''}. Only admins can open this page.
           </ThemedText>
-        ) : null}
-        <AdminEditButton label={busy ? 'Saving…' : hidden ? 'Show on Explore' : 'Hide from Explore'} onPress={() => (busy ? undefined : void flip())} />
-      </Row>
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
+            Listed on the site.
+          </ThemedText>
+        )}
+      </View>
+      <View style={styles.adminBarRow}>
+        {hidden ? (
+          <Button size="sm" variant="secondary" label={busy ? 'Saving…' : 'Show on the site'} onPress={() => (busy ? undefined : void show())} />
+        ) : (
+          <Button size="sm" variant="dangerOutline" label="Hide from the site…" onPress={() => setSheet('hide')} />
+        )}
+        {hidden && choice ? <Button size="sm" variant="tertiary" label="Change reason" onPress={() => setSheet('hide')} /> : null}
+        {onEditPhoto ? <Button size="sm" variant="secondary" icon="✎" label="Change photo" onPress={onEditPhoto} /> : null}
+        {booking ? <Button size="sm" variant="secondary" icon="✎" label={booking === 'stay' ? 'Booking link' : 'Tickets link'} onPress={() => setSheet('booking')} /> : null}
+        <Pressable onPress={() => router.push('/admin/content')} hitSlop={6} accessibilityRole="link">
+          <ThemedText type="small" themeColor="textSecondary" style={{ textDecorationLine: 'underline' }}>
+            All hidden places
+          </ThemedText>
+        </Pressable>
+      </View>
       <ErrorText message={error} />
+      {sheet === 'hide' ? <HidePlaceSheet placeKey={placeKey} name={name} onClose={() => setSheet(null)} /> : null}
+      {sheet === 'booking' && booking ? <PlaceBookingEditor kind={booking} placeKey={placeKey} name={name} town={town} onClose={() => setSheet(null)} /> : null}
     </View>
+  );
+}
+
+/**
+ * Hide a place from the whole site with a reason. It leaves city pages, hotel lists, similar-hotel rows,
+ * search, the sitemap and Ask AI; travellers who already have it on a trip keep it there.
+ */
+function HidePlaceSheet({ placeKey, name, onClose }: { placeKey: string; name: string; onClose: () => void }) {
+  const saved = hiddenReason(placeKey);
+  const [why, setWhy] = useState<HiddenWhy>(saved.why ?? 'closed');
+  const [note, setNote] = useState(saved.note);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    if (why === 'other' && !note.trim()) return setError('Say why in the note.');
+    setBusy(true);
+    setError(null);
+    try {
+      const data: Record<string, unknown> = { hidden: true, why, hiddenBy: 'admin' };
+      if (note.trim()) data.note = note.trim().slice(0, 200);
+      await saveContent('place', placeKey, data, `Explore listing for ${name}`);
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <EditSheet
+      title={`Hide ${name}`}
+      note="It leaves city pages, hotel lists, similar places, search, the sitemap and Ask AI. Travellers who already have it on a trip keep it there. You can show it again from this page or Admin → Content."
+      onClose={onClose}>
+      <ThemedText type="smallBold">Why?</ThemedText>
+      <View style={{ gap: Spacing.two }}>
+        {HIDDEN_WHY.map((w) => (
+          <Pressable key={w.id} onPress={() => setWhy(w.id)} accessibilityRole="radio" accessibilityState={{ checked: why === w.id }} style={styles.check}>
+            <ThemedText style={{ fontSize: 18, width: 22 }}>{why === w.id ? '◉' : '○'}</ThemedText>
+            <View style={{ flex: 1 }}>
+              <ThemedText type="small" style={{ fontWeight: '600' }}>
+                {w.label}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {w.hint}
+              </ThemedText>
+            </View>
+          </Pressable>
+        ))}
+      </View>
+      <Field label="Note (optional)" value={note} onChangeText={setNote} maxLength={200} placeholder="e.g. Now Barclay Condominiums" />
+      <ErrorText message={error} />
+      <Button label={busy ? 'Saving…' : 'Hide from the site'} variant="danger" onPress={save} disabled={busy} />
+    </EditSheet>
   );
 }
 
@@ -519,4 +606,6 @@ const styles = StyleSheet.create({
   preview: { height: 180, borderRadius: 12, overflow: 'hidden' },
   previewTag: { position: 'absolute', left: 8, bottom: 8, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   check: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  adminBar: { borderWidth: 1, borderRadius: 12, padding: Spacing.three, gap: Spacing.two },
+  adminBarRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
 });

@@ -80,6 +80,7 @@ import { pointValue } from '../src/lib/points';
 import { cardById, cleanWallet, membershipById, programById } from '../src/lib/wallet';
 import { APP_HELP, appHelpFor, appHelpText, matchAppHelp, planLine, syncProHelp, type AppHelp } from '../src/lib/app-help';
 import { siteFlag } from './_site';
+import { hiddenPlaceKeys } from './_hidden-places';
 import { aiBegin, aiClient, aiFinish, aiModel, fallbackOptions, minAskCredits, reply, rest, rpc, runClaude, SCOPE_RULES, signedInUser, type Me } from './_ai';
 
 const MAX_MESSAGE = 500; // ASK_MESSAGE_MAX in src/lib/ai-ask.ts
@@ -583,7 +584,10 @@ async function findPlaces(ctx: Ctx, input: Record<string, unknown>): Promise<str
   if (!found.length) return `Nothing in our catalog for that in ${city}. Answer from your own knowledge.`;
   // Slugs and photos for the cards.
   const names = [...new Set(found.map((f) => f.name))].map((n) => `"${n.replace(/["\\]/g, '')}"`).join(',');
-  const rows = (await rest<PlaceRow[]>(ctx.me, `places?select=city_key,slug,name,category,subtype,location,photo_url&name=in.(${encodeURIComponent(names)})&limit=40`)) ?? [];
+  const hidden = await hiddenPlaceKeys();
+  const rows = ((await rest<PlaceRow[]>(ctx.me, `places?select=city_key,slug,name,category,subtype,location,photo_url&name=in.(${encodeURIComponent(names)})&limit=40`)) ?? []).filter(
+    (r) => !hidden.has(`${r.city_key}/${r.slug}`),
+  );
   const wanted = cityKeyOf(city);
   const lines = found.map((f) => {
     const row = rows.find((r) => r.name === f.name && r.city_key === wanted) ?? rows.find((r) => r.name === f.name);

@@ -7,7 +7,7 @@ import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { loadAllPlaces, type PlaceListing } from '@/lib/api';
 import { contentEdits, resetContent, useContentVersion } from '@/lib/site-content';
-import { checkTravelPlace } from '@/lib/travel-place';
+import { adminHidden, checkTravelPlace, HIDDEN_WHY, hiddenReason } from '@/lib/travel-place';
 
 import { placeHref } from './place-card';
 import { ThemedText } from './themed-text';
@@ -36,10 +36,14 @@ export function HiddenPlacesTool() {
       const c = checkTravelPlace(p.title);
       if (!c.travel) out.set(p.key, { key: p.key, name: p.title, why: c.reason ?? '', hidden: true, admin: false });
     }
-    for (const [key, data] of Object.entries(edits)) {
-      if (typeof data.hidden !== 'boolean') continue;
+    for (const key of Object.keys(edits)) {
+      const hidden = adminHidden(key);
+      if (hidden === undefined) continue;
       const name = places.find((p) => p.key === key)?.title ?? key.split('/').slice(1).join('/');
-      out.set(key, { key, name, why: data.hidden ? 'hidden by an admin' : 'shown by an admin', hidden: data.hidden, admin: true });
+      const { why, note } = hiddenReason(key);
+      const reason = HIDDEN_WHY.find((w) => w.id === why)?.label.toLowerCase();
+      const by = edits[key].hiddenBy === 'auto' ? 'hidden by the closed-place check' : 'hidden by an admin';
+      out.set(key, { key, name, why: hidden ? `${reason ?? by}${note ? ` (${note})` : ''}` : 'shown by an admin', hidden, admin: true });
     }
     return [...out.values()].sort((a, b) => a.key.localeCompare(b.key));
   }, [places, edits]);
@@ -56,11 +60,11 @@ export function HiddenPlacesTool() {
 
   return (
     <Card>
-      <ThemedText type="smallBold">Places kept out of Explore</ThemedText>
+      <ThemedText type="smallBold">Hidden places</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        Everyday stops like barbers, gyms, dentists, laundromats and friends&apos; houses stay on travellers&apos; own trips but don&apos;t show on
-        city pages, Things to do, Explore or list ideas. Our rules spot them by Google&apos;s place type and by name. To hide or show one
-        yourself, open its page and use Hide from Explore / Show on Explore.
+        Places that closed, stopped being a hotel, or are everyday stops (barbers, gyms, friends&apos; houses) stay on travellers&apos; own
+        trips but don&apos;t show on city pages, hotel lists, search, the sitemap or Ask AI. Our rules spot everyday stops by Google&apos;s
+        place type and by name. To hide or show one yourself, open its page and use the Admin strip under the photo.
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         {loading ? 'Checking places…' : `${hiddenCount} hidden${rows.length > hiddenCount ? ` · ${rows.length - hiddenCount} shown by an admin` : ''}.`}
