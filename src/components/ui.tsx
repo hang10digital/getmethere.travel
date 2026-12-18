@@ -22,6 +22,7 @@ import type { User } from '@/lib/types';
 import { useNavMode } from './main-nav';
 
 import { Avatar } from './avatar';
+import { HScroll } from './hscroll';
 import { LineIcon, type LineIconName } from './line-icon';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
@@ -337,6 +338,20 @@ export function Row({ children, style }: { children: ReactNode; style?: StylePro
   return <View style={[styles.row, style]}>{children}</View>;
 }
 
+/**
+ * A row of filter Chips. On phones it stays on one line and scrolls sideways; on wider screens it wraps.
+ * Use it for every chip filter row (not for pick-a-few form fields, which should show all their options).
+ */
+export function ChipRow({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const { width } = useWindowDimensions();
+  if (width >= 640) return <View style={[styles.row, style]}>{children}</View>;
+  return (
+    <HScroll style={{ flexGrow: 0 }} contentContainerStyle={styles.chipScroll} showsHorizontalScrollIndicator={false}>
+      {children}
+    </HScroll>
+  );
+}
+
 export function ErrorText({ message }: { message: string | null }) {
   if (!message) return null;
   return (
@@ -388,5 +403,6 @@ const styles = StyleSheet.create({
   segOn: { boxShadow: '0 1px 3px rgba(0,0,0,0.12)' },
   personChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingLeft: 4 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, alignItems: 'flex-end' },
+  chipScroll: { flexDirection: 'row', flexWrap: 'nowrap', gap: Spacing.two, alignItems: 'center', paddingVertical: 2 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
 });

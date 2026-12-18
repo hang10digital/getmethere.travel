@@ -6,8 +6,8 @@ import { LineIcon } from './line-icon';
 import { LoungeCard } from './lounge-card';
 import { PhotoTagBelowBadge } from './place-card';
 import { ThemedText } from './themed-text';
-import { Chip, Row } from './ui';
-import { Accent, Spacing } from '@/constants/theme';
+import { Chip, ChipRow } from './ui';
+import { Accent } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { loadMyVotes, type MyVote } from '@/lib/api';
 import type { Heart } from '@/lib/hearts';
@@ -147,7 +147,7 @@ const VOTE_FILTERS: { value: VoteFilter; label: string }[] = [
 /** All / ▲ Upvoted N / ▼ Downvoted N, for Your votes. */
 export function VoteFilterChips({ value, ups, downs, onChange }: { value: VoteFilter; ups: number; downs: number; onChange: (v: VoteFilter) => void }) {
   return (
-    <Row style={{ gap: Spacing.two }}>
+    <ChipRow>
       {VOTE_FILTERS.map((f) => (
         <Chip
           key={f.value}
@@ -156,6 +156,6 @@ export function VoteFilterChips({ value, ups, downs, onChange }: { value: VoteFi
           onPress={() => onChange(f.value)}
         />
       ))}
-    </Row>
+    </ChipRow>
   );
 }

@@ -5,7 +5,7 @@ import { Callout, InfoTable } from '@/components/article-ui';
 import { CitySection } from '@/components/city-ui';
 import { LearnTiles } from '@/components/learn-tiles';
 import { ResourcesTabs } from '@/components/resources-tabs';
-import { Chip, Row, Screen } from '@/components/ui';
+import { Chip, ChipRow, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { usePageMeta } from '@/lib/page-meta';
 import { PLANE_GUIDES, PLANE_SPECS, type PlaneSpec } from '@/lib/plane-guides';
@@ -26,11 +26,11 @@ export default function ResourcesPlanes() {
       <View style={{ gap: Spacing.five }}>
         <CitySection title="All planes compared" note="Typical figures: each airline fits its own seats. Checked December 2026.">
           <View style={{ gap: Spacing.three }}>
-            <Row style={{ gap: Spacing.two, flexWrap: 'wrap' }}>
+            <ChipRow>
               {BODIES.map((b) => (
                 <Chip key={b} label={b === 'All' ? 'All sizes' : b} selected={body === b} onPress={() => setBody(b)} />
               ))}
-            </Row>
+            </ChipRow>
             <InfoTable
               head={['Plane', 'Type', 'Economy', 'Seat width', 'Seats', 'Flies up to']}
               rows={specs.map((p) => [`[${p.short}](/how-to/${p.id})`, p.body, p.layout, `${p.width} in`, p.seats, `${p.rangeMi} mi`])}

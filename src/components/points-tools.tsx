@@ -6,7 +6,7 @@ import { Answer, NumberField, parseAmount, pointsStyles, ProgramPicker, ProgramT
 import { shortDate } from '@/lib/card-offers';
 import { liveBonuses } from '@/lib/transfer-bonuses';
 import { ThemedText } from '@/components/themed-text';
-import { Chip, Grid } from '@/components/ui';
+import { Chip, ChipRow, Grid } from '@/components/ui';
 import { MarkLogo } from '@/components/wallet-ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -361,11 +361,11 @@ export function BestCardTool() {
   };
   return (
     <ToolCard title="Which card to use" note="Points a dollar × our value a point, for one purchase.">
-      <View style={styles.chips}>
+      <ChipRow>
         {SPEND_KINDS.map((k) => (
           <Chip key={k} label={SPEND_LABELS[k]} selected={kind === k} onPress={() => setKind(k)} />
         ))}
-      </View>
+      </ChipRow>
       <View style={[pointsStyles.fields, { alignItems: 'flex-end' }]}>
         <NumberField label="Amount" value={amount} onChange={setAmount} prefix="$" placeholder="100" width={140} />
         <View style={[styles.chips, { paddingBottom: 6 }]}>
