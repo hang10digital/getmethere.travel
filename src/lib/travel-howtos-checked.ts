@@ -16,6 +16,7 @@ import { PET_RULES, PET_RULES_READ } from './pet-rules';
 import { plugsLabel, POWER_SOURCE, powerFor, powerLabel } from './power-data';
 import { ROAMING_PLANS, ROAMING_READ } from './phone-roaming';
 import { CARRY_ON_ABROAD, CARRY_ON_LIMITS, CARRY_ON_READ, dimsLabel } from './carry-on';
+import { CARRY_ON_BAGS, kgFromLb, LUGGAGE_READ, usAirlinesFor, WARRANTIES } from './luggage';
 import { POINT_VALUES } from './points';
 import { REWARDS } from './rewards-data';
 import type { Tool } from './rewards-learn';
@@ -3534,4 +3535,150 @@ const budgetAirlines: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines];
+const luggageCompared: TravelHowto = {
+  id: 'carry-on-luggage-compared',
+  group: 'services',
+  title: 'Carry-on luggage compared: sizes, weights and warranties',
+  blurb: 'Four popular carry-ons from Monos, Away, Travelpro and Briggs & Riley measured against every big US airline’s limit, hard shell vs soft side, spinners vs two wheels, and what each brand’s warranty really covers when an airline breaks your bag.',
+  cover: { file: 'All_our_luggage.jpg', path: 'e/e4', credit: 'Kathryn Greenhill, CC BY-SA' },
+  keywords: ['luggage', 'suitcase', 'best carry on', 'best carry-on', 'best carry on luggage', 'carry on bag', 'carry-on suitcase', 'hard shell', 'hardside', 'hard sided', 'softside', 'soft sided', 'spinner', 'two wheel', 'away luggage', 'away carry on', 'monos', 'monos carry on', 'samsonite', 'travelpro', 'platinum elite', 'briggs and riley', 'briggs & riley', 'baseline', 'luggage warranty', 'lifetime warranty', 'airline damaged my bag', 'which suitcase', 'carry on that fits all airlines'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: LUGGAGE_READ,
+  glance: [
+    { icon: 'luggage', label: 'Size that fits every US airline', value: '22 × 14 × 9 in' },
+    { icon: 'globe', label: 'Fits Europe too', value: '55 × 35 × 22 cm' },
+    { icon: 'shield', label: 'Covers airline damage for life', value: 'Briggs & Riley' },
+    { icon: 'check', label: 'Measure it yourself', value: 'Labels run big' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Buy a bag that measures **22 × 14 × 9 inches or less with the wheels and handles included**. That is the carry-on limit on American, Delta, United, Alaska and JetBlue, and the roomiest airlines (Southwest, Frontier, Sun Country) allow more. If you fly in Europe too, **55 × 35 × 22 cm** (21.7 × 13.8 × 8.7 in) also meets the 55 × 40 × 23 cm limit of Lufthansa and Air Canada.' },
+        { kind: 'p', text: 'Then pick by how you travel. A hard shell protects what’s inside and wipes clean; a soft bag gives a little, often expands and usually has outside pockets. Four spinner wheels glide on airport floors; two bigger wheels cope better with kerbs and cobbles. And if you check bags often, the warranty matters more than the brand: only some cover damage done by an airline.' },
+      ],
+    },
+    {
+      heading: 'Will it fit? Four popular carry-ons against the rules',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Bag', 'Size (in)', 'Weight', 'Holds', 'Price', 'Carry-on on'],
+          rows: CARRY_ON_BAGS.map((b) => {
+            const ok = usAirlinesFor(b.inches);
+            return [
+              `[${b.brand} ${b.name}](${b.url})`,
+              `${b.inches.join(' × ')}${b.expanded ? ` (${b.expanded} deep expanded)` : ''}`,
+              `${b.lb} lb`,
+              `${b.litres} L`,
+              `$${b.price}`,
+              ok.length === CARRY_ON_LIMITS.length ? 'Every US airline we track' : ok.length ? ok.join(', ') : 'None of the big US airlines',
+            ];
+          }),
+          note: 'Sizes, weights and list prices from each brand’s own page, read December 18, 2026. Monos, Away and Travelpro say their sizes include wheels and handles; Briggs & Riley doesn’t say. “Carry-on on” compares the listed size with each airline’s limit in our carry-on size table; an expanded bag can go over.',
+        },
+        { kind: 'p', text: 'Two things stand out. Away’s Carry-On is listed at 22 × 14.4 × 9.1 in, a fraction over the 22 × 14 × 9 in limit on paper, and Travelpro’s “21-inch” Platinum Elite measures 23.5 in tall with its wheels, so it only meets the larger limits at Southwest, Frontier and Sun Country. A gate agent with a sizer can check, and a bag too big for the cabin has to go in the hold.' },
+        { kind: 'warn', title: 'Labels aren’t measurements', text: 'In a Consumer Reports test, 9 of 11 carry-ons were bigger than their makers said. “Nothing is official,” it found: measure the bag yourself, packed, wheels and handles included.' },
+        { kind: 'widget', id: 'carry-on' },
+      ],
+    },
+    {
+      heading: 'The weight you have left',
+      blocks: [
+        { kind: 'p', text: 'US airlines mostly don’t weigh carry-ons, but many abroad do, and the empty bag counts. Lufthansa allows 8 kg in economy, Wizz Air and Volotea 10 kg, and Asian budget airlines like AirAsia about 7 kg.' },
+        {
+          kind: 'bars',
+          suffix: ' kg',
+          legend: ['Empty bag', 'Left for your things'],
+          items: CARRY_ON_BAGS.map((b) => ({ label: `${b.brand}`, value: kgFromLb(b.lb), second: Math.round((8 - kgFromLb(b.lb)) * 10) / 10 })),
+          note: 'Empty weight from each brand’s page, against Lufthansa’s 8 kg economy limit.',
+        },
+        { kind: 'tip', title: 'Light matters most on strict airlines', text: 'The Monos weighs about 1.6 kg less than the Briggs & Riley.' },
+      ],
+    },
+    {
+      heading: 'Hard shell or soft side?',
+      blocks: [
+        {
+          kind: 'compare',
+          good: { title: 'Hard shell', items: ['Protects fragile things better', 'Wipes clean and keeps rain out better', 'Can’t be slit open with a blade', 'Lighter models now exist (polypropylene is the lightest plastic)'] },
+          poor: { title: 'Soft side', items: ['Gives a little when you squeeze it into a sizer or bin', 'More models expand', 'Outside pockets for a laptop or liquids are common', 'Usually lighter and cheaper'] },
+        },
+        { kind: 'p', text: 'Which? found in its lab tests that both kinds can be durable, so pick by use. Hard shells can scratch and, if handled roughly, dent or crack; polycarbonate resists knocks better than polypropylene, and aluminium is the toughest but heaviest and dearest. Soft bags protect fragile things less and are easier to overfill: an expanded soft carry-on is often too deep for the cabin.' },
+      ],
+    },
+    {
+      heading: 'Four wheels or two?',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'check', title: 'Spinner (four wheels)', tag: 'Airports', text: 'Turns 360° and is easiest to steer down aisles and across smooth airport floors. On a slope it can roll away, and the wheels stick out where they can snap off.' },
+            { icon: 'pin', title: 'Upright (two wheels)', tag: 'Cobbles and kerbs', text: 'Only rolls forward and back, but its bigger, recessed wheels handle kerbs and rough streets better and are protected from knocks.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Warranties: who pays when an airline breaks it',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Brand', 'How long', 'Airline damage', 'Not covered', 'Shipping'],
+          rows: WARRANTIES.map((w) => [`[${w.brand}](${w.url})`, w.length, w.airline, w.excludes, w.shipping]),
+          note: 'From each brand’s own warranty page, read December 18, 2026; Samsonite’s from Luggage Pros, a Samsonite dealer. Terms differ by collection and date of purchase: check the page for your bag.',
+        },
+        { kind: 'p', text: 'The difference that matters is the airline column. **Briggs & Riley** repairs any functional damage for the life of the bag, airline damage included. **Travelpro** covers defects for life and airline damage through its Trusted Companion Promise for a period set by the collection. **Away** fixes defects and rough-travel damage free for five years on bags bought from April 14, 2026, then charges a reasonable fee. **Monos** only covers airline damage if you buy a plan within 30 days, and **Samsonite** excludes it.' },
+        { kind: 'tip', title: 'Claim from the airline too', text: 'If a bag is damaged on a flight, report it to the airline before you leave the airport. Briggs & Riley itself suggests filing with the carrier first. See our lost and damaged luggage guide for the steps.' },
+      ],
+    },
+    {
+      heading: 'What to check before you buy',
+      blocks: [
+        {
+          kind: 'checklist',
+          items: [
+            'Measure it, packed, with wheels and handle: the size on the tag may not be the outside size.',
+            'Zips: chain zips are stronger than coil zips, which Consumer Reports found can be pulled apart with a ballpoint pen.',
+            'Wheels: they should roll smoothly and feel solid; on spinners, Consumer Reports suggests wheels held on with screws rather than rivets.',
+            'Handle: little wobble, and it should slide in and out smoothly.',
+            'Weight: if you fly airlines with a 7–10 kg limit, every kilogram of bag is a kilogram you can’t pack.',
+            'Warranty: read whether airline damage is covered and who pays shipping.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'What size carry-on fits every airline?', a: '22 × 14 × 9 in, wheels and handles included, fits every big US airline. For Europe too, choose 55 × 35 × 22 cm (21.7 × 13.8 × 8.7 in), which also meets Lufthansa’s and Air Canada’s 55 × 40 × 23 cm. Budget airlines in Europe only include a small under-seat bag.' },
+            { q: 'Is the Away Carry-On allowed on United and Delta?', a: 'Away lists it at 22 × 14.4 × 9.1 in with wheels, a fraction over the 22 × 14 × 9 in limit on paper. It fits the larger limits at Southwest, Frontier, Allegiant and Sun Country.' },
+            { q: 'Is a hard or soft suitcase better for carry-on?', a: 'Hard shells protect fragile things and keep rain out better; soft bags give a little in a sizer, often have outside pockets and usually weigh less. Which? found both can be durable.' },
+            { q: 'Which luggage warranty covers airline damage?', a: 'Briggs & Riley covers it for the life of the bag. Travelpro covers it for a time set by the collection, and Away for 5 years on bags bought from April 14, 2026. Monos only with a paid plan, and Samsonite excludes it.' },
+            { q: 'Are spinner or two-wheel bags better?', a: 'Spinners are easiest on smooth airport floors and in aisles; two-wheel bags handle kerbs and cobbles better and their recessed wheels are less likely to snap off.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/carry-on', icon: 'luggage', title: 'Carry-on size checker', note: 'Type your bag’s size, see which airlines take it.' },
+    TOOLS.carryOn,
+    { href: '/how-to/budget-airlines-europe-asia', icon: 'luggage', title: 'Budget airlines in Europe and Asia', note: 'Free bag sizes and weight limits.' },
+    TOOLS.lost,
+  ],
+  sources: [
+    ...CARRY_ON_BAGS.map((b) => ({ label: `${b.brand}: ${b.name}`, url: b.url })),
+    ...WARRANTIES.map((w) => ({ label: w.source, url: w.url })),
+    { label: 'Which?: 5 things to look for when buying a suitcase (Jan 2026)', url: 'https://www.which.co.uk/reviews/suitcases/article/hard-vs-soft-sided-suitcase-plus-two-wheels-vs-four-wheels-a6lAb3O05UHa' },
+    { label: 'Consumer Reports: how to buy luggage', url: 'https://www.consumerreports.org/luggage-stores/how-to-buy-luggage' },
+    { label: 'Lufthansa: carry-on baggage', url: 'https://www.lufthansa.com/gb/en/carry-on-baggage' },
+    { label: 'Air Canada: carry-on baggage', url: 'https://www.aircanada.com/ca/en/aco/home/plan/baggage/carry-on.html' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines, luggageCompared];

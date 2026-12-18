@@ -153,52 +153,7 @@ export const MORE_COMPARES: TravelHowto[] = [
     tools: [L.driving, L.cardCover, { href: '/trips', icon: 'car', title: 'Need a car? on your trip', note: 'Rental links on trips with a drive.' }],
   },
   checked('lounge-day-passes'),
-  {
-    id: 'carry-on-luggage-compared',
-    group: 'services',
-    title: 'Carry-on luggage compared',
-    blurb: 'Hard vs soft, sizes that fit every airline, and what warranties really cover.',
-    cover: { file: 'All_our_luggage.jpg', path: 'e/e4', credit: 'Kathryn Greenhill, CC BY-SA' },
-    keywords: ['luggage', 'suitcase', 'best carry on', 'best carry-on', 'carry on bag', 'hard shell', 'hardside', 'softside', 'away luggage', 'monos', 'samsonite', 'travelpro', 'briggs and riley', 'luggage warranty', 'which suitcase'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'luggage', label: 'US size', value: '22 × 14 × 9 in' },
-      { icon: 'globe', label: 'Europe and Asia', value: 'Also check the weight' },
-      { icon: 'shield', label: 'Warranty', value: 'Read the airline damage part' },
-      { icon: 'check', label: 'Wheels', value: 'Spinner vs two-wheel' },
-    ],
-    sections: [
-      {
-        heading: 'Hard or soft?',
-        blocks: [
-          {
-            kind: 'compare',
-            good: { title: 'Hard shell suits', items: ['Fragile things inside', 'Rain and snow', 'A clean look that wipes down', 'Spinner wheels on smooth floors'] },
-            poor: { title: 'Soft side suits', items: ['Squeezing into a sizer', 'Outside pockets for a laptop and liquids', 'Cobbles (two big wheels roll better)', 'Lighter weight on strict airlines'] },
-          },
-        ],
-      },
-      {
-        heading: 'What to compare',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Thing', 'Why it matters'],
-            rows: [
-              ['**Outside size, wheels included**', '22 × 14 × 9 in fits nearly every US airline; Europe often 55 × 40 × 20 cm'],
-              ['**Empty weight**', 'Many airlines abroad cap carry-ons at 7–10 kg in total'],
-              ['**Warranty**', 'Briggs & Riley covers airline damage for life; Travelpro, Samsonite and Away have limited warranties: read what’s included'],
-              ['**Wheels and handle**', 'The parts that break first; replaceable wheels are a plus'],
-              ['**Compression or expansion**', 'An expander can push a bag over the size limit'],
-            ],
-            note: 'Checked December 2026. Brand names are examples, not paid placements.',
-          },
-        ],
-      },
-    ],
-    tools: [L.sizes, { href: '/how-to/packing-light', icon: 'check', title: 'Packing light', note: 'Carry-on only, without missing anything.' }, L.bags],
-  },
+  checked('carry-on-luggage-compared'),
   {
     id: 'rail-passes',
     group: 'services',
