@@ -102,25 +102,32 @@ export function ProfileView({ user, trips: given, own, actions }: { user: User; 
     </View>
   ));
 
+  const handleHome = [user.username ? `@${user.username}` : '', home ? `📍 ${home}` : ''].filter(Boolean).join('   ');
   const nameLines = (
     <>
-      <ThemedText type="subtitle" style={styles.name}>
-        {user.name}
-      </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        {[user.username ? `@${user.username}` : '', home ? `📍 ${home}` : ''].filter(Boolean).join('   ')}
-      </ThemedText>
-      {title ? (
-        <View style={[styles.titleRow, { borderColor: metalColor(title.metal) }]}>
-          <BadgeMedal icon={title.icon} metal={title.metal} size={20} />
-          <ThemedText type="smallBold" style={{ color: metalColor(title.metal) }}>
-            {title.name}
+      {/* Wider screens: the handle and home sit on the name's line; phones keep them on their own line. */}
+      <View style={narrow ? undefined : styles.nameRow}>
+        <ThemedText type="subtitle" style={styles.name}>
+          {user.name}
+        </ThemedText>
+        {handleHome ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {handleHome}
           </ThemedText>
-        </View>
-      ) : null}
-      {user.showRank ? (
-        <View style={{ marginTop: Spacing.one }}>
-          <RankPill report={badges} href={`/people/${user.id}/badges`} />
+        ) : null}
+      </View>
+      {/* Title and rank side by side (they wrap under each other only when there's no room). */}
+      {title || user.showRank ? (
+        <View style={styles.badgeRow}>
+          {title ? (
+            <View style={[styles.titleRow, { borderColor: metalColor(title.metal) }]}>
+              <BadgeMedal icon={title.icon} metal={title.metal} size={20} />
+              <ThemedText type="smallBold" style={{ color: metalColor(title.metal) }}>
+                {title.name}
+              </ThemedText>
+            </View>
+          ) : null}
+          {user.showRank ? <RankPill report={badges} href={`/people/${user.id}/badges`} /> : null}
         </View>
       ) : null}
       {user.bio ? <ThemedText style={styles.bio}>{user.bio}</ThemedText> : own ? <Prompt text="Add a short bio" /> : null}
@@ -663,7 +670,9 @@ function Prompt({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
-  titleRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginTop: Spacing.one, borderWidth: 1.5, borderRadius: 999, paddingVertical: 2, paddingLeft: 3, paddingRight: 10 },
+  nameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: Spacing.three },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.one },
+  titleRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, borderWidth: 1.5, borderRadius: 999, paddingVertical: 2, paddingLeft: 3, paddingRight: 10 },
   yearLink: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 14, padding: Spacing.three },
   page: { gap: Spacing.five },
   banner: { borderRadius: 20, overflow: 'hidden', backgroundColor: '#1d2a30' },
