@@ -130,7 +130,7 @@ export const COMPARE: CompareSection[] = [
       },
       { label: 'Split costs and settle up', hint: 'Each person’s share and who paid. Guests not on Getmethere, covered by their person. One paid planner unlocks it for the whole group.', values: paid() },
       { label: 'Group polls', hint: 'Put options side by side, everyone votes and a planner picks. Anyone on the trip can vote. One paid planner unlocks polls for the whole group.', values: paid() },
-      { label: 'Find a date that works: date grid', hint: 'Everyone marks the days they can do; the best dates light up.', values: all() },
+      { label: 'Find a date that works: date grid', hint: 'Everyone marks the days they can do; the best dates light up. On Free you can fill it in on trips you’re invited to.', values: { free: 'Trips you join', traveller: true, explorer: true, jetsetter: true, planner: true } },
       { label: 'Pay links and receipt scan', hint: 'Add a Venmo, PayPal or similar link, and scan a receipt to fill in an expense (a few Travel credits).', values: all() },
       { label: 'Roles: Viewer, Contributor or Planner', values: all() },
       { label: '👍 / 👎 votes and comments on plans', values: all() },
