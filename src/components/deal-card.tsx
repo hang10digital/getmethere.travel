@@ -87,7 +87,10 @@ export function DealCard({
   /** A small logo at the start of the first facts line, e.g. the airline's. */
   logo?: string;
   extra?: React.ReactNode;
-  /** Find seats on the left, Plan this trip on the right, so the bottom of the card is balanced. */
+  /**
+   * Booking link on the left, Plan this trip on the right, so the bottom of the card is balanced.
+   * On by default whenever there are two buttons (See flights / See prices + Plan this trip).
+   */
   spreadActions?: boolean;
   /** Small pills on the bottom-left of the photo, e.g. "2 seats left" and a value badge. */
   photoBadges?: React.ReactNode;
@@ -168,7 +171,18 @@ export function DealCard({
             </ThemedText>
           ) : null}
         </View>
-        {rows ?? (heart ? <HeartStats heart={heart} /> : null)}
+        {rows ??
+          (heart ? (
+            more ? (
+              // The "Lisbon hotels" link sits at the end of the icon row, right above Plan this trip.
+              <View style={styles.statsRow}>
+                <HeartStats heart={heart} />
+                <MoreLink more={more} />
+              </View>
+            ) : (
+              <HeartStats heart={heart} />
+            )
+          ) : null)}
         {(Array.isArray(facts) ? facts : [facts]).filter(Boolean).map((line, i) => (
           <View key={i} style={styles.facts}>
             {logo && i === 0 ? <Image source={{ uri: logo }} style={styles.logo} contentFit="contain" accessibilityIgnoresInvertColors /> : null}
@@ -179,23 +193,28 @@ export function DealCard({
         ))}
         {extra}
       </View>
-      <View style={[styles.actions, spreadActions && { justifyContent: 'space-between' }]}>
+      <View style={[styles.actions, (spreadActions ?? !!book) && { justifyContent: 'space-between' }]}>
         {book ? <ActionButton label={`${book.label} ↗`} onPress={book.onPress} primary role="link" /> : null}
         <ActionButton label={busy ? 'Making your trip…' : 'Plan this trip'} onPress={plan} disabled={busy} primary={!book} />
       </View>
-      {more ? (
-        <Link href={more.href}>
-          <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
-            {more.label} →
-          </ThemedText>
-        </Link>
-      ) : null}
+      {more && !(heart && !rows) ? <MoreLink more={more} /> : null}
       {error ? (
         <ThemedText type="small" style={{ color: '#D93F3F' }}>
           {error}
         </ThemedText>
       ) : null}
     </View>
+  );
+}
+
+/** A quiet link such as "Lisbon hotels →". */
+function MoreLink({ more }: { more: { href: Href; label: string } }) {
+  return (
+    <Link href={more.href}>
+      <ThemedText type="small" numberOfLines={1} style={{ color: Accent, fontWeight: '600' }}>
+        {more.label} →
+      </ThemedText>
+    </Link>
   );
 }
 
@@ -288,6 +307,7 @@ function OffBadge({ off }: { off: number }) {
 }
 
 const styles = StyleSheet.create({
+  statsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: Spacing.two, rowGap: 2 },
   row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.two },
   off: { position: 'absolute', bottom: 12, right: 12, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   photoBadges: { position: 'absolute', left: 12, bottom: 12, right: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

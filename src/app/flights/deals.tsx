@@ -292,7 +292,6 @@ export default function FlightsScreen() {
         onSort={setSort}
         end={
           <>
-            {alert}
             <Segmented
               accessibilityLabel="View"
               value={view}
@@ -302,6 +301,8 @@ export default function FlightsScreen() {
                 { value: 'list', label: 'List', icon: 'list' },
               ]}
             />
+            {/* The bell goes last, after Cards/List, on every filter bar that has both (as on Points). */}
+            {alert}
           </>
         }>
         <MultiSelect label="Month" values={month} options={months.map((m) => ({ value: m, label: m }))} onChange={setMonth} />

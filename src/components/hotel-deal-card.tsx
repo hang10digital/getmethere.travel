@@ -50,7 +50,7 @@ export function HotelDealCard({ deal: d, wallet, dream, hasCityPage }: { deal: H
         params: { city: citySlug(cityKeyOf(d.city) ?? d.city), place: placeId(d.name), name: d.name, cat: 'stay', sub, where: d.city },
       }}
       look={hotelLook(d)}
-      more={hasCityPage ? { href: `/places/${citySlug(cityKeyOf(d.city) ?? d.city)}/stays`, label: `All hotels in ${d.city}` } : undefined}
+      more={hasCityPage ? { href: `/places/${citySlug(cityKeyOf(d.city) ?? d.city)}/stays`, label: `${d.city} hotels` } : undefined}
     />
   );
 }
