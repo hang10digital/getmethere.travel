@@ -432,6 +432,12 @@ const buyingPoints: LearnGuide = {
       ],
     },
     {
+      heading: 'Bought miles don’t earn status',
+      blocks: [
+        { kind: 'p', text: 'Buying miles adds to your balance, not your elite status. American’s AAdvantage terms say miles from Buy Miles, Gift Miles and Transfer Miles count only as bonus miles and earn no Loyalty Points, which is what status is based on. One small upside: a purchase counts as account activity, and on AAdvantage that keeps your miles from expiring for another 24 months.' },
+      ],
+    },
+    {
       heading: 'Which card to pay with',
       blocks: [
         { kind: 'p', text: 'How the purchase shows on your card statement depends on who sells the points. Most programs sell through **Points.com**, so the charge usually isn’t coded as travel. American and Delta sell their own, so it codes like an airfare.' },
@@ -464,7 +470,7 @@ const buyingPoints: LearnGuide = {
   tools: [T.worth, T.chart, T.bonuses],
   updated: 'December 2026',
   checked: LEARN_READ,
-  sources: [SRC.whenBuy, SRC.buyCard, wiki('Frequent-flyer_program')],
+  sources: [SRC.aaTerms, SRC.whenBuy, SRC.buyCard, wiki('Frequent-flyer_program')],
 };
 
 // ---------------------------------------------------------------- Earning without flying

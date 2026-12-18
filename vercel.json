@@ -287,7 +287,7 @@
     },
     {
       "path": "/api/data-recheck",
-      "schedule": "0 16 * * 5"
+      "schedule": "0 16 * * *"
     },
     {
       "path": "/api/trip-check-alerts",
