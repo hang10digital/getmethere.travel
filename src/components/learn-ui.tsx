@@ -3,12 +3,20 @@ import { StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { airlineHref, airlineInfo } from '@/lib/airline-guide';
+import { cardGuide, cardGuideHref, cardName, type CardGuide } from '@/lib/card-guides';
 import { centsLabel, POINT_VALUES } from '@/lib/points';
+import { CARD_TRIP_PERKS, PERKS_CHECKED } from '@/lib/trip-cards';
+import { CARDS } from '@/lib/wallet';
 import { fullName, rewardsHref, rewardsPrograms, type RewardsKind } from '@/lib/rewards';
 import type { LearnBlock } from '@/lib/rewards-learn';
 
 import { Callout, Checklist, Compare, Faq, IconCards, InfoTable, Rich, Steps, ToolCards } from './article-ui';
+import { BagFeeCalc } from './bag-fee-calc';
+import { CardGuideTiles } from './card-guide-tiles';
+import { AirlineTile } from './guide-tiles';
 import { ThemedText } from './themed-text';
+import { Grid } from './ui';
 
 /** One block of a points how-to (see rewards-learn.ts). */
 export function LearnBlockView({ block }: { block: LearnBlock }) {
@@ -24,7 +32,7 @@ export function LearnBlockView({ block }: { block: LearnBlock }) {
     case 'cards':
       return <IconCards items={block.items} />;
     case 'table':
-      return <InfoTable head={block.head} rows={block.rows} note={block.note} />;
+      return <InfoTable head={block.head} rows={block.rows} note={block.note} flex={block.flex} />;
     case 'compare':
       return <Compare good={block.good} poor={block.poor} />;
     case 'checklist':
@@ -39,7 +47,97 @@ export function LearnBlockView({ block }: { block: LearnBlock }) {
       return <ValueBars />;
     case 'transfers':
       return <TransferPartners />;
+    case 'bars':
+      return <Bars block={block} />;
+    case 'airlines':
+      return (
+        <Grid minWidth={240} max={3} rowGap={Spacing.three}>
+          {block.codes.map((c) => {
+            const a = airlineInfo(c);
+            return a ? <AirlineTile key={c} a={a} /> : null;
+          })}
+        </Grid>
+      );
+    case 'card-guides':
+      return <CardGuideTiles guides={block.ids.map(cardGuide).filter((g): g is CardGuide => g !== null)} />;
+    case 'free-bag-cards':
+      return <FreeBagCards />;
+    case 'widget':
+      return <BagFeeCalc boxed />;
   }
+}
+
+/** A bar chart, one or two bars an item, with the numbers at the end. */
+function Bars({ block }: { block: Extract<LearnBlock, { kind: 'bars' }> }) {
+  const theme = useTheme();
+  const max = Math.max(...block.items.map((it) => Math.max(it.value, it.second ?? 0)), 1);
+  const num = (v: number) => `${block.unit ?? ''}${v}${block.suffix ?? ''}`;
+  const SECOND = '#4C7DD9';
+  return (
+    <View style={{ gap: Spacing.two }}>
+      {block.legend ? (
+        <View style={styles.legend}>
+          {block.legend.map((l, i) => (
+            <View key={l} style={styles.legendItem}>
+              <View style={[styles.swatch, { backgroundColor: i === 0 ? Accent : SECOND }]} />
+              <ThemedText type="small" themeColor="textSecondary">
+                {l}
+              </ThemedText>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {block.items.map((it) => (
+        <View key={it.label} style={styles.barRow}>
+          <View style={styles.barName}>
+            {it.href ? (
+              <Link href={it.href as Href}>
+                <ThemedText type="small" numberOfLines={1} style={{ color: Accent }}>
+                  {it.label}
+                </ThemedText>
+              </Link>
+            ) : (
+              <ThemedText type="small" numberOfLines={1}>
+                {it.label}
+              </ThemedText>
+            )}
+          </View>
+          <View style={{ flex: 1, gap: 3 }}>
+            {[it.value, ...(it.second !== undefined ? [it.second] : [])].map((v, i) => (
+              <View key={i} style={styles.barLine}>
+                <View style={[styles.barTrack, { backgroundColor: theme.backgroundElement }]}>
+                  <View style={[styles.bar, { width: `${Math.max(4, (v / max) * 100)}%`, backgroundColor: i === 0 ? Accent : SECOND }]} />
+                </View>
+                <ThemedText type="smallBold" style={styles.barNum}>
+                  {num(v)}
+                </ThemedText>
+              </View>
+            ))}
+          </View>
+        </View>
+      ))}
+      {block.note ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          {block.note}
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+}
+
+/** Cards we cover that give a free checked bag on their airline, with who the bag covers. */
+function FreeBagCards() {
+  const rows = Object.entries(CARD_TRIP_PERKS).flatMap(([id, p]) => {
+    if (!p.freeBag) return [];
+    const card = CARDS.find((c) => c.id === id);
+    const airline = airlineInfo(p.freeBag.airline);
+    if (!card) return [];
+    const name = cardGuide(id) ? `[${cardName(card)}](${cardGuideHref(id)})` : cardName(card);
+    const air = airline ? `[${airline.name}](${airlineHref(airline.code)})` : p.freeBag.airline;
+    const text = p.freeBag.text.charAt(0).toUpperCase() + p.freeBag.text.slice(1);
+    return [[name, air, text]];
+  });
+  return <InfoTable head={['Card', 'Airline', 'Free bags']} rows={rows} note={`From our card guides, checked ${PERKS_CHECKED}. The cardholder usually has to be on the booking, and the bag is free on the airline’s own flights only.`} />;
 }
 
 /** (cash − fees) ÷ points, worked through once with round numbers. */
@@ -187,6 +285,11 @@ const styles = StyleSheet.create({
   barTrack: { flex: 1, height: 10, borderRadius: 5, overflow: 'hidden' },
   bar: { height: 10, borderRadius: 5 },
   barValue: { width: 40, textAlign: 'right' },
+  barLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  barNum: { width: 56, textAlign: 'right' },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  swatch: { width: 10, height: 10, borderRadius: 3 },
   matrix: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, overflow: 'hidden' },
   partnerRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.three, rowGap: Spacing.two, padding: Spacing.three },
   partnerName: { width: 210, flexShrink: 1 },

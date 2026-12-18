@@ -1,5 +1,5 @@
 import { JumpMenu } from '@/components/jump-menu';
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { onPhotoText } from '@/components/photo-scrim';
@@ -65,7 +65,7 @@ export default function HowtoScreen() {
         <PhotoCredit credit={g.cover.credit} link={learnCoverPage(g)} />
       </View>
       <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: -Spacing.two }}>
-        Checked {g.checked} · {learnMinutes(g)} min read
+        Checked {g.read ? readDay(g.read) : g.checked} · {learnMinutes(g)} min read
       </ThemedText>
 
       <ArticleColumns
@@ -75,6 +75,18 @@ export default function HowtoScreen() {
         end={
           <>
             <ToolsEnd items={g.tools} />
+            {g.sources?.length ? (
+              <View style={{ gap: 4 }}>
+                <ThemedText type="smallBold">Sources{g.read ? ` (read ${readDay(g.read)})` : ''}</ThemedText>
+                {g.sources.map((s) => (
+                  <Link key={s.url} href={s.url as Href} target="_blank">
+                    <ThemedText type="small" style={{ color: Accent }}>
+                      {s.label} ↗
+                    </ThemedText>
+                  </Link>
+                ))}
+              </View>
+            ) : null}
             <ThemedText type="small" themeColor="textSecondary">
               We check these against official sources (governments, regulators, airlines), but rules change. This is general information, not legal or medical advice. Spotted something out of date?{' '}
               <Link href="/support/contact">
@@ -95,6 +107,12 @@ export default function HowtoScreen() {
     </Screen>
   );
 }
+
+/** "2026-12-18" → "18 Dec 2026". */
+const readDay = (iso: string) => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+};
 
 const styles = StyleSheet.create({
   heroText: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.four, paddingBottom: Spacing.three, gap: 4 },

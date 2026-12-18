@@ -1,7 +1,8 @@
 import type { LearnGuide, Tool } from './rewards-learn';
 import { isShown, withAddedSource } from './data-trust';
 import { PLANE_GUIDES } from './plane-guides';
-import type { Confidence } from './source-tiers';
+import { CHECKED_HOWTOS } from './travel-howtos-checked';
+import { tierOf, type Confidence } from './source-tiers';
 import { MORE_COMPARES } from './travel-compare-more';
 import { FOURTH_COMPARES } from './travel-compare-fourth';
 import { THIRD_COMPARES } from './travel-compare-third';
@@ -119,6 +120,13 @@ const T = {
   planner: { href: '/trips/ai', icon: 'lightbulb', title: 'AI trip planner', note: 'A whole trip drafted in a minute.' },
   trips: { href: '/trips', icon: 'calendar', title: 'My travel', note: 'Your trips, plans and saved places.' },
 } satisfies Record<string, Tool>;
+
+/** A rewritten, fully sourced article (travel-howtos-checked.ts), in the place its old text had. */
+function rewritten(id: string): TravelHowto {
+  const g = CHECKED_HOWTOS.find((x) => x.id === id);
+  if (!g) throw new Error(`No rewritten article ${id}`);
+  return g;
+}
 
 const FIRST_HOWTOS: TravelHowto[] = [
   // ---------------------------------------------------------------- Before you go
@@ -1238,68 +1246,7 @@ const FIRST_HOWTOS: TravelHowto[] = [
   },
 
   // ---------------------------------------------------------------- Compare airlines (prices allowed; refreshed weekly)
-  {
-    id: 'checked-bag-fees',
-    group: 'compare',
-    title: 'Checked bag fees by airline',
-    blurb: 'What each US airline charges for a first and second bag, and how to pay nothing.',
-    cover: { file: 'Halifax_Stanfield_International_Airport_check-in_hall.jpg', path: 'c/c6', credit: 'Ben MacLeod, CC BY-SA' },
-    keywords: ['bag fee', 'bag fees', 'baggage fee', 'baggage fees', 'checked bag fee', 'checked bag fees', 'how much to check a bag', 'cost to check a bag', 'free checked bag', 'free bags', 'checked bag', 'checked luggage', 'luggage fee', 'cheapest bag fees'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'luggage', label: 'Big airlines', value: 'About $45 first bag' },
-      { icon: 'check', label: 'Pay less', value: 'Add it online, early' },
-      { icon: 'wallet', label: 'Pay nothing', value: 'Airline card or status' },
-      { icon: 'clock', label: 'Checked', value: 'December 2026' },
-    ],
-    sections: [
-      {
-        heading: 'Fees side by side',
-        blocks: [
-          { kind: 'p', text: 'Most big US airlines raised bag fees in spring 2026. These are economy fees for one bag, one way, on flights within the US, for travellers without status or an airline card.' },
-          {
-            kind: 'table',
-            head: ['Airline', '1st bag', '2nd bag', 'Good to know'],
-            rows: [
-              ['[American](/airlines/AA)', '$45 online, $50 at the airport', '$55 online, $60 at the airport', 'Basic Economy pays a little more'],
-              ['[United](/airlines/UA)', '$45 online, $50 at the airport', '$55 online, $60 at the airport', 'Prepay at least a day before for the lower price'],
-              ['[Delta](/airlines/DL)', '$45', '$55', 'Same price online or at the airport'],
-              ['[Southwest](/airlines/WN)', '$45', '$55', 'Charges for bags since May 2025'],
-              ['[Alaska](/airlines/AS) and [Hawaiian](/airlines/HA)', '$45', '$55', 'Cheaper on flights between the Hawaiian islands'],
-              ['[JetBlue](/airlines/B6)', '$50–55 online, $60–70 at the airport', '$70–75 online, $75–85 at the airport', 'Higher on peak travel days'],
-              ['[Frontier](/airlines/F9)', 'Varies, roughly $40–100', 'Varies', 'Set by route and how early you add it'],
-              ['Allegiant, Breeze, Sun Country', 'Varies, roughly $30–75', 'Varies', 'Cheapest when added at booking'],
-            ],
-            note: 'Checked December 2026 against the airlines’ fee pages and recent reporting. Fees change often; the airline’s own page and your booking are final. Spirit stopped flying in May 2026.',
-          },
-        ],
-      },
-      {
-        heading: 'How to pay less, or nothing',
-        blocks: [
-          {
-            kind: 'cards',
-            items: [
-              { icon: 'wallet', title: 'An airline credit card', tag: 'Most people', text: 'Most US airline cards give the cardholder a free first bag, and often companions on the same booking too. See [travel cards](/rewards/cards).' },
-              { icon: 'up', title: 'Elite status', tag: 'Frequent flyers', text: 'Even the lowest tier at the big airlines usually includes free checked bags.' },
-              { icon: 'check', title: 'Higher fares', tag: 'Sometimes worth it', text: 'First class and some bundled fares include bags. Compare the price difference with two bag fees.' },
-            ],
-          },
-          {
-            kind: 'steps',
-            items: [
-              { title: 'Add bags online, ahead of time', text: 'Several airlines charge more at the airport, and low-cost airlines charge the most at the gate.' },
-              { title: 'Weigh your bag at home', text: 'Most allow 50 lb (23 kg) in economy; overweight fees can be larger than the bag fee itself.' },
-              { title: 'Go carry-on only', text: 'See our [packing light](/how-to/packing-light) guide and [carry-on sizes by airline](/how-to/carry-on-sizes).' },
-            ],
-          },
-          { kind: 'note', title: 'International flights', text: 'Long-haul economy on the big airlines usually includes one free checked bag, though the cheapest basic fares on some routes don’t.' },
-        ],
-      },
-    ],
-    tools: [T.cards, { href: '/how-to/carry-on-sizes', icon: 'luggage', title: 'Carry-on sizes', note: 'Each airline’s cabin bag limits.' }, T.flights],
-  },
+  rewritten('checked-bag-fees'),
   {
     id: 'legroom-by-airline',
     group: 'compare',
@@ -1625,12 +1572,20 @@ const FIRST_HOWTOS: TravelHowto[] = [
 export const ALL_HOWTOS: TravelHowto[] = [...FIRST_HOWTOS, ...MORE_HOWTOS, ...MORE_COMPARES, ...THIRD_COMPARES, ...FOURTH_COMPARES, ...PLANE_GUIDES];
 
 /**
- * How sure we are of an article (data-trust.ts): none has its sources saved yet, so all start unverified
- * until the weekly re-check adds an official link (data-sources.ts). How-tos and comparisons are only hidden
+ * How sure we are of an article (data-trust.ts): see howtoConfidence. How-tos and comparisons are only hidden
  * when unverified if HIDE_UNVERIFIED says so for their kind.
  */
 export const howtoKind = (g: Pick<TravelHowto, 'group'>) => (COMPARE_GROUPS.includes(g.group) ? 'compare' : 'howto');
-export const howtoConfidence = (g: Pick<TravelHowto, 'id' | 'group'>): Confidence => withAddedSource(howtoKind(g), g.id, 'unverified');
+/**
+ * An article is sourced once it lists the pages its facts were read on (`sources`, `read`), and verified when
+ * every one of them is an official (tier 1) page.
+ */
+export const howtoConfidence = (g: Pick<TravelHowto, 'id' | 'group' | 'sources' | 'read'>): Confidence => {
+  const tiers = g.read ? (g.sources ?? []).map((s) => tierOf(s.url)) : [];
+  // Tier 3 pages (blogs, forums) never count on their own; they only stop an article being 'verified'.
+  const own: Confidence = !tiers.some((t) => t < 3) ? 'unverified' : tiers.every((t) => t === 1) ? 'verified' : 'sourced';
+  return withAddedSource(howtoKind(g), g.id, own);
+};
 
 /** The articles on the site. */
 export const TRAVEL_HOWTOS: TravelHowto[] = ALL_HOWTOS.filter((g) => isShown(howtoKind(g), g.id, howtoConfidence(g)));
@@ -1707,6 +1662,12 @@ export function howtoText(g: LearnGuide, limit = 3200): string {
         case 'faq':
           b.items.forEach((it) => lines.push(`Q: ${it.q} A: ${plain(it.a)}`));
           break;
+        case 'bars': {
+          const num = (v: number) => `${b.unit ?? ''}${v}${b.suffix ?? ''}`;
+          b.items.forEach((it) => lines.push(`- ${it.label}: ${num(it.value)}${it.second !== undefined && b.legend ? ` (${b.legend[0]}), ${num(it.second)} (${b.legend[1]})` : ''}`));
+          if (b.note) lines.push(plain(b.note));
+          break;
+        }
         default:
           break;
       }
