@@ -115,6 +115,68 @@ C['worldmap'] = ('World map', bg('#f3e3c3', '#e9d6a8') +
   '<g transform="translate(300 32) rotate(15)"><path d="M-14 0 L14 0 M0 -3 L-6 -10 M0 3 L-6 10" stroke="#1d3557" stroke-width="3" stroke-linecap="round"/></g>'
   '<circle cx="540" cy="160" r="26" fill="none" stroke="#7a5c22" stroke-width="2"/><path d="M540 136 L545 160 L540 184 L535 160Z" fill="#7a5c22"/>')
 
+C['volcano'] = ('Volcano', bg('#2b1b3d', '#ff7b54') + stars(25, 11, ymax=70) +
+  '<path d="M150 200 L270 70 L300 60 L330 70 L450 200Z" fill="#3b2a3f"/><path d="M270 70 L300 82 L330 70 L300 60Z" fill="#ff5d2e"/>'
+  '<path d="M292 80 Q280 130 262 170 L282 170 Q296 130 300 84Z M308 80 Q322 120 336 176 L318 176 Q306 130 304 84Z" fill="#ff8a3d" opacity="0.9"/>'
+  '<circle cx="300" cy="40" r="22" fill="#5b4a5e" opacity="0.7"/><circle cx="326" cy="22" r="18" fill="#6e5c70" opacity="0.6"/><circle cx="280" cy="22" r="14" fill="#6e5c70" opacity="0.5"/>'
+  + hills(190, 14, '#1d1226', 12) + pines([(40, 196, 30), (80, 198, 24), (540, 196, 34), (574, 198, 26)], '#0e0814'))
+C['falls'] = ('Waterfall', bg('#a8e6cf', '#dcedc1') +
+  '<rect x="0" y="0" width="230" height="130" fill="#6b8e6b"/><rect x="370" y="0" width="230" height="130" fill="#587d5e"/>'
+  '<path d="M230 0 L370 0 L370 130 L230 130Z" fill="#cfeefa"/>'
+  + ''.join(f'<path d="M{x} 0 L{x} 130" stroke="#fff" stroke-width="3" opacity="0.65"/>' for x in range(244, 370, 18)) +
+  '<ellipse cx="300" cy="136" rx="110" ry="14" fill="#fff" opacity="0.8"/><rect y="136" width="600" height="64" fill="#4aa3c7"/>'
+  + ''.join(f'<ellipse cx="{x}" cy="{y}" rx="{r}" ry="{r * 0.5}" fill="#9be0f5" opacity="0.7"/>' for x, y, r in [(260, 160, 22), (340, 172, 28), (180, 180, 18), (450, 160, 20)]) +
+  ''.join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#2f6b4f"/>' for x, y, r in [(30, 120, 34), (90, 110, 40), (160, 124, 30), (440, 118, 34), (520, 108, 42), (580, 122, 32)]) +
+  '<g transform="translate(100 150)"><ellipse rx="22" ry="8" fill="#2d6a4f"/></g>')
+C['castle'] = ('Castle', bg('#74b9ff', '#eaf6ff') + '<ellipse cx="110" cy="44" rx="50" ry="11" fill="#fff"/><ellipse cx="500" cy="62" rx="42" ry="10" fill="#fff"/>' +
+  hills(150, 24, '#7cc47f', 13) +
+  '<g fill="#c9b8a6"><rect x="200" y="80" width="200" height="90"/><rect x="180" y="60" width="44" height="110"/><rect x="376" y="60" width="44" height="110"/><rect x="270" y="40" width="60" height="130"/></g>'
+  '<g fill="#a1523d"><path d="M174 60 L202 30 L230 60Z"/><path d="M370 60 L398 30 L426 60Z"/><path d="M264 40 L300 4 L336 40Z"/></g>'
+  '<path d="M282 170 L282 140 Q300 120 318 140 L318 170Z" fill="#5c3d2e"/>'
+  + ''.join(f'<rect x="{x}" y="{y}" width="8" height="14" fill="#5c4d7d" opacity="0.7"/>' for x, y in [(194, 82), (390, 82), (294, 66), (314, 66), (230, 110), (360, 110)]) +
+  '<path d="M300 4 L300 -8 L316 -2 L300 4" fill="#e5484d"/>' + hills(196, 8, '#5aa469', 14))
+C['snowy'] = ('Ski village', bg('#cfe8ff', '#f4faff') +
+  peaks(150, [(110, 110, 150), (300, 140, 170), (500, 120, 160)], '#9fb8d8', '#fff') +
+  '<path d="M0 150 Q150 120 300 150 T600 140 L600 200 L0 200Z" fill="#fff"/>'
+  + ''.join(f'<rect x="{x}" y="{y}" width="30" height="22" fill="#b5651d"/><path d="M{x - 4} {y} L{x + 15} {y - 14} L{x + 34} {y}Z" fill="#fff" stroke="#8aa4c8"/><rect x="{x + 11}" y="{y + 8}" width="8" height="14" fill="#ffd166"/>' for x, y in [(60, 156), (150, 166), (410, 158), (500, 168)])
+  + pines([(20, 176, 40), (46, 180, 30), (330, 170, 36), (360, 176, 28), (560, 176, 40), (584, 180, 30)], '#2d6a4f') +
+  ''.join(f'<circle cx="{x}" cy="{y}" r="1.8" fill="#fff"/>' for x, y in [(30, 30), (90, 60), (200, 20), (260, 50), (350, 30), (420, 70), (480, 22), (560, 50)]) +
+  '<path d="M300 10 L300 10" /><path d="M240 60 L290 100" stroke="#e5484d" stroke-width="2" stroke-dasharray="4 4"/>')
+C['vineyard'] = ('Vineyard', bg('#ffd89b', '#f6a56b') + '<circle cx="440" cy="80" r="36" fill="#fff3c4" opacity="0.9"/>' +
+  hills(120, 30, '#a9b57a', 15) +
+  ''.join(f'<path d="M{-40 + i * 40} 200 Q{40 + i * 40} 150 {200 + i * 60} 124" stroke="#4f7a3a" stroke-width="10" fill="none" opacity="0.75"/>' for i in range(6)) +
+  ''.join(f'<circle cx="{x}" cy="{y}" r="3.5" fill="#6d3a7a"/>' for x, y in [(120, 162), (180, 150), (240, 146), (330, 160), (400, 150), (470, 160), (520, 170), (80, 178)]) +
+  '<g><rect x="500" y="100" width="40" height="28" fill="#f4e3c3"/><path d="M494 100 L520 80 L546 100Z" fill="#c8553d"/></g>' +
+  pines([(560, 130, 40), (580, 132, 32), (20, 150, 36)], '#2d5a3a'))
+C['lighthouse'] = ('Lighthouse coast', bg('#8ecae6', '#e0f4ff') + '<ellipse cx="110" cy="40" rx="46" ry="11" fill="#fff"/>' +
+  '<rect y="140" width="600" height="60" fill="#2a6f97"/>' + ''.join(f'<path d="M{x} {y} q12 -5 24 0 t24 0" stroke="#fff" stroke-width="2" fill="none" opacity="0.6"/>' for x, y in [(30, 160), (160, 176), (330, 164), (440, 184), (520, 156)]) +
+  '<path d="M330 150 Q400 100 480 110 Q560 120 600 150 L600 200 L330 200Z" fill="#6b705c"/><path d="M370 150 Q420 118 500 126 Q560 132 600 160 L600 200 L370 200Z" fill="#8a8f78"/>'
+  '<path d="M440 118 L452 40 L488 40 L500 118Z" fill="#fff"/><path d="M446 80 L494 80 L492 94 L448 94Z M450 50 L490 50 L488 62 L452 62Z" fill="#e5484d"/>'
+  '<rect x="448" y="30" width="40" height="12" fill="#2b2d42"/><path d="M444 30 L468 12 L492 30Z" fill="#e5484d"/>'
+  '<path d="M440 36 L200 10 L200 60Z" fill="#fff3a8" opacity="0.5"/>')
+C['canyon'] = ('Canyon', bg('#ffb86b', '#ffe0b2') + '<circle cx="480" cy="46" r="26" fill="#fff3c4"/>' +
+  '<path d="M0 90 L60 84 L80 100 L150 96 L170 130 L230 126 L250 200 L0 200Z" fill="#c8693a"/>'
+  '<path d="M600 80 L540 76 L520 96 L450 92 L430 128 L370 124 L350 200 L600 200Z" fill="#b5532b"/>'
+  '<path d="M0 130 L60 124 L90 140 L170 160 L240 160 L250 200 L0 200Z" fill="#a8461f"/><path d="M600 126 L540 120 L510 140 L430 164 L360 164 L350 200 L600 200Z" fill="#963c1a"/>'
+  '<path d="M240 200 Q300 150 360 200Z" fill="#4aa3c7"/><path d="M250 200 Q300 170 350 200Z" fill="#7ac7e0"/>'
+  + ''.join(f'<path d="M{x} {y} l60 0" stroke="#fff" stroke-width="2" opacity="0.18"/>' for x, y in [(20, 110), (30, 150), (470, 108), (520, 148)]))
+C['starry'] = ('Starry night', bg('#05071a', '#1d2a5b') + stars(110, 21, ymax=150) +
+  '<path d="M-20 110 C100 60 220 140 320 90 S520 50 620 110 L620 140 C500 90 380 150 300 120 S100 90 -20 150Z" fill="#7b6cf6" opacity="0.18"/>'
+  '<circle cx="470" cy="50" r="22" fill="#fff6c9"/><circle cx="480" cy="44" r="20" fill="#0b1236"/>' +
+  hills(176, 16, '#0a0f26', 22) + pines([(40, 190, 40), (70, 194, 30), (520, 190, 42), (550, 194, 32)], '#050816') +
+  '<path d="M270 200 L300 150 L330 200Z" fill="#e8b04a"/><path d="M288 200 L300 174 L312 200Z" fill="#ffcf6a"/><circle cx="300" cy="136" r="6" fill="#ffd166" opacity="0.8"/>')
+C['glacier'] = ('Glacier', bg('#b2ebf2', '#f0fcff') +
+  peaks(120, [(90, 90, 120), (260, 110, 130), (440, 100, 130), (570, 80, 100)], '#7fa8c9', '#fff') +
+  '<path d="M0 120 L600 120 L600 200 L0 200Z" fill="#a5e4ee"/><path d="M120 200 L220 120 L330 120 L260 200Z" fill="#e6fbff" opacity="0.9"/><path d="M360 200 L420 120 L520 120 L500 200Z" fill="#d3f3fa" opacity="0.9"/>'
+  + ''.join(f'<path d="M{x} {y} l{w} -{h}" stroke="#7fc8da" stroke-width="2" opacity="0.7"/>' for x, y, w, h in [(180, 190, 40, 50), (240, 180, 30, 40), (420, 190, 30, 50), (460, 176, 20, 40)]) +
+  '<g transform="translate(70 150)"><path d="M0 0 L40 0 L34 22 L6 22Z" fill="#fff"/><path d="M10 0 L24 -16 L36 0Z" fill="#dff6fb"/></g>')
+C['temple'] = ('Temple', bg('#ffcad4', '#fff1e6') + '<circle cx="470" cy="70" r="38" fill="#ffb4a2" opacity="0.7"/>' +
+  hills(170, 20, '#b7d3a8', 31) +
+  '<g fill="#c1121f"><rect x="220" y="120" width="160" height="50"/><path d="M200 120 L300 84 L400 120Z"/><rect x="240" y="84" width="120" height="12"/><path d="M230 84 L300 56 L370 84Z"/><rect x="262" y="56" width="76" height="10"/><path d="M256 56 L300 30 L344 56Z"/></g>'
+  '<g fill="#6a040f"><rect x="236" y="120" width="8" height="50"/><rect x="356" y="120" width="8" height="50"/><rect x="286" y="130" width="28" height="40"/></g>'
+  '<path d="M300 30 L300 14" stroke="#6a040f" stroke-width="3"/>' + pines([(60, 176, 40), (90, 178, 30), (520, 176, 40), (552, 178, 32)], '#3a5a40') +
+  hills(196, 6, '#9cc08a', 32))
+
 if __name__ == '__main__':
     for k, (label, body) in C.items():
         open(f'{OUT}/{k}.svg', 'w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">{body}</svg>')

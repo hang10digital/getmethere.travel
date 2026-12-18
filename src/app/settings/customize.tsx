@@ -74,7 +74,12 @@ function Customize({ user }: { user: User }) {
           min={170}
           items={[
             { id: '', label: 'Your photos', need: 'Free', open: true },
-            ...COVERS.map((c) => ({ id: c.id, label: c.label, need: unlockNeeds(c.unlock, report), open: unlocked(c.unlock, report) })),
+            ...COVERS.map((c) => ({
+              id: c.id,
+              label: c.label,
+              need: unlockNeeds(c.unlock, report),
+              open: unlocked(c.unlock, report),
+            })),
           ]}
           value={style.cover ?? ''}
           onPick={(id) => save({ cover: id || undefined })}
@@ -83,6 +88,7 @@ function Customize({ user }: { user: User }) {
       </SettingsCard>
 
       <SettingsCard title="Trip stickers" hint="A stamp on each past trip for the badges you earned on it, on your profile.">
+        <StickerSample on={!!style.stickers} />
         <View style={styles.chips}>
           <Chip label="Off" selected={!style.stickers} onPress={() => save({ stickers: undefined })} />
           <Chip label="Show stickers" selected={!!style.stickers} onPress={() => save({ stickers: true })} />
@@ -163,9 +169,11 @@ function Picks({
   min?: number;
 }) {
   const { onLayout, cellWidth } = usePickerColumns(min);
+  // Unlocked first, then locked; the "none" choice stays at the front. Order is otherwise kept.
+  const sorted = [...items].sort((a, b) => Number(!!b.open) - Number(!!a.open));
   return (
     <View style={styles.grid} onLayout={onLayout}>
-      {items.map((it) => {
+      {sorted.map((it) => {
         const on = it.id === value;
         return (
           <Pressable
@@ -279,7 +287,52 @@ const PIN_SVG: Record<string, string> = {
   flag: '<path transform="translate(28 30) scale(7)" d="M-0.7 1.4 L-0.7 -1.3 L1.1 -0.8 L-0.5 -0.2 L-0.5 1.4Z" fill="#e5484d" stroke="#fff" stroke-width="0.2"/>',
   plane:
     '<path transform="translate(28 30) scale(7)" d="M0 -1.4 Q0.25 -1.4 0.25 -0.8 L0.25 -0.3 L1.4 0.3 L1.4 0.6 L0.25 0.3 L0.2 0.95 L0.55 1.2 L0.55 1.4 L0 1.25 L-0.55 1.4 L-0.55 1.2 L-0.2 0.95 L-0.25 0.3 L-1.4 0.6 L-1.4 0.3 L-0.25 -0.3 L-0.25 -0.8 Q-0.25 -1.4 0 -1.4Z" fill="#2f6fd6" stroke="#fff" stroke-width="0.2"/>',
+  sun: '<path transform="translate(28 30) scale(7)" d="M0 -1.4 L0.3 -0.6 L1 -1 L0.6 -0.3 L1.4 0 L0.6 0.3 L1 1 L0.3 0.6 L0 1.4 L-0.3 0.6 L-1 1 L-0.6 0.3 L-1.4 0 L-0.6 -0.3 L-1 -1 L-0.3 -0.6Z" fill="#ffb703" stroke="#fff" stroke-width="0.2"/>',
+  tree: '<path transform="translate(28 30) scale(7)" d="M0 -1.4 L0.9 0.2 L0.35 0.2 L1.1 1 L0.2 1 L0.2 1.5 L-0.2 1.5 L-0.2 1 L-1.1 1 L-0.35 0.2 L-0.9 0.2Z" fill="#2d9d5b" stroke="#fff" stroke-width="0.2"/>',
+  peak: '<path transform="translate(28 30) scale(7)" d="M-1.5 1.1 L-0.4 -1.2 L0.2 -0.2 L0.7 -0.9 L1.5 1.1Z" fill="#6b7a99" stroke="#fff" stroke-width="0.2"/>',
+  gem: '<path transform="translate(28 30) scale(7)" d="M0 -1.4 L1.1 0 L0 1.4 L-1.1 0Z" fill="#3bb3e0" stroke="#fff" stroke-width="0.2"/>',
+  sail: '<path transform="translate(28 30) scale(7)" d="M-0.1 -1.4 L-0.1 0.6 L-1.2 0.6Z M0.2 -1 L0.2 0.6 L1.1 0.6Z M-1.3 0.9 L1.3 0.9 L0.9 1.4 L-0.9 1.4Z" fill="#1d7fb8" stroke="#fff" stroke-width="0.2"/>',
 };
+
+/** A small sample trip card, so it's clear what stickers look like: stamps on the photo for badges earned on that trip. */
+function StickerSample({ on }: { on: boolean }) {
+  const stamps = [
+    { icon: 'castle', metal: 3, rot: -10 },
+    { icon: 'droplets', metal: 2, rot: 8 },
+    { icon: 'mountain', metal: 4, rot: -4 },
+  ] as const;
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <View style={styles.sample}>
+        <Image source={require('@/assets/covers/lagoon.png')} style={StyleSheet.absoluteFill} contentFit="cover" />
+        {on ? (
+          <View style={styles.sampleStamps}>
+            {stamps.map((t) => (
+              <View
+                key={t.icon}
+                style={[
+                  styles.stamp,
+                  {
+                    borderColor: metalColor(t.metal),
+                    transform: [{ rotate: `${t.rot}deg` }],
+                  },
+                ]}
+              >
+                <BadgeMedal icon={t.icon} metal={t.metal} size={34} />
+              </View>
+            ))}
+          </View>
+        ) : null}
+        <ThemedText style={styles.sampleTitle}>Santorini, Greece</ThemedText>
+      </View>
+      <ThemedText type="small" themeColor="textSecondary">
+        {on
+          ? 'Sample trip card: badges you earned on a trip show as stickers on its photo.'
+          : 'Sample trip card: with stickers off, the photo stays clean.'}
+      </ThemedText>
+    </View>
+  );
+}
 
 /** A cover in a small wide frame; no cover shows a plain tile standing in for your photos. */
 function CoverThumb({ id }: { id: string }) {
@@ -287,7 +340,16 @@ function CoverThumb({ id }: { id: string }) {
   return c ? (
     <Image source={c.source} style={styles.coverThumb} contentFit="cover" />
   ) : (
-    <View style={[styles.coverThumb, { backgroundColor: '#d9dde3', alignItems: 'center', justifyContent: 'center' }]}>
+    <View
+      style={[
+        styles.coverThumb,
+        {
+          backgroundColor: '#d9dde3',
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
+      ]}
+    >
       <ThemedText type="small">📷</ThemedText>
     </View>
   );
@@ -319,5 +381,36 @@ const styles = StyleSheet.create({
   label: { fontSize: 12, lineHeight: 16, textAlign: 'center', marginTop: 2 },
   need: { fontSize: 10, lineHeight: 13, textAlign: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  sample: {
+    height: 150,
+    borderRadius: 14,
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+    padding: Spacing.three,
+    maxWidth: 360,
+  },
+  sampleStamps: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    flexDirection: 'row',
+    gap: 4,
+  },
+  stamp: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sampleTitle: {
+    color: '#ffffff',
+    fontSize: 20,
+    lineHeight: 26,
+    fontWeight: '800',
+  },
   coverThumb: { width: 150, height: 50, borderRadius: 8 },
 });
