@@ -23,13 +23,14 @@ import Anthropic from '@anthropic-ai/sdk';
 
 import { airportInfo, airportPhoto, airportPlace, commonsUrl } from '../src/lib/airport-guide';
 import { TERMINAL_TRANSFERS, TRANSFERS_CHECKED } from '../src/lib/terminal-transfers';
-import { isShown, withAddedSource } from '../src/lib/data-trust';
+import { isShown, loungeConfidence, withAddedSource } from '../src/lib/data-trust';
 import { GUIDE_SEEDS } from '../src/lib/guides-data';
 import { nextOccurrence, occurrences, rangeLabel, type EventRun } from '../src/lib/event-dates';
 import { isHintSite, tierOf } from '../src/lib/source-tiers';
 import { climateFor , CLIMATE, CLIMATE_KEYS, climateName } from '../src/lib/climate-data';
 import { AIRLINE_GUIDE } from '../src/lib/airline-guide-data';
 import { AIRLINE_NAMES } from '../src/lib/airport-guide-data';
+import { BUILT_IN_LOUNGES } from '../src/lib/lounges-data';
 import { AREA_SEEDS } from '../src/lib/areas-data';
 import { HOTEL_BRANDS } from '../src/lib/hotel-brand-data';
 import { REWARDS } from '../src/lib/rewards-data';
@@ -284,7 +285,7 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
   },
   {
     name: 'airport_info',
-    description: 'Facts about an airport by IATA code: name, city, how to get into town, home airlines, and for big US hubs which terminals are joined inside security (connections, "do I need to clear security again"). Returns a ref (a1) for a card.',
+    description: 'Facts about an airport by IATA code: name, city, how to get into town, home airlines, for big US hubs which terminals are joined inside security (connections, "do I need to clear security again"), and our checked lounges there with where each one is (terminal, gate, floor). Use for "which lounges are at X", "where is the Centurion lounge at SFO". Returns a ref (a1) for a card.',
     input_schema: obj({ code: s('IATA code, e.g. "SAN".') }, ['code']),
   },
   {
@@ -1225,7 +1226,12 @@ function airportFacts(ctx: Ctx, input: Record<string, unknown>): string {
   const terminals = tt
     ? `Changing terminals (checked ${TRANSFERS_CHECKED}): ${tt.airside.length ? `joined inside security: ${tt.airside.map((g) => g.join(', ')).join('; ')}${tt.inside ? ` (by ${tt.inside})` : ''}. ` : 'no terminals are joined inside security. '}${tt.outside ? `Otherwise leave security, take ${tt.outside} and go through security again. ` : ''}${Object.values(tt.pairNotes ?? {}).join(' ')} Our layover checker works out the time: /resources/tools/layover`
     : '';
-  return [`${ref} · ${a.name} (${a.code}), ${airportPlace(a)}`, a.summary, a.toTown && `Getting into town: ${a.toTown}`, a.airlines.length ? `Home airlines: ${a.airlines.slice(0, 8).join(', ')}` : '', terminals]
+  // Our checked lounges here, with where in the terminal (gate, floor) when the lounge's own page says so.
+  const lounges = BUILT_IN_LOUNGES.filter((l) => l.airport === a.code && isShown('lounge', l.id, loungeConfidence(l)));
+  const loungeLines = lounges.length
+    ? `Lounges (our page /lounges/<id> for each): ${lounges.map((l) => `${l.name}, ${l.where ?? l.terminal} [/lounges/${l.id}]`).join('; ')}`
+    : '';
+  return [`${ref} · ${a.name} (${a.code}), ${airportPlace(a)}`, a.summary, a.toTown && `Getting into town: ${a.toTown}`, a.airlines.length ? `Home airlines: ${a.airlines.slice(0, 8).join(', ')}` : '', terminals, loungeLines]
     .filter(Boolean)
     .join('\n');
 }

@@ -5,7 +5,7 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindo
 import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { askInBubble } from '@/lib/ask-bubble';
-import { groupHits, searchLocal, searchRemote, type SearchHit, type SearchKind } from '@/lib/site-search';
+import { groupHits, searchLocal, searchRemote, warmSearch, type SearchHit, type SearchKind } from '@/lib/site-search';
 import { selectCurrentUser, useStore } from '@/lib/store';
 
 import { LineIcon, type LineIconName } from './line-icon';
@@ -17,6 +17,7 @@ const KIND_ICONS: Record<SearchKind, LineIconName> = {
   place: 'tag',
   shortcut: 'route',
   airport: 'plane',
+  lounge: 'utensils',
   airline: 'plane',
   hotel: 'bed',
   rewards: 'gift',
@@ -44,6 +45,11 @@ export function SiteSearch({ onClose }: { onClose: () => void }) {
   const [pick, setPick] = useState(0);
 
   const typed = q.trim();
+  // The catalog (with every article's text) is prepared once, just after the box opens.
+  useEffect(() => {
+    const t = setTimeout(warmSearch, 50);
+    return () => clearTimeout(t);
+  }, []);
   useEffect(() => {
     if (typed.length < 2) return;
     let live = true;

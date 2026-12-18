@@ -37,9 +37,10 @@ export function Screen({ children, overlay, onScroll }: { children: ReactNode; o
   // Signed-in phones have the bottom tab bar and the account menu, so no footer (and no extra bottom room).
   const user = useStore(selectCurrentUser);
   const noFooter = useNavMode() === 'tabs' && !!user;
+  const phone = useWindowDimensions().width < 640;
   return (
     <ThemedView style={styles.fill}>
-      <ScrollView contentContainerStyle={[styles.scroll, noFooter && styles.scrollTabs]} onScroll={onScroll} scrollEventThrottle={onScroll ? 100 : undefined}>
+      <ScrollView contentContainerStyle={[styles.scroll, noFooter ? styles.scrollTabs : phone && styles.scrollPhone]} onScroll={onScroll} scrollEventThrottle={onScroll ? 100 : undefined}>
         <View style={styles.content}>{children}</View>
         {noFooter ? null : <SiteFooter />}
       </ScrollView>
@@ -55,39 +56,59 @@ function askCookiesAgain() {
   if (was === 'yes' && typeof window !== 'undefined') window.location.reload();
 }
 
-/** A quiet line at the bottom of every page: where businesses and the curious find their way in. */
+/**
+ * A quiet line at the bottom of every page: where businesses and the curious find their way in.
+ * Phones get a small two-line footer (site links, then legal links) with short labels, so nothing wraps.
+ */
 function SiteFooter() {
   const proOn = useProVisible();
   const theme = useTheme();
-  const links: { label: string; href: Href }[] = [
-    { label: 'Plans & pricing', href: '/pricing' },
-    ...(proOn ? [{ label: 'For travel planners', href: '/pro' as Href }] : []),
-    { label: 'For businesses', href: '/business' },
-    { label: 'Help & support', href: '/support' },
-    { label: 'Privacy', href: '/legal/privacy' },
-    { label: 'Terms', href: '/legal/terms' },
-    { label: 'Cookies', href: '/legal/cookies' },
-    { label: 'Legal', href: '/legal' },
+  const phone = useWindowDimensions().width < 640;
+  const site: { label: string; short: string; href: Href }[] = [
+    { label: 'Plans & pricing', short: 'Pricing', href: '/pricing' },
+    ...(proOn ? [{ label: 'For travel planners', short: 'Planners', href: '/pro' as Href }] : []),
+    { label: 'For businesses', short: 'Businesses', href: '/business' },
+    { label: 'Help & support', short: 'Help', href: '/support' },
+  ];
+  const legal: { label: string; short: string; href: Href }[] = [
+    { label: 'Privacy', short: 'Privacy', href: '/legal/privacy' },
+    { label: 'Terms', short: 'Terms', href: '/legal/terms' },
+    { label: 'Cookies', short: 'Cookies', href: '/legal/cookies' },
+    { label: 'Legal', short: 'Legal', href: '/legal' },
   ];
   // Only while the cookie banner applies (Admin → Tracking asks visitors first): lets people change their answer.
   const tracking = useSiteSetting('tracking');
-  const cookieChoices = Platform.OS === 'web' && needsConsent(tracking);
+  const cookieChoices =
+    Platform.OS === 'web' && needsConsent(tracking) ? (
+      <Pressable key="cookie-choices" accessibilityRole="button" onPress={askCookiesAgain}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {phone ? 'Choices' : 'Cookie choices'}
+        </ThemedText>
+      </Pressable>
+    ) : null;
+  const row = (links: typeof site) =>
+    links.map((l) => (
+      <Link key={l.label} href={l.href} accessibilityLabel={l.label}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {phone ? l.short : l.label}
+        </ThemedText>
+      </Link>
+    ));
+  if (phone) {
+    return (
+      <View style={[styles.footer, styles.footerPhone, { borderColor: theme.backgroundSelected }]}>
+        <View style={styles.footerRow}>{row(site)}</View>
+        <View style={styles.footerRow}>
+          {row(legal)}
+          {cookieChoices}
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={[styles.footer, { borderColor: theme.backgroundSelected }]}>
-      {links.map((l) => (
-        <Link key={l.label} href={l.href}>
-          <ThemedText type="small" themeColor="textSecondary">
-            {l.label}
-          </ThemedText>
-        </Link>
-      ))}
-      {cookieChoices ? (
-        <Pressable accessibilityRole="button" onPress={askCookiesAgain}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Cookie choices
-          </ThemedText>
-        </Pressable>
-      ) : null}
+      {row([...site, ...legal])}
+      {cookieChoices}
     </View>
   );
 }
@@ -385,9 +406,12 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   scroll: { alignItems: 'center', paddingBottom: Spacing.six, flexGrow: 1 },
   scrollTabs: { paddingBottom: Spacing.two },
+  scrollPhone: { paddingBottom: Spacing.three },
   // zIndex 1 keeps open dropdowns (place suggestions, menus) above the footer, which comes later in the page.
   content: { width: '100%', maxWidth: WideContentWidth, padding: Spacing.four, gap: Spacing.four, zIndex: 1 },
   footer: { width: '100%', maxWidth: WideContentWidth - Spacing.four * 2, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: Spacing.four, rowGap: Spacing.two, paddingHorizontal: Spacing.four, borderTopWidth: 1, paddingTop: Spacing.three, marginTop: 'auto', zIndex: 0 },
+  footerPhone: { flexDirection: 'column', alignItems: 'center', rowGap: Spacing.two, paddingTop: Spacing.two + 4, paddingHorizontal: Spacing.three },
+  footerRow: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: Spacing.three, rowGap: Spacing.one },
   card: { borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.two },
   button: {
     minWidth: 0,

@@ -355,7 +355,7 @@ const basicEconomy: TravelHowto = {
   group: 'compare',
   title: 'Basic economy compared',
   blurb: 'What the cheapest fare leaves out on American, Delta, United, Alaska, JetBlue and Southwest: carry-ons, seats, changes, miles and upgrades, and when it’s worth booking.',
-  cover: { file: 'Serelo_Economy_Class_Seat.jpg', path: '8/82', credit: 'Gaudi Renanda, CC BY-SA' },
+  cover: { file: 'Economy_Plus_seats_inside_a_United_Boeing_737-900.jpg', path: 'b/b0', credit: 'Kevin Paniagua, CC BY-SA 4.0' },
   keywords: ['basic economy', 'basic fare', 'main basic', 'blue basic', 'main base', 'is basic economy worth it', 'basic vs main', 'main cabin vs basic', 'basic economy vs main cabin', 'cheapest fare', 'saver fare', 'alaska saver', 'southwest basic', 'wanna get away', 'fare classes', 'fare types', 'basic economy carry on', 'basic economy seats'],
   checked: 'December 2026',
   updated: 'December 2026',
