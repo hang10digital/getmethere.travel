@@ -1368,4 +1368,141 @@ const premiumEconomy: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy];
+const meals: TravelHowto = {
+  id: 'airline-meals',
+  group: 'compare',
+  title: 'Food and drinks on board by airline',
+  blurb: 'What’s free to eat and drink in economy on each big US airline in 2026, the flight lengths that count, pre-ordering meals, what a drink costs, and what food you can bring yourself.',
+  cover: { file: 'An_Airline_Meal_by_KLM.jpg', path: 'f/fd', credit: 'Miyuki Meinaka, CC BY-SA' },
+  keywords: ['airline food', 'plane food', 'free food', 'food on board', 'food on the plane', 'snacks on', 'meal on plane', 'meals on plane', 'free snacks', 'free food on plane', 'in-flight meal', 'inflight meal', 'free drinks', 'free alcohol', 'bring food on plane', 'pre-order meal', 'preorder meal', 'delta snacks', 'hawaiian free meal'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: '2026-12-18',
+  glance: [
+    { icon: 'utensils', label: 'Economy, in the US', value: 'Free snack and soft drink' },
+    { icon: 'x', label: 'Short flights', value: 'Delta: nothing under 350 mi' },
+    { icon: 'clock', label: 'Hot meals', value: 'Pre-order in the app' },
+    { icon: 'wallet', label: 'A drink', value: '$7–$12.50' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'In economy on US flights, the big airlines give you a **free snack and a soft drink**, but only above a certain flight length, and meals cost extra. 2026 brought three big changes: **Delta** stopped all food and drink service in economy on flights **under 350 miles** (from 19 May), **United** now sells fresh meals in economy **only by pre-order** (flights over 900 miles), and **Hawaiian** ended its free sandwich in Main Cabin between Hawaii and the mainland (from 1 July).' },
+      ],
+    },
+    {
+      heading: 'What’s free in economy',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Free', 'To buy'],
+          rows: [
+            [link('AA', 'American'), 'A snack: Biscoff or Goldfish in the morning, Tate’s cookies or snack mix later (since October 2026)', 'More snacks'],
+            [link('DL', 'Delta'), 'Snacks and drinks on flights of **350 miles or more**; nothing under 350 miles', 'Check the Fly Delta app for your flight'],
+            [link('UA', 'United'), 'A snack on flights over about 300 miles', 'Snack boxes and drinks on board; fresh meals by pre-order only'],
+            [link('WN', 'Southwest'), 'Snacks and soft drinks on flights of **251+ miles**; Oreos on 1,551+ miles', 'Alcohol only: no food for sale, no cash'],
+            [link('AS', 'Alaska'), 'Pretzels or Biscoff and a drink; drinks on flights over 350 miles', 'Meals and snack boxes; hot meals by pre-order on 1,100+ mile flights'],
+            [link('B6', 'JetBlue'), 'Brand-name snacks and drinks', 'Alcohol (Mosaic members get one free drink)'],
+            [link('HA', 'Hawaiian'), 'A welcome drink, a local snack and a sweet before landing', 'Pre-ordered meals, snack boxes and the snack cart'],
+          ],
+          note: 'Read 18 December 2026 on Southwest’s, Alaska’s and Hawaiian’s own pages and JetBlue’s fact sheet; Delta from CBS News (May 2026); American from One Mile at a Time (August 2026); United’s snack from The Points Guy (2023) and its meals from United’s newsroom (2026). Very short flights may get no service.',
+        },
+        {
+          kind: 'bars',
+          suffix: ' mi',
+          items: [
+            { label: 'Southwest', value: 251, href: '/airlines/WN' },
+            { label: 'United', value: 300, href: '/airlines/UA' },
+            { label: 'Delta', value: 350, href: '/airlines/DL' },
+            { label: 'Alaska (drinks)', value: 350, href: '/airlines/AS' },
+          ],
+          note: 'The shortest flight that gets the free snack or drink service. Below it, expect nothing.',
+        },
+      ],
+    },
+    {
+      heading: 'Pre-ordering a meal',
+      blocks: [
+        { kind: 'p', text: 'Fresh meals in economy are moving to the app. Order before you fly and the meal is held for you; wait until you board and it may be gone, or not sold at all.' },
+        {
+          kind: 'table',
+          head: ['Airline', 'Flights', 'Order window', 'Prices'],
+          rows: [
+            [link('UA', 'United'), 'Over 900 miles (US, Canada, Mexico, Caribbean)', '5 days to 24 hours before', 'Not published; snack boxes still sold on board'],
+            [link('AS', 'Alaska'), 'Hot meals on 1,100+ mile flights', '2 weeks to 20 hours before', 'Hot $10.50–$11.50, cold $8–$11.50'],
+            [link('HA', 'Hawaiian'), 'Between Hawaii and the mainland', '2 weeks to 20 hours before', '$10.99–$16.99'],
+          ],
+          note: 'United from its newsroom (January and October 2026); Alaska from its food page and The Points Guy (prices updated January 2026); Hawaiian from Alaska Air Group’s newsroom (May 2026). Hawaiian still serves a free meal in Main Cabin between Honolulu and New York JFK.',
+        },
+        { kind: 'tip', title: 'Status helps', text: 'Alaska’s top Atmos Titanium members can pre-order a free meal or snack in Main Cabin, and Hawaiian’s Huakaʻi members get their first two items free from 1 July 2026.' },
+      ],
+    },
+    {
+      heading: 'What a drink costs',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Drink', 'Southwest', 'Alaska'],
+          rows: [
+            ['Beer', '$7', '$8.50'],
+            ['Wine', '$8', '$9.50'],
+            ['Spirits', '$9', '$9.50'],
+            ['Canned cocktails and seltzers', '$9', '$12.50'],
+          ],
+          note: 'Main cabin prices from each airline’s food and drink page, 18 December 2026. Southwest takes cards, Apple Pay, Google Pay and drink coupons, never cash. Alaska’s Premium Class drinks are free.',
+        },
+      ],
+    },
+    {
+      heading: 'Bringing your own food',
+      blocks: [
+        {
+          kind: 'checklist',
+          items: [
+            'Solid food is fine in your carry-on through US security.',
+            'Liquid or gel foods over 3.4 oz (yogurt, soups, dips, drinks) aren’t allowed in carry-on bags. Bring an empty bottle and fill it after security.',
+            'Flying from Hawaii, Puerto Rico or the US Virgin Islands to the mainland, you can’t bring most fresh fruit and vegetables.',
+            'Arriving in another country, eat fresh food on board: many don’t let fruit, meat or dairy in.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Does Delta still give free snacks?', a: 'Yes on flights of 350 miles or more, in Main and Comfort. Since 19 May 2026 there’s no food or drink service in economy on Delta flights under 350 miles, like New York to Boston. First class always gets full service.' },
+            { q: 'Does Hawaiian still serve free meals?', a: 'Not in Main Cabin between Hawaii and the mainland since 1 July 2026, except Honolulu to New York JFK. You get a welcome drink, a local snack and a sweet treat, and can pre-order a meal.' },
+            { q: 'Can I buy food on Southwest?', a: 'No. Southwest gives free snacks and soft drinks on flights of 251 miles or more and sells only alcohol.' },
+            { q: 'How do I get a hot meal in economy?', a: 'Pre-order it: on United for flights over 900 miles, on Alaska for flights of 1,100 miles or more, and on Hawaiian between the islands and the mainland.' },
+            { q: 'Can I bring food through security?', a: 'Solid food, yes. Liquids and gels over 3.4 oz, no.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/how-to/long-haul-flights', icon: 'moon', title: 'Surviving a long-haul flight', note: 'Seats, sleep and food.' },
+    { href: '/how-to/premium-economy-compared', icon: 'expand', title: 'Premium economy compared', note: 'Better meals and a bigger seat.' },
+    { href: '/how-to/wifi-by-airline', icon: 'wifi', title: 'Wi-Fi by airline', note: 'Who has free Wi-Fi on board.' },
+  ],
+  sources: [
+    { label: 'Southwest: inflight drinks and snacks', url: 'https://www.southwest.com/help/on-the-plane/food-and-drinks' },
+    { label: 'Alaska Airlines: food and drink', url: 'https://www.alaskaair.com/content/travel-info/flight-experience/main-cabin/food-and-drink' },
+    { label: 'Alaska Airlines news: Main Cabin snacks unchanged (Sep 2025)', url: 'https://news.alaskaair.com/guest-experience/iceland-is-calling-alaska-airlines-launches-new-route-to-reykjavik-and-unveils-elevated-comfort-and-care-across-737-fleet/' },
+    { label: 'Alaska Air Group news: Hawaiian onboard service (May 2026)', url: 'https://news.alaskaair.com/guest-experience/hawaiian-airlines-elevates-onboard-service/' },
+    { label: 'United newsroom: economy meal pre-order (Jan 2026)', url: 'https://united.mediaroom.com/2026-01-14-United-Customers-Can-Now-Order-Fresh,-United-Economy-Meals-Before-Their-Flight' },
+    { label: 'TSA: fresh fruits and vegetables', url: 'https://www.tsa.gov/travel/security-screening/whatcanibring/items/fresh-fruits-and-vegetables' },
+    { label: 'CBS News: Delta cuts service under 350 miles (May 2026)', url: 'https://www.cbsnews.com/news/delta-cuts-food-drink-service-short-flights-350-miles/' },
+    { label: 'One Mile at a Time: American’s new economy snacks (Aug 2026)', url: 'https://onemileatatime.com/news/american-airlines-economy-snacks/' },
+    { label: 'The Points Guy: Alaska’s main cabin menu (prices Jan 2026)', url: 'https://thepointsguy.com/news/alaska-airlines-hot-menu-returns-to-main-cabin/' },
+    { label: 'The Points Guy: free snacks by airline (2023)', url: 'https://thepointsguy.com/airline/airline-best-free-snacks' },
+    { label: 'View from the Wing: JetBlue Mosaic drinks (Oct 2025)', url: 'https://viewfromthewing.com/?p=236624' },
+    { label: 'JetBlue fact sheet: the JetBlue experience', url: 'https://s202.q4cdn.com/521076508/files/doc_downloads/factsheets/2025/JetBlue-Experience.pdf' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals];

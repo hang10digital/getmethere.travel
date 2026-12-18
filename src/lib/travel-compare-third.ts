@@ -87,53 +87,7 @@ export const THIRD_COMPARES: TravelHowto[] = [
     ],
     tools: [L.planes, L.legroom, L.long],
   },
-  {
-    id: 'airline-meals',
-    group: 'compare',
-    title: 'Food and drinks on board by airline',
-    blurb: 'What’s free in economy on US airlines, what you can buy, and what to expect on long flights.',
-    cover: { file: 'An_Airline_Meal_by_KLM.jpg', path: 'f/fd', credit: 'Miyuki Meinaka, CC BY-SA' },
-    keywords: ['airline food', 'plane food', 'free food', 'food on board', 'food on the plane', 'snacks on', 'meal on plane', 'meals on plane', 'free snacks', 'free food on plane', 'in-flight meal', 'inflight meal', 'special meal', 'vegetarian meal', 'gluten free meal', 'free drinks', 'free alcohol', 'bring food on plane'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'utensils', label: 'US domestic economy', value: 'Free snack and soft drink' },
-      { icon: 'check', label: 'Most generous', value: 'JetBlue (unlimited snacks)' },
-      { icon: 'plane', label: 'Long-haul', value: 'Meals and drinks included' },
-      { icon: 'x', label: 'Low-cost airlines', value: 'Everything to buy' },
-    ],
-    sections: [
-      {
-        heading: 'US domestic flights, in economy',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Airline', 'Free', 'To buy'],
-            rows: [
-              ['[American](/airlines/AA)', 'Soft drinks, coffee and a snack', 'Snack boxes and meals on longer flights; alcohol'],
-              ['[Delta](/airlines/DL)', 'Soft drinks, coffee and snacks', 'Snack boxes and meals on longer flights; alcohol'],
-              ['[United](/airlines/UA)', 'Soft drinks, coffee and a snack', 'Snacks and meals, ordered in the app on many flights; alcohol'],
-              ['[Southwest](/airlines/WN)', 'Soft drinks, coffee and a snack', 'Alcohol'],
-              ['[Alaska](/airlines/AS)', 'Soft drinks and coffee', 'Snack boxes and meals; alcohol'],
-              ['[JetBlue](/airlines/B6)', 'Unlimited brand-name snacks and soft drinks', 'Meals and alcohol'],
-              ['[Hawaiian](/airlines/HA)', 'A meal on flights between the mainland and Hawaii', 'Alcohol and extra snacks'],
-              ['Frontier, Allegiant', 'Nothing (water on request)', 'Everything'],
-            ],
-            note: 'Checked December 2026. Menus change, and very short flights may get drinks only.',
-          },
-        ],
-      },
-      {
-        heading: 'Long-haul and international',
-        blocks: [
-          { kind: 'p', text: 'On long international flights in economy, the big airlines include one or two meals, soft drinks, and usually beer and wine. Low-cost long-haul airlines (French bee, Zipair, Level and others) sell meals separately or in a bundle.' },
-          { kind: 'tip', title: 'Special meals', text: 'Vegetarian, vegan, gluten-free, kosher, halal and children’s meals can be ordered free in “Manage booking”, usually at least 24–48 hours before the flight. They’re often served first.' },
-          { kind: 'note', title: 'Bring your own', text: 'Solid food is fine through US security. Drinks over 3.4 oz (100 ml) aren’t, so bring an empty bottle to fill after security. Some countries won’t let fresh fruit, meat or dairy in: eat it on board.' },
-        ],
-      },
-    ],
-    tools: [L.long, L.planes, L.legroom],
-  },
+  checked('airline-meals'),
   checked('family-seating-by-airline'),
   {
     id: 'budget-airlines-europe-asia',
