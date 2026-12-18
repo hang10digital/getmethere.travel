@@ -2200,7 +2200,7 @@ const elitePerks: TravelHowto = {
   updated: 'December 2026',
   read: '2026-12-18',
   glance: [
-    { icon: 'check', label: 'Breakfast soonest', value: 'Hilton Gold (25 nights)' },
+    { icon: 'check', label: 'Breakfast built in soonest', value: 'Hilton Gold (25 nights)' },
     { icon: 'clock', label: '4 p.m. checkout', value: 'Marriott Platinum, Hyatt Globalist' },
     { icon: 'up', label: 'Quickest status', value: 'Wyndham, Choice: 5 nights' },
     { icon: 'wallet', label: 'Shortcut', value: 'Hotel credit cards' },
@@ -2209,7 +2209,7 @@ const elitePerks: TravelHowto = {
     {
       heading: 'The short answer',
       blocks: [
-        { kind: 'p', text: 'The perks worth having are **breakfast**, **late checkout**, **lounge access** and **upgrades**, and each program puts them at different tiers. **Hilton Gold** is the cheapest way to breakfast: a daily food and drink credit or breakfast after 25 nights. Marriott makes you wait for Platinum (50 nights) and Hyatt for Globalist (60). **Hyatt Globalist** is the richest top tier, with breakfast or club lounge, 4 p.m. checkout and no resort fees.' },
+        { kind: 'p', text: 'The perks worth having are **breakfast**, **late checkout**, **lounge access** and **upgrades**, and each program puts them at different tiers. **Hilton Gold** is the lowest tier with breakfast built in: a daily food and drink credit or breakfast after 25 nights (IHG lets you pick breakfast as a 20-night Milestone Reward instead). Marriott makes you wait for Platinum (50 nights) and Hyatt for Globalist (60). **Hyatt Globalist** is the richest top tier, with breakfast or club lounge, 4 p.m. checkout and no resort fees.' },
         { kind: 'p', text: 'You don’t always need the nights: **hotel credit cards hand out status**. The Hilton Surpass card gives Gold and the Aspire card Diamond; the Marriott Bonvoy Brilliant card gives Platinum.' },
       ],
     },
@@ -2224,14 +2224,13 @@ const elitePerks: TravelHowto = {
         },
         {
           kind: 'bars',
-          suffix: ' nights',
           items: [
             { label: 'IHG (Milestone choice)', value: 20, href: '/rewards/ihg' },
             { label: 'Hilton Gold', value: 25, href: '/rewards/hilton' },
             { label: 'Marriott Platinum', value: 50, href: '/rewards/marriott' },
             { label: 'Hyatt Globalist', value: 60, href: '/rewards/hyatt' },
           ],
-          note: 'Nights in a calendar year before breakfast is part of your status. IHG’s 20-night Milestone Reward lets you pick breakfast among other perks.',
+          note: 'Nights a calendar year before you can get breakfast. IHG’s 20-night Milestone Reward lets you pick breakfast among other perks.',
         },
       ],
     },
