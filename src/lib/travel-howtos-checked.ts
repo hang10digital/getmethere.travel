@@ -3,6 +3,7 @@ import { BAG_FEES, BAG_FEES_READ, BAG_FEES_VARY, HEAVY_BAG_FEES } from './bag-fe
 import { BASIC_FARES, BASIC_FARES_READ } from './basic-fares';
 import { DAY_PASSES, LOUNGE_PASSES_READ, PP_TIERS, PP_VISIT, PP_VISIT_NOW } from './lounge-passes';
 import { cheapestPlan, ESIM_READ, ESIM_SELLERS } from './esim-prices';
+import { FX_READ } from './fx-fees';
 import { PET_RULES, PET_RULES_READ } from './pet-rules';
 import { ROAMING_PLANS, ROAMING_READ } from './phone-roaming';
 import { CARRY_ON_ABROAD, CARRY_ON_LIMITS, CARRY_ON_READ, dimsLabel } from './carry-on';
@@ -2408,4 +2409,108 @@ const awardNights: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights];
+const noFxCards: TravelHowto = {
+  id: 'no-foreign-fee-cards',
+  group: 'services',
+  title: 'Cards with no foreign transaction fee',
+  blurb: 'Which credit and debit cards don’t charge a fee when you pay abroad, what the fee costs on cards that do (2.7% at Amex, 3% at most banks), why you should never pay in dollars abroad, and the best card for cash.',
+  cover: { file: 'Credit_card_terminal_in_Laos.jpg', path: 'b/b2', credit: 'Basile Morin, CC BY-SA' },
+  keywords: ['no foreign transaction fee', 'foreign transaction fee', 'foreign transaction fees', 'no foreign fee', 'no fx fee', 'fx fee', 'card abroad', 'use my card abroad', 'card overseas', 'best card for travel abroad', 'debit card abroad', 'atm fees abroad', 'dynamic currency conversion', 'pay in local currency', 'pay in dollars abroad', 'does chase freedom have foreign transaction fee', 'capital one foreign transaction fee'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: FX_READ,
+  glance: [
+    { icon: 'banknote', label: 'Usual fee', value: '2.7% (Amex) or 3%' },
+    { icon: 'check', label: 'No fee on every card', value: 'Capital One, Discover' },
+    { icon: 'wallet', label: 'Best for cash', value: 'Schwab debit card' },
+    { icon: 'x', label: 'Always say no to', value: 'Paying in dollars abroad' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'A foreign transaction fee is a charge on every purchase you make in another currency or through a bank abroad: **3%** at Bank of America, Barclays, Chase, Citi, U.S. Bank and Wells Fargo, and **2.7%** at American Express. On $2,500 of trip spending that’s about $75 for nothing.' },
+        { kind: 'p', text: '**Every Capital One and Discover credit card** skips it, and so do most travel cards from the other banks: Chase Sapphire Preferred and Reserve, Amex Platinum and Gold, Citi Strata Premier, Wells Fargo Autograph and Bank of America Travel Rewards among them. Some cash-back cards do charge it: Chase Freedom Unlimited and Citi Double Cash both charge it.' },
+      ],
+    },
+    {
+      heading: 'Issuer by issuer',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Issuer', 'No foreign fee', 'Charges a fee'],
+          rows: [
+            ['**Capital One**', 'Every credit card (Venture, Venture X, Quicksilver, Savor)', '—'],
+            ['**Discover**', 'Every credit card', '—'],
+            ['**Chase**', 'Sapphire Preferred and Reserve, Ink Business Preferred, United, Southwest, Marriott, Hyatt, IHG, British Airways, Aer Lingus, Iberia, Aeroplan, Prime Visa', 'Freedom Unlimited (3%)'],
+            ['**American Express**', 'Platinum, Gold', 'Blue Business Plus (2.7%)'],
+            ['**Citi**', 'Strata Premier, AAdvantage Platinum Select', 'Double Cash (3%)'],
+            ['**Wells Fargo**', 'Autograph, Autograph Journey', 'Its fee cards: 3%'],
+            ['**Bank of America**', 'Travel Rewards, Premium Rewards', 'Its fee cards: 3%'],
+            ['**U.S. Bank**', 'Altitude Connect', 'Its fee cards: 3%'],
+          ],
+          note: 'From Capital One’s and Chase’s own lists and NerdWallet’s no-foreign-fee guide (7 Dec 2026); Freedom Unlimited, Blue Business Plus and Double Cash from our card guides. Discover is taken in fewer places abroad, so carry a Visa or Mastercard too.',
+        },
+        { kind: 'card-guides', ids: ['capital-one-venture-x', 'chase-sapphire-preferred', 'capital-one-venture', 'amex-gold', 'chase-sapphire-reserve', 'citi-strata-premier'] },
+      ],
+    },
+    {
+      heading: 'What the fee costs on your trip',
+      blocks: [
+        { kind: 'p', text: 'Pick roughly what you’ll spend abroad on cards. The check shows what each kind of card adds.' },
+        { kind: 'widget', id: 'fx-fee' },
+      ],
+    },
+    {
+      heading: 'Always pay in the local currency',
+      blocks: [
+        { kind: 'p', text: 'Card machines and ATMs abroad often offer to charge you in US dollars. That’s **dynamic currency conversion**, and its exchange rate usually costs you **3% to 5%**, on top of any foreign fee your card charges. A no-fee card doesn’t protect you from it. It works the same way at ATMs.' },
+        { kind: 'warn', title: 'Choose the local currency', text: 'When the screen asks “USD or EUR?” (or yen, pesos, pounds), pick the local currency. If a waiter or shop runs the card in dollars without asking, ask them to run it again.' },
+      ],
+    },
+    {
+      heading: 'Cash: the best debit card',
+      blocks: [
+        { kind: 'p', text: '**Schwab Bank Investor Checking** charges no foreign transaction fee and refunds ATM fees on cash withdrawals worldwide, with no monthly fee. It comes linked to a Schwab One brokerage account, which has no minimum balance. **Capital One** also charges no foreign fee on its debit cards, though the ATM’s owner may still charge one.' },
+        {
+          kind: 'checklist',
+          items: [
+            'Decline the ATM’s offer to convert to dollars.',
+            'Take out fewer, larger amounts if your bank doesn’t refund ATM fees.',
+            'Carry two cards and keep them in different places.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Do Capital One cards have foreign transaction fees?', a: 'No. Capital One says none of its US-issued credit cards charge one, including travel, cash back and student cards, and it doesn’t add fees to foreign debit card purchases either.' },
+            { q: 'Does Chase Freedom Unlimited have a foreign transaction fee?', a: 'Yes, 3%. Chase’s Sapphire cards and its airline and hotel cards don’t.' },
+            { q: 'How much is the American Express foreign transaction fee?', a: '2.7% on cards that charge it. Amex Platinum and Gold charge none.' },
+            { q: 'Should I pay in dollars or the local currency abroad?', a: 'Always the local currency. Paying in dollars (dynamic currency conversion) usually costs 3% to 5% more, even on a card with no foreign fee.' },
+            { q: 'Which debit card is best for travel?', a: 'Schwab Bank Investor Checking: no foreign transaction fee and ATM fees refunded worldwide.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/how-to/money-abroad', icon: 'banknote', title: 'Money abroad', note: 'Cards, cash and tipping.' },
+    { href: '/rewards/cards', icon: 'wallet', title: 'Travel credit cards', note: 'Our card guides side by side.' },
+    { href: '/how-to/travel-card-perks', icon: 'wallet', title: 'What travel cards include', note: 'Lounges, bags and hotel status.' },
+  ],
+  sources: [
+    { label: 'Capital One: no foreign transaction fee cards', url: 'https://capitalone.com/learn-grow/money-management/no-foreign-transaction-fee-credit-card' },
+    { label: 'Capital One: foreign transaction fees (debit)', url: 'https://www.capitalone.com/learn-grow/money-management/foreign-transaction-fees' },
+    { label: 'Chase: no foreign transaction fee cards', url: 'https://creditcards-ndc.chase.com/no-foreign-transaction-fee-credit-cards' },
+    { label: 'NerdWallet: no foreign transaction fee cards (Dec 2026)', url: 'https://www.nerdwallet.com/the-best-credit-cards/no-foreign-transaction-fee' },
+    { label: 'Schwab Bank Investor Checking', url: 'https://www.schwab.com/checking' },
+    { label: 'The Points Guy: avoid dynamic currency conversion', url: 'https://thepointsguy.com/guide/avoid-dynamic-currency-conversion/' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards];

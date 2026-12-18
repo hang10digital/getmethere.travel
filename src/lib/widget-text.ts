@@ -2,6 +2,7 @@ import { AWARD_NIGHT_RULES } from './award-night-rules';
 import { BASIC_FARES } from './basic-fares';
 import { DAY_PASSES, PP_TIERS, PP_VISIT } from './lounge-passes';
 import { ESIM_SELLERS, planLabel } from './esim-prices';
+import { FX_ROWS } from './fx-fees';
 import { PET_RULES, PET_TRIPS } from './pet-rules';
 import { ROAMING_PLANS } from './phone-roaming';
 
@@ -46,6 +47,8 @@ export function widgetText(id: string): string {
         ...AWARD_NIGHT_RULES.map((r) => `${r.program} free nights on points stays (${r.who}): ${r.rule} A 5-night stay gets ${r.free(5)} free, 10 nights ${r.free(10)} free.`),
         'Hyatt, Accor, Wyndham and Choice have no free-night deal on points stays.',
       ].join('\n');
+    case 'fx-fee':
+      return FX_ROWS.map((r) => `${r.label}: ${r.low === r.high ? `${r.high}%` : `${r.low}% to ${r.high}%`} of what you spend abroad ($${Math.round(25 * r.high)} on $2,500). ${r.note}`).join('\n');
     default:
       return '';
   }

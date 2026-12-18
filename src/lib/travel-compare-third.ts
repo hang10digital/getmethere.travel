@@ -147,53 +147,7 @@ export const THIRD_COMPARES: TravelHowto[] = [
     tools: [L.sizes, L.rail, L.bags],
   },
   checked('hotel-programs-compared'),
-  {
-    id: 'no-foreign-fee-cards',
-    group: 'services',
-    title: 'Cards with no foreign transaction fee',
-    blurb: 'Which credit and debit cards don’t charge the usual 3% abroad, and how to avoid the other fees that catch travellers.',
-    cover: { file: 'Credit_card_terminal_in_Laos.jpg', path: 'b/b2', credit: 'Basile Morin, CC BY-SA' },
-    keywords: ['no foreign transaction fee', 'foreign transaction fee', 'foreign transaction fees', 'no foreign fee', 'no fx fee', 'fx fee', 'card abroad', 'use my card abroad', 'card overseas', 'best card for travel abroad', 'debit card abroad', 'atm fees abroad', 'dynamic currency conversion'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'banknote', label: 'Usual fee', value: 'About 3% of every purchase' },
-      { icon: 'check', label: 'No fee on all cards', value: 'Capital One, Discover' },
-      { icon: 'wallet', label: 'Best for cash', value: 'A no-fee debit card' },
-      { icon: 'x', label: 'Always say no to', value: 'Paying in dollars abroad' },
-    ],
-    sections: [
-      {
-        heading: 'Credit cards',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Issuer', 'No foreign fee', 'Charges a fee (about 3%)'],
-            rows: [
-              ['Capital One', '**Every card**, including Venture, Venture X, Quicksilver and Savor', '–'],
-              ['Chase', 'Sapphire Preferred, Sapphire Reserve, United, Southwest, Marriott, Hyatt and IHG cards', 'Freedom Unlimited, Freedom Flex'],
-              ['American Express', 'Platinum, Gold, Green, and most Delta, Hilton and Marriott cards', 'Blue Cash Everyday and Blue Cash Preferred'],
-              ['Citi', 'Strata Premier, Strata Elite, AAdvantage cards', 'Double Cash, Custom Cash'],
-              ['Bilt', 'The Bilt card', '–'],
-              ['Discover', '**Every card**', '–'],
-              ['Wells Fargo', 'Autograph, Autograph Journey', 'Active Cash'],
-              ['Bank of America', 'Travel Rewards, Premium Rewards', 'Customized Cash, Unlimited Cash'],
-            ],
-            note: 'Checked December 2026. Amex and Discover are taken in fewer places abroad, so carry a Visa or Mastercard too.',
-          },
-        ],
-      },
-      {
-        heading: 'Cash and the other traps',
-        blocks: [
-          { kind: 'p', text: 'For cash, a debit card with no foreign fee and refunded ATM fees is best: Charles Schwab’s checking account refunds ATM fees worldwide, and Capital One 360 charges no foreign fee. Avoid airport currency exchange desks.' },
-          { kind: 'warn', title: 'Say no to paying in dollars', text: 'When a card machine or ATM abroad offers to charge you in US dollars (“dynamic currency conversion”), choose the local currency. Their rate is often 3–8% worse, even on a no-fee card.' },
-          { kind: 'tip', title: 'Tell nobody', text: 'Most banks no longer need a travel notice. Do turn on app alerts, and carry two cards in different places.' },
-        ],
-      },
-    ],
-    tools: [L.money, L.cards, L.phones],
-  },
+  checked('no-foreign-fee-cards'),
   {
     id: 'adapters-and-power-banks',
     group: 'services',
