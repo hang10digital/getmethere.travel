@@ -910,7 +910,18 @@ const ALL_HELP: AppHelp[] = [
 /** Help lines for the Professional plan and the planner directory: left out while it's hidden (PRO_VISIBLE). */
 const PRO_HELP = new Set(['pro', 'find-planner']);
 
-export const APP_HELP: AppHelp[] = PRO_VISIBLE ? ALL_HELP : ALL_HELP.filter((h) => !PRO_HELP.has(h.id));
+export const APP_HELP: AppHelp[] = PRO_VISIBLE ? [...ALL_HELP] : ALL_HELP.filter((h) => !PRO_HELP.has(h.id));
+
+let proHelpOn = PRO_VISIBLE;
+/**
+ * Brings the Professional lines in or out when Admin → Status → Switches changes pro_visible (the code
+ * default is PRO_VISIBLE). Edits APP_HELP in place so every reader sees the same list. Cheap when unchanged.
+ */
+export function syncProHelp(on: boolean) {
+  if (on === proHelpOn) return;
+  proHelpOn = on;
+  APP_HELP.splice(0, APP_HELP.length, ...(on ? ALL_HELP : ALL_HELP.filter((h) => !PRO_HELP.has(h.id))));
+}
 
 // ---------- Plans ----------
 

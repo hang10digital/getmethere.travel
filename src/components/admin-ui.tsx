@@ -13,6 +13,7 @@ export const Danger = '#D93F3F';
 const TABS = [
   { href: '/admin', label: 'Overview' },
   { href: '/admin/users', label: 'Users' },
+  { href: '/admin/payments', label: 'Payments' },
   { href: '/admin/trips', label: 'Trips' },
   { href: '/admin/engagement', label: 'Engagement' },
   { href: '/admin/content', label: 'Content' },
@@ -21,8 +22,10 @@ const TABS = [
   { href: '/admin/businesses', label: 'Businesses' },
   { href: '/admin/support', label: 'Support' },
   { href: '/admin/emails', label: 'Emails' },
+  { href: '/admin/messages', label: 'Messages' },
   { href: '/admin/safety', label: 'Safety' },
   { href: '/admin/activity', label: 'Activity' },
+  { href: '/admin/status', label: 'Status' },
 ] as const;
 
 /** Page title plus the Overview / Users / Trips / Engagement / Content / Support / Activity switch. */

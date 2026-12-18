@@ -27,7 +27,7 @@ import { LEARN } from '../src/lib/rewards-learn';
 import { TRAVEL_HOWTOS } from '../src/lib/travel-howtos';
 import { WHERE_LISTS } from '../src/lib/where-to-go';
 import { NEWS } from '../src/lib/news-data';
-import { PRO_VISIBLE } from '../src/lib/pro-flag';
+import { siteFlag } from './_site';
 import { HELP_GROUPS, helpTopicPath } from '../src/lib/app-help';
 import { supabaseConfig } from './_profile';
 
@@ -74,9 +74,7 @@ const FIXED = [
   '/rewards/airlines',
   '/rewards/awards',
   '/rewards/tools',
-  ...(PRO_VISIBLE ? ['/planners'] : []),
   '/pricing',
-  ...(PRO_VISIBLE ? ['/pro'] : []),
   '/business',
   '/support',
   '/support/contact',
@@ -174,6 +172,8 @@ async function questionIds(): Promise<string[]> {
 
 async function pagesPart(): Promise<string[]> {
   const urls = [...FIXED];
+  // The Professional plan's pages, while Admin → Status → Switches shows it (default PRO_VISIBLE).
+  if (await siteFlag('pro_visible')) urls.push('/planners', '/pro');
   for (const [key, n] of [...(await cityCounts())].sort()) {
     const city = `/places/${citySlug(key)}`;
     urls.push(city);

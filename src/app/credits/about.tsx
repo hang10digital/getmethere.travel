@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { PRO_VISIBLE } from '@/lib/pro-flag';
+import { useProVisible } from '@/lib/site-settings';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Eyebrow, Faq, Highlight, SectionHead, Tag, tint } from '@/components/pricing-ui';
@@ -20,6 +20,7 @@ import { selectCurrentUser, useStore } from '@/lib/store';
  * Numbers come from Admin → AI (credits, packs) and plans.ts (allowances, per-use costs).
  */
 export default function CreditsAboutScreen() {
+  const proOn = useProVisible();
   usePageMeta({ title: 'How Travel credits work', description: 'Travel credits run the AI trip planner, the trip assistant, booking emails and extra flight searches, on every plan. Packs never expire.' });
   const theme = useTheme();
   const user = useStore(selectCurrentUser);
@@ -101,7 +102,7 @@ export default function CreditsAboutScreen() {
             );
           })}
         </View>
-        {PRO_VISIBLE ? <ThemedText type="small" themeColor="textSecondary">
+        {proOn ? <ThemedText type="small" themeColor="textSecondary">
           Plan trips for clients? Professional comes with {formatCredits(ai.monthly.planner ?? 0)} credits a month, ${planById('planner').pricePerYear} a year.
         </ThemedText> : null}
       </View>
@@ -173,7 +174,7 @@ export default function CreditsAboutScreen() {
           <Faq q="Can I use the AI on the Free plan?" a="Yes. Every AI feature works on every plan as long as you have credits. Free starts with welcome credits, and anyone can top up with a pack." />
           <Faq q="What happens when I run out?" a="Nothing you've made is touched. AI features wait until you top up or your plan's credits arrive on the 1st. Flight searches show recent prices, and you can type flights in yourself." />
           <Faq q="Why credits and not unlimited AI?" a="Every AI answer and live flight search costs us real money. Credits keep plans cheap for everyone and mean you only pay more if you use a lot." />
-          <Faq q="Can I share credits with friends on my trip?" a={`Not yet. Each person uses their own credits for what they ask.${PRO_VISIBLE ? ' Shared credits are coming for the Professional plan.' : ''}`} />
+          <Faq q="Can I share credits with friends on my trip?" a={`Not yet. Each person uses their own credits for what they ask.${proOn ? ' Shared credits are coming for the Professional plan.' : ''}`} />
         </View>
       </View>
     </Screen>

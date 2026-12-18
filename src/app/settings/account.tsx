@@ -1,5 +1,5 @@
 import { Link, Redirect, router } from 'expo-router';
-import { PRO_VISIBLE } from '@/lib/pro-flag';
+import { useProVisible } from '@/lib/site-settings';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -41,6 +41,7 @@ export default function AccountSettingsScreen() {
 }
 
 function Billing({ user }: { user: User }) {
+  const proOn = useProVisible();
   const plan = planById(user.plan);
   const trips = useStore(selectMyTripsAll);
   useLoad(() => loadMyTrips(), user.id);
@@ -102,7 +103,7 @@ function Billing({ user }: { user: User }) {
             <SenderEmails user={user} />
           </Section>
           <BusinessSection userId={user.id} />
-          {PRO_VISIBLE && user.plan !== 'planner' ? (
+          {proOn && user.plan !== 'planner' ? (
             <Section title="Plan trips for clients?">
               <ThemedText type="small" themeColor="textSecondary">
                 The Professional plan adds client links, your branding and a planner profile, ${planById('planner').pricePerYear} a year.

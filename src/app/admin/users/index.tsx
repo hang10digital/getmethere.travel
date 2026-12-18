@@ -11,6 +11,7 @@ import { Button, ErrorText, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ago, formatDate, listUsersTable, type AdminUserRow, type UserQuery } from '@/lib/admin';
+import { downloadCsv, today, toCsv } from '@/lib/admin-tools';
 import { PLANS, planById } from '@/lib/plans';
 
 type SortKey = UserQuery['sortKey'];
@@ -83,6 +84,33 @@ export default function AdminUsers() {
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [made, setMade] = useState(0);
+  const [exporting, setExporting] = useState(false);
+
+  /** Every user matching the current search and filters, as a CSV file (200 at a time from the database). */
+  const exportCsv = async () => {
+    setExporting(true);
+    setError(null);
+    try {
+      const q: UserQuery = { ...filters, search: search.trim(), sortKey: sort.key, sortDir: sort.dir };
+      const all: AdminUserRow[] = [];
+      for (let off = 0; off < 100000; off += 200) {
+        const batch = await listUsersTable(q, off, 200);
+        all.push(...batch);
+        if (batch.length < 200) break;
+      }
+      downloadCsv(
+        `getmethere-users-${today()}.csv`,
+        toCsv(
+          ['Name', 'Email', 'Plan', 'Trips', 'Followers', 'Home city', 'Joined', 'Last seen', 'Admin', 'Suspended', 'Sample', 'Id'],
+          all.map((u) => [u.name, u.email, planById(u.plan).name, u.trip_count, u.follower_count, u.home_city, u.created_at?.slice(0, 10), u.last_sign_in_at?.slice(0, 10), u.is_admin ? 'yes' : '', u.suspended_at ? 'yes' : '', u.is_sample ? 'yes' : '', u.id]),
+        ),
+      );
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const set = <K extends keyof typeof EMPTY>(k: K, v: (typeof EMPTY)[K]) => {
     setFilters((f) => ({ ...f, [k]: v }));
@@ -124,8 +152,9 @@ export default function AdminUsers() {
       {creating ? (
         <CreateUserPanel onClose={() => setCreating(false)} onCreated={() => setMade((n) => n + 1)} />
       ) : (
-        <View style={{ flexDirection: 'row' }}>
+        <View style={{ flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' }}>
           <Button label="Create user" icon="+" variant="secondary" onPress={() => setCreating(true)} />
+          <Button label={exporting ? 'Exporting…' : 'Download CSV'} icon="↓" variant="tertiary" disabled={exporting} onPress={() => void exportCsv()} />
         </View>
       )}
       <SearchBox

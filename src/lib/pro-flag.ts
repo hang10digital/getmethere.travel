@@ -9,3 +9,12 @@
  * No imports on purpose: api/ functions and scripts read it too.
  */
 export const PRO_VISIBLE = false;
+
+/**
+ * The Clients tab on trip pages. Off for now (Mark, 2026-12-14) so trips look the way an ordinary traveller
+ * sees them. The clients feature itself (/clients, client links) is untouched.
+ *
+ * Both of these are only the defaults now: Admin → Status → Switches overrides them for everyone without a
+ * release (site_settings in admin-tools.sql, read through src/lib/site-settings.ts).
+ */
+export const CLIENTS_ON_TRIPS = false;

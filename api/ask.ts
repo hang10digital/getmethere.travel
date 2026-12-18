@@ -77,7 +77,8 @@ import { convertTime, dayShiftLabel, landingTime, placeAirport } from '../src/li
 import { formatDuration } from '../src/lib/flight-times';
 import { pointValue } from '../src/lib/points';
 import { cardById, cleanWallet, membershipById, programById } from '../src/lib/wallet';
-import { APP_HELP, appHelpFor, appHelpText, matchAppHelp, planLine, type AppHelp } from '../src/lib/app-help';
+import { APP_HELP, appHelpFor, appHelpText, matchAppHelp, planLine, syncProHelp, type AppHelp } from '../src/lib/app-help';
+import { siteFlag } from './_site';
 import { aiBegin, aiClient, aiFinish, aiModel, fallbackOptions, minAskCredits, reply, rest, rpc, runClaude, SCOPE_RULES, signedInUser, type Me } from './_ai';
 
 const MAX_MESSAGE = 500; // ASK_MESSAGE_MAX in src/lib/ai-ask.ts
@@ -1949,8 +1950,9 @@ export async function POST(request: Request): Promise<Response> {
   if (!process.env.ANTHROPIC_API_KEY) return reply({ error: 'Ask AI isn’t switched on yet.' }, 503);
 
   const token = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
-  const user = await signedInUser(token);
+  const [user, proOn] = await Promise.all([signedInUser(token), siteFlag('pro_visible')]);
   if (!user) return reply({ error: 'Sign in to ask AI.' }, 401);
+  syncProHelp(proOn); // Professional help lines follow Admin → Status → Switches
 
   let body: { chatId?: unknown; message?: unknown; today?: unknown; regenerate?: unknown; home?: unknown; page?: unknown; prefs?: unknown };
   try {

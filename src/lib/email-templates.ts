@@ -62,7 +62,7 @@ export const categoryLabel = (c: CommCategory) => COMM_CATEGORIES.find((x) => x.
 
 // ── The templates ──────────────────────────────────────────────────────────────────────────────────────
 
-export type EmailGroup = 'account' | 'welcome' | 'trips' | 'alerts' | 'bookings' | 'support' | 'business';
+export type EmailGroup = 'account' | 'welcome' | 'trips' | 'alerts' | 'bookings' | 'support' | 'business' | 'news';
 export const EMAIL_GROUPS: { id: EmailGroup; label: string }[] = [
   { id: 'account', label: 'Account and security' },
   { id: 'welcome', label: 'Welcome' },
@@ -71,6 +71,7 @@ export const EMAIL_GROUPS: { id: EmailGroup; label: string }[] = [
   { id: 'bookings', label: 'Forwarded bookings' },
   { id: 'support', label: 'Help and support' },
   { id: 'business', label: 'Businesses' },
+  { id: 'news', label: 'News and announcements' },
 ];
 
 export type EmailVar = { name: string; sample: string; about: string; block?: boolean };
@@ -291,6 +292,29 @@ If you didn’t ask for this, you can ignore this email.`,
     vars: [{ name: 'code', sample: '482913', about: 'The 6-digit code' }],
   },
 
+  // News
+  {
+    key: 'news',
+    group: 'news',
+    name: 'Message to everyone',
+    when: 'An admin sends a message from Admin → Messages with email ticked. Only people who opted in to News and tips by email get it.',
+    category: 'news',
+    from: 'hello',
+    subject: '{{headline}}',
+    body: `# {{headline}}
+
+Hi {{first_name}},
+
+{{detail}}
+
+[Take a look]({{link}})`,
+    vars: [
+      FIRST,
+      { name: 'headline', sample: 'Trip drafts are now twice as fast', about: 'The message title' },
+      { name: 'detail', sample: 'We rebuilt the AI planner so a full draft lands in about 30 seconds.', about: 'The message' },
+      { name: 'link', sample: 'https://getmethere.travel/trips/ai', about: 'Where the button goes' },
+    ],
+  },
   // Welcome
   {
     key: 'welcome',
