@@ -28,6 +28,7 @@ import { POINT_VALUES } from './points';
 import { REWARDS } from './rewards-data';
 import type { Tool } from './rewards-learn';
 import type { TravelHowto } from './travel-howtos';
+import { RIGHTS_HOWTOS } from './travel-howtos-rights';
 
 /**
  * Articles rewritten in the Data health pass (December 2026): every fact read on the page listed in `sources`
@@ -4643,4 +4644,4 @@ const accessibleTravel: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines, luggageCompared, airportToCity, railPasses, rentalCars, bookingSites, seatWidth, sportsGear, accessibleTravel];
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines, luggageCompared, airportToCity, railPasses, rentalCars, bookingSites, seatWidth, sportsGear, accessibleTravel, ...RIGHTS_HOWTOS];

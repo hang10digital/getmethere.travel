@@ -23,6 +23,7 @@ export const TOOL_GROUPS: { title: string; note: string; items: ToolLink[] }[] =
       { href: '/resources/tools/jr-pass', icon: 'train', title: 'Japan Rail Pass check', note: 'Your bullet train rides as single tickets against the 7-, 14- and 21-day pass.' },
       { href: '/resources/tools/layover', icon: 'clock', title: 'Layover checker', note: 'Is your connection long enough?' },
       { href: '/resources/tools/compensation', icon: 'banknote', title: 'Delay compensation checker', note: 'What you’re owed under EU261, UK and US rules.' },
+      { href: '/resources/tools/bumped', icon: 'banknote', title: 'Bumped from a flight', note: 'Your fare and how late you land: the cash a US airline owes you.' },
       { href: '/resources/tools/flight-distance', icon: 'plane', title: 'Flight distance and CO₂', note: 'Miles, flying time and carbon between any two airports.' },
       { href: '/resources/tools/carry-on', icon: 'luggage', title: 'Carry-on size checker', note: 'Will your bag fit? US airlines and Europe’s budget airlines.' },
       { href: '/resources/tools/sports-gear', icon: 'luggage', title: 'Surfboard, ski and golf bag check', note: 'Your bag’s size and weight: which airlines take it and what it costs.' },
