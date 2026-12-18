@@ -2,6 +2,7 @@ import { View } from 'react-native';
 
 import { Callout, PointList } from '@/components/article-ui';
 import { EsimCheck } from '@/components/esim-check';
+import { GearPicks } from '@/components/gear-picks';
 import { ResourcesTabs } from '@/components/resources-tabs';
 import { RoamingCheck } from '@/components/roaming-check';
 import { ToolPage } from '@/components/tool-page';
@@ -25,6 +26,7 @@ export default function PhoneAbroadTool() {
         notes={
           <>
             <Callout kind="tip" title="Check your phone first" text="A travel eSIM needs an unlocked phone that takes eSIMs. Your own line can stay on for texts and codes: just switch off data roaming on it." />
+            <GearPicks pageKey="/resources/tools/phone-abroad" />
             <PointList icon="link" items={['[Phone plans abroad, carrier by carrier](/how-to/phone-plans-abroad)', '[Travel eSIMs compared](/how-to/esim-providers)', '[Plug adapters and power banks](/how-to/adapters-and-power-banks)']} />
           </>
         }>

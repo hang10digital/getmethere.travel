@@ -4,6 +4,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { onPhotoText } from '@/components/photo-scrim';
 import { ArticleColumns, articleStyles, sectionId, ToolsEnd } from '@/components/article-ui';
+import { GearPicks } from '@/components/gear-picks';
 import { HeroTop, heroUp } from '@/components/hero-top';
 import { LearnBlockView } from '@/components/learn-ui';
 import { LearnTiles } from '@/components/learn-tiles';
@@ -74,6 +75,7 @@ export default function HowtoScreen() {
         sections={sections}
         end={
           <>
+            <GearPicks pageKey={g.id} />
             <ToolsEnd items={g.tools} />
             {g.sources?.length ? (
               <View style={{ gap: 4 }}>

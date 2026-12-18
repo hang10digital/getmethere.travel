@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { Callout, InfoTable, PointList } from '@/components/article-ui';
 import { CountryPick } from '@/components/country-pick';
+import { GearPicks } from '@/components/gear-picks';
 import { SearchBox } from '@/components/explore-ui';
 import { ResourcesTabs } from '@/components/resources-tabs';
 import { ThemedText } from '@/components/themed-text';
@@ -11,6 +12,7 @@ import { Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { COUNTRIES, countryByCode, flag } from '@/lib/countries';
 import { countryPath } from '@/lib/country-guide';
+import { plugPicks } from '@/lib/gear-picks';
 import { usePageMeta } from '@/lib/page-meta';
 import { PLUG_TYPES, plugsLabel, plugVerdict, POWER_SOURCE, powerFor, powerLabel, voltageVerdict } from '@/lib/power-data';
 
@@ -40,8 +42,18 @@ export default function PlugsTool() {
         notes={
           <>
             <Callout kind="tip" title="Check the small print on the charger" text="Phone, laptop and camera chargers almost always say INPUT 100–240 V: they work anywhere with just a plug adapter. Hair dryers, straighteners and kettles often don’t, and can burn out on the wrong voltage." />
-            <ThemedText type="smallBold">Every country</ThemedText>
-            <SearchBox value={q} onChange={setQ} placeholder="Search a country" />
+            {h && d ? <GearPicks {...plugPicks(h, d)} /> : <GearPicks pageKey="/resources/tools/plugs" />}
+            <PointList icon="link" items={['[Plug adapters and power bank rules](/how-to/adapters-and-power-banks)', '[Carry-on and liquids rules](/how-to/carry-on-rules)', '[Travel advisories, plugs and driving side by country](/resources/countries)']} />
+          </>
+        }
+        after={
+          <>
+            <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
+              Plugs and power in every country
+            </ThemedText>
+            <View style={{ maxWidth: 420 }}>
+              <SearchBox value={q} onChange={setQ} placeholder="Search a country" />
+            </View>
             <InfoTable
               head={['Country', 'Plugs', 'Power']}
               rows={shown.map((c) => {
@@ -50,7 +62,6 @@ export default function PlugsTool() {
               })}
               note={`From ${POWER_SOURCE.name}, checked ${POWER_SOURCE.checked}. Hotels sometimes have other sockets too.`}
             />
-            <PointList icon="link" items={['[Plug adapters and power bank rules](/how-to/adapters-and-power-banks)', '[Carry-on and liquids rules](/how-to/carry-on-rules)', '[Travel advisories, plugs and driving side by country](/resources/countries)']} />
           </>
         }>
         <Row style={{ gap: Spacing.four, flexWrap: 'wrap', alignItems: 'flex-start' }}>
