@@ -56,7 +56,13 @@ export const TIER_1: string[] = [
   'marriott.com', 'hilton.com', 'hyatt.com', 'ihg.com', 'accor.com', 'all.accor.com', 'wyndhamhotels.com', 'choicehotels.com',
   'bestwestern.com', 'radissonhotels.com', 'fourseasons.com', 'mandarinoriental.com', 'shangri-la.com', 'peninsula.com',
   'aman.com', 'sonesta.com', 'omnihotels.com', 'melia.com', 'minorhotels.com', 'preferredhotels.com', 'iprefer.com',
+  // Rail and transit operators, and the official sites of the passes they sell
+  'heathrowexpress.com', 'iledefrance-mobilites.fr', 'trenitalia.com', 'keisei.co.jp', 'tokyo-monorail.co.jp', 'keikyu.co.jp',
+  'mtr.com.hk', 'transportnsw.info', 'rta.ae', 'japanrailpass.net', 'jr-central.co.jp', 'smart-ex.jp', 'sbb.ch', 'eurail.com', 'amtrak.com',
+  // Luggage brands (own sizes, prices and warranties)
+  'monos.com', 'awaytravel.com', 'travelpro.com', 'briggs-riley.com', 'samsonite.com',
   // Tourism boards and venues (a venue's own site is tier 1 for its own facts; add it here when used)
+  'japan.travel', 'myswitzerland.com', 'parisjetaime.com',
   'visitcalifornia.com', 'sandiego.org', 'nps.gov', 'si.edu', 'unesco.org', 'whc.unesco.org',
 ];
 
@@ -73,7 +79,7 @@ export const TIER_2: string[] = [
   // Travel and aviation news (travel news posts)
   'travelpulse.com', 'skift.com', 'businesstraveller.com', 'executivetraveller.com', 'milelion.com', 'princeoftravel.com', 'axios.com', 'cnn.com', 'cbsnews.com', 'nbcnews.com', 'abcnews.go.com', 'usatoday.com', 'goodmorningamerica.com', 'euronews.com', 'pbs.org', 'air-journal.fr', 'tiqets.com', 'google.com/maps', 'maps.google.com',
   // Local public media and newspapers (city events)
-  'irishtimes.com', 'which.co.uk', 'kpbs.org', 'sandiegouniontribune.com', 'timesofsandiego.com', 'nbcsandiego.com', 'nbclosangeles.com', 'latimes.com',
+  'irishtimes.com', 'which.co.uk', 'consumerreports.org', 'japan-guide.com', 'ekitan.com', 'kpbs.org', 'sandiegouniontribune.com', 'timesofsandiego.com', 'nbcsandiego.com', 'nbclosangeles.com', 'latimes.com',
   'voiceofsandiego.org', 'sfchronicle.com', 'chicagotribune.com', 'washingtonpost.com', 'npr.org',
 ];
 
