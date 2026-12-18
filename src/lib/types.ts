@@ -139,6 +139,8 @@ export type ItemDetails = {
   ideaEndDay?: string;
   endTime?: string; // HH:MM
   confirmation?: string;
+  /** Set by the database when a confirmation number is saved (the number itself is planners-only). */
+  hasConfirmation?: boolean;
   notes?: string;
   photoUrl?: string;
   /**

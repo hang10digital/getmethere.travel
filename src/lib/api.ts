@@ -15,7 +15,7 @@ import { buildCities, CITY_STYLES, filterCities, itemIsListed, itemPlaceKey, pla
 import { catalogPlaceOf, itemPlaceName } from './plan-kind';
 import { compile, EMPTY_FILTERS, matches, norm, tripFacts, tripWhen, type Filters, type TripFacts } from './explore';
 import { exploreRows, FACTS_VERSION, summarize, type CitySummary } from './explore-index';
-import { ITEM_SELECT, itemFromRow, tripFromRow, type ItemRow } from './trip-rows';
+import { ITEM_SELECT, ITEM_SELECT_BASE, itemFromRow, needsItemCodesSql, tripFromRow, type ItemRow } from './trip-rows';
 import { searchParams } from './explore-search-params';
 import { resetAlerts } from './fare-alerts';
 import { resetNotifications } from './notifications';
@@ -1484,15 +1484,20 @@ export async function loadMyTrips() {
   cacheTripRows((data ?? []) as TripRow[]);
 }
 
+/** Reads plans of some trips with their confirmation numbers (planners only), or without while that SQL hasn't run. */
+async function itemsOf(tripIds: string[]) {
+  const read = (cols: string) => db().from('itinerary_items').select(cols).in('trip_id', tripIds).returns<ItemRow[]>();
+  const first = await read(ITEM_SELECT);
+  return needsItemCodesSql(first.error) ? read(ITEM_SELECT_BASE) : first;
+}
+
 /** Loads the itineraries of trips already in the cache (e.g. to work out where your trips went). */
 export async function loadItemsFor(tripIds: string[]) {
   if (!supabase || !tripIds.length) return;
   // Supabase returns at most 1,000 rows per request, so ask for a few dozen trips' items at a time.
   const chunks: string[][] = [];
   for (let i = 0; i < tripIds.length; i += ITEMS_CHUNK) chunks.push(tripIds.slice(i, i + ITEMS_CHUNK));
-  const results = await Promise.all(
-    chunks.map((ids) => db().from('itinerary_items').select(ITEM_SELECT).in('trip_id', ids)),
-  );
+  const results = await Promise.all(chunks.map((ids) => itemsOf(ids)));
   const all: ItineraryItem[] = [];
   for (const { data, error } of results) {
     fail(error);
@@ -1511,7 +1516,7 @@ export async function loadTrip(id: string): Promise<boolean> {
   cacheTripRows([data]);
   const memberIds = (data.trip_members ?? []).map((m) => m.user_id);
   const [{ data: items }, { data: people }] = await Promise.all([
-    db().from('itinerary_items').select(ITEM_SELECT).eq('trip_id', id),
+    itemsOf([id]),
     memberIds.length
       ? db().from('profiles').select(PROFILE_BASIC).in('id', memberIds)
       : Promise.resolve({ data: [] as ProfileRow[] }),
@@ -2108,6 +2113,10 @@ function clipDetails(d: ItemDetails): ItemDetails {
   cut('confirmation', LIMITS.confirmation);
   cut('flightNumber', LIMITS.flightNumber);
   cut('notes', LIMITS.itemNotes);
+  // The number is kept apart from details (item-private-codes.sql), and a save without one leaves it as
+  // it was. So a planner clearing it has to say so with an empty value.
+  if (out.hasConfirmation && !out.confirmation?.trim()) out.confirmation = '';
+  delete out.hasConfirmation;
   return out;
 }
 

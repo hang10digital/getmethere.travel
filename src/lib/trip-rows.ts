@@ -40,10 +40,19 @@ export type ItemRow = {
   details: ItemDetails;
   created_by: string | null;
   created_at?: string;
+  /** The booking's confirmation number: only planners get it (item-private-codes.sql). */
+  confirmation_code?: string | null;
 };
 
 /** The plan columns the app reads (not place_key, which the database works out). */
-export const ITEM_SELECT = 'id, trip_id, category, subtype, day, sort_time, title, details, created_by, created_at';
+export const ITEM_SELECT_BASE = 'id, trip_id, category, subtype, day, sort_time, title, details, created_by, created_at';
+/**
+ * Plus the confirmation number, which lives apart from details so people who aren't planning the trip
+ * (public and link-only viewers, Viewers) never get it. Planners get it from this computed column.
+ */
+export const ITEM_SELECT = `${ITEM_SELECT_BASE}, confirmation_code:item_confirmation`;
+/** True when the database update that adds item_confirmation hasn't run yet. */
+export const needsItemCodesSql = (e: { message?: string } | null | undefined) => !!e && /item_confirmation|confirmation_code/.test(e.message ?? '');
 
 export const tripFromRow = (r: TripRowBase): Trip => ({
   id: r.id,
@@ -84,7 +93,7 @@ export const itemFromRow = (r: ItemRow): ItineraryItem => ({
   day: r.day,
   time: r.sort_time ? r.sort_time.slice(0, 5) : null,
   title: r.title,
-  details: r.details ?? {},
+  details: r.confirmation_code ? { ...(r.details ?? {}), confirmation: r.confirmation_code } : (r.details ?? {}),
   createdBy: r.created_by ?? '',
   createdAt: r.created_at,
 });
