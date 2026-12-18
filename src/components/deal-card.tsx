@@ -221,7 +221,7 @@ export function usePlanTrip(tripTitle: string, items: NewItem[]) {
       for (const item of items) await addItem(trip.id, item);
       router.push(`/trips/${trip.id}`);
     } catch (e) {
-      if (e instanceof PlanLimitError) router.push('/pricing');
+      if (e instanceof PlanLimitError) router.push('/pricing?show=trips');
       else setError((e as Error).message);
     } finally {
       setBusy(false);

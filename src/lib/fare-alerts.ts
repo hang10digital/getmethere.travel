@@ -3,7 +3,7 @@
  * - points: award seats (route or region, cabin, programs, max points, nonstop, months, seats needed);
  * - cash: cheap fares (route or region, cabin, max price, nonstop, months).
  *
- * Fare deal (cash) alerts: every plan, DEAL_ALERT_LIMIT each (Free 1, Traveller 3, Explorer+ 25). Points alerts:
+ * Fare deal (cash) alerts: every plan, DEAL_ALERT_LIMIT each (Free 1, Traveller 5, Explorer 25, Jetsetter+ 100). Points alerts:
  * Jetsetter and Professional. Enforced by the trigger in supabase/fare-alert-plans.sql. Cash fare alerts are checked daily (and right after saving) by api/alerts-check.ts
  * against the live Aviasales fare feed; matches land in the 🔔 (notifications.ts) and by email when `email` is on.
  * Points alerts wait for a live award seat feed; their check note says so.

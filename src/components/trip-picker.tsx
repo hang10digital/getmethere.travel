@@ -235,7 +235,7 @@ function TripPicker({ pick, onClose }: { pick: TripPick; onClose: () => void }) 
     } catch (e) {
       if (e instanceof PlanLimitError) {
         onClose();
-        router.push('/pricing');
+        router.push('/pricing?show=trips');
       } else setError((e as Error).message);
     } finally {
       setBusy(null);

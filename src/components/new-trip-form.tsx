@@ -134,8 +134,8 @@ export function NewTripForm({ to, client, onClose }: { to?: string; client?: str
     } catch (e) {
       if (e instanceof PlanLimitError) {
         onClose?.();
-        if (sheet) router.push('/pricing');
-        else router.replace('/pricing');
+        if (sheet) router.push('/pricing?show=trips');
+        else router.replace('/pricing?show=trips');
       }
       else setError((e as Error).message);
     } finally {

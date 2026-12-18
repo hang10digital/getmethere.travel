@@ -12,8 +12,12 @@ import { siteUrl } from '@/lib/share';
 import { formatPhone, isPro, loadMyPlannerProfile, websiteLabel } from '@/lib/pro';
 import { type PrintBrand, type PrintFile, type PrintOptions, type PrintPlace, tripPrintHtml } from '@/lib/trip-print';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
+import { useIsAdmin } from '@/lib/admin';
+import { PRINT_PLANS } from '@/lib/plans';
+import { selectCurrentUser, useStore } from '@/lib/store';
 
 import { ItemSheet } from './item-sheet';
+import { UpgradeCard } from './upgrade-card';
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 import { Button, ErrorText } from './ui';
@@ -85,6 +89,11 @@ export function PrintTrip({
   const hasPrices = planner && costs.length > 0;
   const [options, setOptions] = useState<PrintOptions>({ ideas: false, prices: false, notes: true, emergency: true, ticketImages: true });
   const toggle = (k: keyof PrintOptions) => setOptions((o) => ({ ...o, [k]: !o[k] }));
+  // Printing is paid (PRINT_PLANS). Like invites, one paid person is enough: you, or the trip's owner.
+  const me = useStore(selectCurrentUser);
+  const admin = useIsAdmin(me?.id);
+  const owner = people.find((p) => p.id === trip.ownerId);
+  const canPrint = !!admin || (!!me && PRINT_PLANS.includes(me.plan)) || (!!owner?.plan && PRINT_PLANS.includes(owner.plan));
 
   if (!items.length) return null;
 
@@ -153,6 +162,24 @@ export function PrintTrip({
       </Pressable>
       {open ? (
         <ItemSheet onClose={() => !busy && setOpen(false)}>
+          {!canPrint ? (
+            <View style={[styles.card, { backgroundColor: theme.background }]}>
+              <UpgradeCard
+                icon="🖨️"
+                plans="Traveller and up"
+                title="Print or save this trip as a PDF"
+                text="A paper copy in case your phone goes missing, ready to hand to family or keep offline."
+                perks={['Every flight, stay and confirmation code on page one', 'The trip day by day, with addresses', 'Emergency numbers and ticket photos']}
+              />
+              <View style={styles.actions}>
+                <Pressable onPress={() => setOpen(false)} hitSlop={8} accessibilityRole="button">
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Not now
+                  </ThemedText>
+                </Pressable>
+              </View>
+            </View>
+          ) : (
           <View style={[styles.card, { backgroundColor: theme.background }]}>
             <View style={{ gap: Spacing.one }}>
               <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
@@ -198,6 +225,7 @@ export function PrintTrip({
               <Button label={busy ? 'Getting it ready…' : 'Print or save as PDF'} onPress={go} disabled={busy} />
             </View>
           </View>
+          )}
         </ItemSheet>
       ) : null}
     </>

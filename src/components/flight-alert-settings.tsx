@@ -67,8 +67,10 @@ export function FlightDaySection({ user, titled = true }: { user: User; titled?:
       ) : null}
       <ThemedText type="small" themeColor="textSecondary">
         For flights on your trips with a flight number. A check-in reminder a day before and a nudge when it’s time to leave, then live gate,
-        delay and landing updates through the day ({free} flight{free === 1 ? '' : 's'} a month on your plan, then {USE_CREDITS.flight_watch} Travel credits
-        each).
+        delay and landing updates through the day{' '}
+        {free > 0
+          ? `(${free} flight${free === 1 ? '' : 's'} a month on your plan, then ${USE_CREDITS.flight_watch} Travel credits each).`
+          : '(live updates come with Traveller and up; reminders are free).'}
       </ThemedText>
       {missingTable ? (
         <ThemedText type="small" themeColor="textSecondary">

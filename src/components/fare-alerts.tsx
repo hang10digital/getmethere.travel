@@ -45,7 +45,7 @@ function comingMonths(): string[] {
 
 /**
  * "🔔 Create alert": opens the alert sheet filled in from the search on screen. Fare deal alerts work on every
- * plan (Free 1, Traveller 3, Explorer+ 25); points alerts need Jetsetter. Others see the upsell; signed-out people sign in.
+ * plan (Free 1, Traveller 5, Explorer 25, Jetsetter+ 100); points alerts need Jetsetter. Others see the upsell; signed-out people sign in.
  */
 export function CreateAlertButton({ start, label = 'Create alert', iconOnly }: { start: NewAlert; label?: string; /** Just a round bell (on a filter line, where room is short). */ iconOnly?: boolean }) {
   const user = useStore(selectCurrentUser);
@@ -88,7 +88,7 @@ export function AlertSheet({ start, editing, onClose }: { start: NewAlert; editi
   const edge = usePopupEdge();
   const [a, setA] = useState<NewAlert>(start);
   const kindAccess = useAlertsAccess(a.kind);
-  // Fare deal alerts: Free gets 1 and Traveller 3 as a taster; past that, the Explorer upsell.
+  // Fare deal alerts: Free gets 1 and Traveller 5; past that, the Explorer upsell.
   const dealLimit = useDealAlertLimit();
   const { alerts: mine } = useAlerts();
   const dealsUsed = (mine ?? []).filter((x) => x.kind === 'cash' && x.id !== editing?.id).length;

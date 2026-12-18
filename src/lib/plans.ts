@@ -22,17 +22,17 @@ export const PLANS: Plan[] = [
     id: 'free',
     name: 'Free',
     pricePerYear: 0,
-    tripLimit: 10,
-    audience: 'Everything to plan a trip',
-    features: ['Up to 10 trips', 'Itinerary, budget, PDF', 'Trip check, calendar', "Join friends' trips", 'AI planner and Ask AI', 'Flight and hotel search', '1 fare alert', 'Price watch: next booking', 'Travel-day flight alerts', 'Wallet: cards and status', '50 MB files per trip'],
+    tripLimit: 3,
+    audience: 'Find, book and try planning',
+    features: ['Up to 3 trips', 'Itinerary, budget, map', 'Trip check on the trip', "Join friends' trips", 'AI planner and Ask AI', 'Flight and hotel search', 'Deals and booking links', '1 fare alert', 'Travel-day reminders', 'Wallet: cards and status', '50 MB files per trip'],
   },
   {
     id: 'traveller',
     name: 'Traveller',
     pricePerYear: 19,
     tripLimit: 50,
-    audience: 'My trips, with my people',
-    features: ['Everything in Free', 'Up to 50 trips', 'Invite up to 10 a trip', 'Group polls', 'Split costs, settle up', 'Travel documents', 'Live flight prices', '3 fare alerts', 'Price watch: every booking', '250 MB files per trip'],
+    audience: 'Every trip, planned properly',
+    features: ['Everything in Free', 'Up to 50 trips', 'Trip check alerts', 'Price watch on bookings', 'Live flight-day updates', 'Print or save as PDF', 'Live flight prices', '5 fare alerts', 'Invite up to 10 a trip', 'Group polls', 'Split costs, settle up', 'Travel documents', '250 MB files per trip', 'Soon: offline trips'],
   },
   {
     id: 'explorer',
@@ -40,7 +40,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 39,
     tripLimit: 150,
     audience: 'For travel hackers',
-    features: ['Everything in Traveller', 'Up to 150 trips', 'Up to 20 people a trip', 'Email bookings in', 'AI reads your tickets', 'Wallet from statements', 'Points deals and tools', '25 fare alerts', '1 GB files per trip', 'Soon: offline trips'],
+    features: ['Everything in Traveller', 'Up to 150 trips', 'Up to 20 people a trip', 'Email bookings in', 'AI reads your tickets', 'Wallet from statements', 'Points deals and tools', '25 fare alerts', '1 GB files per trip'],
   },
   {
     id: 'jetsetter',
@@ -48,7 +48,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 99,
     tripLimit: 500,
     audience: 'For points and miles pros',
-    features: ['Everything in Explorer', 'Up to 500 trips', 'No limit on people', 'Most flight searches', 'Priority support', '2 GB files per trip', 'Soon: points seat alerts'],
+    features: ['Everything in Explorer', 'Up to 500 trips', 'No limit on people', 'Transfer bonus alerts', 'Card offer alerts', 'Points expiry reminders', '100 fare alerts', 'Most flight searches', 'Priority support', '2 GB files per trip', 'Soon: points seat alerts'],
   },
   {
     id: 'planner',
@@ -92,7 +92,7 @@ export const COMPARE: CompareSection[] = [
   {
     title: 'Plan your trips',
     rows: [
-      { label: 'Trips you own', hint: 'Trips you were invited to never count.', values: { free: '10', traveller: '50', explorer: '150', jetsetter: '500', planner: '1,000' } },
+      { label: 'Trips you own', hint: 'Past trips count too. Trips you were invited to never count.', values: { free: '3', traveller: '50', explorer: '150', jetsetter: '500', planner: '1,000' } },
       { label: 'Itinerary: day by day, calendar, Today', values: all() },
       { label: 'Flights, stays and transport', hint: 'With times, codes, terminals and layovers.', values: all() },
       { label: 'Ideas, moved onto a day in one tap', values: all() },
@@ -102,16 +102,17 @@ export const COMPARE: CompareSection[] = [
       {
         label: 'Price watch on booked trips',
         hint: 'Booked flights and stays you can still cancel for free are checked every day. If the price drops, it lands in your 🔔.',
-        values: { free: 'Next booking', traveller: 'Every booking', explorer: 'Every booking', jetsetter: 'Every booking', planner: 'Every booking' },
+        values: { free: false, traveller: 'Every booking', explorer: 'Every booking', jetsetter: 'Every booking', planner: 'Every booking' },
       },
       { label: 'Best order for a day’s stops', hint: 'Puts a day’s stops in the best order and adds stops along long drives.', values: all() },
       { label: 'Import ideas from links and screenshots', hint: 'Paste a TikTok, Instagram, YouTube, blog or Google Maps list, or a screenshot, and the places become ideas. A few Travel credits each.', values: all() },
       { label: 'Your cards on a trip', hint: 'See which of your cards fit each plan, and mark plans as paid in points or cash.', values: all() },
       { label: 'Packing list and country essentials', hint: 'Plugs, money, visas and rules for where you’re going.', values: all() },
       { label: 'Currency converter', hint: 'Live rates, in the trip and in Ask AI.', values: all() },
-      { label: 'Trip check', hint: 'Finds nights with no stay, gaps between towns and clashes.', values: all() },
+      { label: 'Trip check', hint: 'Finds nights with no stay, gaps between towns and clashes, on the trip page.', values: all() },
+      { label: 'Trip check alerts', hint: 'We check your upcoming trips every day and tell you in your 🔔 (and by email) when a night has no stay, there’s no way between two towns, plans clash or a to-do is overdue.', values: paid() },
       { label: 'Trip recap and Year in travel', hint: 'A photo reel and journal of a finished trip, and your year in numbers.', values: all() },
-      { label: 'Print or save the trip as a PDF', values: all() },
+      { label: 'Print or save the trip as a PDF', values: paid() },
       { label: 'Add the trip to your calendar', hint: 'Google, Apple or Outlook.', values: all() },
       { label: 'Trip templates', hint: 'Save a trip and reuse it with new dates.', values: all() },
     ],
@@ -174,12 +175,15 @@ export const COMPARE: CompareSection[] = [
     rows: [
       { label: 'Rewards program guides and how-tos', values: all() },
       { label: 'Lounge finder', values: all() },
-      { label: 'Travel-day flight alerts', hint: 'Check-in and leave-now reminders are free. Live gate, delay and landing updates cover a number of flights a month, then 400 Travel credits each. Family can follow by email.', values: { free: '4 flights', traveller: '12 flights', explorer: '24 flights', jetsetter: '60 flights', planner: '100 flights' } },
+      { label: 'Travel-day flight alerts', hint: 'Check-in and leave-now reminders are free. Live gate, delay and landing updates cover a number of flights a month, then 400 Travel credits each. Family can follow by email.', values: { free: 'Reminders only', traveller: '12 flights', explorer: '24 flights', jetsetter: '60 flights', planner: '100 flights' } },
       { label: 'Wallet: cards, points and status', hint: 'Typed in by you.', values: all() },
       { label: 'Travel documents', hint: 'Passport expiry, Known Traveler and member numbers. Text only, encrypted and private to you. Reminds you when a passport runs short for a trip.', values: paid() },
       { label: 'Points deals for flights and hotels', values: pts() },
       { label: 'Points value and transfer calculators', values: pts() },
-      { label: 'Fare deal alerts', hint: 'Watch a route or region with your own price cap. Cheap cash fares land in your 🔔 and by email.', values: { free: '1', traveller: '3', explorer: '25', jetsetter: '25', planner: '25' } },
+      { label: 'Fare deal alerts', hint: 'Watch a route or region with your own price cap. Cheap cash fares land in your 🔔 and by email.', values: { free: '1', traveller: '5', explorer: '25', jetsetter: '100', planner: '100' } },
+      { label: 'Transfer bonus alerts', hint: 'When a bank adds a transfer bonus to an airline or hotel, you hear about it, for the points your cards earn.', values: top() },
+      { label: 'Card offer alerts', hint: 'When the sign-up bonus on a card you don’t have goes up.', values: top() },
+      { label: 'Points expiry reminders', hint: 'From the expiry dates in your Wallet: 90 and 30 days before.', values: top() },
       { label: 'Points seat alerts', hint: 'Watch award seats by route, cabin and program. Save them now; sending starts when live award seat data is on.', values: top() },
     ],
   },
@@ -209,7 +213,7 @@ export const COMPARE: CompareSection[] = [
   {
     title: 'Coming soon',
     rows: [
-      { label: 'Offline trips', values: pts('Soon') },
+      { label: 'Offline trips', values: paid('Soon') },
       { label: 'Points seat alerts sending', hint: 'Points alerts start sending once live award seat data is switched on.', values: top('Soon') },
       { label: 'Team seats', values: { ...top(false), planner: 'Soon' } },
       { label: 'Travel credits shared across clients', values: { ...top(false), planner: 'Soon' } },
@@ -228,15 +232,15 @@ export const POINTS_PLANS: PlanId[] = ['explorer', 'jetsetter', 'planner'];
 export const STATEMENT_PLANS: PlanId[] = ['explorer', 'jetsetter', 'planner'];
 /** Plans that can save cash fare (deal) alerts: every plan, with DEAL_ALERT_LIMIT each (fare-alert-plans.sql enforces it). */
 export const DEAL_ALERT_PLANS: PlanId[] = ['free', 'traveller', 'explorer', 'jetsetter', 'planner'];
-/** Fare deal alerts per plan: one on Free as a taster (it can still lead to a booking), the full 25 from Explorer. */
-export const DEAL_ALERT_LIMIT: Record<PlanId, number> = { free: 1, traveller: 3, explorer: 25, jetsetter: 25, planner: 25 };
+/** Fare deal alerts per plan: one on Free as a taster (it can still lead to a booking), 5 on Traveller, 25 on Explorer, 100 from Jetsetter. Keep in step with fare-alert-plans-v2.sql and api/alerts-check.ts. */
+export const DEAL_ALERT_LIMIT: Record<PlanId, number> = { free: 1, traveller: 5, explorer: 25, jetsetter: 100, planner: 100 };
 /** Plans that can save points seat alerts. */
 export const POINTS_ALERT_PLANS: PlanId[] = ['jetsetter', 'planner'];
 /** Plans with any kind of alert (the Alerts page). */
 export const ALERT_PLANS: PlanId[] = DEAL_ALERT_PLANS;
 export const alertPlans = (kind: 'points' | 'cash'): PlanId[] => (kind === 'points' ? POINTS_ALERT_PLANS : DEAL_ALERT_PLANS);
-/** Alerts one person can keep (fare-alerts.sql says the same). */
-export const MAX_ALERTS = 25;
+/** Alerts one person can keep, both kinds together (plan-reshuffle.sql says the same). */
+export const MAX_ALERTS = 100;
 
 /**
  * Things that cost us per use (a paid API call). Each plan gets some free every month (UTC); past that each one
@@ -253,7 +257,7 @@ export type MeteredUse = 'flight_lookup' | 'flight_search' | 'flight_watch' | 'v
 export const MONTHLY_ALLOWANCE: Record<MeteredUse, Record<PlanId, number>> = {
   flight_lookup: { free: 20, traveller: 50, explorer: 100, jetsetter: 300, planner: 300 },
   flight_search: { free: 30, traveller: 100, explorer: 300, jetsetter: 1000, planner: 1000 },
-  flight_watch: { free: 4, traveller: 12, explorer: 24, jetsetter: 60, planner: 100 },
+  flight_watch: { free: 0, traveller: 12, explorer: 24, jetsetter: 60, planner: 100 },
   voice: { free: 100, traveller: 300, explorer: 600, jetsetter: 1500, planner: 1500 },
 };
 /** Travel credits one use costs past the allowance (1 credit = 1/100 of a cent; about twice what the call costs us). */
@@ -261,6 +265,17 @@ export const USE_CREDITS: Record<MeteredUse, number> = { flight_lookup: 50, flig
 export const allowanceFor = (use: MeteredUse, plan: string | null | undefined) =>
   MONTHLY_ALLOWANCE[use][(plan && plan in MONTHLY_ALLOWANCE[use] ? plan : 'free') as PlanId];
 
+/**
+ * Plans with live travel-day updates (gate, delay, landing). Free gets the check-in and leave-now reminders only,
+ * and never spends its Travel credits on them (api/flight-watch.ts).
+ */
+export const LIVE_FLIGHT_DAY_PLANS: PlanId[] = ['traveller', 'explorer', 'jetsetter', 'planner'];
+/** Plans that can print a trip or save it as a PDF (the print page shows a preview and an upgrade card otherwise). */
+export const PRINT_PLANS: PlanId[] = ['traveller', 'explorer', 'jetsetter', 'planner'];
+/** Plans whose upcoming trips get a daily Trip check with 🔔 and email alerts (api/trip-check-alerts.ts). */
+export const TRIP_CHECK_ALERT_PLANS: PlanId[] = ['traveller', 'explorer', 'jetsetter', 'planner'];
+/** Plans with the points watch: transfer bonus, card offer and points expiry alerts (api/points-watch.ts). */
+export const POINTS_WATCH_PLANS: PlanId[] = ['jetsetter', 'planner'];
 /** Plans whose flight searches skip our result cache and always ask for live prices (api/flight-search.ts). */
 export const LIVE_FLIGHT_PLANS: PlanId[] = ['traveller', 'explorer', 'jetsetter', 'planner'];
 /** Plans whose support tickets go first in Admin → Support (marked Priority). */
@@ -293,14 +308,23 @@ export function canCreateTrip(plan: PlanId, ownedTripCount: number): boolean {
 const n = (v: number) => v.toLocaleString('en-US');
 const A = MONTHLY_ALLOWANCE;
 export const FEATURE_HINTS: Record<string, string> = {
-  'Up to 10 trips': 'Trips you own. Trips you were invited to never count.',
+  'Up to 3 trips': 'Trips you own, past ones included. Trips you were invited to never count.',
+  'Trip check on the trip': 'Finds nights with no stay, gaps between towns and clashes when you open a trip. Traveller and up also get alerts.',
+  'Deals and booking links': 'Flight deals, hotel prices and tickets, with links to book. Always free.',
   "Join friends' trips": 'Joining a trip is free on every plan. Inviting people needs a paid plan.',
   'AI planner and Ask AI': 'Draft a whole trip, ask travel questions and let the trip assistant fix plans. Runs on Travel credits on every plan.',
   'Flight and hotel search': `Flight prices may be a few hours old (up to 24 h). ${n(A.flight_search.free)} live searches and ${n(A.flight_lookup.free)} flight number lookups a month.`,
   '1 fare alert': 'Watch a route or region with your own price cap. Cheap cash fares land in your 🔔 and by email.',
-  'Price watch: next booking': 'We check the price of your next booked flight (or stay you can still cancel for free) every day and tell you in your 🔔 if it drops.',
-  'Price watch: every booking': 'Every booked flight, and every stay you can still cancel for free, is checked daily. A lower price lands in your 🔔.',
-  'Travel-day flight alerts': 'Check-in and leave-now reminders are free. Live gate, delay and landing updates for 4 flights a month, then 400 Travel credits a flight.',
+  'Price watch on bookings': 'Every booked flight, and every stay you can still cancel for free, is checked daily. A lower price lands in your 🔔.',
+  'Travel-day reminders': 'A check-in reminder a day before and a nudge when it’s time to leave. Live gate and delay updates come with Traveller.',
+  'Trip check alerts': 'Every day we check your upcoming trips and tell you when a night has no stay, there’s no way between two towns, plans clash or a to-do is overdue.',
+  'Live flight-day updates': `Gate changes, delays and landing, checked through the day: ${n(A.flight_watch.traveller)} flights a month, then ${USE_CREDITS.flight_watch} Travel credits a flight.`,
+  'Print or save as PDF': 'A clean printout of the trip: key details, emergency page, day by day and ticket photos.',
+  '5 fare alerts': 'Watch routes or regions with your own price cap. Cheap cash fares land in your 🔔 and by email.',
+  '100 fare alerts': 'Watch up to 100 routes or regions with your own price caps.',
+  'Transfer bonus alerts': 'When Chase, Amex, Capital One, Citi or Bilt adds a transfer bonus to an airline or hotel, you hear about it, for the points your cards earn.',
+  'Card offer alerts': 'When the sign-up bonus on a card you don’t have goes up, you hear about it.',
+  'Points expiry reminders': 'Add expiry dates to balances in your Wallet and we remind you 90 and 30 days before they go.',
   'Wallet: cards and status': 'Type in your cards, points, miles and status. Explorer updates balances from statement emails.',
   'Invite up to 10 a trip': 'Up to 10 people on a trip, you included. One paid planner covers the whole group.',
   'Group polls': 'Put options side by side, everyone votes and a planner picks.',

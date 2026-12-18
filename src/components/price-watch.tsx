@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -58,6 +59,8 @@ export function PriceWatchRow({ item, cost }: { item: ItineraryItem; cost?: Item
   const w = !supabase && cost && status.kind ? demoWatch(item, cost) : watches.byItem.get(item.id);
   const off = !!w?.off;
   const allPlans = !!me && WATCH_ALL_PLANS.includes(me.plan);
+  // Free has no price watch (FREE_WATCH_LIMIT 0): say what Traveller would do, with a way to see plans.
+  const locked = !allPlans && FREE_WATCH_LIMIT === 0 && !!status.kind && !!supabase;
   const flight = status.kind === 'flight';
   const dropped = !!w && !off && w.now != null && !!w.note && /cheaper now/.test(w.note);
 
@@ -84,6 +87,7 @@ export function PriceWatchRow({ item, cost }: { item: ItineraryItem; cost?: Item
 
   let value: string;
   if (status.kind === null) value = status.why;
+  else if (locked) value = `Traveller and up check this ${status.kind === 'flight' ? 'fare' : 'rate'} every day and tell you if it drops.`;
   else if (watches.missingTable) value = 'Needs a database update (price-watch.sql).';
   else if (off) value = 'Off for this plan.';
   else if (!w?.checkedAt) value = `Watching. First check within a day, then every day until ${flight ? 'you fly' : 'free cancellation ends'}.`;
@@ -106,11 +110,18 @@ export function PriceWatchRow({ item, cost }: { item: ItineraryItem; cost?: Item
             </ThemedText>
           </ThemedText>
         ) : (
-          <ThemedText type="small" style={status.kind === null || off ? { color: theme.textSecondary } : undefined}>
+          <ThemedText type="small" style={status.kind === null || off || locked ? { color: theme.textSecondary } : undefined}>
             {value}
           </ThemedText>
         )}
-        {status.kind && !off && !allPlans && !w?.checkedAt ? (
+        {locked ? (
+          <Pressable onPress={() => router.push('/pricing')} hitSlop={6} accessibilityRole="link">
+            <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+              See plans →
+            </ThemedText>
+          </Pressable>
+        ) : null}
+        {status.kind && !locked && !off && !allPlans && !w?.checkedAt ? (
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
             {`Free watches your next ${FREE_WATCH_LIMIT === 1 ? 'booking' : `${FREE_WATCH_LIMIT} bookings`}. Traveller and up watch every booking.`}
           </ThemedText>
@@ -125,7 +136,7 @@ export function PriceWatchRow({ item, cost }: { item: ItineraryItem; cost?: Item
             {line}
           </ThemedText>
         ) : null}
-        {status.kind ? (
+        {status.kind && !locked ? (
           <View style={styles.actions}>
             {dropped && w?.link ? (
               <Pressable onPress={() => openPartner(w.link!, flight ? 'flights' : 'hotels')} hitSlop={6} accessibilityRole="link">

@@ -16,15 +16,16 @@
 // ── What people can choose to hear (Settings → Notifications) ──────────────────────────────────────────
 
 export type CommChannel = 'email' | 'push' | 'bell';
-export type CommCategory = 'trips' | 'friends' | 'messages' | 'flight_day' | 'fare_deals' | 'price_drops' | 'travel_docs' | 'news';
+export type CommCategory = 'trips' | 'friends' | 'messages' | 'flight_day' | 'fare_deals' | 'points' | 'price_drops' | 'travel_docs' | 'news';
 export type CommPrefs = Partial<Record<CommCategory, Partial<Record<CommChannel, boolean>>>>;
 
 export const COMM_CATEGORIES: { id: CommCategory; label: string; text: string; channels: CommChannel[] }[] = [
-  { id: 'trips', label: 'Trip activity', text: 'Trip invites, replies to you in trip chat and to-dos given to you.', channels: ['email', 'push', 'bell'] },
+  { id: 'trips', label: 'Trip activity', text: 'Trip invites, replies to you in trip chat, to-dos given to you and Trip check alerts.', channels: ['email', 'push', 'bell'] },
   { id: 'friends', label: 'Travel friends', text: 'Friend requests, and friends who share their flights with you.', channels: ['email', 'push', 'bell'] },
   { id: 'messages', label: 'Messages', text: 'New messages from travel friends. Email only if you haven’t read them after 15 minutes. Mute one chat from its ⋯ menu.', channels: ['email', 'push', 'bell'] },
   { id: 'flight_day', label: 'Flight day', text: 'Check-in reminders, time to leave, gate changes, delays and landings. Pick which ones on Your alerts.', channels: ['email', 'push', 'bell'] },
   { id: 'fare_deals', label: 'Fare deals', text: 'Matches for your fare and points alerts. Set up the alerts themselves on Your alerts.', channels: ['email', 'push', 'bell'] },
+  { id: 'points', label: 'Points and miles', text: 'Transfer bonuses, better card offers and points about to expire (Jetsetter).', channels: ['email', 'push', 'bell'] },
   { id: 'price_drops', label: 'Price drops', text: 'When a flight or stay you booked gets cheaper.', channels: ['email', 'push', 'bell'] },
   { id: 'travel_docs', label: 'Visa and passport reminders', text: 'Entry rules and passport dates for your upcoming trips.', channels: ['email', 'push', 'bell'] },
   { id: 'news', label: 'News and tips', text: 'New features and the odd travel tip. Never more than a couple a month.', channels: ['email', 'bell'] },
@@ -42,6 +43,8 @@ export const KIND_CATEGORY: Record<string, CommCategory> = {
   trip_invite: 'trips',
   comment_reply: 'trips',
   todo: 'trips',
+  trip_check: 'trips',
+  points_watch: 'points',
   friend_request: 'friends',
   friend_accepted: 'friends',
   message: 'messages',
@@ -554,6 +557,46 @@ Not for you? Ignore this email and you won’t hear from us.`,
       { name: 'headline', sample: 'Your stay at Hotel Lisboa dropped $64', about: 'What dropped' },
       { name: 'detail', sample: 'Now $412 for 3 nights. You paid $476. If you can cancel for free, rebook and save.', about: 'The details' },
       { name: 'link', sample: 'https://getmethere.travel/trips/abc', about: 'Where the button goes' },
+    ],
+  },
+  {
+    key: 'trip_check',
+    group: 'trips',
+    name: 'Trip check alert',
+    when: 'The daily Trip check finds something new to sort out on an upcoming trip (Traveller and up).',
+    category: 'trips',
+    from: 'plans',
+    subject: '{{headline}}',
+    body: `# {{headline}}
+
+{{detail}}
+
+[Open the trip]({{link}})
+
+Fine as it is (staying with friends, a night bus)? Mark it fine in Trip check and we won’t bring it up again.`,
+    vars: [
+      { name: 'headline', sample: 'Lisbon in May: 2 things to sort out', about: 'The subject line we build' },
+      { name: 'detail', sample: 'Nowhere to stay for 2 nights · No way from Lisbon to Porto', about: 'The problems' },
+      { name: 'link', sample: 'https://getmethere.travel/trips/abc', about: 'The trip' },
+    ],
+  },
+  {
+    key: 'points_watch',
+    group: 'alerts',
+    name: 'Points watch',
+    when: 'A transfer bonus for their points, a card offer that went up, or points about to expire (Jetsetter).',
+    category: 'points',
+    from: 'alerts',
+    subject: '{{headline}}',
+    body: `# {{headline}}
+
+{{detail}}
+
+[Take a look]({{link}})`,
+    vars: [
+      { name: 'headline', sample: '40% bonus: Chase → Virgin Atlantic Flying Club', about: 'The subject line we build' },
+      { name: 'detail', sample: '13 days left. Usually 30%.', about: 'The details' },
+      { name: 'link', sample: 'https://getmethere.travel/rewards/bonuses', about: 'Where the button goes' },
     ],
   },
   {
