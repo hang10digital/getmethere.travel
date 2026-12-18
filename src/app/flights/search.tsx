@@ -283,6 +283,10 @@ export default function FlightSearchScreen() {
             : a.price - b.price || totalMinutes(a) - totalMinutes(b),
     );
   const tags = tagsFor(results);
+  // The pinned flight out keeps the card (price, Best/Cheapest tags) it had when it was picked.
+  const outRows = step === 'back' ? groups.map((g) => ({ ...g.flights.reduce((a, b) => (b.price < a.price ? b : a)), id: `out:${g.key}`, back: undefined })) : [];
+  const pinnedRow = step === 'back' ? outRows.find((r) => r.id === `out:${params.out}`) : undefined;
+  const outTags = tagsFor(outRows);
   const filtered = !!(stops.length || airline.length || times.length || prices.length || duration.length);
   const paging = usePaging(results, `${asked?.from}-${asked?.to}-${asked?.depart}-${asked?.ret}-${step}-${params.out}-${sort}-${stops}-${airline}-${times}-${prices}-${duration}`, 15);
   const priceOptions = PRICES.filter((p) => pool.some((f) => f.price >= p.min && f.price < p.max));
@@ -396,7 +400,20 @@ export default function FlightSearchScreen() {
               onChangeBack={() => router.setParams({ back: '' })}
             />
           ) : null}
-          {step === 'back' ? <ChosenOut flight={chosen!.flights[0]} narrow={narrow} party={party} onChange={() => router.setParams({ out: '', back: '' })} /> : null}
+          {step === 'back' && pinnedRow ? (
+            <ResultCard
+              row={pinnedRow}
+              flight={pinnedRow}
+              tags={outTags.get(pinnedRow.id)}
+              narrow={narrow}
+              shaded={false}
+              party={party}
+              picked
+              onPick={() => router.setParams({ out: '', back: '' })}
+              priceNote="round trip"
+              fromPrice={chosen!.flights.length > 1}
+            />
+          ) : null}
           {(step === 'out' || step === 'back') && !loading && results.length ? (
             <StepHeading
               step={step === 'out' ? 1 : 2}
@@ -483,6 +500,7 @@ function ResultCard({
   onPick,
   priceNote,
   fromPrice,
+  picked,
 }: {
   row: SearchFlight;
   flight: SearchFlight;
@@ -493,12 +511,18 @@ function ResultCard({
   onPick?: () => void;
   priceNote?: string;
   fromPrice?: boolean;
+  /** The chosen flight: same card, just outlined in green (same border width, so nothing resizes). */
+  picked?: boolean;
 }) {
   const theme = useTheme();
   // Every other card gets a faint tint, so neighbouring rows are easy to tell apart.
   const dark = theme.background === '#000000';
   const tint = dark ? '#141518' : '#F4F5F7';
-  const box = [styles.card, { backgroundColor: shaded ? tint : theme.background, borderColor: theme.backgroundSelected }];
+  const box = [
+    styles.card,
+    { backgroundColor: shaded ? tint : theme.background, borderColor: picked ? Accent : theme.backgroundSelected },
+    picked && ({ boxShadow: `0 0 0 1px ${Accent}` } as object),
+  ];
   const inner = (
     <LegRow
       leg={row.out}
@@ -523,16 +547,6 @@ function ResultCard({
       style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [box, hovered && { borderColor: theme.textSecondary }]}>
       {inner}
     </Pressable>
-  );
-}
-
-/** The flight out the traveller picked, pinned above the ways back, with Change to pick again. */
-function ChosenOut({ flight, narrow, party, onChange }: { flight: SearchFlight; narrow: boolean; party: number; onChange: () => void }) {
-  const theme = useTheme();
-  return (
-    <View style={[styles.card, { borderColor: Accent, borderWidth: 1.5, backgroundColor: theme.background }]}>
-      <PickedLeg label="✓ Your flight out" flight={{ ...flight, back: undefined }} narrow={narrow} party={party} onChange={onChange} />
-    </View>
   );
 }
 
