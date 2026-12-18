@@ -149,7 +149,7 @@ export function RouteCard({
             <ThemedText style={[styles.kicker, onPhotoText]} numberOfLines={1}>
               {[countries.slice(0, 3).join(' · '), `${route.stops.length} stops`].filter(Boolean).join(' · ')}
             </ThemedText>
-            <ThemedText style={[styles.title, onPhotoText]} numberOfLines={2}>
+            <ThemedText style={[styles.title, onPhotoText]} numberOfLines={1}>
               {routeTitle(route)}
             </ThemedText>
           </View>
