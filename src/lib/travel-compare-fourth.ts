@@ -169,62 +169,7 @@ export const FOURTH_COMPARES: TravelHowto[] = [
   },
 
   // ---------------------------------------------------------------- Airports and lounges
-  {
-    id: 'trusted-traveller-programs',
-    group: 'services',
-    title: 'PreCheck, Global Entry, CLEAR and NEXUS: costs and what each skips',
-    blurb: 'Every US fast-lane program side by side: what it costs, how long it lasts, what it gets you past, and which cards pay for it.',
-    cover: { file: 'APC and Global Entry Kiosks (15587088629).jpg', path: 'a/a3', credit: 'U.S. Customs and Border Protection, public domain' },
-    keywords: ['precheck vs global entry', 'global entry vs precheck', 'clear vs precheck', 'nexus vs global entry', 'sentri', 'global entry cost', 'precheck cost', 'clear cost', 'nexus cost', 'trusted traveller programs', 'trusted traveler programs', 'mobile passport control', 'which is better precheck or global entry', 'is clear worth it'],
-    checked: CHECKED,
-    updated: CHECKED,
-    glance: [
-      { icon: 'check', label: 'Best value', value: 'Global Entry ($120, 5 yrs)' },
-      { icon: 'globe', label: 'Fly to Canada a lot', value: 'NEXUS ($120)' },
-      { icon: 'wallet', label: 'CLEAR+', value: '$219 a year' },
-      { icon: 'tag', label: 'Free option', value: 'Mobile Passport Control' },
-    ],
-    sections: [
-      {
-        heading: 'Side by side',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Program', 'Cost', 'Lasts', 'Gets you past', 'Includes PreCheck'],
-            rows: [
-              ['**TSA PreCheck**', 'About $80–85 to join, $59–78 to renew', '5 years', 'Slow security: shoes, laptop and liquids stay in', '–'],
-              ['**Global Entry**', '$120', '5 years', 'The customs line coming home, plus PreCheck', 'Yes'],
-              ['**NEXUS**', '$120', '5 years', 'US and Canada border lines, Canadian security lanes, plus Global Entry', 'Yes'],
-              ['**SENTRI**', '$120', '5 years', 'The US–Mexico land border, plus Global Entry kiosks', 'Yes'],
-              ['**CLEAR+**', '$219 a year (up to 3 adults added for $125 each)', 'Yearly', 'The ID check line, straight to screening', 'No: pair it with PreCheck'],
-              ['**Mobile Passport Control**', 'Free', 'Each trip', 'A shorter customs line at many US airports, using the app', 'No'],
-            ],
-            note: 'Global Entry, NEXUS and SENTRI fees from CBP (since October 2024); children under 18 pay no fee when a parent is a member or applies at the same time. PreCheck fees vary by enrollment company (IDEMIA, Telos, CLEAR). CLEAR+ price from July 2026. Checked December 2026.',
-          },
-        ],
-      },
-      {
-        heading: 'Which to get',
-        blocks: [
-          {
-            kind: 'cards',
-            items: [
-              { icon: 'globe', title: 'Leave the US even once a year', tag: 'Global Entry', text: 'It costs about $35–40 more than PreCheck and includes it. The customs line home can save an hour.' },
-              { icon: 'plane', title: 'Only fly in the US', tag: 'PreCheck', text: 'Cheaper, and the interview is quicker to book.' },
-              { icon: 'wallet', title: 'Have a premium card', tag: 'Free', text: 'Many travel cards repay the Global Entry or PreCheck fee every 4–5 years, and Amex Platinum repays CLEAR+.' },
-            ],
-          },
-          { kind: 'tip', title: 'CLEAR and PreCheck together', text: 'CLEAR alone takes you to the front of the normal screening line. With PreCheck too, you skip the ID line and go to the PreCheck lane: the fastest way through at busy airports.' },
-        ],
-      },
-    ],
-    tools: [L.precheck, L.airports, L.compareCards],
-    sources: [
-      { label: 'CBP: Trusted Traveler Programs fee changes', url: 'https://cbp.gov/newsroom/national-media-release/cbp-announces-trusted-traveler-programs-fee-changes' },
-      { label: 'TSA: PreCheck renewals', url: 'https://tsa.gov/precheck/renew' },
-      { label: 'The Points Guy: CLEAR fee rise (Jul 2026)', url: 'https://thepointsguy.com/news/clear-membership-fee-hike-2026/' },
-    ],
-  },
+  checked('trusted-traveller-programs'),
   checked('lounge-access-compared'),
   // ---------------------------------------------------------------- On the go
   checked('phone-plans-abroad'),

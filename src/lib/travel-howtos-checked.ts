@@ -4,6 +4,7 @@ import { BASIC_FARES, BASIC_FARES_READ } from './basic-fares';
 import { DAY_PASSES, LOUNGE_PASSES_READ, PP_TIERS, PP_VISIT, PP_VISIT_NOW } from './lounge-passes';
 import { cheapestPlan, ESIM_READ, ESIM_SELLERS } from './esim-prices';
 import { FX_READ } from './fx-fees';
+import { TTP_PROGRAMS, TTP_READ } from './trusted-travel';
 import { countryByCode } from './countries';
 import { countryHref } from './country-links';
 import { PET_RULES, PET_RULES_READ } from './pet-rules';
@@ -2651,4 +2652,153 @@ const adapters: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters];
+
+const trustedTravel: TravelHowto = {
+  id: 'trusted-traveller-programs',
+  group: 'services',
+  title: 'PreCheck vs Global Entry vs CLEAR vs NEXUS: costs and what each skips',
+  blurb: 'Every US fast-lane program side by side: what it costs, how long it lasts, which line it gets you past, the rules for kids, which credit cards pay for it, and a quick picker for which one to get.',
+  cover: { file: 'APC and Global Entry Kiosks (15587088629).jpg', path: 'a/a3', credit: 'U.S. Customs and Border Protection, public domain' },
+  keywords: ['precheck vs global entry', 'global entry vs precheck', 'clear vs precheck', 'precheck vs clear', 'nexus vs global entry', 'sentri', 'global entry cost', 'precheck cost', 'clear cost', 'nexus cost', 'trusted traveller programs', 'trusted traveler programs', 'mobile passport control', 'which is better precheck or global entry', 'is clear worth it', 'does global entry include precheck', 'precheck for kids', 'global entry kids', 'precheck renewal', 'global entry credit card', 'touchless id'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: TTP_READ,
+  glance: [
+    { icon: 'check', label: 'Best value', value: 'Global Entry: $120 for 5 years' },
+    { icon: 'plane', label: 'US flights only', value: 'PreCheck: $77.95–85' },
+    { icon: 'wallet', label: 'CLEAR+', value: '$219 a year' },
+    { icon: 'tag', label: 'Free', value: 'Mobile Passport Control' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: '**TSA PreCheck** gets you into the shorter security line, where your laptop and liquids stay in your bag. **Global Entry** costs $120 for five years, includes PreCheck, and also gets you past the passport line when you fly home to the US. If you leave the country even now and then, Global Entry is the better buy: it costs only about $35–42 more than PreCheck on its own.' },
+        { kind: 'p', text: '**NEXUS** ($120) is Global Entry plus the US–Canada border, and **SENTRI** ($120) is for the US–Mexico land border. **CLEAR+** is different: a private company that checks your ID with your face or fingerprints so you skip the ID line, for $219 a year. It doesn’t replace PreCheck, it sits in front of it. **Mobile Passport Control** is a free CBP app that gets you a shorter passport line at supported airports.' },
+      ],
+    },
+    {
+      heading: 'Side by side',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Program', 'Cost', 'Lasts', 'Gets you past', 'PreCheck'],
+          rows: TTP_PROGRAMS.map((p) => [`**${p.name}**`, p.cost, p.lasts, p.skips, p.precheck ? 'Yes' : 'No']),
+          note: 'PreCheck fees by enrollment company from TSA: IDEMIA $78, Telos $85, CLEAR $77.95 to join; renewing online costs $68.95–70. Global Entry, NEXUS and SENTRI fees from CBP (since 1 October 2024). CLEAR+ price from The Points Guy (July 2026). NEXUS and SENTRI members get PreCheck by adding their PASS ID to bookings, and TSA doesn’t guarantee it on every trip.',
+        },
+      ],
+    },
+    {
+      heading: 'What each costs over five years',
+      blocks: [
+        {
+          kind: 'bars',
+          unit: '$',
+          items: [...TTP_PROGRAMS].sort((a, b) => b.fiveYears - a.fiveYears).map((p) => ({ label: p.name, value: p.fiveYears })),
+          note: 'One adult, highest listed price. CLEAR+ at $219 a year for five years. PreCheck at Telos’s $85.',
+        },
+        { kind: 'p', text: 'Per year, Global Entry and NEXUS work out to $24 and PreCheck to about $16–17. CLEAR+ costs more in one year than Global Entry does in five, which is why most people only keep it when a card pays for it.' },
+      ],
+    },
+    {
+      heading: 'Which one should you get?',
+      blocks: [
+        { kind: 'widget', id: 'trusted-pick' },
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'globe', title: 'You fly abroad, even once a year', tag: 'Global Entry', text: 'Includes PreCheck and the passport line home, for $120. Card credits for “Global Entry or PreCheck” cover it in full.' },
+            { icon: 'plane', title: 'You only fly in the US', tag: 'PreCheck', text: 'The cheapest way to the faster security line. Enroll with IDEMIA, Telos or CLEAR.' },
+            { icon: 'car', title: 'You drive to Canada', tag: 'NEXUS', text: 'Global Entry kiosks plus NEXUS lanes at the land border and faster security at many Canadian airports. Same $120.' },
+            { icon: 'car', title: 'You cross into Mexico by land', tag: 'SENTRI', text: 'Dedicated lanes at US land and sea crossings from Mexico; US citizen members can also use Global Entry kiosks.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'CLEAR+ and PreCheck: different lines',
+      blocks: [
+        {
+          kind: 'compare',
+          good: { title: 'CLEAR+ does', items: ['Check your ID with your face, eyes or fingerprints at its own lane', 'Walk you past the ID line to screening', 'Let children 17 and under come along free', 'Let you add up to 3 adults for $125 each'] },
+          poor: { title: 'CLEAR+ doesn’t', items: ['Get you a lighter screening: that’s PreCheck', 'Help at customs coming home: that’s Global Entry', 'Come cheap: $219 a year without a card credit'] },
+        },
+        { kind: 'tip', title: 'Using both', text: 'With CLEAR+ and PreCheck, you verify at the CLEAR+ pod and then go straight to the PreCheck lane. That’s the fastest way through at busy airports. CLEAR also runs PreCheck enrollment and renewals, so you can sign up for both in one place.' },
+      ],
+    },
+    {
+      heading: 'Credit cards that pay for it',
+      blocks: [
+        { kind: 'p', text: 'Many travel cards give a statement credit for the Global Entry or PreCheck fee about every four years: pay with the card and the charge is refunded. Because Global Entry includes PreCheck, use the credit on Global Entry. The American Express Platinum Card covers CLEAR+ up to $219 a year, and Hilton Honors Aspire covers it too.' },
+        { kind: 'card-guides', ids: ['capital-one-venture-x', 'chase-sapphire-reserve', 'chase-sapphire-preferred', 'capital-one-venture', 'united-explorer', 'amex-platinum'] },
+      ],
+    },
+    {
+      heading: 'Kids and families',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Program', 'Children'],
+          rows: [
+            ['**TSA PreCheck**', 'Children 17 and under can go through with a PreCheck parent when TSA PreCheck shows on the child’s boarding pass.'],
+            ['**Global Entry**', 'Every child needs their own membership to use the kiosks. The $120 fee is waived for under-18s when a parent is a member or applies at the same time.'],
+            ['**NEXUS**', 'Free under 18. Both parents consent in writing or come to the interview.'],
+            ['**CLEAR+**', 'Children 17 and under join free with a member.'],
+          ],
+          note: 'From TSA, CBP’s fee notice, Wikipedia’s NEXUS article and clearme.com.',
+        },
+      ],
+    },
+    {
+      heading: 'How to sign up',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'PreCheck: pick a company, then a short visit', text: 'Apply online with IDEMIA, Telos or CLEAR (prices above), then finish with a short in-person visit. You get a Known Traveler Number (KTN) to add to every booking. Renewals are online and take about 5 minutes, and you keep your KTN whichever company you renew with.' },
+            { title: 'Global Entry: apply, then interview', text: 'Apply and pay $120 on CBP’s Trusted Traveler Programs site. Once conditionally approved, do the interview at an enrollment centre or with Enrollment on Arrival at participating airports when you land back in the US from abroad. Some renewals skip the interview.' },
+            { title: 'NEXUS: two officers', text: 'Same online application, but the interview is with both a US (CBP) and a Canadian (CBSA) officer.' },
+            { title: 'Add your number everywhere', text: 'Put your KTN or PASS ID in each airline profile so PreCheck prints on your boarding pass. No PreCheck on the pass means the regular line.' },
+          ],
+        },
+        { kind: 'tip', title: 'Free option for trips abroad', text: 'Mobile Passport Control is a free app from CBP for US citizens, green card holders, Canadian visitors and returning ESTA travellers. You send your passport details and a selfie before landing and use a shorter line. You still show your passport to an officer.' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Does Global Entry include TSA PreCheck?', a: 'Yes. Global Entry members get PreCheck for the five years of their membership: add your Global Entry number as your Known Traveler Number when you book.' },
+            { q: 'Is Global Entry worth it over PreCheck?', a: 'If you fly abroad at all, yes. It costs $120 against $77.95–85 for PreCheck, includes PreCheck, and gets you past the passport line every time you come home.' },
+            { q: 'Is CLEAR worth it?', a: 'At $219 a year, mostly when a card pays for it (Amex Platinum, Hilton Aspire) or you fly often from airports with long ID lines. It only skips the ID check, so pair it with PreCheck.' },
+            { q: 'How long does each last?', a: 'PreCheck, Global Entry, NEXUS and SENTRI last five years. CLEAR+ renews every year.' },
+            { q: 'Do my kids need their own Global Entry?', a: 'Yes, to use the kiosks, but there’s no fee for under-18s when a parent is a member or applying. For PreCheck, children 17 and under can go with a PreCheck parent when PreCheck shows on their boarding pass.' },
+            { q: 'What is PreCheck Touchless ID?', a: 'An optional face check at security in place of showing your ID, run with CBP. TSA lists it with Delta and United at airports including Atlanta, Detroit, Los Angeles, Chicago O’Hare, JFK and LaGuardia, and you opt in through the airline’s app.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/how-to/precheck-global-entry-clear', icon: 'check', title: 'PreCheck, Global Entry and CLEAR', note: 'How to sign up, step by step.' },
+    { href: '/rewards/cards', icon: 'wallet', title: 'Compare travel cards', note: 'Which ones pay the fee.' },
+    { href: '/airports', icon: 'plane', title: 'Airport guides', note: 'Security and terminals, airport by airport.' },
+  ],
+  sources: [
+    { label: 'TSA: PreCheck (fees by enrollment company, children)', url: 'https://www.tsa.gov/precheck' },
+    { label: 'TSA: PreCheck renewals', url: 'https://www.tsa.gov/precheck/renew' },
+    { label: 'CBP: Trusted Traveler Programs fee changes', url: 'https://www.cbp.gov/newsroom/national-media-release/cbp-announces-trusted-traveler-programs-fee-changes' },
+    { label: 'TSA: facial identification at checkpoints (Touchless ID)', url: 'https://www.tsa.gov/biometrics-technology/evaluating-facial-identification-technology' },
+    { label: 'Mobile Passport Control on the App Store (CBP)', url: 'https://apps.apple.com/us/app/mobile-port-control/id1520656722' },
+    { label: 'CLEAR (children, lanes)', url: 'https://www.clearme.com/' },
+    { label: 'The Points Guy: CLEAR+ fee rise (Jul 2026)', url: 'https://thepointsguy.com/news/clear-membership-fee-hike-2026/' },
+    { label: 'The Points Guy: Global Entry, things to know (Sep 2026)', url: 'https://thepointsguy.com/guide/things-to-know-global-entry/' },
+    { label: 'NerdWallet: PreCheck vs CLEAR+ (Oct 2026)', url: 'https://www.nerdwallet.com/travel/learn/tsa-precheck-vs-clear' },
+    { label: 'Wikipedia: NEXUS', url: 'https://en.wikipedia.org/wiki/NEXUS' },
+    { label: 'Wikipedia: SENTRI', url: 'https://en.wikipedia.org/wiki/Secure_Electronic_Network_for_Travelers_Rapid_Inspection' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel];

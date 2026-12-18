@@ -3,6 +3,7 @@ import { BASIC_FARES } from './basic-fares';
 import { DAY_PASSES, PP_TIERS, PP_VISIT } from './lounge-passes';
 import { ESIM_SELLERS, planLabel } from './esim-prices';
 import { FX_ROWS } from './fx-fees';
+import { TTP_PROGRAMS } from './trusted-travel';
 import { PET_RULES, PET_TRIPS } from './pet-rules';
 import { ROAMING_PLANS } from './phone-roaming';
 
@@ -51,6 +52,11 @@ export function widgetText(id: string): string {
       return FX_ROWS.map((r) => `${r.label}: ${r.low === r.high ? `${r.high}%` : `${r.low}% to ${r.high}%`} of what you spend abroad ($${Math.round(25 * r.high)} on $2,500). ${r.note}`).join('\n');
     case 'plugs':
       return 'Plug checker: pick where you live and where you’re going to see if your plugs fit and whether you need a voltage converter. Every country’s plugs and voltage are in Ask AI’s country_info and at /resources/tools/plugs.';
+    case 'trusted-pick':
+      return [
+        ...TTP_PROGRAMS.map((p) => `${p.name}: ${p.cost}, lasts ${p.lasts}. Gets you past: ${p.skips}.${p.precheck ? ' Includes PreCheck.' : ''}`),
+        'Picker rules: drive to Canada often -> NEXUS; cross the Mexico land border -> SENTRI; fly abroad at all, or a card pays the fee -> Global Entry; US flights only -> PreCheck. CLEAR+ only skips the ID line; pair it with PreCheck.',
+      ].join('\n');
     default:
       return '';
   }
