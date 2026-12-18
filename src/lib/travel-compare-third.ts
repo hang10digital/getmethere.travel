@@ -1,6 +1,4 @@
 import { PLANE_SPECS } from './plane-guides';
-import { POINT_VALUES } from './points';
-import { REWARDS } from './rewards-data';
 import type { Tool } from './rewards-learn';
 import type { TravelHowto } from './travel-howtos';
 import { CHECKED_HOWTOS } from './travel-howtos-checked';
@@ -38,8 +36,6 @@ const L = {
   phones: { href: '/how-to/phones-and-esims', icon: 'wifi', title: 'Phones and eSIMs', note: 'Staying connected abroad.' },
 } satisfies Record<string, Tool>;
 
-const HOTEL_IDS = ['marriott', 'hilton', 'hyatt', 'ihg', 'accor', 'wyndham', 'choice'];
-const firstSentence = (s: string) => s.split(/(?<=\.)\s/)[0];
 
 export const THIRD_COMPARES: TravelHowto[] = [
   {
@@ -150,55 +146,7 @@ export const THIRD_COMPARES: TravelHowto[] = [
     ],
     tools: [L.sizes, L.rail, L.bags],
   },
-  {
-    id: 'hotel-programs-compared',
-    group: 'services',
-    title: 'Hotel loyalty programs compared',
-    blurb: 'Marriott, Hilton, Hyatt, IHG, Accor, Wyndham and Choice side by side: what you earn, what a point is worth, and how hard status is.',
-    cover: { file: 'Hotel_Lobby_20080327_large.jpg', path: 'd/df', credit: 'WiNG, CC BY' },
-    keywords: ['hotel loyalty', 'hotel program', 'hotel programs', 'best hotel program', 'hotel points', 'marriott vs hilton', 'hilton vs marriott', 'hyatt vs marriott', 'which hotel chain', 'hotel status', 'best hotel loyalty program', 'bonvoy vs honors'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'trending', label: 'Best value per point', value: 'Hyatt and Accor' },
-      { icon: 'globe', label: 'Most hotels', value: 'Marriott, Hilton, IHG, Wyndham' },
-      { icon: 'up', label: 'Easiest status', value: 'Via credit cards' },
-      { icon: 'lightbulb', label: 'Tip', value: 'Pick one and stick to it' },
-    ],
-    sections: [
-      {
-        heading: 'Side by side',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Program', 'Earning', 'A point is worth (about)', 'Top status needs'],
-            rows: HOTEL_IDS.map((id) => REWARDS.find((r) => r.id === id))
-              .filter((r): r is (typeof REWARDS)[number] => !!r)
-              .map((r) => {
-                const top = r.tiers?.length ? r.tiers.filter((t) => /night/i.test(t.needs)).slice(-1)[0] ?? r.tiers[r.tiers.length - 1] : null;
-                return [`[${r.name}](/rewards/${r.id})`, firstSentence(r.earn[0] ?? ''), POINT_VALUES[r.id] ? `${POINT_VALUES[r.id]}¢` : '–', top ? `${top.name}: ${top.needs}` : '–'];
-              }),
-            note: 'Point values are our own estimates for good, typical uses (the same ones our calculators use). Checked December 2026.',
-          },
-        ],
-      },
-      {
-        heading: 'Which one is for you',
-        blocks: [
-          {
-            kind: 'cards',
-            items: [
-              { icon: 'trending', title: 'Hyatt', text: 'Fewer hotels, but points go furthest and top status gives breakfast and suites. Best if Hyatts are where you travel.' },
-              { icon: 'globe', title: 'Marriott, Hilton, IHG', text: 'Hotels almost everywhere. Points are worth less each, but stay four, pay three or five-for-four award deals help.' },
-              { icon: 'bed', title: 'Wyndham and Choice', text: 'Lots of road-trip and small-town hotels; Wyndham’s set prices can be great value.' },
-            ],
-          },
-          { kind: 'tip', title: 'Status the easy way', text: 'Hotel credit cards hand out mid-tier status (Hilton Gold with several Amex cards, Marriott Gold or Platinum with its premium cards). Earning top status by nights takes 50–80 nights a year.' },
-        ],
-      },
-    ],
-    tools: [L.programs, L.hotelPoints, L.status],
-  },
+  checked('hotel-programs-compared'),
   {
     id: 'no-foreign-fee-cards',
     group: 'services',

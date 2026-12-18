@@ -666,13 +666,18 @@ export const REWARDS: RewardsProgram[] = [
     by: 'Wyndham Hotels & Resorts',
     unit: 'points',
     summary:
-      'Wyndham’s program covers budget and mid-range brands like Wyndham, Ramada, La Quinta, Days Inn and Super 8. Free nights use a short fixed chart, so a pricey night in a city can cost few points.',
+      'Wyndham’s program covers budget and mid-range brands like Wyndham, Ramada, La Quinta, Days Inn and Super 8. Status comes quickly: Gold after 5 nights.',
     earn: [
-      'Stays earn points per dollar, with a floor per stay.',
+      '10 points a dollar, or 1,000 points a stay if that’s more (5 a dollar at WaterWalk), plus 10% to 20% with status.',
       'Chase, Capital One and Bilt points transfer in 1:1; Citi too, at a rate that depends on your card.',
     ],
-    tiersNote: 'Blue, Gold, Platinum and Diamond come from nights stayed.',
-    uses: ['Free nights from a fixed price per room, which goes furthest where cash rates are high.', 'Road trips with lots of Wyndham brands along the way.'],
+    tiers: [
+      { name: 'Gold', needs: '5 nights', perks: '10% bonus points, late checkout when available.' },
+      { name: 'Platinum', needs: '15 nights', perks: '15% bonus points, early check-in when available, a Caesars Rewards status match.' },
+      { name: 'Diamond', needs: '40 nights', perks: '20% bonus points, suite upgrades when available, a welcome amenity, Gold status to gift.' },
+    ],
+    tiersNote: 'Nights count from January to December and must be paid stays. Wyndham’s Earner and Earner Business cards also give status (Gold and Diamond).',
+    uses: ['Free nights from 5,000 points a bedroom a night, which goes furthest where cash rates are high.', 'Points + Cash nights from 500 points plus cash.', 'Road trips with lots of Wyndham brands along the way.'],
     goodToKnow: ['Most of its hotels are franchised and simple; check reviews before you book.'],
     site: 'https://www.wyndhamhotels.com/wyndham-rewards',
     checked: CHECKED,
@@ -686,10 +691,16 @@ export const REWARDS: RewardsProgram[] = [
     summary:
       'Choice Hotels’ program: Comfort Inn, Quality, Cambria, Radisson in the US and more. It’s a useful home for Amex and Capital One points in places where Choice has good hotels, including parts of Japan and Scandinavia.',
     earn: [
-      'Stays earn points per dollar.',
+      'Up to 10 points a dollar on room charges, plus 10% to 50% with status, and 1,000 bonus points after your 2nd and 3rd stays each year.',
       'Amex and Capital One points transfer in 1:1; Citi too, at a rate that depends on your card.',
     ],
-    tiersNote: 'Gold, Platinum and Diamond come from nights stayed.',
+    tiers: [
+      { name: 'Gold', needs: '5 nights', perks: 'Bonus points, early check-in and late checkout, points don’t expire while you’re Elite.' },
+      { name: 'Platinum', needs: '15 nights', perks: 'More bonus points, room upgrades, an elite welcome gift.' },
+      { name: 'Diamond', needs: '35 nights', perks: 'Higher bonus points, room upgrades, an elite hotline.' },
+      { name: 'Titanium', needs: '55 nights', perks: 'The top points bonus and a yearly coupon for 50% off a reward stay of up to 7 nights.' },
+    ],
+    tiersNote: 'New for 2026: every tier needs 5 fewer nights, Titanium was added on top, and Choice Privileges Mastercard spending counts toward status.',
     uses: ['Free nights at mid-range hotels where cash rates are high.', 'Radisson hotels in the US, which joined Choice.'],
     goodToKnow: ['Award prices vary by hotel and date; compare with the cash price before you transfer.'],
     site: 'https://www.choicehotels.com/choice-privileges',

@@ -92,57 +92,7 @@ export const MORE_COMPARES: TravelHowto[] = [
     tools: [L.status, L.programs, L.wallet],
   },
   // ---------------------------------------------------------------- Compare services
-  {
-    id: 'esim-providers',
-    group: 'services',
-    title: 'Travel eSIMs compared',
-    blurb: 'Airalo, Holafly, Saily, Nomad and your own carrier’s day pass: which fits which trip.',
-    cover: { file: 'Young_people_texting_on_smartphones_using_thumbs.JPG', path: 'd/d0', credit: 'Tomwsulcer, CC0' },
-    keywords: ['esim', 'e-sim', 'esims', 'airalo', 'holafly', 'saily', 'nomad esim', 'ubigi', 'travel sim', 'data abroad', 'international data', 'data day pass', 'travelpass', 'roaming', 'best esim', 'unlimited data abroad'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'wifi', label: 'Light use', value: 'Pay-per-GB eSIM' },
-      { icon: 'trending', label: 'Heavy use', value: 'Unlimited-day plans' },
-      { icon: 'clock', label: 'Short trip', value: 'Carrier day pass' },
-      { icon: 'check', label: 'First check', value: 'Phone is unlocked' },
-    ],
-    sections: [
-      {
-        heading: 'The main options',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Option', 'How it charges', 'Best for', 'Watch for'],
-            rows: [
-              ['**Airalo**', 'Data packs by GB, country, regional or global', 'Light users, many countries', 'Packs run out; top up in the app'],
-              ['**Holafly**', 'Unlimited data by the day', 'Heavy users, streaming, hotspots on some plans', 'Costs more for long trips; tethering limits'],
-              ['**Saily**', 'Data packs by GB', 'Security extras (ad and tracker blocking)', 'Fewer regional bundles'],
-              ['**Nomad**', 'Data packs, some unlimited', 'Regional plans (Europe, Asia)', 'Check network speeds by country'],
-              ['**Your carrier’s day pass**', 'A daily fee, around $10–15 on the big US carriers', 'Short trips, keeping your number with no setup', 'Adds up fast on long trips'],
-              ['**Local SIM**', 'Bought on arrival', 'Long stays, cheapest data', 'Passport registration, a shop visit'],
-            ],
-            note: 'Checked December 2026. Prices change often; compare the plan for your country and length of stay.',
-          },
-        ],
-      },
-      {
-        heading: 'Setting one up',
-        blocks: [
-          {
-            kind: 'steps',
-            items: [
-              { title: 'Check your phone', text: 'It must support eSIM and be unlocked by your carrier. iPhone XS and later, and most recent Pixels and Galaxies, do.' },
-              { title: 'Install before you leave', text: 'Add it at home on Wi-Fi, but set it to start on arrival so you don’t burn days.' },
-              { title: 'Keep your home line for texts', text: 'Leave your normal SIM on for calls and codes, with data roaming off.' },
-              { title: 'Turn on data roaming for the eSIM', text: 'The travel eSIM uses partner networks, so roaming must be on for that line only.' },
-            ],
-          },
-        ],
-      },
-    ],
-    tools: [L.phones, { href: '/how-to/money-abroad', icon: 'banknote', title: 'Money abroad', note: 'Cards, cash and fees.' }, L.cities],
-  },
+  checked('esim-providers'),
   {
     id: 'travel-insurance-providers',
     group: 'services',

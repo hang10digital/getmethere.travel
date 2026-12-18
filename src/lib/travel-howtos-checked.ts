@@ -1,8 +1,12 @@
 import { BAG_FEES, BAG_FEES_READ, BAG_FEES_VARY, HEAVY_BAG_FEES } from './bag-fees';
 import { BASIC_FARES, BASIC_FARES_READ } from './basic-fares';
 import { DAY_PASSES, LOUNGE_PASSES_READ, PP_TIERS, PP_VISIT, PP_VISIT_NOW } from './lounge-passes';
+import { cheapestPlan, ESIM_READ, ESIM_SELLERS } from './esim-prices';
 import { PET_RULES, PET_RULES_READ } from './pet-rules';
+import { ROAMING_PLANS, ROAMING_READ } from './phone-roaming';
 import { CARRY_ON_ABROAD, CARRY_ON_LIMITS, CARRY_ON_READ, dimsLabel } from './carry-on';
+import { POINT_VALUES } from './points';
+import { REWARDS } from './rewards-data';
 import type { Tool } from './rewards-learn';
 import type { TravelHowto } from './travel-howtos';
 
@@ -1734,4 +1738,433 @@ const loungeAccess: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess];
+const roamingCost = (id: string, days: number) => {
+  const p = ROAMING_PLANS.find((x) => x.id === id);
+  return p ? Math.round(p.cost(days, days)) : 0;
+};
+
+const phoneAbroad: TravelHowto = {
+  id: 'phone-plans-abroad',
+  group: 'services',
+  title: 'Using your phone abroad: carrier plans vs eSIMs',
+  blurb: 'What Verizon, AT&T, T-Mobile and Google Fi charge to use your phone abroad, how much fast data each gives you, a cost check for your trip, and when a travel eSIM or local SIM is the better deal.',
+  cover: { file: '202504 Sim cards sold in Sham Shui Po, Hong Kong 01.jpg', path: '7/73', credit: 'Jonashtand, CC BY-SA' },
+  keywords: ['phone abroad', 'phone plan abroad', 'international phone plan', 'international roaming', 'roaming charges', 'verizon travelpass', 'travelpass', 'att international day pass', 'international day pass', 't-mobile international', 'tmobile abroad', 'google fi abroad', 'roaming vs esim', 'cell phone abroad', 'data abroad', 'avoid roaming charges', 'phone in europe', 'phone in mexico', 'phone in canada'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: ROAMING_READ,
+  glance: [
+    { icon: 'wifi', label: 'Included', value: 'T-Mobile, Google Fi Premium' },
+    { icon: 'tag', label: 'Verizon / AT&T', value: '$12 a day' },
+    { icon: 'check', label: 'Week abroad, Verizon', value: `$${roamingCost('vz', 7)}` },
+    { icon: 'lightbulb', label: 'Before you fly', value: 'Check your plan name' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'It depends almost entirely on your carrier and plan. **T-Mobile** (Experience More and Beyond) and **Google Fi** (Unlimited Premium) include data in 200+ countries at no extra cost. **Verizon** and **AT&T** charge **$12 a day** for each day you use your phone abroad, so a week costs about **$84 a line** before taxes. AT&T stops charging after 10 days on one bill; Verizon doesn’t.' },
+        { kind: 'p', text: 'If your plan charges by the day and your trip is longer than a few days, a **travel eSIM** for data is usually cheaper, and you can keep your own number on for texts and sign-in codes. Prices below are for most countries outside the US; Canada and Mexico have their own rules (see further down).' },
+      ],
+    },
+    {
+      heading: 'What each carrier charges abroad',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Plan', 'Cost abroad', 'Fast data', 'After that'],
+          rows: [
+            ['**Verizon** TravelPass', '$12 a day per line', '5 GB a day', '3G speeds'],
+            ['**AT&T** International Day Pass', '$12 a day; extra lines $6', 'Your home plan', 'Home plan rules'],
+            ['**T-Mobile** Experience More', 'Included', '5 GB', '256 kbps'],
+            ['**T-Mobile** Experience Beyond', 'Included', '15 GB', '256 kbps'],
+            ['**Google Fi** Unlimited Premium', 'Included', '50 GB', '256 kbps'],
+            ['**Google Fi** Flexible', '$10 a GB', 'Pay as you go', '—'],
+          ],
+          note: 'Plus taxes. Read 18 December 2026 on Verizon’s TravelPass page, AT&T’s Day Pass terms, T-Mobile’s travel page and Google Fi’s international rates. Covers 200+ countries each; Canada and Mexico differ.',
+        },
+        {
+          kind: 'bars',
+          legend: ['1 week', '2 weeks'],
+          unit: '$',
+          items: [
+            { label: 'Verizon TravelPass', value: roamingCost('vz', 7), second: roamingCost('vz', 14) },
+            { label: 'AT&T Day Pass', value: roamingCost('att', 7), second: roamingCost('att', 14) },
+            { label: 'Google Fi Flexible', value: roamingCost('fi-flex', 7), second: roamingCost('fi-flex', 14) },
+            { label: 'T-Mobile More / Beyond', value: 0, second: 0 },
+            { label: 'Google Fi Premium', value: 0, second: 0 },
+          ],
+          note: 'Extra cost for one line, using the phone every day and about 1 GB a day. AT&T stops at 10 day fees a bill, which is why its two-week cost is lower than Verizon’s.',
+        },
+      ],
+    },
+    {
+      heading: 'Check your trip',
+      blocks: [
+        { kind: 'p', text: 'Pick how long you’re away and how you use your phone. The check shows the extra cost on each plan and whether the fast data lasts.' },
+        { kind: 'widget', id: 'roaming' },
+      ],
+    },
+    {
+      heading: 'Carrier by carrier',
+      blocks: [
+        { kind: 'p', text: '**Verizon TravelPass.** $12 a day in 210+ countries, charged only on a day you use your phone (a call, a text or data). Each day gives 5 GB of fast data, then 3G for the rest of that day. The Verizon Visa card adds 2 free TravelPass days a year.' },
+        { kind: 'p', text: '**AT&T International Day Pass.** $12 for each 24 hours in 210+ destinations, $6 for each extra line on the account. You use your home plan’s data, talk and text. You pay for at most 10 days in one bill period; after that, the rest of the days on that bill are free. On a cruise ship at sea it’s $20 a day with no cap.' },
+        { kind: 'p', text: '**T-Mobile.** Experience More includes 5 GB of fast data in 215+ countries and Experience Beyond 15 GB; after that, data keeps working at 256 kbps (fine for messages and maps, slow for photos). Texts are free and calls cost $0.50 a minute; Wi-Fi calls to the US are free. Older and cheaper plans vary, so check yours in the T-Mobile app.' },
+        { kind: 'p', text: '**Google Fi.** Unlimited Premium includes 50 GB in 200+ destinations, then slows to 256 kbps. Flexible charges $10 a GB, the same as at home. Unlimited Standard covers only Canada and Mexico, and Unlimited Essentials has no international data. Texts are free; calls are 20¢ a minute.' },
+      ],
+    },
+    {
+      heading: 'Carrier plan, travel eSIM or local SIM',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'wifi', title: 'Your carrier’s plan', tag: 'Easiest', text: 'Nothing to set up and your number works as normal. Free on T-Mobile and Fi Premium; on Verizon and AT&T it’s fine for a short trip but adds up fast.' },
+            { icon: 'check', title: 'Travel eSIM', tag: 'Cheapest data', text: 'Buy a data plan in an app before you go and switch it on when you land. Your own line can stay on for texts and codes. Needs an unlocked phone that takes eSIMs. See [eSIMs compared](/how-to/esim-providers).' },
+            { icon: 'pin', title: 'Local SIM or eSIM', tag: 'Long stays', text: 'Best for a month or more in one country, and you get a local number. Some countries ask for your passport to register it.' },
+          ],
+        },
+        {
+          kind: 'compare',
+          good: { title: 'Your carrier’s plan makes sense when', items: ['You’re on T-Mobile or Google Fi Premium', 'It’s a short trip on Verizon or AT&T', 'You need calls on your US number'] },
+          poor: { title: 'Get an eSIM instead when', items: ['You’re away over a week on a day-pass plan', 'You use lots of data or a hotspot', 'Several people would each need day passes'] },
+        },
+      ],
+    },
+    {
+      heading: 'Canada and Mexico',
+      blocks: [
+        { kind: 'p', text: 'Most US plans treat Canada and Mexico more kindly. Verizon TravelPass is **$6 a day** there instead of $12. AT&T charges no Day Pass fee in Canada and Mexico if your plan includes them. T-Mobile’s Experience plans give more fast data there (15 GB on More, 30 GB on Beyond), and Google Fi’s Unlimited Standard includes Canada and Mexico but no other countries.' },
+      ],
+    },
+    {
+      heading: 'Avoid a surprise bill',
+      blocks: [
+        {
+          kind: 'checklist',
+          items: [
+            'Check your plan’s name in your carrier’s app before you go: what it includes abroad depends on the plan, not just the carrier.',
+            'On Verizon or AT&T, remember a call, a sent text or background data can start a $12 day.',
+            'Using a travel eSIM for data? Set it as the data line and switch off data roaming on your home line.',
+            'Turn on Wi-Fi calling so calls and texts work over hotel Wi-Fi.',
+            'Download offline maps and translation packs before you fly.',
+            'On a cruise ship, keep the phone in airplane mode at sea unless you’ve checked the ship rate (AT&T: $20 a day).',
+          ],
+        },
+        { kind: 'warn', title: 'Turn off data roaming on your main line', text: 'If you rely on Wi-Fi or an eSIM, switch off data roaming for your home line in the phone’s settings. Otherwise one app update can start a day charge.' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'How much is Verizon TravelPass?', a: '$12 a day per line in 210+ countries and $6 a day in Canada and Mexico, charged only on days you use the phone. You get 5 GB of fast data a day, then 3G.' },
+            { q: 'How much is the AT&T International Day Pass?', a: '$12 a day for the first line and $6 a day for each extra line, charged for at most 10 days in one bill period. You use your home plan’s data, talk and text.' },
+            { q: 'Does T-Mobile charge for international roaming?', a: 'Not on Experience More or Beyond: both include data in 215+ countries (5 GB and 15 GB fast, then 256 kbps). Calls are $0.50 a minute; texts are free.' },
+            { q: 'Does Google Fi work abroad?', a: 'Yes. Unlimited Premium includes 50 GB in 200+ destinations and Flexible charges $10 a GB, the same as at home. Unlimited Standard covers only Canada and Mexico.' },
+            { q: 'Can I keep my number and use an eSIM for data?', a: 'Yes, on a phone that takes two lines. Leave your home line on for calls and texts, set the travel eSIM as the data line, and turn off data roaming on the home line.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/how-to/esim-providers', icon: 'wifi', title: 'Travel eSIMs compared', note: 'Airalo, Holafly, Saily and more.' },
+    { href: '/how-to/phones-and-esims', icon: 'wifi', title: 'Phones and eSIMs', note: 'Staying connected without roaming bills.' },
+    { href: '/resources/tools/world-clock', icon: 'clock', title: 'World clock', note: 'Know when to call home.' },
+  ],
+  sources: [
+    { label: 'Verizon: TravelPass', url: 'https://www.verizon.com/travelpass' },
+    { label: 'AT&T: International Day Pass terms', url: 'https://att.com/international/day-pass/terms-conditions' },
+    { label: 'T-Mobile: Travel abroad', url: 'https://www.t-mobile.com/benefits/travel' },
+    { label: 'Google Fi: International rates', url: 'https://fi.google.com/about/international-rates' },
+  ],
+};
+
+const esimFrom = (id: string, days: number, gb: number) => {
+  const s = ESIM_SELLERS.find((x) => x.id === id);
+  const p = s ? cheapestPlan(s, days, gb) : undefined;
+  return p?.price ?? 0;
+};
+const usd = (n: number) => `$${n % 1 ? n.toFixed(2) : n}`;
+const unlimitedFor = (s: (typeof ESIM_SELLERS)[number]) =>
+  s.plans.filter((p) => p.gb === Infinity).map((p) => `${p.days} days ${usd(p.price)}`).join(' · ') || '—';
+const fixedFor = (s: (typeof ESIM_SELLERS)[number]) =>
+  s.plans.filter((p) => p.gb !== Infinity).map((p) => `${p.gb} GB ${usd(p.price)}`).join(' · ') || 'Not on Europe page';
+
+const esims: TravelHowto = {
+  id: 'esim-providers',
+  group: 'services',
+  title: 'Travel eSIMs compared: Airalo, Holafly, Saily and Nomad',
+  blurb: 'What a travel eSIM costs for a trip around Europe from Airalo, Holafly, Saily and Nomad, unlimited vs pay-by-GB plans, a cheapest-plan check for your trip, and how to set one up without a roaming bill.',
+  cover: { file: 'Young_people_texting_on_smartphones_using_thumbs.JPG', path: 'd/d0', credit: 'Tomwsulcer, CC0' },
+  keywords: ['esim', 'e-sim', 'esims', 'travel esim', 'airalo', 'holafly', 'saily', 'nomad esim', 'best esim', 'best travel esim', 'esim europe', 'europe esim', 'unlimited data abroad', 'airalo vs holafly', 'travel sim', 'data abroad', 'international data', 'is an esim worth it', 'how to set up esim'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: ESIM_READ,
+  glance: [
+    { icon: 'wifi', label: '1 week unlimited, Europe', value: `$${esimFrom('airalo', 7, Infinity)}–$${esimFrom('holafly', 7, Infinity)}` },
+    { icon: 'tag', label: '10 GB for 30 days', value: `From $${esimFrom('nomad', 30, 10)}` },
+    { icon: 'x', label: 'Carrier day pass, 1 week', value: '$84' },
+    { icon: 'check', label: 'First check', value: 'Phone is unlocked' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'A travel eSIM is a data plan you buy in an app and add to your phone without a physical SIM card. For a week around Europe, unlimited data costs **$25 on Airalo** and **$27.50 on Holafly**, against **$84 on a Verizon or AT&T day pass**. If you don’t need unlimited, a fixed pack is cheaper still: **Nomad sells 10 GB for 30 days for $20** and Saily **1 GB for a week for $4.99**.' },
+        { kind: 'p', text: 'Pick **unlimited by the day** if you stream, video call or share a hotspot. Pick **a fixed number of GB** if you mostly use maps, messages and the odd photo upload. If you’re on a T-Mobile Experience plan or Google Fi Unlimited Premium, check what your own plan includes first: you may not need an eSIM at all (see [phone plans abroad](/how-to/phone-plans-abroad)).' },
+      ],
+    },
+    {
+      heading: 'Europe prices side by side',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['eSIM', 'Unlimited plans', 'Fixed-GB plans', 'Countries', 'Hotspot'],
+          rows: ESIM_SELLERS.map((s) => [`[${s.name}](${s.url})`, unlimitedFor(s), fixedFor(s), String(s.countries), s.hotspot]),
+          note: 'Europe regional plans in US dollars, read 18 December 2026 on each seller’s own Europe page. Fixed-GB plans last 30 days unless the price says otherwise (Saily and Nomad 1 GB: 7 days; Saily 50 GB: 90 days). Prices change often.',
+        },
+        {
+          kind: 'bars',
+          unit: '$',
+          items: [
+            { label: 'Nomad 10 GB', value: esimFrom('nomad', 7, 10) },
+            { label: 'Airalo', value: esimFrom('airalo', 7, Infinity) },
+            { label: 'Holafly', value: esimFrom('holafly', 7, Infinity) },
+            { label: 'Saily 10 GB', value: esimFrom('saily', 7, 10) },
+            { label: 'Carrier day pass', value: 84 },
+          ],
+          note: 'One week in Europe for one phone. Airalo and Holafly: unlimited for 7 days. Nomad and Saily: 10 GB lasting 30 days. Day pass: $12 a day on Verizon TravelPass or AT&T International Day Pass.',
+        },
+      ],
+    },
+    {
+      heading: 'Find the cheapest plan for your trip',
+      blocks: [
+        { kind: 'p', text: 'Pick your trip length and how you use your phone. The check finds each seller’s cheapest single Europe plan that covers it.' },
+        { kind: 'widget', id: 'esim' },
+      ],
+    },
+    {
+      heading: 'Seller by seller',
+      blocks: [
+        { kind: 'p', text: '**Airalo.** Sells plans for single countries (like Japan) and regions (like Europe). Its Europe page lists unlimited plans from **$11 for 3 days to $60 for 30 days**, covering 41 countries. Its Japan unlimited plans run from $10 for 3 days to $60 for 30 days.' },
+        { kind: 'p', text: '**Holafly.** Sells unlimited data by the day: **$11.90 for 3 days to $76.50 for 30 days** in 33 European countries. You can share **1 GB a day** as a hotspot. There’s no local phone number, and the network can slow you down for up to a day under its fair-use rules.' },
+        { kind: 'p', text: '**Saily.** Fixed packs from **$4.99 for 1 GB (7 days)** up to 50 GB, plus unlimited plans (15 days for $49.99) that give 5 GB a day at full speed, then up to 1 Mbps. Includes an ad and tracker blocker, which Saily says cuts data use.' },
+        { kind: 'p', text: '**Nomad.** The cheapest fixed packs of the four in Europe: **$15 for 5 GB, $20 for 10 GB, $29 for 20 GB** (30 days each). Unlimited is sold only as 5 days ($19) or 10 days ($35). Hotspot is allowed.' },
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'wifi', title: 'Unlimited by the day', tag: 'Heavy use', text: 'Streaming, video calls or sharing a hotspot on a trip of up to about two weeks, without watching your data.' },
+            { icon: 'tag', title: 'A fixed GB pack', tag: 'Light use', text: 'Maps, messages and photos on a longer trip. Top up in the app if you run low.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Setting one up',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Check your phone', text: 'iPhones need an XS, XR or later, and the phone must not be locked to your carrier. On iPhone, Settings › General › About shows “No SIM restrictions” next to Carrier Lock if it’s unlocked.' },
+            { title: 'Buy and install at home', text: 'Install the eSIM on Wi-Fi before you leave, then switch it on when you land. Check on the seller’s page when your plan’s days start counting.' },
+            { title: 'Keep your home line for texts', text: 'Leave your normal line on for calls and sign-in codes, and set the travel eSIM as the line for mobile data.' },
+            { title: 'Turn off data roaming on your home line', text: 'Apple warns you can still be charged roaming fees by your home line if both are on. Data roaming off on that line stops it.' },
+          ],
+        },
+        { kind: 'warn', title: 'No phone number with most travel eSIMs', text: 'Holafly says its plans have no local number for normal calls or texts. Use WhatsApp, FaceTime or your home line for calls.' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Which eSIM is cheapest for Europe?', a: 'For a fixed amount of data, Nomad (10 GB for $20, 30 days). For unlimited data for a week, Airalo ($25 for 7 days) is a little cheaper than Holafly ($27.50). Prices read December 2026.' },
+            { q: 'Airalo or Holafly?', a: 'Both sell unlimited Europe plans by the day. Airalo is cheaper at every length on its Europe page ($25 vs $27.50 for a week; $60 vs $76.50 for 30 days) and covers 41 countries to Holafly’s 33. Holafly states a 1 GB-a-day hotspot allowance; Airalo’s page doesn’t say.' },
+            { q: 'Is a travel eSIM cheaper than my carrier?', a: 'Than Verizon or AT&T, almost always: their day passes cost $12 a day, so a week is $84 per phone. T-Mobile Experience plans and Google Fi Unlimited Premium already include data abroad.' },
+            { q: 'Does my iPhone support eSIM?', a: 'iPhone XS, XS Max, XR and later do, as long as the phone isn’t locked to a carrier.' },
+            { q: 'Can I keep my number with an eSIM?', a: 'Yes. Keep your home line on for calls and texts, use the travel eSIM for data, and turn off data roaming on the home line.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/how-to/phone-plans-abroad', icon: 'wifi', title: 'Phone plans abroad', note: 'What your US carrier charges.' },
+    { href: '/how-to/money-abroad', icon: 'banknote', title: 'Money abroad', note: 'Cards, cash and fees.' },
+    { href: '/how-to/phones-and-esims', icon: 'wifi', title: 'Phones and eSIMs', note: 'Staying connected without roaming bills.' },
+  ],
+  sources: [
+    { label: 'Airalo: Europe eSIM', url: 'https://www.airalo.com/europe-esim' },
+    { label: 'Airalo: Japan eSIM', url: 'https://www.airalo.com/japan-esim' },
+    { label: 'Holafly: Europe eSIM', url: 'https://esim.holafly.com/esim-europe/' },
+    { label: 'Saily: Europe eSIM', url: 'https://saily.com/esim-europe/' },
+    { label: 'Nomad: Europe eSIM', url: 'https://www.nomadesim.com/europe-esim' },
+    { label: 'Apple: Use eSIM while travelling', url: 'https://support.apple.com/en-us/118227' },
+    { label: 'Verizon: TravelPass', url: 'https://www.verizon.com/travelpass' },
+  ],
+};
+
+const HOTEL_PROGRAMS: { id: string; hotels: string; base?: number; awards: string }[] = [
+  { id: 'marriott', hotels: '9,400+ (2025)', base: 10, awards: 'Priced by demand; 5th night free' },
+  { id: 'hilton', hotels: '9,158 (2025)', base: 10, awards: 'Varies by hotel and date; 5th night free with status' },
+  { id: 'hyatt', hotels: '1,335 (2023)', base: 5, awards: 'Set chart: 3,000–75,000 a night' },
+  { id: 'ihg', hotels: '7,109 (2026)', base: 10, awards: 'Priced by demand; 4th night free with an IHG card' },
+  { id: 'accor', hotels: '5,700 (2025)', awards: 'Fixed: 2,000 points = €40 off' },
+  { id: 'wyndham', hotels: '9,286 (2024)', base: 10, awards: 'From 5,000 a bedroom a night' },
+  { id: 'choice', hotels: '7,586 (2024)', base: 10, awards: 'Varies by hotel and date' },
+];
+const hotelProgram = (id: string) => REWARDS.find((r) => r.id === id);
+const tierAt = (id: string, i: number) => {
+  const t = hotelProgram(id)?.tiers;
+  if (!t?.length) return '—';
+  const x = i < 0 ? t[t.length + i] : t[i];
+  return x ? `${x.name}: ${x.needs}` : '—';
+};
+const programLink = (id: string) => `[${hotelProgram(id)?.name ?? id}](/rewards/${id})`;
+
+const hotelPrograms: TravelHowto = {
+  id: 'hotel-programs-compared',
+  group: 'services',
+  title: 'Hotel loyalty programs compared',
+  blurb: 'Marriott Bonvoy, Hilton Honors, World of Hyatt, IHG One Rewards, ALL Accor, Wyndham Rewards and Choice Privileges side by side: how many hotels, what you earn, what points are worth, how award nights are priced and how many nights each status tier takes.',
+  cover: { file: 'Hotel_Lobby_20080327_large.jpg', path: 'd/df', credit: 'WiNG, CC BY' },
+  keywords: ['hotel loyalty', 'hotel program', 'hotel programs', 'best hotel program', 'best hotel loyalty program', 'hotel points', 'marriott vs hilton', 'hilton vs marriott', 'hyatt vs marriott', 'hyatt vs hilton', 'ihg vs marriott', 'which hotel chain', 'hotel status', 'bonvoy vs honors', 'hotel rewards compared', 'wyndham rewards', 'choice privileges', 'all accor'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: '2026-12-18',
+  glance: [
+    { icon: 'trending', label: 'Most back per dollar', value: 'Hyatt and Wyndham' },
+    { icon: 'globe', label: 'Most hotels', value: 'Marriott, Wyndham, Hilton' },
+    { icon: 'up', label: 'Easiest first tier', value: 'Wyndham, Choice: 5 nights' },
+    { icon: 'lightbulb', label: 'Tip', value: 'Pick one and stick to it' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'The best hotel program is the one with hotels where you actually stay. If that’s anywhere, **Marriott Bonvoy** and **Hilton Honors** have over 9,000 hotels each. If you can choose, **World of Hyatt** gives the most back: fewer hotels (about 1,300), but its points are worth more than twice as much and it publishes an award chart, so you know the price before you book. **Wyndham** and **Choice** are strongest for road trips and simpler hotels, and their first status tier takes only 5 nights.' },
+        { kind: 'p', text: 'Points counts aren’t comparable across programs: Hilton gives 10 points a dollar but each is worth about half a cent, while Hyatt gives 5 points a dollar worth nearly 2 cents each. The chart below turns that into what you get back for each dollar.' },
+      ],
+    },
+    {
+      heading: 'Side by side',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Program', 'Hotels', 'Base earning', 'Award nights', 'Point worth'],
+          rows: HOTEL_PROGRAMS.map((p) => [
+            programLink(p.id),
+            p.hotels,
+            p.base ? `${p.base} a dollar` : 'By brand, per €10',
+            p.awards,
+            POINT_VALUES[p.id] ? `${POINT_VALUES[p.id]}¢` : '—',
+          ]),
+          note: 'Hotel counts from each company’s Wikipedia entry (year in brackets). Earning and award rules from each program’s own pages, read December 2026. Point worth is our estimate for good, typical uses (the same values our calculators use).',
+        },
+        {
+          kind: 'bars',
+          unit: '',
+          suffix: '¢',
+          items: HOTEL_PROGRAMS.filter((p) => p.base && POINT_VALUES[p.id])
+            .map((p) => ({ label: hotelProgram(p.id)?.name ?? p.id, value: Math.round((p.base ?? 0) * POINT_VALUES[p.id] * 10) / 10, href: `/rewards/${p.id}` }))
+            .sort((a, b) => b.value - a.value),
+          note: 'Base points for each dollar spent at the hotel, times our value per point. Before status bonuses and credit card points. Accor’s earning depends on the brand, so it’s left out.',
+        },
+      ],
+    },
+    {
+      heading: 'Status: how many nights each tier takes',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Program', 'First tier', 'Mid tier', 'Top tier'],
+          rows: HOTEL_PROGRAMS.map((p) => [programLink(p.id), tierAt(p.id, 0), tierAt(p.id, 1), tierAt(p.id, -1)]),
+          note: 'Nights in one calendar year, from each program’s own pages. Marriott’s top tier, Ambassador, also needs $23,000 of spending. Accor counts Status Points (25 per €10 spent); Diamond needs 26,000.',
+        },
+        { kind: 'tip', title: 'Status the easy way', text: 'Hotel credit cards hand out status without the nights: the Marriott Bonvoy Brilliant card gives Platinum, and Wyndham’s Earner Business card gives Diamond. Check our [program guides](/rewards/hotels) for which cards give what.' },
+      ],
+    },
+    {
+      heading: 'Program by program',
+      blocks: [
+        { kind: 'p', text: `${programLink('marriott')}. ${hotelProgram('marriott')?.summary ?? ''} ${hotelProgram('marriott')?.earn[0] ?? ''} Book five award nights and pay points for four.` },
+        { kind: 'p', text: `${programLink('hilton')}. ${hotelProgram('hilton')?.summary ?? ''} ${hotelProgram('hilton')?.earn[0] ?? ''} Status now counts spending as well as nights.` },
+        { kind: 'p', text: `${programLink('hyatt')}. ${hotelProgram('hyatt')?.summary ?? ''} ${hotelProgram('hyatt')?.uses[0] ?? ''} Top-tier Globalists get club lounge or full breakfast and no resort fees.` },
+        { kind: 'p', text: `${programLink('ihg')}. ${hotelProgram('ihg')?.summary ?? ''} ${hotelProgram('ihg')?.earn[0] ?? ''} Milestone Rewards from 20 nights let you pick perks like breakfast or lounge access.` },
+        { kind: 'p', text: `${programLink('accor')}. ${hotelProgram('accor')?.summary ?? ''}` },
+        { kind: 'p', text: `${programLink('wyndham')}. ${hotelProgram('wyndham')?.summary ?? ''} Free nights start at 5,000 points a bedroom a night.` },
+        { kind: 'p', text: `${programLink('choice')}. ${hotelProgram('choice')?.summary ?? ''} For 2026 every tier needs 5 fewer nights, with a new top tier, Titanium, at 55 nights.` },
+      ],
+    },
+    {
+      heading: 'Which one is for you',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'trending', title: 'World of Hyatt', tag: 'Most value', text: 'Fewer hotels, but points go furthest and top status includes breakfast and lounges. Best if Hyatts are where you travel, or you earn Chase or Bilt points.' },
+            { icon: 'globe', title: 'Marriott, Hilton or IHG', tag: 'Hotels everywhere', text: 'A hotel in almost every city. Points are worth less each, but free fifth or fourth nights on awards help.' },
+            { icon: 'bed', title: 'Wyndham or Choice', tag: 'Road trips', text: 'Lots of simple hotels along highways and in small towns, and status after 5 nights.' },
+            { icon: 'pin', title: 'ALL Accor', tag: 'Europe', text: 'Strongest in Europe. Points take a fixed €40 per 2,000 off any bill, so they’re easy to value.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Moving card points to hotels',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Program', 'Card points that transfer in'],
+          rows: HOTEL_PROGRAMS.map((p) => [
+            programLink(p.id),
+            (hotelProgram(p.id)?.earn[1] ?? '').split(/(?<=\.)\s/).filter((x) => /transfer/i.test(x)).join(' ') || '—',
+          ]),
+          note: 'From each program’s own pages and the card issuers’ transfer lists, December 2026.',
+        },
+        { kind: 'warn', title: 'Hilton and Marriott transfers rarely pay', text: 'Hilton and Marriott points are worth well under a cent each, so moving bank points (worth about 1.5¢ or more) into them usually loses value unless there’s a transfer bonus. Hyatt at 1:1 is the usual exception.' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Which hotel loyalty program is best?', a: 'For value per dollar, World of Hyatt; for the most hotels, Marriott Bonvoy or Hilton Honors; for road trips and quick status, Wyndham Rewards or Choice Privileges. Pick the one whose hotels you’ll use most and keep your stays there.' },
+            { q: 'Marriott or Hilton?', a: 'Both earn 10 points a dollar at most hotels, and award prices at both vary by hotel and date. Marriott points are worth a little more each by our estimate (0.75¢ vs 0.5¢). Hilton’s mid tier, Gold, includes a daily food and drink credit or breakfast, and since 2026 counts spending toward status.' },
+            { q: 'Do hotel points expire?', a: 'Marriott, Hilton and Hyatt points expire after 24 months with no activity. IHG points expire after 12 months with no activity unless you have status. Choice points don’t expire while you’re Elite.' },
+            { q: 'How many nights do I need for hotel status?', a: 'First tiers take 5 nights (Wyndham, Choice) to 10 (Marriott, Hilton, Hyatt, IHG, Accor). Top tiers take 40 nights at Wyndham to 100 nights plus $23,000 at Marriott (Ambassador).' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/rewards/hotels', icon: 'globe', title: 'Hotel program guides', note: 'Earning, status and best uses.' },
+    { href: '/hotels/points', icon: 'bed', title: 'Hotels on points', note: 'Where your points go furthest.' },
+    { href: '/rewards/tools/status', icon: 'up', title: 'Status calculator', note: 'How far you are from the next tier.' },
+  ],
+  sources: [
+    { label: 'Marriott Bonvoy', url: 'https://www.marriott.com/loyalty.mi' },
+    { label: 'Hilton Honors', url: 'https://www.hilton.com/en/hilton-honors/' },
+    { label: 'World of Hyatt', url: 'https://world.hyatt.com' },
+    { label: 'IHG One Rewards', url: 'https://www.ihg.com/onerewards' },
+    { label: 'ALL Accor', url: 'https://all.accor.com' },
+    { label: 'Wyndham Rewards: member levels and terms', url: 'https://www.wyndhamhotels.com/wyndham-rewards/terms/member-levels' },
+    { label: 'Choice Privileges: 2026 changes', url: 'https://www.choicehotels.com/choice-privileges/new-rewards' },
+    { label: 'NerdWallet: Hilton award pricing (Jul 2026)', url: 'https://www.nerdwallet.com/travel/learn/your-guide-to-the-hilton-honors-award-chart' },
+    { label: 'NerdWallet: Wyndham Rewards elite status (Jan 2026)', url: 'https://www.nerdwallet.com/travel/learn/the-complete-guide-to-wyndham-rewards-elite-status' },
+    { label: 'Wikipedia: Marriott, Hilton, Hyatt, IHG, Accor, Wyndham and Choice hotel counts', url: 'https://en.wikipedia.org/wiki/Marriott_International' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms];
