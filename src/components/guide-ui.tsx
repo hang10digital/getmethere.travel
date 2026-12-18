@@ -1,5 +1,5 @@
 import { Link, type Href } from 'expo-router';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
@@ -23,6 +23,7 @@ import { LineIcon, type LineIconName } from './line-icon';
 import { AreaCommunity, CityCommunity } from './city-community';
 import { AreaEvents, GuideEvents } from './event-ui';
 import { CityCarLine } from './rental-car-ui';
+import { Contents, jumpTo } from './guide-contents';
 import { useHighsLabel, WeatherChart, WeatherSpark } from './weather-chart';
 import { SaveToTripLink } from './trip-save';
 import { AreaPhoto, areaHref, areaPageHref } from './area-ui';
@@ -32,6 +33,8 @@ import { ThemedText } from './themed-text';
 import { Button, ErrorText, Field, Row, Segmented } from './ui';
 
 import { guideHref } from '@/lib/page-links';
+
+export { Contents, jumpTo };
 
 export { guideHref };
 
@@ -454,36 +457,6 @@ function factIcon(label: string): LineIconName {
   return 'info';
 }
 
-export const jumpTo = (id: string) => {
-  if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-  const el = document.getElementById(id);
-  if (!el) return;
-  // The page scrolls inside the app's own scroller, not the window. Scroll that box ourselves (some
-  // browsers, Safari above all, don't reliably move a nested scroller with scrollIntoView), and stop
-  // the heading a little short of the top so it isn't tucked under anything.
-  let box: HTMLElement | null = el.parentElement;
-  while (box && !(box.scrollHeight > box.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
-  const gap = 24;
-  if (!box) {
-    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - gap });
-    return;
-  }
-  const scroller = box;
-  const from = scroller.scrollTop;
-  const to = Math.max(0, el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + from - gap);
-  // Our own short glide: the browser's smooth scroll on this box gets cancelled part-way (it did in Chrome
-  // and Safari, so the links seemed to do nothing). Setting scrollTop each frame always arrives.
-  const start = performance.now();
-  const ms = 320;
-  const step = (now: number) => {
-    const t = Math.min(1, (now - start) / ms);
-    const ease = 1 - Math.pow(1 - t, 3);
-    scroller.scrollTop = from + (to - from) * ease;
-    if (t < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-};
-
 /** At a glance: one short line per fact, each with its icon, and the year's weather as tiny bars. */
 function Glance({
   facts,
@@ -568,92 +541,6 @@ function Spans({ spans, target, small }: { spans: Span[]; target: (name: string)
         );
       })}
     </>
-  );
-}
-
-/** The section being read: the last heading that has scrolled past the top 40% of the screen. */
-function useActiveSection(ids: string[]) {
-  const [active, setActive] = useState<string | undefined>(ids[0]);
-  const key = ids.join('|');
-  useEffect(() => {
-    if (Platform.OS !== 'web' || typeof document === 'undefined' || !key) return;
-    // The page scrolls inside the app's own scroller, not the window, so listen to every scroll (capture)
-    // and read where each heading is now. Cheap: a dozen rects, at most once a frame.
-    let frame = 0;
-    const pick = () => {
-      frame = 0;
-      const els = key
-        .split('|')
-        .map((id) => document.getElementById(id))
-        .filter((el): el is HTMLElement => !!el);
-      if (!els.length) return;
-      let current = els[0].id;
-      for (const el of els) if (el.getBoundingClientRect().top < window.innerHeight * 0.35) current = el.id;
-      setActive(current);
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(pick);
-    };
-    pick();
-    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
-    window.addEventListener('resize', onScroll);
-    return () => {
-      document.removeEventListener('scroll', onScroll, { capture: true });
-      window.removeEventListener('resize', onScroll);
-      if (frame) cancelAnimationFrame(frame);
-    };
-  }, [key]);
-  return active;
-}
-
-/**
- * "In this guide", each heading jumping to its section on the web. A line of links over the article on
- * small screens; a list in the side column on wide ones, with the section being read marked.
- */
-export function Contents({ sections, vertical }: { sections: Pick<GuideSection, 'id' | 'heading'>[]; vertical?: boolean }) {
-  const theme = useTheme();
-  const active = useActiveSection(vertical ? sections.map((s) => s.id) : []);
-  const jump = jumpTo;
-  if (vertical) {
-    return (
-      <View style={{ gap: Spacing.two }}>
-        <ThemedText type="smallBold" themeColor="textSecondary" style={styles.boxTitle}>
-          In this guide
-        </ThemedText>
-        <View>
-          {sections.map((s) => {
-            const on = s.id === active;
-            return (
-              <Pressable
-                key={s.id}
-                onPress={() => jump(s.id)}
-                accessibilityRole="link"
-                style={[styles.tocItem, { borderColor: on ? Accent : theme.backgroundSelected }]}>
-                <ThemedText type="small" themeColor={on ? undefined : 'textSecondary'} style={on ? { fontWeight: '600' } : undefined}>
-                  {s.heading}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-    );
-  }
-  return (
-    <View style={[styles.contents, { borderColor: theme.backgroundSelected }]}>
-      <ThemedText type="smallBold" themeColor="textSecondary">
-        In this guide
-      </ThemedText>
-      <View style={styles.contentsRow}>
-        {sections.map((s) => (
-          <Pressable key={s.id} onPress={() => jump(s.id)} accessibilityRole="link" hitSlop={4}>
-            <ThemedText type="small" style={{ color: Accent }}>
-              {s.heading}
-            </ThemedText>
-          </Pressable>
-        ))}
-      </View>
-    </View>
   );
 }
 
@@ -922,11 +809,6 @@ const styles = StyleSheet.create({
   sticky: { position: 'sticky' as 'relative', top: Spacing.four },
   box: { borderRadius: 14, padding: Spacing.three, gap: Spacing.three },
   boxTitle: { fontSize: 12, letterSpacing: 0.4, textTransform: 'uppercase' },
-  tocItem: {
-    borderLeftWidth: 2,
-    paddingLeft: Spacing.three,
-    paddingVertical: 6,
-  },
   smallText: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
   fact: {
     flexDirection: 'row',
@@ -968,18 +850,6 @@ const styles = StyleSheet.create({
   mentionThumb: { width: 56, height: 56, borderRadius: 8, overflow: 'hidden' },
   dayThumb: { width: 72, height: 72, borderRadius: 12, overflow: 'hidden', flexShrink: 0 },
   cards: { marginTop: Spacing.one, gap: Spacing.two },
-  contents: {
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    paddingVertical: Spacing.three,
-    gap: Spacing.two,
-  },
-  contentsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    columnGap: Spacing.four,
-    rowGap: Spacing.two,
-  },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   chip: {
     borderWidth: 1,

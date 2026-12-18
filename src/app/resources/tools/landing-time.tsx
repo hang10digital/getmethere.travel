@@ -8,7 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Stat, ToolPage } from '@/components/tool-page';
 import { Field, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { formatDuration } from '@/lib/flight-times';
+import { formatDuration } from '@/lib/duration';
 import { airportCity } from '@/lib/geo-tools';
 import { usePageMeta } from '@/lib/page-meta';
 import { usePrefs } from '@/lib/prefs';

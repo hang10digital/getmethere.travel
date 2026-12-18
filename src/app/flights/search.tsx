@@ -20,7 +20,7 @@ import { money } from '@/lib/deals';
 import { originCode } from '@/lib/fares';
 import { CABIN_LABELS, cityOf, legItem, tripDates, tripTitle, openAirlineSite, adjustedNote, checkedLabel, searchUseNote, useFlightSearch, type Cabin, type RouteSearch, type SearchFlight, type SearchLeg } from '@/lib/flight-search';
 import { useFromField } from '@/lib/flight-home';
-import { formatDuration } from '@/lib/flight-times';
+import { formatDuration } from '@/lib/duration';
 import { formatTime, usePrefs } from '@/lib/prefs';
 import { getState, selectCurrentUser, useStore } from '@/lib/store';
 import { LIVE_FLIGHT_PLANS } from '@/lib/plans';

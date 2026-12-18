@@ -8,6 +8,7 @@ import { placeOf } from './geo';
 import type { Continent } from './places';
 import { citiesFromTrips } from './profile';
 import type { ItineraryItem, Trip, User } from './types';
+import './geo-now';
 
 /**
  * A traveller's numbers and fun facts for their profile, worked out from their trips. Only trips that

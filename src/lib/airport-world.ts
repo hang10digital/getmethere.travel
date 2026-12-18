@@ -1,7 +1,8 @@
 /**
- * The extra facts every airport page shows (airport-world-data.ts, built by scripts/build-airport-world.py):
+ * The extra facts every airport page shows (airport-world-*.ts, built by scripts/build-airport-world.py):
  * full name, exact location, elevation, ICAO code, official website, airlines based there and the airport's
- * own photo. The file is big (~4,000 airports), so it is loaded only when an airport page opens.
+ * own photo. The data is big (~4,000 airports, ~200 KB gzip), so it is split by the code's first letter and an
+ * airport page loads only its own slice (~25 KB).
  */
 import { useEffect, useState } from 'react';
 
@@ -22,8 +23,27 @@ export type AirportWorld = {
   photo?: AirportPhoto;
 };
 
-let table: Map<string, AirportWorld> | null = null;
-let loading: Promise<Map<string, AirportWorld>> | null = null;
+/** Keep in step with the groups in scripts/build-airport-world.py. Each import() is its own chunk on the web. */
+const WORLD_PARTS: [string, () => Promise<{ AIRPORT_WORLD: string }>][] = [
+  ['AB', () => import('./airport-world-ab')],
+  ['CD', () => import('./airport-world-cd')],
+  ['EFG', () => import('./airport-world-efg')],
+  ['HIJ', () => import('./airport-world-hij')],
+  ['KL', () => import('./airport-world-kl')],
+  ['MNO', () => import('./airport-world-mno')],
+  ['PQR', () => import('./airport-world-pqr')],
+  ['ST', () => import('./airport-world-st')],
+  ['UVWXYZ', () => import('./airport-world-uvwxyz')],
+];
+
+const tables = new Map<string, Map<string, AirportWorld>>();
+const loading = new Map<string, Promise<Map<string, AirportWorld>>>();
+
+function partOf(code: string): string | undefined {
+  const c = code.charAt(0).toUpperCase();
+  if (!c) return undefined;
+  return WORLD_PARTS.find(([letters]) => letters.includes(c))?.[0];
+}
 
 function parse(text: string): Map<string, AirportWorld> {
   const out = new Map<string, AirportWorld>();
@@ -46,19 +66,40 @@ function parse(text: string): Map<string, AirportWorld> {
   return out;
 }
 
-/** Loads the table once (its own chunk on the web). */
-export function loadAirportWorld(): Promise<Map<string, AirportWorld>> {
-  if (table) return Promise.resolve(table);
-  loading ??= import('./airport-world-data').then((m) => (table = parse(m.AIRPORT_WORLD)));
-  return loading;
+/** Loads the slice that holds this code once (empty when the code isn't an airport code). */
+export function loadAirportWorld(code: string): Promise<Map<string, AirportWorld>> {
+  const part = partOf(code);
+  if (!part) return Promise.resolve(new Map());
+  const have = tables.get(part);
+  if (have) return Promise.resolve(have);
+  let p = loading.get(part);
+  if (!p) {
+    const load = WORLD_PARTS.find(([letters]) => letters === part)![1];
+    p = load().then((m) => {
+      const t = parse(m.AIRPORT_WORLD);
+      tables.set(part, t);
+      return t;
+    });
+    p.catch(() => loading.delete(part));
+    loading.set(part, p);
+  }
+  return p;
+}
+
+function cached(code: string): Map<string, AirportWorld> | undefined {
+  const part = partOf(code);
+  return part ? tables.get(part) : undefined;
 }
 
 /** The extra facts for one airport: undefined while loading, null when we have none. */
 export function useAirportWorld(code: string): AirportWorld | null | undefined {
-  const [got, setGot] = useState<{ code: string; world: AirportWorld | null } | null>(() => (table ? { code, world: table.get(code) ?? null } : null));
+  const [got, setGot] = useState<{ code: string; world: AirportWorld | null } | null>(() => {
+    const t = cached(code);
+    return t ? { code, world: t.get(code) ?? null } : null;
+  });
   useEffect(() => {
     let live = true;
-    loadAirportWorld().then(
+    loadAirportWorld(code).then(
       (t) => live && setGot({ code, world: t.get(code) ?? null }),
       () => live && setGot({ code, world: null }),
     );

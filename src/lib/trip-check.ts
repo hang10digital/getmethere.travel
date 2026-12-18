@@ -7,6 +7,7 @@ import { isCarRental } from './item-types';
 import { formatTime } from './prefs-core';
 import { airportCoords } from './airport-coords';
 import type { ItineraryItem } from './types';
+import './geo-now';
 
 /**
  * Trip check: plain rules (no AI, no network, no credits) that look over an itinerary for the gaps people

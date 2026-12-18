@@ -31,7 +31,7 @@ import { money } from '@/lib/deals';
 import { directionsUrl } from '@/lib/directions';
 import { cityOf, legItem, tripDates, tripTitle, useFlightSearch, type Cabin, type SearchFlight } from '@/lib/flight-search';
 import { pickFlights } from '@/lib/flight-picks';
-import { formatDuration } from '@/lib/flight-times';
+import { formatDuration } from '@/lib/duration';
 import { useHotelSearch } from '@/lib/hotel-search';
 import { askToJoin } from '@/lib/join-prompt';
 import { formatTime } from '@/lib/prefs';

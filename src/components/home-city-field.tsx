@@ -7,6 +7,7 @@ import { airportWhere, resolvePlace, searchPlaces, type Place } from '@/lib/geo'
 import { LIMITS } from '@/lib/limits';
 
 import { ThemedText } from './themed-text';
+import '@/lib/geo-now';
 
 /** The city a saved home city means, or undefined when it isn't one we know. */
 export function homeCityPlace(text: string): Place | undefined {

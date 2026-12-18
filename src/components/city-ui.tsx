@@ -20,7 +20,7 @@ import { usePlacePhotoLookup } from '@/lib/stored-place-photos';
 import { pickFor } from '@/lib/plan-photo';
 import { standInFor, useStandInPool } from '@/lib/stock-photos';
 
-import { BookLinks } from './book-links';
+import { BookLinks } from './book-links-row';
 import { cityHref, PlacePhoto, THING_PHOTO, placeHeart, placeHref, placeLink, placeLook, usePlaceNumbers } from './place-card';
 import { LookLink } from './look-group';
 import { CardStats } from './card-stats';

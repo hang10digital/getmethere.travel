@@ -9,6 +9,7 @@ import * as store from './store';
 import { supabase } from './supabase';
 import { MODE_ICON, MODE_LABEL, ROUTE_MODES, routeKey, tripRoute, type RouteFact, type RouteMode } from './route-facts';
 import type { Trip } from './types';
+import './geo-now';
 
 export type RouteSort = 'popular' | 'longest' | 'shortest' | 'stops' | 'az';
 export type RouteLength = 'short' | 'mid' | 'long';

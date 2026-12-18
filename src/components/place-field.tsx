@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'rea
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { searchPlaces } from '@/lib/geo';
+import { searchPlaces, useGeoReady } from '@/lib/geo';
 
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
@@ -52,10 +52,12 @@ export function PlaceField({
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const [focused, setFocused] = useState(false);
+  // The place list loads when the box is first focused.
+  const geo = useGeoReady(focused);
   const hints = useMemo(() => {
     if (!focused) return [];
     if (!value.trim()) return idle;
-    const places: Hint[] = searchPlaces(value, { continents, known, airports, limit: airports ? 8 : undefined });
+    const places: Hint[] = geo ? searchPlaces(value, { continents, known, airports, limit: airports ? 8 : undefined }) : [];
     const q = value.trim().toLowerCase();
     for (const e of extra) {
       if (places.length >= 6) break;
@@ -63,7 +65,7 @@ export function PlaceField({
     }
     // The exact match stays listed (first), so typing "Lisbon" shows Lisbon the city, not only Lisbon District.
     return places;
-  }, [focused, value, continents, airports, known, extra, idle]);
+  }, [focused, geo, value, continents, airports, known, extra, idle]);
   return (
     <View style={styles.wrap}>
       <View style={[styles.box, { borderColor: focused ? theme.textSecondary : theme.backgroundSelected, backgroundColor: theme.backgroundElement }]}>

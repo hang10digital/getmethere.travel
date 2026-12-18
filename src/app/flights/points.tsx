@@ -19,7 +19,8 @@ import { AWARD_TOOLS, FLIGHT_IDEAS } from '@/lib/award-ideas';
 import { useLoad } from '@/hooks/use-load';
 import { loadWallet } from '@/lib/api';
 import type { AiField } from '@/lib/discover-ai';
-import { dealGoesTo, flightQuery, monthOf, type FlightDeal } from '@/lib/deals';
+import { monthOf, type FlightDeal } from '@/lib/deals';
+import { dealGoesTo, flightQuery } from '@/lib/flight-query';
 import { MONTH_ORDER } from '@/lib/explore';
 import { EMPTY_ALERT, type NewAlert } from '@/lib/fare-alerts';
 import { originCode } from '@/lib/fares';
@@ -33,6 +34,7 @@ import { RewardsPointer } from '@/components/rewards-hub';
 import { PointsUpsell } from '@/components/upgrade-card';
 import { usePointsAccess } from '@/lib/plan-gates';
 import { usePageMeta } from '@/lib/page-meta';
+import '@/lib/geo-now';
 
 const MINE = '_mine';
 const CABINS: FlightDeal['cabin'][] = ['Economy', 'Premium economy', 'Business', 'First'];

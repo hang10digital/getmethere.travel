@@ -20,6 +20,7 @@ import { exploreRows, FACTS_VERSION } from '../src/lib/explore-index';
 import { ITEM_SELECT, itemFromRow, tripFromRow, type ItemRow, type TripRowBase } from '../src/lib/trip-rows';
 import type { ItineraryItem } from '../src/lib/types';
 import { reply, rpc, serviceMe, signedInUser, type Me } from './_ai';
+import '../src/lib/geo-now';
 
 // A batch can take 10-20 s (big trips, and saving routes since FACTS_VERSION 5), so stop starting new ones well
 // before Vercel's 60 s limit.

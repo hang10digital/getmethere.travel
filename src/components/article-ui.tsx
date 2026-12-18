@@ -6,7 +6,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 
-import { Contents } from './guide-ui';
+import { Contents } from './guide-contents';
 import { JumpMenu } from './jump-menu';
 import { LineIcon, type LineIconName } from './line-icon';
 import { ThemedText } from './themed-text';

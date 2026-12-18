@@ -22,6 +22,7 @@ import { citySlug } from '@/lib/discover';
 import { airportByCode, loungeById } from '@/lib/lounges';
 import { usePlacePhotoFor } from '@/lib/stored-place-photos';
 import { selectCurrentUser, selectLikedTripAt, selectLikedTrips, selectMyHearts, useStore } from '@/lib/store';
+import '@/lib/geo-now';
 
 /** One thing on My travel: a card plus what search and the sorts read. */
 export type Entry = {

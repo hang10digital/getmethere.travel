@@ -28,6 +28,7 @@ import { reply, rpc, serviceMe, signedInUser, type Me } from './_ai';
 import { pushTo } from './_push';
 import { prefsFor, sendTemplate } from './_email';
 import { commWants, fareBlock } from '../src/lib/email-templates';
+import '../src/lib/geo-now';
 
 const SITE = 'https://getmethere.travel';
 /** Keep in step with DEAL_ALERT_PLANS / POINTS_ALERT_PLANS in src/lib/plans.ts. */

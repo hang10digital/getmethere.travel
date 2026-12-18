@@ -9,7 +9,6 @@ import { listedAirline, listedAirlineCodes } from './airline-list';
 import { AIRLINE_NAMES } from './airport-guide-data';
 import { AIRLINE_PHOTOS } from './airline-photos-data';
 import { commonsThumb } from './commons';
-import { hasAirportPage } from './airport-guide';
 import { LOUNGES, type Lounge } from './lounges';
 import { airlineFull } from './airline-guide-full';
 import { isShown, withAddedSource } from './data-trust';
@@ -116,8 +115,6 @@ export const hasAirlinePage = (code: string | undefined | null) => !!airlineInfo
 
 export const allianceLabel = (a?: Alliance) => (a ? ALLIANCE_NAMES[a] : 'No alliance');
 
-/** Hubs that have an airport page. */
-export const hubsWithPages = (a: AirlineInfo): string[] => a.hubs.filter((c) => hasAirportPage(c));
 
 /**
  * The airline's own lounges in our guide: names that start with the airline's name, plus the club

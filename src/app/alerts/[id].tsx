@@ -21,6 +21,7 @@ import { ago, useNotifications } from '@/lib/notifications';
 import { usePageMeta } from '@/lib/page-meta';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
+import '@/lib/geo-now';
 
 type Sort = 'cheapest' | 'soonest' | 'drop';
 type StopsPick = 'nonstop' | 'one' | 'more';

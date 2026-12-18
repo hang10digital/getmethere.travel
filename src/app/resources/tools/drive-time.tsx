@@ -8,7 +8,7 @@ import { Stat, ToolPage } from '@/components/tool-page';
 import { Button, Chip, Field, Row, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { directionsUrl } from '@/lib/directions';
-import { formatDuration } from '@/lib/flight-times';
+import { formatDuration } from '@/lib/duration';
 import { geocode, metresBetween } from '@/lib/geocode';
 import { KM_TO_MI } from '@/lib/geo-tools';
 import { usePageMeta } from '@/lib/page-meta';

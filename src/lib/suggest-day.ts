@@ -3,6 +3,7 @@ import { placeOf } from './geo';
 import { addDays, dayDiff } from './idea-date';
 import type { NewItem } from './store';
 import type { ItineraryItem } from './types';
+import './geo-now';
 
 /** What a day of the trip already holds, for picking where an idea goes. */
 export type DaySummary = {

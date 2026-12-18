@@ -14,6 +14,7 @@ import { removeAttachmentFiles } from './attachments';
 import { buildCities, CITY_STYLES, filterCities, itemIsListed, itemPlaceKey, placeKeyOf, type City, type CityFilters } from './discover';
 import { catalogPlaceOf, itemPlaceName } from './plan-kind';
 import { compile, EMPTY_FILTERS, matches, norm, tripFacts, tripWhen, type Filters, type TripFacts } from './explore';
+import { loadGeo } from './geo';
 import { exploreRows, FACTS_VERSION, summarize, type CitySummary } from './explore-index';
 import { ITEM_SELECT, ITEM_SELECT_BASE, itemFromRow, needsItemCodesSql, tripFromRow, type ItemRow } from './trip-rows';
 import { searchParams } from './explore-search-params';
@@ -2452,7 +2453,11 @@ export type TripResults = { trips: Trip[]; facts: Map<string, TripFacts>; total:
 
 /** Public trips matching Explore's filters, one page at a time, with each trip's facts. */
 export async function searchPublicTrips(search: TripSearch, offset = 0, limit = 30): Promise<TripResults> {
+  // The place list loads alongside the first request instead of before it.
+  const geo = loadGeo();
+  geo.catch(() => undefined); // still thrown where it's awaited below
   if (await exploreIndexReady()) {
+    await geo;
     const p = searchParams(search.filters);
     const { data, error } = await db().rpc('search_trips', {
       ...p,
@@ -2471,6 +2476,7 @@ export async function searchPublicTrips(search: TripSearch, offset = 0, limit = 
   }
   // In the browser, from every public trip.
   await loadPublicTrips();
+  await geo;
   const state = store.getState();
   const all = store.selectPublicTrips(state);
   const facts = new Map(all.map((t) => [t.id, tripFacts(t, state.items.filter((i) => i.tripId === t.id))]));
@@ -2546,6 +2552,7 @@ function localFriendTrips(today: string) {
 /** One section of Travel → Friends, a page at a time. `place` narrows to one place from friendPlaces. */
 export async function loadFriendTrips(section: FriendSection, today: string, place: string | null, offset = 0, limit = 12): Promise<FriendTripPage> {
   if (!supabase) {
+    await loadGeo();
     const all = localFriendTrips(today).filter((r) => friendSectionOf(r.trip, today) === section && (!place || r.place?.toLowerCase() === place.toLowerCase()));
     const end = (t: Trip) => t.endDate ?? t.startDate ?? '';
     all.sort((a, b) =>
@@ -2580,7 +2587,7 @@ export async function loadFriendTrips(section: FriendSection, today: string, pla
   // Private trips you're on have no public facts: work them out from their plans.
   const noFacts = trips.filter((t) => !facts.has(t.id)).map((t) => t.id);
   if (noFacts.length) {
-    await loadItemsFor(noFacts).catch(() => undefined);
+    await Promise.all([loadItemsFor(noFacts).catch(() => undefined), loadGeo()]);
     const items = storeSnapshot().items;
     for (const t of trips) if (!facts.has(t.id)) facts.set(t.id, tripFacts(t, items.filter((i) => i.tripId === t.id)));
   }
@@ -2590,6 +2597,7 @@ export async function loadFriendTrips(section: FriendSection, today: string, pla
 /** "Where your friends are going": places on friends' trips that are on now or coming up, most friends first. */
 export async function friendPlaces(today: string, limit = 12): Promise<FriendPlace[]> {
   if (!supabase) {
+    await loadGeo();
     const byPlace = new Map<string, FriendPlace>();
     for (const r of localFriendTrips(today)) {
       const s = friendSectionOf(r.trip, today);
@@ -2780,37 +2788,18 @@ export type CatalogStay = { cityKey: string; slug: string; name: string; subtype
 export const BROWSE_STAYS_MAX = 20_000;
 
 /**
- * Every stay in the places catalog, best known first, a thousand at a time (Supabase sends at most that
- * many rows per call), most popular with travellers first. Uses browse_stays (hotel-class-popular.sql); until that has been run, reads the places
+ * Every stay in the places catalog, most popular with travellers first, a thousand at a time (Supabase sends at
+ * most that many rows per call), three calls side by side. Uses browse_stays (hotel-class-popular.sql); until that has been run, reads the places
  * table directly with the same columns, so the page works either way.
  */
 export async function loadCatalogStays(onPage?: (sofar: CatalogStay[]) => void): Promise<CatalogStay[]> {
   if (!supabase) return [];
   const out: CatalogStay[] = [];
   const PAGE = 1000;
-  let rpc = true;
+  /** Pages asked for at once: a few calls side by side take about as long as one, not one after another. */
+  const WAVE = 3;
   type Row = { city_key: string; slug: string; name: string; subtype: string | null; location: string | null; photo_url: string | null; stars?: number | null; fame: number | null; score?: number | null; info?: { osm?: { stars?: number } } | null };
-  for (let from = 0; from < BROWSE_STAYS_MAX; from += PAGE) {
-    let rows: Row[] = [];
-    if (rpc) {
-      const { data, error } = await db().rpc('browse_stays', { p_offset: from, p_limit: PAGE });
-      if (error) {
-        if (from > 0) break;
-        rpc = false;
-      } else rows = (data ?? []) as Row[];
-    }
-    if (!rpc) {
-      const { data, error } = await db()
-        .from('places')
-        .select('city_key, slug, name, subtype, location, photo_url, fame, info->osm')
-        .eq('category', 'stay')
-        .order('fame', { ascending: false, nullsFirst: false })
-        .order('name')
-        .order('city_key')
-        .range(from, from + PAGE - 1);
-      if (error) break;
-      rows = ((data ?? []) as unknown as (Row & { osm?: { stars?: number } | null })[]).map((r) => ({ ...r, stars: r.osm?.stars ?? null }));
-    }
+  const add = (rows: Row[]) => {
     for (const r of rows) {
       const stars = Number(r.stars);
       out.push({
@@ -2826,6 +2815,44 @@ export async function loadCatalogStays(onPage?: (sofar: CatalogStay[]) => void):
       });
     }
     onPage?.([...out]);
+  };
+  // browse_stays, a few pages at a time, kept in order.
+  let rpc = true;
+  for (let from = 0; from < BROWSE_STAYS_MAX; from += PAGE * WAVE) {
+    const offsets = Array.from({ length: WAVE }, (_, i) => from + i * PAGE).filter((o) => o < BROWSE_STAYS_MAX);
+    // All asked at once; each is added as soon as it and the ones before it are in, so the first page shows early.
+    const pages = offsets.map((o) => db().rpc('browse_stays', { p_offset: o, p_limit: PAGE }));
+    let done = false;
+    for (const [i, page] of pages.entries()) {
+      const { data, error } = await page;
+      if (error) {
+        if (from === 0 && i === 0) rpc = false;
+        done = true;
+        break;
+      }
+      const rows = (data ?? []) as Row[];
+      if (rows.length) add(rows);
+      if (rows.length < PAGE) {
+        done = true;
+        break;
+      }
+    }
+    if (done) break;
+  }
+  if (rpc) return out;
+  // Before hotel-class-popular.sql has been run: the places table directly, with the same columns.
+  for (let from = 0; from < BROWSE_STAYS_MAX; from += PAGE) {
+    const { data, error } = await db()
+      .from('places')
+      .select('city_key, slug, name, subtype, location, photo_url, fame, info->osm')
+      .eq('category', 'stay')
+      .order('fame', { ascending: false, nullsFirst: false })
+      .order('name')
+      .order('city_key')
+      .range(from, from + PAGE - 1);
+    if (error) break;
+    const rows = ((data ?? []) as unknown as (Row & { osm?: { stars?: number } | null })[]).map((r) => ({ ...r, stars: r.osm?.stars ?? null }));
+    add(rows);
     if (rows.length < PAGE) break;
   }
   return out;
@@ -2923,6 +2950,7 @@ export function queueExploreFacts(tripId: string) {
 }
 
 async function saveExploreFacts(tripId: string) {
+  await loadGeo();
   const state = store.getState();
   const trip = state.trips.find((t) => t.id === tripId);
   if (!trip) return;
@@ -3005,7 +3033,7 @@ export async function cityOptions(): Promise<{ continent: string; country: strin
 export async function exploreFilterOptions(): Promise<ExploreOptions> {
   const ready = await exploreOptions();
   if (ready) return ready;
-  await loadPublicTrips();
+  await Promise.all([loadPublicTrips(), loadGeo()]);
   const state = store.getState();
   const all = store.selectPublicTrips(state).map((t) => tripFacts(t, state.items.filter((i) => i.tripId === t.id)));
   const uniq = <T,>(v: (T | undefined)[]) => [...new Set(v.filter((x): x is T => x !== undefined))];
@@ -3032,7 +3060,7 @@ export async function loadHomePool(
   styles: string[],
 ): Promise<{ trips: Trip[]; facts: Map<string, TripFacts> }> {
   if (!(await exploreIndexReady())) {
-    await loadPublicTrips();
+    await Promise.all([loadPublicTrips(), loadGeo()]);
     const state = store.getState();
     const trips = store.selectPublicTrips(state);
     return { trips, facts: new Map(trips.map((t) => [t.id, tripFacts(t, state.items.filter((i) => i.tripId === t.id))])) };

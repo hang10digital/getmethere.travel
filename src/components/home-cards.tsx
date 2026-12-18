@@ -13,6 +13,7 @@ import { HoverHint } from './hover-hint';
 import { LineIcon, type LineIconName } from './line-icon';
 import { ThemedText } from './themed-text';
 import { TripCover } from './trip-cover';
+import '@/lib/geo-now';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

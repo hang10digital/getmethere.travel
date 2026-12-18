@@ -6,7 +6,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { searchCatalog, type CatalogPlace } from '@/lib/api';
 import { slug } from '@/lib/discover';
 import { geocode, type LatLng } from '@/lib/geocode';
-import { searchPlaces } from '@/lib/geo';
+import { searchPlaces, useGeoReady } from '@/lib/geo';
 import { hasGoogle, newSessionToken, pickedPlace, suggestPlaces, type Suggestion } from '@/lib/google-places';
 import { LIMITS } from '@/lib/limits';
 import { googleFits, startsAWord, type PlanKind } from '@/lib/place-fit';
@@ -89,9 +89,10 @@ export function PlaceNameField({
   // A fresh `kind` object every render mustn't re-run the search (each run can be a billed Google call).
   const fitKey = kind ? `${kind.category}/${kind.subtype ?? ''}` : '';
   const searching = focused && typed.length >= 3 && picked !== value;
+  const geo = useGeoReady(mode === 'route' && focused);
   const towns = useMemo(
-    () => (mode === 'route' && searching ? searchPlaces(typed, { limit: 4 }).filter((p) => p.kind !== 'airport' && p.label.toLowerCase() !== typed.toLowerCase()) : []),
-    [mode, searching, typed],
+    () => (mode === 'route' && searching && geo ? searchPlaces(typed, { limit: 4 }).filter((p) => p.kind !== 'airport' && p.label.toLowerCase() !== typed.toLowerCase()) : []),
+    [mode, searching, geo, typed],
   );
 
   // Where the trip is, for Google's bias (free geocoder, cached in the browser).
