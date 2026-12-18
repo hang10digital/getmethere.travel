@@ -4554,7 +4554,6 @@ const accessibleTravel: TravelHowto = {
         { kind: 'p', text: `US airlines must report every wheelchair and scooter they carry in the hold and every one they mishandle (lose, damage or delay). From ${WHEELCHAIRS_MISHANDLED.period} they carried ${WHEELCHAIRS_MISHANDLED.total.carried.toLocaleString('en-US')} and mishandled ${WHEELCHAIRS_MISHANDLED.total.mishandled.toLocaleString('en-US')}, about **${WHEELCHAIRS_MISHANDLED.total.per100} in every 100**.` },
         {
           kind: 'bars',
-          suffix: ' in 100',
           items: WHEELCHAIRS_MISHANDLED.rows.map((r) => ({ label: r.name, value: r.per100, href: r.code === 'G4' || r.code === 'NK' ? undefined : `/airlines/${r.code}` })),
           note: `Wheelchairs and scooters mishandled per 100 carried in the hold, ${WHEELCHAIRS_MISHANDLED.period}, each airline with its regional partners. DOT Air Travel Consumer Report, August 2026.`,
         },
