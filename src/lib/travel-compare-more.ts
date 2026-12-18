@@ -42,59 +42,7 @@ export const MORE_COMPARES: TravelHowto[] = [
   checked('seat-and-change-fees'),
   checked('pets-by-airline'),
   checked('babies-by-airline'),
-  {
-    id: 'premium-economy-compared',
-    group: 'compare',
-    title: 'Premium economy compared',
-    blurb: 'What you get for the step up from economy, and how it differs from extra-legroom seats.',
-    cover: { file: 'Lucky_Air.A320-200.aircraft_cabin.2013.jpg', path: '9/95', credit: 'FRED, CC BY-SA' },
-    keywords: ['premium economy', 'premium select', 'premium plus', 'comfort plus', 'comfort+', 'economy plus', 'extra legroom', 'main cabin extra', 'is premium economy worth it', 'upgrade from economy'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'expand', label: 'Seat', value: 'Wider, more recline' },
-      { icon: 'utensils', label: 'Food', value: 'Better meals, amenity kit' },
-      { icon: 'luggage', label: 'Bags', value: 'Often 2 free checked' },
-      { icon: 'clock', label: 'Worth it', value: 'On 8+ hour flights' },
-    ],
-    sections: [
-      {
-        heading: 'Two very different products',
-        blocks: [
-          {
-            kind: 'compare',
-            good: {
-              title: 'True premium economy',
-              items: ['A separate cabin with wider seats (about 2 inches more)', 'More legroom and recline, leg rests', 'Better meals, noise-cancelling headphones, amenity kit', 'Earlier boarding and often extra bags', 'Mostly on long-haul widebody jets'],
-            },
-            poor: {
-              title: 'Extra-legroom economy',
-              items: ['The same economy seat, a few more inches of legroom', 'Same food (sometimes free drinks)', 'Sold as Comfort, Economy Plus, Main Cabin Extra', 'Common on short flights too', 'Much cheaper add-on'],
-            },
-          },
-        ],
-      },
-      {
-        heading: 'US airlines side by side',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Airline', 'Premium economy', 'Extra-legroom economy'],
-            rows: [
-              ['[American](/airlines/AA)', 'Premium Economy (787, 777, A321XLR)', 'Main Cabin Extra'],
-              ['[Delta](/airlines/DL)', 'Premium Select (long-haul and some domestic)', 'Comfort'],
-              ['[United](/airlines/UA)', 'Premium Plus (long-haul and some domestic)', 'Economy Plus'],
-              ['[Alaska](/airlines/AS) and [Hawaiian](/airlines/HA)', 'On Hawaiian’s A330s and 787s', 'Premium Class'],
-              ['International examples', 'British Airways, Air France, Lufthansa, Singapore, Qantas, ANA, Emirates', ''],
-            ],
-            note: 'Checked December 2026. Seats vary by plane: check the seat map for your flight.',
-          },
-          { kind: 'tip', title: 'Often the best upgrade on points', text: 'Premium economy awards and cash upgrades can cost far less than business class while fixing the worst of a long flight.' },
-        ],
-      },
-    ],
-    tools: [L.legroom, { href: '/how-to/long-haul-flights', icon: 'moon', title: 'Surviving a long-haul flight', note: 'Seats, sleep and food.' }, { href: '/rewards/sweet-spots', icon: 'lightbulb', title: 'Sweet spots', note: 'Upgrades that cost fewer points.' }],
-  },
+  checked('premium-economy-compared'),
   {
     id: 'airline-status-compared',
     group: 'compare',

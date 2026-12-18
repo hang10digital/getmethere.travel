@@ -1233,4 +1233,139 @@ const changeFees: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees];
+const premiumEconomy: TravelHowto = {
+  id: 'premium-economy-compared',
+  group: 'compare',
+  title: 'Premium economy compared',
+  blurb: 'What American Premium Economy, Delta Premium Select and United Premium Plus actually give you: seat sizes, recline, meals, bags and kits, how it differs from extra-legroom economy, and when it’s worth paying for.',
+  cover: { file: 'Lucky_Air.A320-200.aircraft_cabin.2013.jpg', path: '9/95', credit: 'FRED, CC BY-SA' },
+  keywords: ['premium economy', 'premium select', 'premium plus', 'delta premium select', 'united premium plus', 'american premium economy', 'comfort plus', 'delta comfort', 'economy plus', 'extra legroom', 'main cabin extra', 'is premium economy worth it', 'upgrade from economy', 'premium economy vs economy'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: '2026-12-18',
+  glance: [
+    { icon: 'expand', label: 'Legroom', value: '38 in pitch (vs 31–33)' },
+    { icon: 'clock', label: 'Recline', value: 'Up to 6–7 in, leg rests' },
+    { icon: 'utensils', label: 'Food', value: 'Better meals, kits on long flights' },
+    { icon: 'x', label: 'Not included', value: 'Lie-flat seat or lounge' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Premium economy is a **separate cabin** between economy and business: a wider seat (about **18.5–19 inches** on Delta and United), **38 inches** of seat pitch instead of 31–33, deeper recline and a **leg rest**, better meals, noise-cancelling headphones and an amenity kit on long flights. It is **not** a lie-flat bed, and it doesn’t come with lounge access.' },
+        { kind: 'p', text: 'Don’t confuse it with **extra-legroom economy** (Delta Comfort, United Economy Plus, American Main Cabin Extra): that’s the normal economy seat with a few more inches of legroom, on almost every plane. On Delta’s A350, Comfort gets 34 inches of pitch to Premium Select’s 38, with the same 17.4-inch seat as Main.' },
+      ],
+    },
+    {
+      heading: 'The three US cabins side by side',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['', 'American Premium Economy', 'Delta Premium Select', 'United Premium Plus'],
+          rows: [
+            ['**Seat width**', 'Not published', 'Up to 19 in (18.5 in on A350 and A330-900)', 'Up to 20 in (19 in on the 767-400)'],
+            ['**Pitch**', 'Not published', 'Up to 38 in', '38 in'],
+            ['**Recline**', 'Not published', 'Up to 7 in', '6 in'],
+            ['**Leg and foot rest**', 'Yes', 'Yes, on widebodies (not the 757)', 'Yes'],
+            ['**Meals**', 'Chef-inspired meal, free alcohol where there’s full drink service', 'Not listed on Delta’s page', 'One or two hot mains with salad, fruit and dessert; pre-order up to 5 days ahead'],
+            ['**Kit and headphones**', 'Noise-reducing headphones; kit on international and some LA and New York flights', 'Kit with LE LABO mist, noise-cancelling headphones', 'Wellness kit and noise-reducing headphones on international flights'],
+            ['**Checked bags**', '2 free', 'Check your fare', '2 free'],
+            ['**Where**', '777 and 787 jets, select international and domestic flights', 'A350, A330-900 and select widebodies; some 757 routes', 'Every widebody international flight and select transcontinental routes'],
+          ],
+          note: 'Read 18 December 2026 on American’s Premium Economy and bag pages, Delta’s Premium Select and aircraft pages, and NerdWallet’s United Premium Plus guide (September 2026). American doesn’t publish seat sizes for Premium Economy.',
+        },
+      ],
+    },
+    {
+      heading: 'How much more room?',
+      blocks: [
+        {
+          kind: 'bars',
+          suffix: ' in',
+          items: [
+            { label: 'Delta Main', value: 31 },
+            { label: 'Delta Comfort', value: 34 },
+            { label: 'Delta Premium Select', value: 38 },
+            { label: 'United Economy', value: 31 },
+            { label: 'United Economy Plus', value: 34 },
+            { label: 'United Premium Plus', value: 38 },
+          ],
+          note: 'Seat pitch, the distance from one seat to the same point on the seat in front: Delta on the A350, United on the 767-400. Delta’s figures are from its A350 page (Main is 31–32 in); United’s from NerdWallet’s seat table.',
+        },
+        {
+          kind: 'table',
+          head: ['United 767-400', 'Pitch', 'Recline', 'Width'],
+          rows: [
+            ['Economy', '31 in', '2 in', '18–18.5 in'],
+            ['Economy Plus', '34 in', '3 in', '18.5 in'],
+            ['**Premium Plus**', '**38 in**', '**6 in**', '**19 in**'],
+          ],
+          note: 'From NerdWallet’s United Premium Plus review (February 2026). Recline triples from economy, which matters most on a night flight.',
+        },
+      ],
+    },
+    {
+      heading: 'Premium economy or extra legroom?',
+      blocks: [
+        {
+          kind: 'compare',
+          good: {
+            title: 'Premium economy',
+            items: ['Its own cabin, with 6 to 8 seats across instead of 9 or 10', 'Wider seat, 38 in pitch, leg rest', 'Better meals, kit and headphones on long flights', 'Priority check-in, security and boarding', 'Mostly on long-haul widebody jets'],
+          },
+          poor: {
+            title: 'Extra-legroom economy',
+            items: ['The normal economy seat, about 3–4 in more legroom', 'Same seat width as economy', 'The economy meal service', 'Sold seat by seat, often cheaply', 'On almost every plane, short flights too'],
+          },
+        },
+        { kind: 'tip', title: 'Short flight? Buy legroom, not the cabin', text: 'On a flight of a few hours, an extra-legroom seat gets you most of the comfort for a fraction of the price. Premium economy earns its price on long overnight flights, where recline and the leg rest help you sleep.' },
+      ],
+    },
+    {
+      heading: 'Is it worth it?',
+      blocks: [
+        { kind: 'p', text: 'On cash fares, premium economy can cost **nearly double** economy on long-haul routes, so it’s worth it mainly on long overnight flights or when someone else is paying. On **miles** the gap can be much smaller: NerdWallet found Zurich to Washington for **39,600 miles in economy and 50,000 in Premium Plus**, only 10,400 more, with the same $62 in taxes.' },
+        {
+          kind: 'checklist',
+          items: [
+            'Worth it: overnight flights of 8 hours or more, when you need to work or sleep on arrival.',
+            'Worth it: when the miles price is close to economy, or an upgrade with miles is cheap.',
+            'Not worth it: daytime flights under about 5 hours, where extra legroom does the job.',
+            'Not worth it: if you want to lie flat or use a lounge. That’s business class.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'What’s the difference between Delta Comfort and Premium Select?', a: 'Comfort is a normal economy seat with more legroom (34 in on the A350). Premium Select is a separate cabin with a wider seat (18.5 in), 38 in of pitch, up to 7 in of recline and a leg rest.' },
+            { q: 'Does premium economy include lounge access?', a: 'No, not on American, Delta or United. United sometimes sells discounted United Club passes to Premium Plus passengers on long international flights.' },
+            { q: 'Do you get free checked bags?', a: 'American and United give premium economy two free checked bags. Check your fare on Delta.' },
+            { q: 'Is premium economy available on domestic flights?', a: 'On some routes: United on select coast-to-coast flights, American on some domestic flights with 777s and 787s, and Delta on some routes. Most domestic flights only have extra-legroom economy.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/how-to/legroom-by-airline', icon: 'expand', title: 'Legroom by airline', note: 'Economy pitch and extra-legroom seats.' },
+    { href: '/how-to/long-haul-flights', icon: 'moon', title: 'Surviving a long-haul flight', note: 'Seats, sleep and food.' },
+    { href: '/rewards/sweet-spots', icon: 'lightbulb', title: 'Sweet spots', note: 'Upgrades that cost fewer points.' },
+  ],
+  sources: [
+    { label: 'American Airlines: Premium Economy', url: 'https://www.aa.com/i18n/travel-info/experience/seats/premium-economy.jsp' },
+    { label: 'American Airlines: checked bags', url: 'https://www.aa.com/i18n/travel-info/baggage/checked-baggage-policy.jsp' },
+    { label: 'Delta: Premium Select', url: 'https://pro.delta.com/content/agency/us/en/products-and-services/in-flight/delta-premium-select.html' },
+    { label: 'Delta: Airbus A350-900', url: 'https://www.delta.com/us/en/aircraft/airbus/a350' },
+    { label: 'Delta: Airbus A330-900neo', url: 'https://www.delta.com/us/en/aircraft/airbus/a330-900' },
+    { label: 'NerdWallet: United premium economy (Sep 2026)', url: 'https://www.nerdwallet.com/travel/learn/united-premium-economy-guide' },
+    { label: 'NerdWallet: is United Premium Plus worth it? (Feb 2026)', url: 'https://www.nerdwallet.com/travel/learn/is-united-premium-plus-worth-it' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy];
