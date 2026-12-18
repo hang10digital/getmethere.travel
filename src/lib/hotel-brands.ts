@@ -5,8 +5,8 @@
 import { airlineHref, airlineInfo } from './airline-guide';
 import { BRAND_LOGOS, GROUP_COLORS, GROUP_LOGOS } from './hotel-brand-logos';
 import { HOTEL_BRANDS, type HotelBrandRow } from './hotel-brand-data';
-import { SUB_BRANDS, type BrandKind } from './hotel-sub-brand-data';
-import { isShown, withAddedSource } from './data-trust';
+import { SUB_BRAND_SOURCES, SUB_BRANDS, SUB_BRANDS_READ, type BrandKind } from './hotel-sub-brand-data';
+import { isShown, readConfidence, withAddedSource } from './data-trust';
 import { groupFull } from './hotel-group-guide-full';
 import type { Confidence } from './source-tiers';
 import { programById, type Program } from './wallet';
@@ -22,7 +22,10 @@ const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
  */
 export const hotelBrandConfidence = (id: string): Confidence => withAddedSource('hotel-brand', id, groupFull(id) ? 'sourced' : 'unverified');
 /** Brand summaries (W Hotels, Hampton…) were written without sources: unverified until re-checked. */
-export const subBrandConfidence = (name: string): Confidence => withAddedSource('hotel-sub-brand', name, 'unverified');
+/** Its summary's sources (the group's own brand page first), or none when the summary is still unverified. */
+export const subBrandSources = (name: string): string[] => SUB_BRAND_SOURCES[name] ?? [];
+export const subBrandConfidence = (name: string): Confidence =>
+  withAddedSource('hotel-sub-brand', name, readConfidence(subBrandSources(name).map((url) => ({ url })), SUB_BRANDS_READ));
 
 const byId = new Map<string, HotelBrand>(
   HOTEL_BRANDS.map((b) => [

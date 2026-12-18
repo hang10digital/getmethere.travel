@@ -1,4 +1,4 @@
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Link, useLocalSearchParams, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BackLink } from '@/components/hero-top';
@@ -18,6 +18,7 @@ import {
   subBrandHref,
   subBrandLogo,
   subBrandOf,
+  subBrandSources,
   subBrandsOf,
   subBrandWords,
   type SubBrand,
@@ -65,6 +66,7 @@ function SubBrandPage({ b }: { b: SubBrand }) {
   const others = [...sameKind, ...siblings.filter((s) => s.kind !== b.kind)];
   const photo = brandPhoto(g.id, b.name);
   const facts = brandFacts(b.name);
+  const sources = subBrandSources(b.name);
   // The group's own tier for this brand (Marriott's "Select"), else what we call its kind.
   const tier = groupGuide(g.id).tiers?.find((t) => t.brands.includes(b.name));
   const kind = KIND_TIERS.find((k) => k.kind === b.kind);
@@ -175,9 +177,23 @@ function SubBrandPage({ b }: { b: SubBrand }) {
         glance={glance}
         sections={sections}
         end={
-          <ThemedText type="small" themeColor="textSecondary">
-            A guide to {b.name}, checked {GROUP_GUIDE_CHECKED} against {g.name}&apos;s own pages. Hotels are matched by name, so a few may be missed or belong elsewhere.
-          </ThemedText>
+          <View style={{ gap: Spacing.two }}>
+            {b.summary && sources.length ? (
+              <View style={{ gap: 4 }}>
+                <ThemedText type="smallBold">Sources</ThemedText>
+                {sources.map((url) => (
+                  <Link key={url} href={url as Href} target="_blank">
+                    <ThemedText type="small" style={{ color: Accent }}>
+                      {sourceLabel(url)} ↗
+                    </ThemedText>
+                  </Link>
+                ))}
+              </View>
+            ) : null}
+            <ThemedText type="small" themeColor="textSecondary">
+              A guide to {b.name}, checked {GROUP_GUIDE_CHECKED} against {g.name}&apos;s own pages. Hotels are matched by name, so a few may be missed or belong elsewhere.
+            </ThemedText>
+          </View>
         }
       />
       <SomethingWrong record={{ kind: 'hotel-sub-brand', key: b.name, label: `${b.name} (${g.name})` }} />
@@ -189,3 +205,14 @@ const styles = StyleSheet.create({
   back: { alignSelf: 'flex-start' },
   group: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 16, padding: Spacing.two, paddingRight: Spacing.three, maxWidth: 520 },
 });
+
+/** "Wikipedia: Westin Hotels & Resorts" or the site's name ("marriott.com") for a source link. */
+function sourceLabel(url: string): string {
+  const wiki = url.match(/wikipedia\.org\/wiki\/([^#?]+)/);
+  if (wiki) return `Wikipedia: ${decodeURIComponent(wiki[1]).replace(/_/g, ' ')}`;
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
