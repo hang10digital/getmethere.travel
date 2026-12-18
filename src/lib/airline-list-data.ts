@@ -1,13 +1,56 @@
 /**
- * Basic airline pages: 138 more major airlines, beyond the ones with a written guide
- * (airline-guide-data.ts). Built by scripts/build-airline-list.py from Wikidata on 2026-12-17; alliances from
+ * Airline facts (Level 1): 181 major airlines, including the short-guide airlines in airline-guide-data.ts
+ * (whose hand-written summaries stay hidden). Built by scripts/build-airline-list.py from Wikidata on 2026-12-18; alliances from
  * the alliances' own member lists. Full write-ups come later, in the weekly slot.
  *
  * One line per airline: IATA | ICAO | name | alliance | country | hubs | loyalty program | full or low | website | Wikidata item | founded.
  */
-export const AIRLINE_LIST_CHECKED = '2026-12-17';
+export const AIRLINE_LIST_CHECKED = '2026-12-18';
 
-export const AIRLINE_LIST = `SN|BEL|Brussels Airlines|star|Belgium|BRU|Miles & More|full|https://www.brusselsairlines.com|Q153571|2006
+export const AIRLINE_LIST = `HA|HAL|Hawaiian Airlines|oneworld|United States|HNL OGG|Atmos Rewards|full|https://www.hawaiianairlines.com/|Q642610|1929
+F9|FFT|Frontier Airlines||United States|DEN|Frontier Miles|low|https://www.flyfrontier.com/|Q1139541|1994
+WS|WJA|WestJet||Canada|YYC YYZ|WestJet Rewards|full|https://www.westjet.com/fr-ca|Q1059770|1994
+AM|AMX|Aeroméxico|skyteam|Mexico|MEX|Aeroméxico Rewards|full|https://aeromexico.com/es-mx/|Q381563|1934
+Y4|VOI|Volaris||Mexico|MEX|altitude|low|http://www.volaris.com|Q431757|2005
+CM|CMP|Copa Airlines|star|Panama|PTY|ConnectMiles|full|https://www.copaair.com|Q849404|1947
+AV|AVA|Avianca|star|Colombia|BOG|LifeMiles|full|https://www.avianca.com|Q308911|1919
+LA|LAN|LATAM Airlines||Chile|SCL|LATAM Pass|full|http://www.latam.com/|Q649178|1929
+VS|VIR|Virgin Atlantic|skyteam|United Kingdom|LHR MAN|Flying Club|full|https://www.virginatlantic.com/|Q32277|1984
+IB|IBE|Iberia|oneworld|Spain|MAD|Iberia Club|full|https://www.iberia.com/|Q187972|1927
+EI|EIN|Aer Lingus||Ireland|DUB|AerClub|full|https://www.aerlingus.com|Q83716|1936
+KL|KLM|KLM|skyteam|Netherlands|AMS|Flying Blue|full|https://www.klm.com|Q181912|1919
+LX|SWR|Swiss International Air Lines|star|Switzerland|ZRH GVA|Miles & More|full|https://www.swiss.com|Q156776|2002
+OS|AUA|Austrian Airlines|star|Austria|VIE|Miles & More|full|https://www.austrian.com/|Q781770|1957
+SK|SAS|Scandinavian Airlines|skyteam|Norway|CPH OSL ARN|EuroBonus|full|https://www.sas.se/|Q187854|1946
+AY|FIN|Finnair|oneworld|Finland|HEL|Finnair Plus|full|https://www.finnair.com/|Q201821|1923
+TP|TAP|TAP Air Portugal|star|Portugal|LIS OPO FNC|TAP Miles&Go|full|https://www.flytap.com/|Q208232|1945
+AZ|ITY|ITA Airways|star|Italy|FCO LIN|Miles & More|full|https://www.ita-airways.com/|Q108251249|2020
+TK|THY|Turkish Airlines|star|Türkiye|IST|Miles&Smiles|full|https://www.turkishairlines.com/|Q4548|1933
+FR|RYR|Ryanair||Ireland|STN||low|https://www.ryanair.com/|Q170614|1985
+U2|EZY|easyJet||United Kingdom|LTN MXP||low|https://easyjet.com|Q191551|1995
+W6|WZZ|Wizz Air||Hungary|BUD||low|https://wizzair.com|Q335147|2003
+VY|VLG|Vueling||Spain|BCN|Avios|low|https://www.vueling.com|Q646741|2004
+DY|NOZ|Norwegian Air Shuttle||Norway|OSL ARN CPH HEL AMS BCN BGO CDG DUB LGW RIX|Norwegian Reward|low|https://www.norwegian.no/|Q215392|1993
+EY|ETD|Etihad Airways||United Arab Emirates|AUH|Etihad Guest|full|https://www.etihad.com/|Q212304|2003
+SV|SVA|Saudia|skyteam|Saudi Arabia|JED|Al Fursan Loyalty|full|https://www.saudia.com/|Q541179|1945
+ET|ETH|Ethiopian Airlines|star|Ethiopia|ADD|ShebaMiles|full|https://www.ethiopianairlines.com|Q245233|1945
+CX|CPA|Cathay Pacific|oneworld|Hong Kong|HKG|Asia Miles|full|https://www.cathaypacific.com|Q32141|1946
+NH|ANA|All Nippon Airways|star|Japan|HND NRT ITM KIX|ANA Mileage Club|full|https://www.ana.co.jp|Q204284|1952
+JL|JAL|Japan Airlines|oneworld|Japan|HND NRT ITM KIX|JAL Mileage Bank|full|https://www.jal.co.jp/jp/en/|Q213140|1951
+KE|KAL|Korean Air|skyteam|South Korea|ICN GMP|SKYPASS|full|https://www.koreanair.com/|Q213147|1969
+CI|CAL|China Airlines|skyteam|Taiwan|TPE|Dynasty Flyer|full|https://www.china-airlines.com|Q51756|1959
+BR|EVA|EVA Air|star|Taiwan|TPE|Infinity MileageLands|full|https://www.evaair.com/|Q715113|1989
+TG|THA|Thai Airways|star|Thailand|BKK|Royal Orchid Plus|full|http://www.thaiairways.com|Q188710|1960
+MH|MAS|Malaysia Airlines|oneworld|Malaysia|KUL BKI KCH|Enrich|full|https://www.malaysiaairlines.com/|Q308952|1972
+QF|QFA|Qantas Airways|oneworld|Australia|SYD MEL BNE PER|Qantas Frequent Flyer|full|https://www.qantas.com|Q32491|1920
+NZ|ANZ|Air New Zealand|star|New Zealand|AKL|Airpoints|full|https://www.airnewzealand.com|Q204296|1940
+VA|VOZ|Virgin Australia||Australia|BNE SYD MEL AKL CHC|Velocity Frequent Flyer|full|http://www.virginaustralia.com/|Q727074|2000
+AI|AIC|Air India|star|India|DEL BOM CCU MAA|Maharaja Club|full|https://www.airindia.com|Q69906|1932
+6E|IGO|IndiGo||India|DEL|BluChip|low|https://www.goindigo.in|Q1057110|2005
+CA|CCA|Air China|star|China|PEK CTU PVG|PhoenixMiles|full|http://www.airchina.com/|Q51747|1988
+MU|CES|China Eastern Airlines|skyteam|China|PVG SHA KMG XIY PKX|Eastern Miles|full|http://global.ceair.com|Q291796|1988
+CZ|CSN|China Southern Airlines||China|CAN PKX URC CKG|Sky Pearl Club|full|http://www.csair.com/|Q291090|1988
+SN|BEL|Brussels Airlines|star|Belgium|BRU|Miles & More|full|https://www.brusselsairlines.com|Q153571|2006
 OU|CTN|Croatia Airlines|star|Croatia|ZAG|Miles & More|full|https://www.croatiaairlines.com/|Q308974|1990
 MS|MSR|EgyptAir|star|Egypt|CAI|EgyptAir Plus|full|https://www.egyptair.com/|Q374740|1932
 A3|AEE|Aegean Airlines|star|Greece|ATH SKG CFU HER KLX LCA RHO|Miles+Bonus|full|http://www.aegeanair.com|Q380580|1987

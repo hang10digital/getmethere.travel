@@ -76,7 +76,7 @@ export const airlineListCodes = (): string[] => [...airlineGuideCodes(), ...list
  * and they're first in the re-check queue.
  */
 export const airlineConfidence = (code: string): Confidence =>
-  withAddedSource('airline', code, airlineFull(code)?.site ? 'sourced' : !guideRows().has(code) && listedAirline(code) ? 'sourced' : 'unverified');
+  withAddedSource('airline', code, airlineFull(code)?.site || listedAirline(code) ? 'sourced' : 'unverified');
 
 const memo = new Map<string, AirlineInfo | null>();
 
@@ -86,7 +86,8 @@ export function airlineInfo(raw: string | undefined | null): AirlineInfo | null 
   if (!/^[A-Z0-9]{2}$/.test(code)) return null;
   if (memo.has(code)) return memo.get(code)!;
   const g = guideRows().get(code);
-  const l = g ? undefined : listedAirline(code);
+  // Full guides keep their own facts; short-guide airlines now take the sourced list facts (Level 1).
+  const l = g && airlineFull(code) ? undefined : listedAirline(code);
   const name = AIRLINE_NAMES[code] ?? l?.name;
   if (!g && !l && !name) {
     memo.set(code, null);
@@ -98,7 +99,7 @@ export function airlineInfo(raw: string | undefined | null): AirlineInfo | null 
     hubs: [],
     ...g,
     ...(l && { alliance: l.alliance, country: l.country, hubs: l.hubs, loyalty: l.loyalty, icao: l.icao, kind: l.kind, site: l.site, wikidata: l.wikidata, founded: l.founded }),
-    summary: g?.summary && isShown('airline', code, airlineConfidence(code)) ? g.summary : undefined,
+    summary: g?.summary && airlineFull(code) && isShown('airline', code, airlineConfidence(code)) ? g.summary : undefined,
     program: PROGRAMS.find((p) => p.kind === 'airline' && p.airline === code) ?? (code === 'KL' ? PROGRAMS.find((p) => p.id === 'flying-blue') : undefined),
     inGuide: !!g,
     basic: !!l,
