@@ -57,7 +57,7 @@ export type SearchAnswer = {
   /** On error 'slow-down': the account's live-search limits. */
   limit?: { perHour: number; perDay: number };
   /** How this live search was paid for: the plan's monthly allowance, Travel credits, or neither left (error 'allowance-used'). */
-  use?: { ok: boolean; via: 'free' | 'credits' | 'admin' | 'none' | 'unchecked'; freeLeft?: number; creditsLeft?: number; allowance: number; credits: number };
+  use?: { ok: boolean; via: 'free' | 'credits' | 'admin' | 'none' | 'unchecked' | 'confirm' | 'suspended' | 'paused'; freeLeft?: number; creditsLeft?: number; allowance: number; credits: number };
 };
 
 /** A short line about this month's live searches: running low, paid with credits, or used up (then the prices are older). */
@@ -65,6 +65,10 @@ export function searchUseNote(a?: SearchAnswer): string | null {
   const use = a?.use;
   if (!use) return null;
   const credits = use.credits.toLocaleString('en-US');
+  if (a?.error === 'confirm-email')
+    return 'Confirm your email for live prices: open the link we sent when you signed up. These are the latest prices we have.';
+  if (a?.error === 'free-paused')
+    return 'Free live searches are very busy today and start again at midnight UTC, so these are the latest prices we have.';
   if (a?.error === 'allowance-used')
     return `You’ve used this month’s ${use.allowance.toLocaleString('en-US')} live flight searches and don’t have enough Travel credits for another, so these are the latest prices we have. Live searches start again on the 1st.`;
   if (use.via === 'credits') return `Used ${credits} Travel credits for live prices (this month’s ${use.allowance.toLocaleString('en-US')} free searches are used).`;

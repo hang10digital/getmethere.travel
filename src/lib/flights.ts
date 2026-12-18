@@ -11,7 +11,7 @@ import { supabase } from './supabase';
 export type { LookedUpFlight, LookupEnd } from '../../api/flight-lookup';
 
 /** Why a lookup found nothing: shown to the person in plain words by lookupMessage(). */
-export type LookupProblem = 'none' | 'bad-number' | 'bad-date' | 'sign-in' | 'slow-down' | 'allowance-used' | 'not-configured' | 'failed';
+export type LookupProblem = 'none' | 'bad-number' | 'bad-date' | 'sign-in' | 'slow-down' | 'allowance-used' | 'confirm-email' | 'free-paused' | 'not-configured' | 'failed';
 
 export type LookupResult = { flights: LookedUpFlight[]; problem?: LookupProblem; use?: LookupAnswer['use'] };
 
@@ -36,7 +36,7 @@ export function lookupFlight(flightNumber: string, date: string): Promise<Lookup
         const body = (await r.json().catch(() => ({ flights: [], error: 'failed' }))) as LookupAnswer;
         const flights = body.flights ?? [];
         if (flights.length) return { flights, use: body.use };
-        const known: LookupProblem[] = ['bad-number', 'bad-date', 'sign-in', 'slow-down', 'allowance-used', 'not-configured'];
+        const known: LookupProblem[] = ['bad-number', 'bad-date', 'sign-in', 'slow-down', 'allowance-used', 'confirm-email', 'free-paused', 'not-configured'];
         const problem = body.error ? (known.includes(body.error as LookupProblem) ? (body.error as LookupProblem) : 'failed') : 'none';
         return { flights: [], problem, use: body.use };
       } catch {
@@ -68,6 +68,10 @@ export function lookupMessage(problem: LookupProblem, number: string, use?: Look
   switch (problem) {
     case 'allowance-used':
       return `You’ve used this month’s ${use?.allowance ?? ''} free flight lookups and don’t have enough Travel credits for another. Type this one in below. Lookups start again on the 1st.`.replace('  ', ' ');
+    case 'confirm-email':
+      return 'Confirm your email to look up flights: open the link we sent when you signed up. Or enter this one yourself.';
+    case 'free-paused':
+      return 'Free flight lookups are very busy today and start again at midnight UTC. Enter this one yourself for now.';
     case 'none':
       return `We couldn’t find ${number} on that date. Check the number and the day it leaves, or enter it yourself.`;
     case 'bad-number':

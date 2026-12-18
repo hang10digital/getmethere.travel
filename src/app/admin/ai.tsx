@@ -149,6 +149,7 @@ export default function AdminAi() {
               ['draftsPerDay', 'New trip drafts a day, per person', 'drafts a day'],
               ['freeOffTopic', 'Free off-topic asks a day (the AI says no politely; after these they cost credits)', 'free a day'],
               ['dailyBudgetUsd', 'Daily Claude budget for the whole site. AI pauses for everyone until midnight UTC once it’s spent (0 = no cap)', 'a day'],
+              ['freeDailyBudgetUsd', 'Daily budget for free use: welcome credits of Free accounts that never paid, plus Free’s monthly flight lookups, live searches and voice clips. Free use pauses until midnight UTC once it’s spent; paying travellers aren’t affected (0 = no cap)', 'a day'],
             ] as const
           ).map(([key, label, suffix]) => (
             <View key={key} style={[styles.tr, { borderColor: theme.backgroundSelected }]}>
@@ -156,7 +157,7 @@ export default function AdminAi() {
                 value={s.limits[key]}
                 onChange={(v) => setS({ ...s, limits: { ...s.limits, [key]: Math.round(v) } })}
                 label={label}
-                prefix={key === 'dailyBudgetUsd' ? '$' : undefined}
+                prefix={key === 'dailyBudgetUsd' || key === 'freeDailyBudgetUsd' ? '$' : undefined}
                 suffix={suffix}
                 width={90}
               />

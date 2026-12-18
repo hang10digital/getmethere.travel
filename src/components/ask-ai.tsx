@@ -1429,6 +1429,10 @@ function FlightsCard({ card }: { card: Extract<AskCard, { kind: 'flights' }> }) 
         <ThemedText type="small" themeColor="textSecondary">
           {answer?.error === 'slow-down'
             ? 'You’ve searched a lot of flights this hour. Open All flights in a bit.'
+            : answer?.error === 'confirm-email'
+              ? 'Confirm your email for live prices: open the link we sent when you signed up. Or open All flights for recent prices.'
+              : answer?.error === 'free-paused'
+                ? 'Free live searches are very busy today and start again at midnight UTC. Open All flights for recent prices.'
             : answer?.error === 'allowance-used'
               ? 'You’ve used this month’s live flight searches. Get Travel credits on the Plans page, or open All flights for recent prices.'
               : 'No fares found for those dates. Try All flights to change them.'}

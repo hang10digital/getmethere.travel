@@ -20,7 +20,7 @@
  */
 import { FLIGHT_LOOKUP_LIMITS } from '../src/lib/limits';
 import { rpc, serviceMe, signedInUser } from './_ai';
-import { allowUse, type UseCheck } from './_usage';
+import { allowUse, deniedError, type UseCheck } from './_usage';
 import { json } from './_travelpayouts';
 import { adbFlights, aeroDataBoxReady } from './_aerodatabox';
 import type { AdbEnd, AdbFlight, AdbTime } from '../src/lib/flight-status';
@@ -170,7 +170,7 @@ export async function GET(request: Request): Promise<Response> {
   // The plan's free lookups this month, then Travel credits.
   const allowed = await allowUse(user, 'flight_lookup', `Flight lookup: ${number} ${date}`);
   const use = { via: allowed.via, freeLeft: allowed.freeLeft, creditsLeft: allowed.creditsLeft, allowance: allowed.allowance, credits: allowed.credits };
-  if (!allowed.ok) return json({ flights: [], error: 'allowance-used', use } satisfies LookupAnswer, 0, 402);
+  if (!allowed.ok) return json({ flights: [], error: deniedError(allowed), use } satisfies LookupAnswer, 0, 402);
   try {
     const answer: LookupAnswer = { flights: await aeroDataBox(number, date) };
     await writeStored(key, answer);

@@ -61,3 +61,25 @@ export function useTravelCredits(plan: PlanId | null | undefined): AiCredits | n
   }, [plan]);
   return plan ? c : null;
 }
+
+/**
+ * Welcome credits held back for this account (free-credit-guard.sql): they wait until the email is confirmed,
+ * and for accounts from a busy network until the account is a week old and has a trip or list. Null when
+ * nothing is waiting (or before the SQL has run).
+ */
+export function useWaitingWelcomeCredits(signedIn: boolean): { pending: number; confirmed: boolean; held: boolean } | null {
+  const [w, setW] = useState<{ pending: number; confirmed: boolean; held: boolean } | null>(null);
+  useEffect(() => {
+    if (!signedIn || !supabase) return;
+    let live = true;
+    void supabase.rpc('my_trial_status').then(({ data, error }) => {
+      if (!live || error || !data) return;
+      const d = data as { pending?: number; confirmed?: boolean; held?: boolean };
+      setW((d.pending ?? 0) > 0 ? { pending: d.pending ?? 0, confirmed: !!d.confirmed, held: !!d.held } : null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [signedIn]);
+  return signedIn ? w : null;
+}
