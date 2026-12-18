@@ -684,4 +684,111 @@ const wifi: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi];
+const familySeating: TravelHowto = {
+  id: 'family-seating-by-airline',
+  group: 'compare',
+  title: 'Seating families together by airline',
+  blurb: 'Which US airlines promise to seat children next to a parent for free, even on the cheapest fares, the rule the government says is coming, and what to do if you’re split up.',
+  cover: { file: 'Airplane_to_Ljubljana_(5745904109).jpg', path: '8/86', credit: 'Eric Bréchemier, CC BY' },
+  keywords: ['sit together', 'seat together', 'seated together', 'family seating', 'seats together', 'kids seat', 'sit with my child', 'sit with my kid', 'split up', 'not sitting together', 'family seats', 'seat next to my child', 'family seating rule', 'family seating fee', 'dot family seating'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: '2026-12-18',
+  glance: [
+    { icon: 'check', label: 'Free promise', value: 'Alaska, American, Frontier, Hawaiian, JetBlue' },
+    { icon: 'users', label: 'Ages covered', value: '13 and under' },
+    { icon: 'tag', label: 'Book', value: 'Everyone on one reservation' },
+    { icon: 'clock', label: 'US rule', value: 'Promised by the end of 2026' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Five US airlines promise the Department of Transportation that a child **13 or under** sits next to an accompanying adult **at no extra cost, on every fare**: **Alaska**, **American**, **Frontier**, **Hawaiian** and **JetBlue**. **United** has its own promise for children **under 12**. **Delta** and **Southwest** try, but don’t guarantee it, and Allegiant doesn’t commit to it either.' },
+        { kind: 'p', text: 'That may change soon. The government proposed a rule in August 2024 that would make free family seating the law for children 13 and under, and in December 2026 Transportation Secretary Sean Duffy told senators it would be finalized before the end of the year.' },
+      ],
+    },
+    {
+      heading: 'Who promises what',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Free seats together?', 'Good to know'],
+          rows: [
+            [link('AS', 'Alaska'), '**Yes**, 13 and under, every fare', 'Saver fares get seats at check-in'],
+            [link('AA', 'American'), '**Yes**, every fare', 'American’s own policy covers children under 15; on Basic Economy, picking seats yourself costs extra'],
+            [link('F9', 'Frontier'), '**Yes**, 13 and under', 'Seated automatically with a parent, even without paying for seats'],
+            [link('HA', 'Hawaiian'), '**Yes**, 13 and under, every fare', ''],
+            [link('B6', 'JetBlue'), '**Yes**, 13 and under, every fare', 'Includes the cheapest fares'],
+            [link('UA', 'United'), '**Yes**, under 12, every fare', 'The seat map finds free seats together, opening Preferred seats if needed; if none, a free switch to another flight'],
+            [link('DL', 'Delta'), 'No guarantee', 'Says it “strives to seat family members together upon request”; Main Basic can’t pick seats ahead'],
+            [link('WN', 'Southwest'), 'No guarantee', 'Does its best for children 12 and under on the same reservation; Basic fares get seats at check-in'],
+          ],
+          note: 'The yes/no is from the Department of Transportation’s family seating dashboard; details from each airline (United, Delta) or The Points Guy’s March 2026 guide (American, Frontier, Southwest). Read 18 December 2026.',
+        },
+        { kind: 'note', title: 'The conditions behind every promise', text: 'These are the Department of Transportation’s “limited conditions” for the five airlines that guarantee family seating. Read them before you rely on the promise:' },
+        {
+          kind: 'checklist',
+          items: [
+            'The child and adult must be on the **same reservation**.',
+            'Adjacent seats must be open when you book, in the cabin you booked.',
+            'The promise can fall through if the airline swaps to a smaller plane, or if you change your own seat choice afterwards.',
+            'Where the airline assigns seats for you, it must do so by the day before the flight.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'The rule that’s coming',
+      blocks: [
+        { kind: 'p', text: 'The August 2024 proposal would require airlines to seat a child 13 or under next to an accompanying adult for free within 48 hours of booking when adjacent seats are open, in every class, without pushing basic fares into middle seats only. If there are no seats together, families would choose between a full refund and waiting; if seats still don’t open by boarding, the airline would have to rebook them free on the next flight with seats together.' },
+        { kind: 'note', title: 'Not law yet', text: 'As of 18 December 2026 the rule hadn’t been published. We’ll update this page when it is.' },
+      ],
+    },
+    {
+      heading: 'How to make sure you sit together',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Book everyone on one reservation', text: 'Every promise above depends on it.' },
+            { title: 'Choose seats when you book', text: 'If your fare lets you pick seats, do it straight away while pairs are still open.' },
+            { title: 'On basic fares, check the app', text: 'Alaska, Southwest and Delta assign seats on their cheapest fares at or after check-in. Check in as soon as it opens and look at what you got.' },
+            { title: 'Ask before boarding', text: 'If you’re split up, talk to the gate agent before boarding starts. On United, ask about a free switch to a flight where you can sit together.' },
+          ],
+        },
+        { kind: 'tip', title: 'Under 2?', text: 'The FAA says the safest place for a child under two is in an approved car seat or harness, not on your lap. Look for “certified for use in aircraft” on the label. Our [babies by airline](/how-to/babies-by-airline) guide covers lap infants and bassinets.' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Do I have to pay to sit with my child?', a: 'Not on Alaska, American, Frontier, Hawaiian or JetBlue for children 13 and under, or on United for children under 12, as long as you meet the conditions. Delta and Southwest don’t guarantee it.' },
+            { q: 'Is there a law that families must sit together?', a: 'Not yet. A rule proposed in August 2024 would require it for children 13 and under, and the Transportation Secretary said in December 2026 it would be finalized by the end of the year.' },
+            { q: 'Does it work on basic economy?', a: 'On the five airlines with the DOT promise, yes: it covers every fare. United’s policy covers Basic Economy too.' },
+            { q: 'What if the airline changes the plane?', a: 'A swap to a smaller plane is one of the conditions that can undo the promise. Ask the gate agent to reseat you before boarding.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/how-to/travelling-with-kids', icon: 'users', title: 'Travelling with kids', note: 'Documents, seats and sanity.' },
+    { href: '/how-to/babies-by-airline', icon: 'users', title: 'Babies by airline', note: 'Lap infants, bassinets and strollers.' },
+    { href: '/how-to/basic-economy-compared', icon: 'sliders', title: 'Basic economy compared', note: 'What the cheapest fares leave out.' },
+  ],
+  sources: [
+    { label: 'US Department of Transportation: family seating dashboard', url: 'https://www.transportation.gov/airconsumer/airline-family-seating-dashboard' },
+    { label: 'US Department of Transportation: proposed family seating rule (Aug 2024)', url: 'https://www.transportation.gov/briefing-room/biden-harris-administration-proposes-ban-family-seating-junk-fees-charged-airlines' },
+    { label: 'United: families sitting together (Feb 2023)', url: 'https://united.mediaroom.com/2023-02-20-United-Makes-It-Easier-for-Families-to-Sit-Together' },
+    { label: 'Delta: children and infant travel', url: 'https://www.delta.com/us/en/children-infant-travel/overview' },
+    { label: 'The Points Guy: family seating by airline (Mar 2026)', url: 'https://thepointsguy.com/guide/family-seats-together-plane/' },
+    { label: 'Simple Flying: DOT to finalize family seating rule (Dec 2026)', url: 'https://simpleflying.com/us-dot-ban-airlines-charging-parents-sit-with-young-kids/' },
+    { label: 'FAA: flying with children', url: 'https://www.faa.gov/travelers/fly_children' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating];

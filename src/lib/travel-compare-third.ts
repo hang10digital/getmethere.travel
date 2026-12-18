@@ -3,6 +3,14 @@ import { POINT_VALUES } from './points';
 import { REWARDS } from './rewards-data';
 import type { Tool } from './rewards-learn';
 import type { TravelHowto } from './travel-howtos';
+import { CHECKED_HOWTOS } from './travel-howtos-checked';
+
+/** An article rewritten in the Data health pass (travel-howtos-checked.ts), kept in its place in this list. */
+function checked(id: string): TravelHowto {
+  const g = CHECKED_HOWTOS.find((x) => x.id === id);
+  if (!g) throw new Error(`No rewritten article ${id}`);
+  return g;
+}
 
 /**
  * Third batch of comparisons (December 2026): seat width, meals and family seating by airline, budget airlines
@@ -126,60 +134,7 @@ export const THIRD_COMPARES: TravelHowto[] = [
     ],
     tools: [L.long, L.planes, L.legroom],
   },
-  {
-    id: 'family-seating-by-airline',
-    group: 'compare',
-    title: 'Seating families together by airline',
-    blurb: 'Which airlines promise to seat kids next to a parent for free, even on the cheapest fares, and what to do if you’re split up.',
-    cover: { file: 'Airplane_to_Ljubljana_(5745904109).jpg', path: '8/86', credit: 'Eric Bréchemier, CC BY' },
-    keywords: ['sit together', 'seat together', 'seated together', 'family seating', 'seats together', 'kids seat', 'sit with my child', 'sit with my kid', 'split up', 'not sitting together', 'family seats', 'seat next to my child'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'check', label: 'Free promise', value: 'American, Alaska, Frontier, JetBlue, United' },
-      { icon: 'users', label: 'Ages covered', value: '13 and under' },
-      { icon: 'tag', label: 'Book', value: 'Everyone on one reservation' },
-      { icon: 'x', label: 'US law', value: 'No rule yet' },
-    ],
-    sections: [
-      {
-        heading: 'Who promises what',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Airline', 'Free seats together for kids?', 'Good to know'],
-            rows: [
-              ['[American](/airlines/AA)', '**Yes**, 13 and under, all fares', 'Seats open up nearer the day if none are free at booking'],
-              ['[Alaska](/airlines/AS)', '**Yes**, 13 and under, all fares', ''],
-              ['[United](/airlines/UA)', '**Yes**, 13 and under, all fares', 'The app finds free seats together, even on Basic Economy'],
-              ['[JetBlue](/airlines/B6)', '**Yes**, 13 and under, all fares', ''],
-              ['[Frontier](/airlines/F9)', '**Yes**, 13 and under', 'Even though seat selection usually costs extra'],
-              ['[Delta](/airlines/DL)', 'Tries, but no written promise', 'Pick seats at booking (free on Main and up), or ask at the gate'],
-              ['[Southwest](/airlines/WN)', 'Check its family policy', 'Assigned seats since January 2026; families used to board early'],
-            ],
-            note: 'Based on each airline’s customer service plan, checked December 2026. Under the promises, a child sits next to at least one adult on the same booking.',
-          },
-          { kind: 'note', title: 'No US rule yet', text: 'The Department of Transportation proposed banning family seating fees in 2024, but it isn’t in force. The airlines above promise it on their own.' },
-        ],
-      },
-      {
-        heading: 'How to make sure you sit together',
-        blocks: [
-          {
-            kind: 'steps',
-            items: [
-              { title: 'Book on one reservation', text: 'The promises only work when the child and adult are on the same booking.' },
-              { title: 'Pick seats early', text: 'If the airline lets you choose for free, do it when you book. On basic fares, check the app a few days before.' },
-              { title: 'Check in early', text: 'Check in as soon as it opens (usually 24 hours before) and look at the seat map.' },
-              { title: 'Ask at the gate', text: 'Gate agents can move people before boarding. Don’t leave it until everyone’s on the plane.' },
-            ],
-          },
-          { kind: 'tip', title: 'Car seats', text: 'An FAA-approved car seat goes in a window seat so it doesn’t block anyone’s way out. Not in exit rows or the row in front of or behind them.' },
-        ],
-      },
-    ],
-    tools: [L.kids, L.babies, L.seats],
-  },
+  checked('family-seating-by-airline'),
   {
     id: 'budget-airlines-europe-asia',
     group: 'services',
