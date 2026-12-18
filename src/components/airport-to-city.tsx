@@ -8,6 +8,9 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { CITY_AIRPORTS, REGION_LABELS, type CityAirport, type CityRegion, type WayMode } from '@/lib/airport-to-city';
 
+import { airportInfo } from '@/lib/airport-guide';
+
+import { AirportRides } from './partner-links-ui';
 import { CheckBox } from './tool-frame';
 import { LineIcon, type LineIconName } from './line-icon';
 
@@ -73,6 +76,7 @@ export function AirportToCity({ start = 'JFK' }: { start?: string }) {
           </ThemedText>
         </View>
       ) : null}
+      <AirportRides city={a.city} country={airportInfo(a.code)?.country} source="guide" />
       <Link href={`/airports/${a.code}`}>
         <ThemedText type="linkPrimary">Full {a.name} airport guide</ThemedText>
       </Link>

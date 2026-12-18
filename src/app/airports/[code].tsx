@@ -17,6 +17,7 @@ import { FlightDealCard } from '@/components/flight-deal-card';
 import { LoungeCard, LoungeShelf } from '@/components/lounge-card';
 import { CardGrid, Photo } from '@/components/place-card';
 import { PlaceMap } from '@/components/place-map';
+import { AirportRides, StorageLine } from '@/components/partner-links-ui';
 import { AirportRentalCars } from '@/components/rental-car-ui';
 import { heading, ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
@@ -296,7 +297,11 @@ function fullSections(a: AirportInfo, d: AirportDetail): ArticleSection[] {
     ),
     section(
       'Getting there and away',
-      <IconCards items={d.ways.map((w) => ({ icon: WAY_ICON[w.icon], title: w.title, text: w.text, tag: [w.time, w.cost].filter(Boolean).join(' · ') || undefined }))} />,
+      <>
+        <IconCards items={d.ways.map((w) => ({ icon: WAY_ICON[w.icon], title: w.title, text: w.text, tag: [w.time, w.cost].filter(Boolean).join(' · ') || undefined }))} />
+        <AirportRides city={a.city} country={a.country} />
+        <StorageLine city={a.city} country={a.country} source="airport" airport />
+      </>,
     ),
     section('Pick-ups and drop-offs', <IconCards items={d.pickup.map((p) => ({ icon: 'pin' as const, title: p.title, text: p.text, tag: p.tag }))} />),
     section('Parking', <IconCards items={d.parking.map((p) => ({ icon: 'parking' as const, title: p.title, text: p.text, tag: p.tag }))} />),
@@ -318,8 +323,36 @@ function fullSections(a: AirportInfo, d: AirportDetail): ArticleSection[] {
 function lightSections(a: AirportInfo, us: boolean, based: string[]): ArticleSection[] {
   const out: ArticleSection[] = [];
   const ways = cityAirport(a.code);
-  if (ways) out.push(section(`Getting into ${a.city}`, <AirportWays a={ways} />));
-  else if (a.toTown) out.push(section(`Getting into ${a.city}`, <Callout kind="tip" title="" label="Getting there" text={a.toTown} />));
+  // Ways into town (where we've read them), then rides to book ahead and bag storage (partner-links.ts).
+  // Not for airfields without airline flights: nobody needs a transfer from a glider club.
+  const served = a.inGuide || !!a.passengers || a.size >= 2 || a.airlines.length > 0;
+  const rides = served ? (
+    <>
+      <AirportRides city={a.city} country={a.country} />
+      <StorageLine city={a.city} country={a.country} source="airport" airport />
+    </>
+  ) : null;
+  if (ways)
+    out.push(
+      section(
+        `Getting into ${a.city}`,
+        <>
+          <AirportWays a={ways} />
+          {rides}
+        </>,
+      ),
+    );
+  else if (a.toTown)
+    out.push(
+      section(
+        `Getting into ${a.city}`,
+        <>
+          <Callout kind="tip" title="" label="Getting there" text={a.toTown} />
+          {rides}
+        </>,
+      ),
+    );
+  else if (rides) out.push(section(`Getting into ${a.city}`, rides));
   if (based.length)
     out.push(
       section(

@@ -23,6 +23,8 @@ import { LineIcon, type LineIconName } from './line-icon';
 import { AreaCommunity, CityCommunity } from './city-community';
 import { AreaEvents, GuideEvents } from './event-ui';
 import { CityCarLine } from './rental-car-ui';
+import { bestTransfer } from '@/lib/partner-links';
+import { PartnerLine, StorageLine } from './partner-links-ui';
 import { Contents, jumpTo } from './guide-contents';
 import { useHighsLabel, WeatherChart, WeatherSpark } from './weather-chart';
 import { SaveToTripLink } from './trip-save';
@@ -339,7 +341,11 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
           </View>
         ) : null}
         {cityGuide && /getting around/i.test(s.heading) ? (
-          <CityCarLine cityKey={city.key} cityName={city.name} country={city.country} />
+          <>
+            <CityCarLine cityKey={city.key} cityName={city.name} country={city.country} />
+            <PartnerLine icon="🚕" lead={`Landing late or with lots of bags? Have a driver meet you and take you into ${city.name}.`} link={bestTransfer(city.name, city.country)} source="guide" />
+            <StorageLine city={city.name} country={city.country} source="guide" />
+          </>
         ) : null}
         {cityGuide && s === eventsSection ? <GuideEvents cityKey={city.key} cityName={city.name} /> : null}
         {area && s === eventsSection ? <AreaEvents city={city} area={area} areas={areas} /> : null}

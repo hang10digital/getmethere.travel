@@ -7,6 +7,7 @@ import { placeTickets, stayBooking } from '@/lib/place-booking';
 import { originCode } from '@/lib/fares';
 import { partnerFor } from '@/lib/partners';
 import { carPricesUrl } from '@/lib/car-prices';
+import { bestTransfer } from '@/lib/partner-links';
 import { isCarRental } from '@/lib/item-types';
 import { isBooked } from '@/lib/trip-todos';
 import type { ItineraryItem } from '@/lib/types';
@@ -18,7 +19,8 @@ export { BookLinks, type BookLink };
 
 /**
  * The booking link for a plan that isn't booked yet: flights on Aviasales, stays through Stay22,
- * activities on Tiqets (or a joined tours partner, partners.ts), rental cars on EconomyBookings.
+ * activities on Tiqets (or a joined tours partner, partners.ts), rental cars on EconomyBookings, airport
+ * rides on Welcome Pickups or Kiwitaxi (partner-links.ts).
  * Nothing once it's booked (a confirmation number or ✓ Booked), or once its day has passed. Ideas with no day
  * still get stays, tickets and cars (without dates); flights need a day.
  */
@@ -39,6 +41,14 @@ export function itemBookLinks(item: ItineraryItem, today = new Date().toISOStrin
   if (item.category === 'stay') {
     const b = stayBooking({ name: item.title, where: d.location, placeKey: placeKeyOf(item.title, d.location), subtype: item.subtype, checkIn: item.day || undefined, checkOut: d.endDay });
     return b ? [{ label: b.label, url: b.url }] : [];
+  }
+  // An airport ride that isn't booked yet ("Transfer to hotel", "Taxi from LIS"): a pre-booked ride into town.
+  if (item.category === 'travel' && ['car', 'other'].includes(item.subtype) && !isCarRental(item) && /transfer|taxi|cab\b|pick ?-?up|airport (ride|shuttle|car)/i.test(item.title)) {
+    // The airport end names the city ("Lisbon (LIS)"); a hotel name at the other end wouldn't.
+    const airportEnd = [d.from, d.to].find((x) => x && /\([A-Z]{3}\)/.test(x));
+    const town = (airportEnd || d.to || d.location || '').replace(/\s*\([A-Z]{3}\)\s*/g, ' ').replace(/\s+(international\s+)?airport\b.*$/i, '').trim();
+    const city = town.split(',')[0].trim();
+    return city ? [{ label: 'Book a ride', url: bestTransfer(city).url }] : [];
   }
   if (isCarRental(item)) {
     const code = originCode(d.location);

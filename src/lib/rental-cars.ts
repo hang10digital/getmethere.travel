@@ -3,8 +3,8 @@
  * "do I need a car here?"), never a Discover tab of their own.
  *
  * Prices go through our Travelpayouts partners (api/go): EconomyBookings opens with the airport already
- * filled in (its documented `idpickval` link), DiscoverCars is the second place to compare. Neither
- * partner documents links with dates, so the dates are typed on their site.
+ * filled in (its documented `idpickval` link), then Localrent, GetRentacar, Auto Europe or QEEQ by country
+ * (partner-links.ts). None of them document links with dates, so the dates are typed on their site.
  *
  * The airport and city lines below are hand-written (December 2026) from airport and tourism sites.
  * They say how you reach the cars and whether a visitor needs one, nothing that changes week to week.
@@ -13,14 +13,18 @@
 import { airportInfo } from './airport-guide';
 import { originCode } from './fares';
 import { carPricesUrl } from './car-prices';
+import { moreCarLinks } from './partner-links';
 import { isCarRental } from './item-types';
 import type { ItineraryItem } from './types';
 
 export { isCarRental };
 export { carPricesUrl };
 
-/** DiscoverCars, the second partner to compare against. */
-export const discoverCarsUrl = 'https://www.discovercars.com/';
+/**
+ * Second places to compare, after EconomyBookings, for an airport: Localrent, GetRentacar, Auto Europe or QEEQ
+ * depending on the country (partner-links.ts). Only programs we've joined.
+ */
+export const moreCarsAt = (code: string | undefined) => moreCarLinks(code ? airportInfo(code)?.country : undefined);
 
 
 // ---------------------------------------------------------------------------------------------------
@@ -268,6 +272,15 @@ const nextDay = (iso: string) => {
  * already has a rental car around then. At most two, so it never takes over the itinerary.
  */
 export function carPrompts(items: ItineraryItem[], today = new Date().toISOString().slice(0, 10)): CarPrompt[] {
+  return arrivalPrompts(items, today).filter((p) => p.need !== 'no');
+}
+
+/**
+ * The same arrivals, including cities where you won't want a car: there the trip page offers a ride into town
+ * instead (Welcome Pickups, Kiwitaxi). A city's arrival is skipped when the trip already has a car, taxi or
+ * transfer that day. Still at most two.
+ */
+export function arrivalPrompts(items: ItineraryItem[], today = new Date().toISOString().slice(0, 10)): CarPrompt[] {
   const dated = items.filter((i) => i.day);
   const flights = dated
     .filter((i) => i.category === 'travel' && i.subtype === 'flight')
@@ -288,7 +301,8 @@ export function carPrompts(items: ItineraryItem[], today = new Date().toISOStrin
     const info = airportInfo(code);
     const city = info?.city ?? d.to ?? code;
     const need = carsInCity(city)?.need;
-    if (need === 'no') continue;
+    // Car-free cities: a ride into town, unless one's already on the trip that day.
+    if (need === 'no' && dated.some((i) => i.day === day && i.category === 'travel' && i.subtype !== 'flight')) continue;
     out.push({
       itemId: f.id,
       code,

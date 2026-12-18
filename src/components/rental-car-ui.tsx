@@ -9,7 +9,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { openPartner } from '@/lib/affiliate';
 import { airportHref } from '@/lib/airport-guide';
 import { originCode } from '@/lib/fares';
-import { ACCESS_LABEL, carPricesUrl, carsAtAirport, carsInCity, discoverCarsUrl, NEED_LABEL } from '@/lib/rental-cars';
+import { ACCESS_LABEL, carPricesUrl, carsAtAirport, carsInCity, moreCarsAt, NEED_LABEL } from '@/lib/rental-cars';
 
 /**
  * "Car rentals at SAN", the home for rental cars: how you get to the cars, which companies are at the
@@ -62,8 +62,12 @@ export function AirportRentalCars({ code, city }: { code: string; city: string }
             </ThemedText>
           ) : null}
           <View style={styles.buttons}>
-            <Button size="sm" variant="secondary" label={`Compare car prices at ${code} ↗`} onPress={() => openPartner(carPricesUrl({ code, city }), 'flights')} />
-            <Button size="sm" variant="tertiary" label="DiscoverCars ↗" onPress={() => openPartner(discoverCarsUrl, 'flights')} />
+            <Button size="sm" variant="secondary" label={`Compare car prices at ${code} ↗`} onPress={() => openPartner(carPricesUrl({ code, city }), 'airport')} />
+            {moreCarsAt(code)
+              .slice(0, 3)
+              .map((l) => (
+                <Button key={l.partner} size="sm" variant="tertiary" label={`${l.label} ↗`} onPress={() => openPartner(l.url, 'airport')} />
+              ))}
           </View>
         </View>
       </CitySection>

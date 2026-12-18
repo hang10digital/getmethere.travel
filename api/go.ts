@@ -29,9 +29,20 @@ const BRANDS = [
   'compensair.com',
   'intui.travel',
   'welcomepickups.com',
+  // Airport transfers
+  'kiwitaxi.com',
+  'gettransfer.com',
+  // Luggage storage
+  'radicalstorage.com',
+  // City passes and tours
+  'gocity.com',
+  'kkday.com',
   // Rental cars
   'economybookings.com',
-  'discovercars.com',
+  'localrent.com',
+  'getrentacar.com',
+  'qeeq.com',
+  'autoeurope.eu',
 ];
 
 const allowed = (url: URL) =>
