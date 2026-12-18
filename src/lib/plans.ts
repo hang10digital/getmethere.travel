@@ -3,11 +3,23 @@ import type { PlanId } from './types';
 export type Plan = {
   id: PlanId;
   name: string;
-  pricePerYear: number; // USD
+  pricePerYear: number; // USD: what you pay today (the founding price while FOUNDING_OFFER is on)
+  /** The regular price after the founding offer ends. Shown struck through on /pricing. */
+  listPricePerYear?: number;
   tripLimit: number | null; // null = unlimited (keep in step with enforce_trip_limit in trip-limits.sql)
   audience: string;
   features: string[];
 };
+
+/**
+ * Founding prices (Mark 2026-12-18): early subscribers pay pricePerYear and keep it for as long as they stay
+ * subscribed; later sign-ups pay listPricePerYear. Turn off (false) when the offer ends, then set pricePerYear
+ * to the list price; founding members' locked price will live on their Stripe subscription, not here.
+ */
+export const FOUNDING_OFFER = true;
+
+/** True when a plan is on its founding discount right now. */
+export const onFoundingPrice = (p: Plan) => FOUNDING_OFFER && !!p.listPricePerYear && p.listPricePerYear > p.pricePerYear;
 
 /**
  * Every plan. /pricing shows the traveller plans (TRAVELLER_PLANS); the Professional plan ('planner') has its
@@ -30,6 +42,7 @@ export const PLANS: Plan[] = [
     id: 'traveller',
     name: 'Traveller',
     pricePerYear: 19,
+    listPricePerYear: 24,
     tripLimit: 25,
     audience: 'More trips, with your people',
     features: ['Everything in Free', 'Up to 25 trips', 'Up to 10 people a trip', '5 fare alerts', '250 MB files per trip', 'Print or save as PDF', 'Live flight prices', 'Group polls', 'Split costs, settle up', 'Travel documents', 'Soon: offline trips'],
@@ -38,6 +51,7 @@ export const PLANS: Plan[] = [
     id: 'explorer',
     name: 'Explorer',
     pricePerYear: 39,
+    listPricePerYear: 49,
     tripLimit: 50,
     audience: 'We watch your trips for you',
     features: ['Everything in Traveller', 'Up to 50 trips', 'Up to 20 people a trip', '25 fare alerts', '1 GB files per trip', 'Trip check alerts', 'Price watch on bookings', 'Live flight-day updates', 'Email bookings in', 'AI reads your tickets', 'Wallet from statements', 'Points deals and tools'],
@@ -45,7 +59,8 @@ export const PLANS: Plan[] = [
   {
     id: 'jetsetter',
     name: 'Jetsetter',
-    pricePerYear: 99,
+    pricePerYear: 79,
+    listPricePerYear: 99,
     tripLimit: 150,
     audience: 'For points and miles pros',
     features: ['Everything in Explorer', 'Up to 150 trips', 'Up to 50 people a trip', '100 fare alerts', '2 GB files per trip', 'Transfer bonus alerts', 'Card offer alerts', 'Points expiry reminders', 'Most flight searches', 'Priority support', 'Soon: points seat alerts'],
