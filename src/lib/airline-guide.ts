@@ -70,13 +70,13 @@ export const airlineGuideCodes = (): string[] => [...guideRows().keys()];
 export const airlineListCodes = (): string[] => [...airlineGuideCodes(), ...listedAirlineCodes().filter((c) => !guideRows().has(c))];
 
 /**
- * How sure we are of an airline's guide (data-trust.ts). Full guides were checked against the airline's own
- * pages, saved with them: verified. The short summaries were written without links: unverified, so the
- * summary hides until the weekly re-check sources it. Alliance, hubs and program stay: other pages rely on them,
+ * How sure we are of an airline's guide (data-trust.ts). Full guides were written from the airline's own
+ * pages, but only its home page is saved: sourced (verified needs the pages each fact was read on). The
+ * short summaries were written without links: unverified, so the summary hides until the weekly re-check sources it. Alliance, hubs and program stay: other pages rely on them,
  * and they're first in the re-check queue.
  */
 export const airlineConfidence = (code: string): Confidence =>
-  withAddedSource('airline', code, airlineFull(code)?.site ? 'verified' : !guideRows().has(code) && listedAirline(code) ? 'sourced' : 'unverified');
+  withAddedSource('airline', code, airlineFull(code)?.site ? 'sourced' : !guideRows().has(code) && listedAirline(code) ? 'sourced' : 'unverified');
 
 const memo = new Map<string, AirlineInfo | null>();
 

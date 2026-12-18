@@ -203,14 +203,14 @@ const fromRow = (r: Row): CityEvent => ({
 });
 
 /**
- * How sure we are of an event (data-trust.ts). `official_url` is the organiser's or venue's own site, which
- * is tier 1 for its own event (source-tiers.ts), so it makes the event verified unless it points at a social
- * or review site; otherwise the best of `sources` decides (a trusted reference = sourced); nothing, unverified.
+ * How sure we are of an event (data-trust.ts). An event links to the organiser's or venue's own site, or a
+ * trusted reference, but no record says each date and detail was read on that page: sourced at best. A link
+ * only to a social or review site, or none, is unverified (hidden).
  */
 export function eventConfidence(e: Pick<CityEvent, 'officialUrl' | 'sources'>): Confidence {
-  if (e.officialUrl && !isHintSite(e.officialUrl)) return 'verified';
+  if (e.officialUrl && !isHintSite(e.officialUrl)) return 'sourced';
   const best = e.sources.reduce<number>((t, u) => (u ? Math.min(t, tierOf(u)) : t), 3);
-  return best === 1 ? 'verified' : best === 2 ? 'sourced' : 'unverified';
+  return best <= 2 ? 'sourced' : 'unverified';
 }
 
 const cache = new Map<string, Promise<CityEvent[]>>();

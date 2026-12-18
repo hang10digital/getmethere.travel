@@ -2,9 +2,13 @@
  * How sure we are of each fact on the site, and what travellers see because of it.
  *
  * Every record (a lounge, an airport guide, a card guide, a place…) has a confidence level:
- *   verified   — confirmed on an official (tier 1) page, with the link saved;
- *   sourced    — from a trusted reference (tier 2), or a file that names its checked sources;
+ *   verified   — every fact was read on the pages listed with it, on a recorded date, and at least one of
+ *                those pages is official (tier 1): the Data health rewrites, entry rules, lounge rows, news;
+ *   sourced    — a trusted link is saved (an official home page, an organiser's site, a reference page), or
+ *                a file names the sources it was written from, but nobody read it fact by fact against them;
  *   unverified — written without a source we can point to. Unverified facts are not shown (HIDE_UNVERIFIED).
+ * A home page link alone never makes a record verified: it shows the program or airport exists, not that our
+ * fees, rules and numbers match it.
  * The tiers are in source-tiers.ts; every record in code is listed, with its level and source, by
  * data-ledger.ts. The database keeps the live side (data-health.sql): re-check results, records taken down
  * when their source stopped confirming them, and corrections travellers sent that a source confirmed.
@@ -176,6 +180,17 @@ export function addedSource(kind: DataKind, key: string): { confidence: Confiden
 }
 
 /** The better of a record's own confidence and one from a source added later. */
+/**
+ * A written piece graded by the pages its facts were read on: `read` is the day they were read (ISO date).
+ * Verified when they were read and at least one is official; sourced when only reference pages were read;
+ * unverified with no read date or only tier 3 pages (blogs, forums), which never count on their own.
+ */
+export function readConfidence(sources: { url: string }[] | undefined, read: string | undefined): Confidence {
+  const tiers = read ? (sources ?? []).map((s) => tierOf(s.url)) : [];
+  if (!tiers.some((t) => t < 3)) return 'unverified';
+  return tiers.includes(1) ? 'verified' : 'sourced';
+}
+
 export function withAddedSource(kind: DataKind, key: string, own: Confidence): Confidence {
   const added = addedSource(kind, key)?.confidence;
   if (!added) return own;

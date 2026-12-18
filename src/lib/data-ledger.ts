@@ -41,7 +41,7 @@ import { CARD_TRIP_PERKS, PERKS_CHECKED } from './trip-cards';
 import { LEARN } from './rewards-learn';
 import { MORE_LEARN } from './rewards-learn-more';
 import { ALL_HOWTOS, howtoConfidence, howtoKind } from './travel-howtos';
-import { addedSource, loungeConfidence, withAddedSource } from './data-trust';
+import { addedSource, loungeConfidence, readConfidence, withAddedSource } from './data-trust';
 import { CARDS } from './wallet';
 
 export type LedgerRecord = {
@@ -188,7 +188,8 @@ export function ledger(): LedgerRecord[] {
       key: r.id,
       label: r.name,
       path: `/rewards/${r.id}`,
-      confidence: byLink(r.site, 'sourced'),
+      // The program's home page shows it exists; the facts were written from its pages but no list of them is kept.
+      confidence: withAddedSource('rewards', r.id, 'sourced'),
       sourceUrl: r.site,
       sourceNote: 'Program’s own pages and news releases, cross-checked with dated points sites.',
       checked: r.checked,
@@ -289,7 +290,7 @@ export function ledger(): LedgerRecord[] {
       key: g.id,
       label: g.title,
       path: `/rewards/learn/${g.id}`,
-      confidence: withAddedSource('points-howto', g.id, g.sources?.length ? byLink(first, 'sourced') : 'unverified'),
+      confidence: withAddedSource('points-howto', g.id, readConfidence(g.sources, g.checked)),
       sourceUrl: first ?? addedSource('points-howto', g.id)?.url,
       sourceNote: g.sources?.length ? `Checked against ${g.sources.map((s) => s.label).join('; ')}.` : 'Advice written by us; no sources saved.',
       checked: g.checked ?? addedSource('points-howto', g.id)?.checked ?? g.updated,
