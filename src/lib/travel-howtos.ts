@@ -1352,61 +1352,7 @@ const FIRST_HOWTOS: TravelHowto[] = [
     ],
     tools: [{ href: '/how-to/checked-bag-fees', icon: 'luggage', title: 'Bag fees by airline', note: 'What each airline charges per bag.' }, { href: '/how-to/legroom-by-airline', icon: 'up', title: 'Legroom by airline', note: 'Economy and extra-legroom seats.' }, T.flights],
   },
-  {
-    id: 'carry-on-sizes',
-    group: 'compare',
-    title: 'Carry-on sizes by airline',
-    blurb: 'Cabin bag and personal item limits on each US airline, in inches.',
-    cover: { file: 'Aboard_Air_France_plane_to_Ljubljana_(5745913505).jpg', path: '5/5d', credit: 'Eric Bréchemier, CC BY' },
-    keywords: ['carry on size', 'carry-on size', 'carry on dimensions', 'carry-on dimensions', 'cabin bag size', 'personal item size', 'size limit', 'bag size', 'will my bag fit', 'overhead bin size', '22 x 14 x 9', 'under seat bag'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'luggage', label: 'Usual limit', value: '22 × 14 × 9 in' },
-      { icon: 'up', label: 'Most room', value: 'Southwest, Frontier' },
-      { icon: 'x', label: 'Paid carry-on', value: 'Low-cost airlines' },
-      { icon: 'check', label: 'Includes', value: 'Wheels and handles' },
-    ],
-    sections: [
-      {
-        heading: 'Limits side by side',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Airline', 'Carry-on (in)', 'Personal item (in)', 'Carry-on on cheapest fare'],
-            rows: [
-              ['[American](/airlines/AA)', '22 × 14 × 9', '18 × 14 × 8', 'Included'],
-              ['[Delta](/airlines/DL)', '22 × 14 × 9', 'Fits under the seat', 'Included'],
-              ['[United](/airlines/UA)', '22 × 14 × 9', '17 × 10 × 9', '**Not** on Basic Economy (most US routes)'],
-              ['[Southwest](/airlines/WN)', '24 × 16 × 10', '16.25 × 13.5 × 8', 'Included'],
-              ['[Alaska](/airlines/AS) and [Hawaiian](/airlines/HA)', '22 × 14 × 9', 'Fits under the seat', 'Included'],
-              ['[JetBlue](/airlines/B6)', '22 × 14 × 9', '17 × 13 × 8', 'Check your fare'],
-              ['[Frontier](/airlines/F9)', '24 × 16 × 10', '18 × 14 × 8', 'Paid extra on most fares'],
-              ['Allegiant', '22 × 16 × 10', '16 × 15 × 7', 'Paid extra'],
-              ['Sun Country', '24 × 16 × 11', '17 × 13 × 9', 'Paid extra on most fares'],
-            ],
-            note: 'Checked December 2026. Sizes include wheels and handles. Airlines abroad often add a weight limit too.',
-          },
-        ],
-      },
-      {
-        heading: 'Getting it on board',
-        blocks: [
-          {
-            kind: 'checklist',
-            items: [
-              'A 22 × 14 × 9 in bag fits nearly every US airline; a 24 in bag only a few.',
-              'Soft bags squeeze into sizers; hard cases don’t.',
-              'Late boarding groups may have to gate-check when bins fill. It’s usually free at the gate on the big airlines.',
-              'Low-cost airlines charge the most for a cabin bag at the gate: add it when you book.',
-              'Liquids, batteries and what must go in the cabin: see [carry-on and liquids rules](/how-to/carry-on-rules).',
-            ],
-          },
-        ],
-      },
-    ],
-    tools: [{ href: '/how-to/carry-on-rules', icon: 'luggage', title: 'Carry-on and liquids rules', note: 'The 100 ml rule and batteries.' }, { href: '/how-to/packing-light', icon: 'check', title: 'Packing light', note: 'Carry-on only, without missing anything.' }, { href: '/how-to/checked-bag-fees', icon: 'wallet', title: 'Bag fees by airline', note: 'If it won’t fit.' }],
-  },
+  rewritten('carry-on-sizes'),
   {
     id: 'wifi-by-airline',
     group: 'compare',

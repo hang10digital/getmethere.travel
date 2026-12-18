@@ -1,4 +1,5 @@
 import { BAG_FEES, BAG_FEES_READ, BAG_FEES_VARY, HEAVY_BAG_FEES } from './bag-fees';
+import { CARRY_ON_ABROAD, CARRY_ON_LIMITS, CARRY_ON_READ, dimsLabel } from './carry-on';
 import type { Tool } from './rewards-learn';
 import type { TravelHowto } from './travel-howtos';
 
@@ -51,7 +52,6 @@ const checkedBagFees: TravelHowto = {
           kind: 'table',
           head: ['Airline', '1st bag', '2nd bag', '3rd bag', 'Good to know'],
           rows: BAG_FEES.map((r) => [link(r.code, r.name), withLate(r.first, r.firstLate), withLate(r.second, r.secondLate), money(r.third), r.note]),
-          flex: [0.9, 1.1, 1.1, 0.6, 2.6],
           note: 'Economy, within the US, one way, read on each airline’s fee page on 18 December 2026 (United from The Points Guy’s October 2026 fee guide, as united.com’s pages don’t load without a browser). The airline’s own page and your booking are final.',
         },
         {
@@ -181,4 +181,138 @@ const checkedBagFees: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees];
+
+/** Litres a bag of these inches holds (1 cubic inch = 0.016387 litres), to one decimal. */
+const litres = (d: number[]) => Math.round(d[0] * d[1] * d[2] * 0.016387);
+
+const carryOnSizes: TravelHowto = {
+  id: 'carry-on-sizes',
+  group: 'compare',
+  title: 'Carry-on sizes by airline',
+  blurb: 'The carry-on and personal item limits on every big US airline and the airlines abroad Americans fly most, which fares leave the carry-on out, and a checker for your own bag.',
+  cover: { file: 'Aboard_Air_France_plane_to_Ljubljana_(5745913505).jpg', path: '5/5d', credit: 'Eric Bréchemier, CC BY' },
+  keywords: ['carry on size', 'carry-on size', 'carry on dimensions', 'carry-on dimensions', 'cabin bag size', 'personal item size', 'size limit', 'bag size', 'will my bag fit', 'overhead bin size', '22 x 14 x 9', 'under seat bag', 'carry on weight', 'cabin bag weight', 'hand luggage size', 'ryanair bag size', 'easyjet bag size'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: CARRY_ON_READ,
+  glance: [
+    { icon: 'luggage', label: 'Most US airlines', value: '22 × 14 × 9 in' },
+    { icon: 'up', label: 'Roomiest', value: 'Southwest, Frontier, Sun Country' },
+    { icon: 'x', label: 'No carry-on', value: 'United Basic, budget fares' },
+    { icon: 'check', label: 'Counts', value: 'Wheels and handles' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'A bag of **22 × 14 × 9 inches** (56 × 36 × 23 cm), wheels and handles included, is accepted as a carry-on by every big US airline. Southwest and Frontier take up to **24 × 16 × 10 in**, and Sun Country 24 × 16 × 11 in. On top of the carry-on, every airline lets you bring one **personal item** that fits under the seat in front of you.' },
+        { kind: 'p', text: 'The catch is the fare, not the size. United’s Basic Economy and the cheapest fares on Frontier, Allegiant and Sun Country include only the personal item, and the carry-on costs extra. Abroad, airlines also set weight limits, and Europe’s low-cost airlines charge for anything bigger than an under-seat bag.' },
+      ],
+    },
+    {
+      heading: 'US airlines side by side',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Carry-on', 'Personal item', 'Cheapest fare includes'],
+          rows: CARRY_ON_LIMITS.map((a) => [link(a.code, a.name), dimsLabel(a.carryOn), a.personal ? dimsLabel(a.personal) : 'Fits under the seat', a.cheapest]),
+          note: 'Inches, wheels and handles included. Read on each airline’s page on 18 December 2026 (United and Alaska from The Points Guy, June 2026; Sun Country from Thrifty Traveler). Delta also caps carry-ons at 45 inches added up.',
+        },
+        {
+          kind: 'bars',
+          legend: ['Carry-on', 'Personal item'],
+          suffix: ' L',
+          items: CARRY_ON_LIMITS.filter((a) => a.personal).map((a) => ({ label: a.name, value: litres(a.carryOn), second: litres(a.personal as number[]), href: `/airlines/${a.code}` })),
+          note: 'How much the biggest allowed bag holds, in litres, worked out from the limits above. Airlines that only say “fits under the seat” for the personal item are left out.',
+        },
+      ],
+    },
+    {
+      heading: 'Will your bag fit?',
+      blocks: [
+        { kind: 'p', text: 'Put in your bag’s three sides, measured packed and including wheels and handles, to see which airlines take it as a carry-on or as a free personal item.' },
+        { kind: 'widget', id: 'carry-on' },
+      ],
+    },
+    {
+      heading: 'Carry-on or personal item?',
+      blocks: [
+        {
+          kind: 'compare',
+          good: { title: 'Personal item', items: ['Goes under the seat in front of you', 'Free on every fare, on every airline here', 'A purse, laptop bag, briefcase or small backpack', 'Mostly about 17–18 × 13–14 × 8–9 in where an airline gives a size'] },
+          poor: { title: 'Carry-on', items: ['Goes in the overhead bin', 'Free on most fares at the big airlines; extra on basic and low-cost fares', 'A wheeled cabin bag or a large backpack', 'Usually 22 × 14 × 9 in'] },
+        },
+        { kind: 'tip', title: 'These don’t count', text: 'American lets you bring a diaper bag for each child, a breast pump, a small cooler of breast milk, child seats, strollers and medical or mobility devices on top of your two bags. Delta adds a jacket, an umbrella, food bought after security and a bag of duty-free shopping.' },
+      ],
+    },
+    {
+      heading: 'Fares that leave the carry-on out',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'x', title: 'United Basic Economy', tag: 'Big airline', text: 'One personal item that fits under the seat. A full-size carry-on isn’t included.' },
+            { icon: 'x', title: 'Frontier, Allegiant, Sun Country', tag: 'Low cost', text: 'Every fare includes a personal item; a carry-on is extra, cheapest when added while booking. Sun Country charges about $25–40 while booking and $55 at the airport.' },
+            { icon: 'x', title: 'Air Canada Economy Basic', tag: 'Canada', text: 'Personal item only on flights within Canada and to the US, Mexico and the Caribbean. Bags that turn up at the gate cost CA/US $65–78.' },
+            { icon: 'x', title: 'Lufthansa Economy Basic', tag: 'Europe', text: 'On short and medium-haul flights, a 40 × 30 × 15 cm personal item only.' },
+          ],
+        },
+        { kind: 'p', text: 'JetBlue, by contrast, says every fare includes one carry-on and one personal item, and American, Delta, Southwest and Alaska list a carry-on and a personal item for economy travellers.' },
+      ],
+    },
+    {
+      heading: 'Flying abroad',
+      blocks: [
+        { kind: 'p', text: 'Airlines outside the US publish limits in centimetres, and many add a weight limit that US airlines don’t have. The size is a little different on almost every airline, so check the one you’re flying.' },
+        {
+          kind: 'table',
+          head: ['Airline', 'Cabin bag (cm)', 'Personal item (cm)', 'Weight', 'Cheapest fare'],
+          rows: CARRY_ON_ABROAD.map((a) => [link(a.code, a.name), a.carryOn.replace(/ cm$/, ''), a.personal.replace(/ cm$/, ''), a.weight, a.cheapest]),
+          note: 'Read on each airline’s page on 18 December 2026 (British Airways’ weight from The Points Guy; Ryanair from the Irish Times, January 2026).',
+        },
+        { kind: 'warn', title: 'Weight limits are checked abroad', text: 'Lufthansa allows 8 kg in economy and easyJet 15 kg. Delta caps carry-ons at 22 lb on flights to Beijing and Shanghai and 15 lb on flights to Singapore.' },
+      ],
+    },
+    {
+      heading: 'Getting it on board',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Measure it packed, wheels and all', text: 'Airlines measure from the bottom of the wheels to the top of the handle. A full front pocket can push a bag over.' },
+            { title: 'Soft bags flex; hard cases don’t', text: 'A soft bag a little over the limit may still squeeze into the sizer at the gate. A hard case won’t.' },
+            { title: 'Add a paid carry-on while booking', text: 'On low-cost airlines the price rises the later you add it, and it’s highest at the gate.' },
+            { title: 'Know what can’t go in the bag', text: 'Liquids, power banks and spare batteries have their own rules. See [carry-on and liquids rules](/how-to/carry-on-rules).' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'What size carry-on fits every US airline?', a: '22 × 14 × 9 inches (56 × 36 × 23 cm), including wheels and handles. Every big US airline accepts it as a carry-on.' },
+            { q: 'Do US airlines weigh carry-on bags?', a: 'Mostly not. JetBlue says it has no carry-on weight limit, while Frontier and Sun Country set 35 lb and Hawaiian 25 lb.' },
+            { q: 'Is a backpack a personal item?', a: 'A small one, yes, if it fits under the seat in front of you. Where airlines give a size it’s about 17–18 × 13–14 × 8–9 inches; United’s is smaller at 17 × 10 × 9 in.' },
+            { q: 'Can I bring a carry-on on Basic Economy?', a: 'Not on United, which allows only a personal item. JetBlue says every fare includes a carry-on, and American, Delta, Southwest and Alaska list no such limit on their carry-on pages.' },
+            { q: 'What is the Ryanair free bag size?', a: '40 × 30 × 20 cm, under the seat. A bigger 10 kg cabin bag comes with Priority boarding, which costs extra.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/carry-on', icon: 'luggage', title: 'Carry-on size checker', note: 'Your bag against every airline.' },
+    { href: '/how-to/carry-on-rules', icon: 'luggage', title: 'Carry-on and liquids rules', note: 'The 3-1-1 rule and batteries.' },
+    { href: '/how-to/checked-bag-fees', icon: 'wallet', title: 'Checked bag fees', note: 'If it won’t fit.' },
+    { href: '/how-to/packing-light', icon: 'check', title: 'Packing light', note: 'Carry-on only, without missing anything.' },
+  ],
+  sources: [
+    ...CARRY_ON_LIMITS.map((a) => a.source).filter((src, i, all) => all.findIndex((o) => o.url === src.url) === i),
+    ...CARRY_ON_ABROAD.map((a) => a.source),
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes];

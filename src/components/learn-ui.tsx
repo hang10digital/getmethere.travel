@@ -14,6 +14,7 @@ import type { LearnBlock } from '@/lib/rewards-learn';
 import { Callout, Checklist, Compare, Faq, IconCards, InfoTable, Rich, Steps, ToolCards } from './article-ui';
 import { BagFeeCalc } from './bag-fee-calc';
 import { CardGuideTiles } from './card-guide-tiles';
+import { CarryOnChecker } from './carry-on-checker';
 import { AirlineTile } from './guide-tiles';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
@@ -63,7 +64,7 @@ export function LearnBlockView({ block }: { block: LearnBlock }) {
     case 'free-bag-cards':
       return <FreeBagCards />;
     case 'widget':
-      return <BagFeeCalc boxed />;
+      return block.id === 'carry-on' ? <CarryOnChecker boxed /> : <BagFeeCalc boxed />;
   }
 }
 
