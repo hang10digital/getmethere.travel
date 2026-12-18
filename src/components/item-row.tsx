@@ -134,6 +134,63 @@ function addressRows(item: ItineraryItem, place: { address: string; found: boole
   return [line('address', 'Address', place?.address, { found: place?.found, near: d.location })];
 }
 
+/**
+ * The top of a plan, the same closed or open and in every list: the kind's icon and type (a flight's airline
+ * and number) with Booked and who's going on the right, the name, then one grey line of essentials. Flights
+ * draw their route (and leave out a name that only repeats it). List rows (CompactRow) use it too, so opening a row
+ * only adds the details under it.
+ */
+export function PlanHead({
+  item,
+  j,
+  lounge,
+  meta,
+  right,
+  faces = true,
+  oneLine = false,
+}: {
+  item: ItineraryItem;
+  j: ReturnType<typeof journey> | null;
+  lounge?: boolean;
+  meta?: string;
+  /** Status tags at the right of the type line (Booked / To book, a booking nudge). */
+  right?: ReactNode;
+  /** Who's going, at the far right of the type line. */
+  faces?: boolean;
+  /** Closed list rows: the name in at most 2 lines, the essentials in 1. */
+  oneLine?: boolean;
+}) {
+  return (
+    <>
+      <View style={styles.flightHead}>
+        <ItemIcon item={item} size={14} />
+        <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flex: 1 }]} numberOfLines={1}>
+          {j ? <FlightLabel j={j} /> : lounge ? 'Lounge' : planLabel(item)}
+        </ThemedText>
+        {right}
+        {faces ? <WhoFaces item={item} /> : null}
+      </View>
+      {!j || customTitle(item.title, j) ? (
+        <ThemedText type="smallBold" style={styles.title} numberOfLines={oneLine ? 2 : undefined}>
+          {item.title}
+        </ThemedText>
+      ) : null}
+      {j ? (
+        <View style={styles.flight}>
+          <FlightRoute j={j} />
+          {/* The landing-day / time-difference note waits for the opened card in a list. */}
+          {oneLine ? null : <FlightNote j={j} />}
+        </View>
+      ) : null}
+      {meta ? (
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={oneLine ? 1 : undefined}>
+          {meta}
+        </ThemedText>
+      ) : null}
+    </>
+  );
+}
+
 /** One itinerary item as a card: icon circle, title, place, time, optional photo. Tap it to see everything. */
 export function ItemRow({
   item,
@@ -383,45 +440,7 @@ export function ItemRow({
               {badge}
             </ThemedText>
           ) : null}
-          {j ? (
-            // Flights give the whole width to the route: the airline's logo sits on the label line.
-            <View style={styles.flightHead}>
-              <ItemIcon item={item} size={14} />
-              <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flex: 1 }]} numberOfLines={1}>
-                <FlightLabel j={j} />
-              </ThemedText>
-              {statusTag}
-              {open || take ? null : <BookNudge item={item} />}
-            </View>
-          ) : (
-            // Type-led: a quiet label with the kind's icon (🏨 a stay, 🚗 a drive, 🍽️ dinner), as flights have,
-            // so a hotel never reads as one more activity.
-            <View style={styles.flightHead}>
-              <ItemIcon item={item} size={14} />
-              <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flex: 1 }]} numberOfLines={1}>
-                {lounge ? 'Lounge' : planLabel(item)}
-              </ThemedText>
-              {statusTag}
-              {open || take ? null : <BookNudge item={item} />}
-            </View>
-          )}
-          {!j || customTitle(item.title, j) ? (
-            <ThemedText type="smallBold" style={styles.title}>
-              {item.title}
-            </ThemedText>
-          ) : null}
-          {j ? (
-            <View style={styles.flight}>
-              <FlightRoute j={j} />
-              <FlightNote j={j} />
-            </View>
-          ) : null}
-          {meta ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              {meta}
-            </ThemedText>
-          ) : null}
-          {timeCol ? null : <WhoFaces item={item} />}
+          <PlanHead item={item} j={j} lounge={!!lounge} meta={meta} faces={!timeCol} right={<>{statusTag}{open || take ? null : <BookNudge item={item} />}</>} />
         </View>
         {timeCol ? (
           <View style={styles.timeCol}>
