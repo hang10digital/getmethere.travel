@@ -18,6 +18,7 @@ import './geo-now';
  * - a plan that starts before you land, or plans that overlap
  * - a tight connection between flights
  * - a stay that runs past the day you fly home
+ * - a stay booked for nights you're still on a long flight or overnight journey
  * - a hire car with no drop-off
  *
  * Each issue says what's wrong in plain words and carries `ask`, a message the AI can act on to fix it.
@@ -25,7 +26,7 @@ import './geo-now';
 export type TripIssue = {
   /** Stable for the same problem, so a dismissed one stays dismissed. */
   id: string;
-  kind: 'stay' | 'gap' | 'clash' | 'connection' | 'overstay' | 'car' | 'todo' | 'entry' | 'drive' | 'health';
+  kind: 'stay' | 'gap' | 'clash' | 'connection' | 'overstay' | 'transit' | 'car' | 'todo' | 'entry' | 'drive' | 'health';
   /** problem: something will go wrong on the trip. tip: worth a look. */
   level: 'problem' | 'tip';
   title: string;
@@ -297,6 +298,49 @@ export function checkTrip(all: Item[], extra: ExtraCoords = {}): TripIssue[] {
         day: home.day,
         itemIds: [s.id, home.id],
         ask: `"${s.title}" checks out on ${s.details.endDay}, but they leave on ${home.day} with "${home.title}". Change the check-out to ${home.day}.`,
+      });
+    }
+  }
+
+  // 5b. A stay booked for nights you're still on a long journey (a 2-day flight to Lisbon with the hotel
+  // starting the day you leave). Every night from the day you set off to the day you get in is spent
+  // travelling. A stay at a stop along the way (an overnight layover hotel) is fine, and so are drives:
+  // one road-trip plan can run for days with motels along the route.
+  for (const t of travel) {
+    const arriveDay = t.details.endDay;
+    if (!t.day || !arriveDay || arriveDay <= t.day || t.subtype === 'car') continue;
+    const legs = t.details.legs ?? [];
+    const stops = legs.slice(0, -1).flatMap((l) => [l.to, l.toCode]).filter((s): s is string => !!s);
+    const atStop = (place?: string) => {
+      if (!place) return false;
+      if (stops.some((s) => samePlace(s, place))) return true;
+      const pt = where(place);
+      return !!pt && legs.slice(0, -1).some((l) => {
+        const stopPt = airportCoords(l.toCode) ?? where(l.to);
+        return !!stopPt && km(pt, stopPt) <= 80;
+      });
+    };
+    for (const s of stays) {
+      const out = s.details.endDay ?? nextDay(s.day!);
+      const from = s.day! > t.day ? s.day! : t.day;
+      const to = out < arriveDay ? out : arriveDay;
+      if (from >= to || atStop(s.details.location)) continue;
+      // Already flagged as running past the trip (same stay, same flight home): that fix covers it.
+      if (issues.some((x) => x.id === `overstay:${s.id}` && x.itemIds.includes(t.id))) continue;
+      const lost = daysBetween(from, to).length - 1;
+      const all = s.day! >= t.day && out <= arriveDay;
+      const landing = `${t.title} gets ${t.details.to ? `to ${shortPlace(t.details.to) || town(t.details.to)}` : 'in'}${t.details.endTime ? ` at ${formatTime(t.details.endTime)}` : ''} on ${formatDay(arriveDay)}`;
+      issues.push({
+        id: `transit:${t.id}:${s.id}`,
+        kind: 'transit',
+        level: 'problem',
+        title: all ? `${s.title} is while you're still travelling` : `${nightsLabel(lost)} at ${s.title} while you're still travelling`,
+        detail: all
+          ? `${landing}, but the stay is ${formatDay(s.day!)} to ${formatDay(out)}.`
+          : `${landing}, but ${s.title} starts ${formatDay(s.day!)}, so ${lost === 1 ? 'one night is' : `${lost} nights are`} paid for while you're on the way.`,
+        day: s.day!,
+        itemIds: [t.id, s.id],
+        ask: `"${s.title}" checks in on ${s.day} and out on ${out}, but "${t.title}" only arrives on ${arriveDay}${t.details.endTime ? ` at ${t.details.endTime}` : ''}, so they're still travelling for ${nightsLabel(lost)} of it. ${s.day! < arriveDay && out > arriveDay ? `Move the check-in to ${arriveDay} and keep the check-out` : `Move the stay to after they arrive`}, unless the stay should be somewhere along the way.`,
       });
     }
   }

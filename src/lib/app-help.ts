@@ -383,7 +383,7 @@ const ALL_HELP: AppHelp[] = [
     onTrip: true,
     tripTab: 'tools',
     where: 'On a trip → Trip tools → Check my trip',
-    how: 'Looks for nights with nowhere to stay, gaps between towns, clashes and overdue to-dos, and can fix them with AI. Free on every plan.',
+    how: 'Looks for nights with nowhere to stay, hotels booked while you are still flying, gaps between towns, clashes and overdue to-dos, and can fix them with AI. Free on every plan.',
     keywords: ['check my trip', 'trip check', 'missing nights', 'clashes', 'gaps in my trip', 'anything missing'],
     ask: 'Can it check my trip for gaps?',
   },

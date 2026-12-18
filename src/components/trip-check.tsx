@@ -85,7 +85,7 @@ export function useHiddenCheck(tripId: string): [Set<string>, (ids: string[]) =>
   return [hidden, hide];
 }
 
-const ICONS: Record<TripIssue['kind'], string> = { stay: '🛏️', gap: '🧭', clash: '⏰', connection: '✈️', overstay: '🗓️', car: '🚙', todo: '☑️', entry: '🛂', drive: '🚗', health: '💉' };
+const ICONS: Record<TripIssue['kind'], string> = { stay: '🛏️', gap: '🧭', clash: '⏰', connection: '✈️', overstay: '🗓️', transit: '✈️', car: '🚙', todo: '☑️', entry: '🛂', drive: '🚗', health: '💉' };
 
 /**
  * The Trip check card: what's missing or won't work, each with its own fixes (`actions`), plus an optional
