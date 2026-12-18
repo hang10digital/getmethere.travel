@@ -1,4 +1,5 @@
 import type { Tool } from './rewards-learn';
+import { CHECKED_HOWTOS } from './travel-howtos-checked';
 import type { TravelHowto } from './travel-howtos';
 
 /**
@@ -7,6 +8,14 @@ import type { TravelHowto } from './travel-howtos';
  * into town). Prices only where comparing them is the point, each with "Checked <month>", refreshed in the
  * weekly slot (project memory travel-howtos.md). Provider names are facts, not endorsements: no paid placement.
  */
+
+
+/** An article rewritten in the Data health pass (travel-howtos-checked.ts), kept in its place in this list. */
+function checked(id: string): TravelHowto {
+  const a = CHECKED_HOWTOS.find((x) => x.id === id);
+  if (!a) throw new Error(`No checked article ${id}`);
+  return a;
+}
 
 const L = {
   insurance: { href: '/how-to/travel-insurance', icon: 'shield', title: 'Is travel insurance worth it?', note: 'What a policy covers.' },
@@ -86,60 +95,7 @@ export const MORE_COMPARES: TravelHowto[] = [
     ],
     tools: [L.basic, L.legroom, L.bags],
   },
-  {
-    id: 'pets-by-airline',
-    group: 'compare',
-    title: 'Flying with pets by airline',
-    blurb: 'In-cabin pet fees, carrier sizes and where your dog or cat can fly, on each US airline.',
-    cover: { file: 'Air_Travel_With_A_Cat.jpg', path: '6/66', credit: 'Anthony Baratier, CC BY-SA' },
-    keywords: ['pet', 'pets', 'dog', 'dogs', 'cat', 'cats', 'fly with my dog', 'fly with my cat', 'pet fee', 'pet carrier', 'pet in cabin', 'puppy', 'kitten', 'pet travel', 'animal on plane', 'emotional support animal', 'service dog'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'wallet', label: 'Usual fee', value: '$95–$150 each way' },
-      { icon: 'luggage', label: 'Counts as', value: 'Your carry-on, often' },
-      { icon: 'x', label: 'Emotional support', value: 'No longer free' },
-      { icon: 'globe', label: 'Abroad', value: 'Paperwork months ahead' },
-    ],
-    sections: [
-      {
-        heading: 'In-cabin pet fees',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Airline', 'Fee each way', 'Soft carrier (in)', 'Good to know'],
-            rows: [
-              ['[Alaska](/airlines/AS)', '$100', '17 × 11 × 9.5', 'Also takes pets in the hold'],
-              ['[American](/airlines/AA)', '$150', '18 × 11 × 11', 'Some international routes only'],
-              ['[Delta](/airlines/DL)', '$150 US, $200 international', '18 × 11 × 11', 'Not to some places, including Hawaii'],
-              ['[United](/airlines/UA)', '$150', '18 × 11 × 11', 'Not to Hawaii, the UK or Ireland'],
-              ['[Southwest](/airlines/WN)', '$125', '18.5 × 13.5 × 9.5', 'US only; replaces a bag'],
-              ['[JetBlue](/airlines/B6)', '$150', '17 × 12.5 × 8.5', 'Not on most international flights'],
-              ['[Hawaiian](/airlines/HA)', '$35 between islands, $100 to the mainland', '17 × 11 × 9.5', ''],
-              ['[Frontier](/airlines/F9)', '$99', '18 × 14 × 8', 'Domestic only'],
-            ],
-            note: 'Checked December 2026. Most airlines cap how many pets ride in each cabin: book the pet when you book your seat.',
-          },
-        ],
-      },
-      {
-        heading: 'Before you fly',
-        blocks: [
-          {
-            kind: 'checklist',
-            items: [
-              'The pet must stay in its carrier under the seat in front for the whole flight.',
-              'Emotional support animals are treated as pets by US airlines (since 2021). Trained service dogs fly free with the DOT form.',
-              'Many airlines don’t take snub-nosed breeds in the hold.',
-              'Abroad: microchip, rabies jab and health certificate, often months in advance. The UK, Australia, New Zealand and Hawaii are strictest.',
-              'Book a direct flight if you can, and avoid hot summer days for pets in the hold.',
-            ],
-          },
-        ],
-      },
-    ],
-    tools: [L.bags, L.sizes, L.airports],
-  },
+  checked('pets-by-airline'),
   {
     id: 'babies-by-airline',
     group: 'compare',

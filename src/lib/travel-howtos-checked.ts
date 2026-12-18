@@ -1,5 +1,6 @@
 import { BAG_FEES, BAG_FEES_READ, BAG_FEES_VARY, HEAVY_BAG_FEES } from './bag-fees';
 import { BASIC_FARES, BASIC_FARES_READ } from './basic-fares';
+import { PET_RULES, PET_RULES_READ } from './pet-rules';
 import { CARRY_ON_ABROAD, CARRY_ON_LIMITS, CARRY_ON_READ, dimsLabel } from './carry-on';
 import type { Tool } from './rewards-learn';
 import type { TravelHowto } from './travel-howtos';
@@ -791,4 +792,161 @@ const familySeating: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating];
+const pets: TravelHowto = {
+  id: 'pets-by-airline',
+  group: 'compare',
+  title: 'Flying with pets by airline',
+  blurb: 'What each US airline charges to bring a dog or cat in the cabin, carrier sizes, where pets can’t go, the hold, service dogs, and the paperwork for Hawaii and abroad.',
+  cover: { file: 'Air_Travel_With_A_Cat.jpg', path: '6/66', credit: 'Anthony Baratier, CC BY-SA' },
+  keywords: ['pet', 'pets', 'dog', 'dogs', 'cat', 'cats', 'fly with my dog', 'fly with my cat', 'pet fee', 'pet carrier', 'pet in cabin', 'puppy', 'kitten', 'pet travel', 'animal on plane', 'emotional support animal', 'service dog', 'pet policy', 'airline pet policy', 'dog in cabin', 'pet in cargo'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: PET_RULES_READ,
+  glance: [
+    { icon: 'wallet', label: 'Cabin fee', value: '$100–$150 each way' },
+    { icon: 'luggage', label: 'Counts as', value: 'Your carry-on, usually' },
+    { icon: 'x', label: 'Emotional support', value: 'Flies as a pet' },
+    { icon: 'globe', label: 'Abroad', value: 'Paperwork months ahead' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Every big US airline lets a small dog or cat fly in the cabin, in a carrier under the seat in front of you, for a fee each way: **$100 on Alaska and Hawaiian**, **$125 on Southwest and JetBlue**, **$149 on Frontier** and **$150 on American, Delta and United** within the US. The carrier usually takes the place of your carry-on bag, and each flight only takes a few pets, so add the pet when you book.' },
+        { kind: 'p', text: 'Bigger pets are harder. **Alaska and Hawaiian** still fly pets in the baggage hold with their owner. American only does that for military and Foreign Service staff on orders, and **United, Southwest, JetBlue and Frontier** don’t at all, which leaves cargo shippers.' },
+      ],
+    },
+    {
+      heading: 'Fees and carriers side by side',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Fee each way', 'Carrier (in)', 'Counts as'],
+          rows: PET_RULES.map((r) => [link(r.code, r.airline), r.feeText, r.carrier, r.countsAs]),
+          note: 'Fees for a pet in the cabin, per carrier, read 18 December 2026 on each airline’s pet page, Southwest’s and Frontier’s fee lists, and NerdWallet’s guides for United (March 2026) and JetBlue (May 2026). Southwest’s carrier size is from Upgraded Points (January 2026).',
+        },
+        {
+          kind: 'bars',
+          unit: '$',
+          items: [...PET_RULES].sort((a, b) => a.fee - b.fee).map((r) => ({ label: r.airline, value: r.fee, href: `/airlines/${r.code}` })),
+          note: 'Fee each way for one pet in the cabin within the mainland US. A round trip is double.',
+        },
+      ],
+    },
+    {
+      heading: 'Can my pet fly?',
+      blocks: [
+        { kind: 'p', text: 'Pick the airline and the kind of trip to see whether your pet can ride in the cabin, what it costs and the carrier limit.' },
+        { kind: 'widget', id: 'pets' },
+      ],
+    },
+    {
+      heading: 'Where pets can’t fly in the cabin',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Not in the cabin'],
+          rows: [
+            [link('AA', 'American'), 'Hawaii, across the Atlantic or Pacific, Jamaica, Argentina, Brazil, Chile, Colombia, Uruguay'],
+            [link('DL', 'Delta'), 'Hawaii, Australia, Barbados, Hong Kong, Iceland, Jamaica, New Zealand, South Africa, the UAE, the UK'],
+            [link('B6', 'JetBlue'), 'The UK and Europe, Colombia, the Dominican Republic, Ecuador, Guatemala, Guyana, Haiti, Honduras, Trinidad and Tobago'],
+            [link('WN', 'Southwest'), 'Anywhere outside the US, and between the mainland and Hawaii'],
+            [link('AS', 'Alaska'), 'Dogs and cats only on flights to Hawaii and abroad'],
+          ],
+          note: 'From each airline’s pet page, 18 December 2026. United, Hawaiian and Frontier publish their own country lists: check them for your route.',
+        },
+        { kind: 'tip', title: 'Rules on the seat', text: 'American and JetBlue don’t seat pets in exit rows or bulkhead seats, where there’s no seat in front to put the carrier under, and JetBlue doesn’t allow pets in Mint. Expect the same on other airlines, and pick your seat with the pet in mind.' },
+      ],
+    },
+    {
+      heading: 'Bigger pets and the baggage hold',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'check', title: 'Alaska and Hawaiian', tag: 'In the hold', text: '$200 each way per kennel, pet and kennel up to 150 lb together. Pets often can’t go in the hold when it’s above 85°F or below 45°F at either end.' },
+            { icon: 'users', title: 'American', tag: 'Orders only', text: 'Only active-duty US military and Foreign Service staff on official orders can check a pet. Everyone else uses American Airlines Cargo.' },
+            { icon: 'x', title: 'United, Southwest, JetBlue, Frontier', tag: 'Cabin only', text: 'No pets in the hold with you. If the pet doesn’t fit under the seat, it needs a cargo shipper.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Service dogs and emotional support animals',
+      blocks: [
+        { kind: 'p', text: 'Since the Department of Transportation’s 2020 rule, a **service animal** on a US flight is a **dog individually trained to do work or perform tasks** for a person with a disability. Service dogs fly in the cabin free. **Emotional support animals are no longer service animals**, so airlines treat them as pets, fee and carrier included. Psychiatric service dogs count as service dogs.' },
+        {
+          kind: 'checklist',
+          items: [
+            'Airlines can ask for the **DOT service animal form** about the dog’s health, behaviour and training, up to **48 hours** before the flight if you booked earlier than that.',
+            'They can’t make you check in at the airport instead of online because you travel with a service dog.',
+            'They can limit you to **two** service dogs and ask that the dog fits in your foot space or on your lap.',
+            'The dog must be harnessed, leashed or tethered in the airport and on the plane.',
+            'Airlines can’t refuse a dog for its breed alone, but they can refuse one that behaves aggressively.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Hawaii and trips abroad',
+      blocks: [
+        { kind: 'p', text: 'Hawaii is rabies-free and has its own rules for dogs and cats arriving from the mainland. To skip quarantine, pets go through the state’s **Five Day Or Less** program, which lets them be released at the airport if every step is done. Getting an adult pet with at least one rabies vaccination ready takes **at least four months**; a puppy or kitten takes at least ten.' },
+        { kind: 'p', text: 'Coming home matters too. **Every dog entering or returning to the US needs a CDC Dog Import Form receipt**. A dog that has only been in the US, Canada and Mexico just needs the online form; other dogs must also look healthy, have a microchip and be at least six months old, with more rules after high-risk countries.' },
+        { kind: 'warn', title: 'Start early', text: 'Other countries set their own rules for microchips, rabies shots, blood tests and health certificates, and some take months. Look up the country on the USDA’s pet travel pages before you book.' },
+      ],
+    },
+    {
+      heading: 'Before you fly',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Add the pet when you book', text: 'Each flight takes only a few pets in the cabin (Southwest usually 6; Alaska 3 in First and 8 in the main cabin). Some airlines want a call or chat to add one.' },
+            { title: 'Buy the carrier for the airline', text: 'Soft carriers squash to fit. Check the size above, and that your pet can stand up and turn around in it.' },
+            { title: 'Plan your bags', text: 'The carrier usually replaces your carry-on (JetBlue and Frontier count it as your personal item), so pack light.' },
+            { title: 'Pay at check-in', text: 'Most airlines take the pet fee at the airport, so leave extra time at the counter.' },
+            { title: 'Keep it in the carrier', text: 'The pet stays zipped in, under the seat in front, for the whole flight.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Which airline is cheapest for flying with a pet?', a: 'Alaska and Hawaiian, at $100 each way in the cabin ($35 on trips within Hawaii). Southwest and JetBlue charge $125, Frontier $149, and American, Delta and United $150.' },
+            { q: 'Does my pet count as a carry-on?', a: 'Usually yes. On American, Delta, United, Alaska and Southwest the carrier takes one of your bag spots; on JetBlue and Frontier it counts as your personal item, so a carry-on still fits.' },
+            { q: 'Can my emotional support animal fly free?', a: 'No. Since 2021 US airlines treat emotional support animals as pets. Only trained service dogs fly free.' },
+            { q: 'Can I fly my dog to Hawaii?', a: 'Alaska and Hawaiian take pets in the cabin and the hold. American and Delta don’t take pets in the cabin to Hawaii, and Southwest only flies pets between the islands. Hawaii’s own entry program takes at least four months to prepare.' },
+            { q: 'What about big dogs?', a: 'Only Alaska and Hawaiian still take pets in the hold with you. Otherwise use a pet cargo service, or drive.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    TOOLS.carryOn,
+    { href: '/how-to/basic-economy-compared', icon: 'sliders', title: 'Basic economy compared', note: 'Bags and seats on the cheapest fares.' },
+    { href: '/how-to/babies-by-airline', icon: 'users', title: 'Babies by airline', note: 'Lap infants, bassinets and strollers.' },
+  ],
+  sources: [
+    { label: 'Alaska Airlines: pets in the cabin', url: 'https://www.alaskaair.com/content/travel-info/policies/pets-traveling-with-pets/pets-in-cabin' },
+    { label: 'Alaska Airlines news: travelling with a dog (Aug 2026)', url: 'https://news.alaskaair.com/company/international-dog-day-2026/' },
+    { label: 'American Airlines: travelling with pets', url: 'https://www.aa.com/i18n/travel-info/special-assistance/pets.jsp' },
+    { label: 'Delta: pet travel', url: 'https://www.delta.com/us/en/pet-travel/overview' },
+    { label: 'JetBlue: travelling with pets', url: 'https://jetblue.com/help/traveling-with-pets' },
+    { label: 'Southwest: optional travel charges', url: 'https://www.southwest.com/html/customer-service/travel-fees.html' },
+    { label: 'Frontier: optional services', url: 'https://www.flyfrontier.com/fees' },
+    { label: 'US Department of Transportation: final rule on service animals', url: 'https://www.transportation.gov/briefing-room/us-department-transportation-announces-final-rule-traveling-air-service-animals' },
+    { label: 'Hawaii Department of Agriculture: animal quarantine', url: 'https://dab.hawaii.gov/ai/aqs/' },
+    { label: 'CDC: dog importation questions', url: 'https://www.cdc.gov/importation/dogs/faqs.html' },
+    { label: 'NerdWallet: most pet-friendly airlines (Mar 2026)', url: 'https://www.nerdwallet.com/travel/learn/what-it-costs-to-fly-with-your-pet-in-the-plane-cabin' },
+    { label: 'NerdWallet: JetBlue pet policy (May 2026)', url: 'https://www.nerdwallet.com/travel/learn/jetblue-pet-policy' },
+    { label: 'Upgraded Points: Southwest pet policy (Jan 2026)', url: 'https://upgradedpoints.com/travel/airlines/southwest-airlines-pet-policy/' },
+    { label: 'The Points Guy: United pet policy', url: 'https://thepointsguy.com/guide/united-airlines-pet-policy' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets];
