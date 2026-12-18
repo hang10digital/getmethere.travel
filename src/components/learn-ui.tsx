@@ -17,6 +17,7 @@ import { BasicFareCheck } from './basic-fare-check';
 import { AwardNightCheck } from './award-night-check';
 import { EsimCheck } from './esim-check';
 import { FxFeeCheck } from './fx-fee-check';
+import { PlugCheck } from './plug-check';
 import { RoamingCheck } from './roaming-check';
 import { LoungePassCheck } from './lounge-pass-check';
 import { PetCheck } from './pet-check';
@@ -71,7 +72,7 @@ export function LearnBlockView({ block }: { block: LearnBlock }) {
     case 'free-bag-cards':
       return <FreeBagCards />;
     case 'widget':
-      return block.id === 'carry-on' ? <CarryOnChecker boxed /> : block.id === 'basic-fare' ? <BasicFareCheck /> : block.id === 'pets' ? <PetCheck /> : block.id === 'lounge-pass' ? <LoungePassCheck /> : block.id === 'roaming' ? <RoamingCheck /> : block.id === 'esim' ? <EsimCheck /> : block.id === 'award-nights' ? <AwardNightCheck /> : block.id === 'fx-fee' ? <FxFeeCheck /> : <BagFeeCalc boxed />;
+      return block.id === 'carry-on' ? <CarryOnChecker boxed /> : block.id === 'basic-fare' ? <BasicFareCheck /> : block.id === 'pets' ? <PetCheck /> : block.id === 'lounge-pass' ? <LoungePassCheck /> : block.id === 'roaming' ? <RoamingCheck /> : block.id === 'esim' ? <EsimCheck /> : block.id === 'award-nights' ? <AwardNightCheck /> : block.id === 'fx-fee' ? <FxFeeCheck /> : block.id === 'plugs' ? <PlugCheck /> : <BagFeeCalc boxed />;
   }
 }
 

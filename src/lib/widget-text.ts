@@ -49,6 +49,8 @@ export function widgetText(id: string): string {
       ].join('\n');
     case 'fx-fee':
       return FX_ROWS.map((r) => `${r.label}: ${r.low === r.high ? `${r.high}%` : `${r.low}% to ${r.high}%`} of what you spend abroad ($${Math.round(25 * r.high)} on $2,500). ${r.note}`).join('\n');
+    case 'plugs':
+      return 'Plug checker: pick where you live and where you’re going to see if your plugs fit and whether you need a voltage converter. Every country’s plugs and voltage are in Ask AI’s country_info and at /resources/tools/plugs.';
     default:
       return '';
   }

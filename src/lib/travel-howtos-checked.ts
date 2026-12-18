@@ -4,7 +4,10 @@ import { BASIC_FARES, BASIC_FARES_READ } from './basic-fares';
 import { DAY_PASSES, LOUNGE_PASSES_READ, PP_TIERS, PP_VISIT, PP_VISIT_NOW } from './lounge-passes';
 import { cheapestPlan, ESIM_READ, ESIM_SELLERS } from './esim-prices';
 import { FX_READ } from './fx-fees';
+import { countryByCode } from './countries';
+import { countryHref } from './country-links';
 import { PET_RULES, PET_RULES_READ } from './pet-rules';
+import { plugsLabel, POWER_SOURCE, powerFor, powerLabel } from './power-data';
 import { ROAMING_PLANS, ROAMING_READ } from './phone-roaming';
 import { CARRY_ON_ABROAD, CARRY_ON_LIMITS, CARRY_ON_READ, dimsLabel } from './carry-on';
 import { POINT_VALUES } from './points';
@@ -2513,4 +2516,139 @@ const noFxCards: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards];
+const PLUG_PLACES = ['US', 'CA', 'MX', 'GB', 'IE', 'FR', 'DE', 'IT', 'ES', 'CH', 'GR', 'JP', 'TH', 'CN', 'IN', 'AU', 'ZA', 'BR'];
+
+const adapters: TravelHowto = {
+  id: 'adapters-and-power-banks',
+  group: 'services',
+  title: 'Plug adapters, chargers and power banks',
+  blurb: 'Which plug adapter you need country by country, when you need a voltage converter instead, a checker for your trip, and the power bank rules for flying: the 100 Wh limit, carry-on only, and the airlines that now limit how many you bring or ban using them on board.',
+  cover: { file: 'Charging_a_smartphone_with_a_USB_power_bank.jpg', path: '5/53', credit: 'Mk2010, CC BY-SA' },
+  keywords: ['adapter', 'adapters', 'plug adapter', 'travel adapter', 'power adapter', 'converter', 'voltage converter', 'voltage', 'power bank', 'power banks', 'bring a power bank', 'power bank on the plane', 'power bank rules', 'portable charger', 'battery pack', 'hair dryer abroad', 'hair straightener abroad', 'which plug', 'plug type', 'mah', 'lithium battery', 'southwest power bank', 'do i need an adapter'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: '2026-12-18',
+  glance: [
+    { icon: 'globe', label: 'Adapter', value: 'Changes the plug shape' },
+    { icon: 'check', label: 'Chargers', value: 'Work on 100–240 V' },
+    { icon: 'x', label: 'Hair tools', value: 'Need dual voltage' },
+    { icon: 'luggage', label: 'Power banks', value: 'Carry-on only, up to 100 Wh' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Outside North America, Japan and a few other places you’ll need a **plug adapter**: type C/F for most of Europe, G for the UK and Ireland, I for Australia and China. An adapter only changes the plug’s shape. Phone, laptop and camera chargers marked **100–240 V** then work anywhere. US hair dryers and straighteners made for 120 V only can overheat on 230 V, so pack dual-voltage ones.' },
+        { kind: 'p', text: '**Power banks go in your carry-on, never in checked bags**, and each must be 100 Wh or less (bigger ones up to 160 Wh need the airline’s OK). Some airlines go further: Southwest allows one power bank and American two, and several airlines ban using them during the flight.' },
+      ],
+    },
+    {
+      heading: 'Plugs and voltage by country',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Country', 'Plugs', 'Power'],
+          rows: PLUG_PLACES.flatMap((c) => {
+            const p = powerFor(c);
+            return p ? [[`[${countryByCode(c)?.name ?? c}](${countryHref(c)})`, plugsLabel(p), powerLabel(p)]] : [];
+          }),
+          note: `From ${POWER_SOURCE.name}, checked ${POWER_SOURCE.checked}. Every country is in our [plug and voltage checker](/resources/tools/plugs).`,
+        },
+        { kind: 'widget', id: 'plugs' },
+      ],
+    },
+    {
+      heading: 'Adapter or converter?',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'check', title: 'Adapter only', tag: 'Most things', text: 'Anything marked INPUT 100–240 V: phone, tablet, laptop and camera chargers, most electric toothbrush and shaver chargers. Check the label on the plug or brick.' },
+            { icon: 'x', title: 'Needs a converter', tag: '120 V only', text: 'US hair dryers, straighteners, curling irons and kettles made for 120 V. On 230 V they can overheat. Buying a dual-voltage version is usually simpler than carrying a converter.' },
+            { icon: 'globe', title: 'Universal adapter', tag: 'Easiest', text: 'One adapter that covers A, C, G and I plugs, ideally with USB-C ports, handles almost every trip. Type D, M and N countries (India, South Africa, Brazil) need checking.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Power banks on planes',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Battery size', 'Allowed?'],
+          rows: [
+            ['Up to 100 Wh', 'Yes, carry-on only'],
+            ['101–160 Wh', 'Only with the airline’s approval; two spares at most'],
+            ['Over 160 Wh', 'Not as a spare battery'],
+          ],
+          note: 'FAA rules for spare lithium-ion batteries, read December 2026. If a bag is checked at the gate, take power banks and spare batteries out and keep them with you.',
+        },
+        {
+          kind: 'bars',
+          suffix: ' Wh',
+          items: [
+            { label: '10,000 mAh pack', value: 37 },
+            { label: '20,000 mAh pack', value: 74 },
+            { label: '26,800 mAh pack', value: 99 },
+          ],
+          note: 'At the 3.7 V most packs print. Wh = mAh ÷ 1,000 × volts, the FAA’s formula. Most power banks print the Wh rating; it must be 100 or less.',
+        },
+        {
+          kind: 'table',
+          head: ['Airline', 'Extra rule'],
+          rows: [
+            ['[Southwest](/airlines/WN)', 'One power bank per person (from 20 April 2026); visible if in use; never in the overhead bin'],
+            ['[American](/airlines/AA)', 'Two power banks per person (from 1 May 2026); visible if in use; never in the overhead bin'],
+            ['[Emirates](/airlines/EK)', 'You can carry a power bank, but not use or charge it on board (from 1 October 2025)'],
+            ['[Singapore Airlines](/airlines/SQ) and Scoot', 'No using power banks on board'],
+            ['[Etihad](/airlines/EY), flydubai', 'No using power banks on board'],
+          ],
+          note: 'Southwest and American from U.S. PIRG (April 2026); Emirates, Singapore, Etihad and flydubai from Khaleej Times (August 2025). Rules are tightening quickly, so check your airline before you fly.',
+        },
+        { kind: 'warn', title: 'Never in checked bags', text: 'Spare lithium batteries and power banks must travel in the cabin, with the terminals protected (in a case, or taped) so they can’t short.' },
+      ],
+    },
+    {
+      heading: 'What to pack',
+      blocks: [
+        {
+          kind: 'checklist',
+          items: [
+            'A universal adapter, or one for each plug type on your route.',
+            'Chargers marked 100–240 V (check the small print).',
+            'Dual-voltage hair tools, or plan to use the hotel’s.',
+            'A power bank of 100 Wh or less, in your carry-on, within your airline’s limit.',
+            'A short charging cable for the plane.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'What plug adapter do I need for Europe?', a: 'Type C works in most of mainland Europe (it fits F and E sockets too). The UK and Ireland use type G, and Switzerland and Italy have their own sockets that also take C plugs.' },
+            { q: 'Do I need a voltage converter?', a: 'Only for things that say 120 V and nothing higher on their label, like many US hair dryers and straighteners. Chargers marked 100–240 V just need a plug adapter.' },
+            { q: 'Can I bring a power bank on a plane?', a: 'Yes, in your carry-on only, up to 100 Wh each (about 27,000 mAh). 101–160 Wh needs airline approval, two at most. Southwest allows one power bank and American two.' },
+            { q: 'Can I use a power bank during the flight?', a: 'On Southwest and American yes, as long as it stays in view. Emirates, Singapore Airlines, Scoot, Etihad and flydubai don’t allow using them on board.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/plugs', icon: 'globe', title: 'Plug and voltage checker', note: 'Every country’s plugs and power.' },
+    { href: '/how-to/phone-plans-abroad', icon: 'wifi', title: 'Phone plans abroad', note: 'What your US carrier charges.' },
+    { href: '/how-to/carry-on-sizes', icon: 'luggage', title: 'Carry-on sizes by airline', note: 'What fits in the cabin.' },
+  ],
+  sources: [
+    { label: 'Wikipedia: Mains electricity by country (IEC World Plugs data)', url: 'https://en.wikipedia.org/wiki/Mains_electricity_by_country' },
+    { label: 'FAA PackSafe: lithium batteries', url: 'https://www.faa.gov/hazmat/packsafe/lithium-batteries' },
+    { label: 'U.S. PIRG: Southwest and American power bank limits (Apr 2026)', url: 'https://pirg.org/updates/southwest-airliness-new-policy-allows-only-one-portable-phone-charger/' },
+    { label: 'Khaleej Times: Emirates power bank ban and other airlines (Aug 2025)', url: 'https://www.khaleejtimes.com/business/aviation/emirates-bans-power-banks-on-board-what-rules-do-other-airlines-follow' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters];
