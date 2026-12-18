@@ -15,6 +15,6 @@ export const PRO_VISIBLE = false;
  * sees them. The clients feature itself (/clients, client links) is untouched.
  *
  * Both of these are only the defaults now: Admin → Status → Switches overrides them for everyone without a
- * release (site_settings in admin-tools.sql, read through src/lib/site-settings.ts).
+ * release (site_switches table, read through src/lib/site-settings.ts).
  */
 export const CLIENTS_ON_TRIPS = false;

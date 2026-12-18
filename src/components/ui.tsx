@@ -1,7 +1,9 @@
 import { Link, type Href } from 'expo-router';
-import { useProVisible } from '@/lib/site-settings';
+import { useProVisible, useSiteSetting } from '@/lib/site-settings';
+import { getConsent, needsConsent, setConsent } from '@/lib/tracking';
 import { Children, useState, type ReactNode } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -46,6 +48,13 @@ export function Screen({ children, overlay, onScroll }: { children: ReactNode; o
   );
 }
 
+/** Footer "Cookie choices": shows the banner again. Taking back a yes needs a reload to drop the tags. */
+function askCookiesAgain() {
+  const was = getConsent();
+  setConsent(null);
+  if (was === 'yes' && typeof window !== 'undefined') window.location.reload();
+}
+
 /** A quiet line at the bottom of every page: where businesses and the curious find their way in. */
 function SiteFooter() {
   const proOn = useProVisible();
@@ -60,6 +69,9 @@ function SiteFooter() {
     { label: 'Cookies', href: '/legal/cookies' },
     { label: 'Legal', href: '/legal' },
   ];
+  // Only while the cookie banner applies (Admin → Tracking asks visitors first): lets people change their answer.
+  const tracking = useSiteSetting('tracking');
+  const cookieChoices = Platform.OS === 'web' && needsConsent(tracking);
   return (
     <View style={[styles.footer, { borderColor: theme.backgroundSelected }]}>
       {links.map((l) => (
@@ -69,6 +81,13 @@ function SiteFooter() {
           </ThemedText>
         </Link>
       ))}
+      {cookieChoices ? (
+        <Pressable accessibilityRole="button" onPress={askCookiesAgain}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Cookie choices
+          </ThemedText>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

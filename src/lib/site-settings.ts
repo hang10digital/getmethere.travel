@@ -1,5 +1,5 @@
 /**
- * Switches the whole site reads at start-up, set in Admin → Status (site_settings in admin-tools.sql).
+ * Switches the whole site reads at start-up, set in Admin → Status (site_switches, see site-switches-tracking.sql).
  * Each has a default in code (pro-flag.ts), so the site behaves exactly as before until an admin changes
  * one or when the table isn't there yet. The last values are kept in localStorage so a reload doesn't flash
  * the defaults first.
@@ -8,6 +8,7 @@ import { Platform } from 'react-native';
 import { useSyncExternalStore } from 'react';
 
 import { CLIENTS_ON_TRIPS, PRO_VISIBLE } from './pro-flag';
+import type { TrackingCodes } from './tracking';
 import { supabase } from './supabase';
 
 export type SiteBanner = {
@@ -20,15 +21,19 @@ export type SiteBanner = {
   until?: string;
 };
 
+/** Admin → Tracking: analytics and ad tags, loaded on the website only (fields in src/lib/tracking.ts). */
+export type SiteTracking = TrackingCodes;
+
 export type SiteSettings = {
   pro_visible: boolean;
   clients_on_trips: boolean;
   banner: SiteBanner | null;
   /** Launch list items an admin ticked by hand: id → ISO time. */
   launch_ticks: Record<string, string>;
+  tracking: SiteTracking | null;
 };
 
-export const SITE_DEFAULTS: SiteSettings = { pro_visible: PRO_VISIBLE, clients_on_trips: CLIENTS_ON_TRIPS, banner: null, launch_ticks: {} };
+export const SITE_DEFAULTS: SiteSettings = { pro_visible: PRO_VISIBLE, clients_on_trips: CLIENTS_ON_TRIPS, banner: null, launch_ticks: {}, tracking: null };
 
 const CACHE_KEY = 'site-settings-v1';
 let state: SiteSettings = readCache();
@@ -61,8 +66,8 @@ function set(next: SiteSettings) {
 export async function loadSiteSettings(force = false): Promise<SiteSettings> {
   if (!supabase || (loaded && !force)) return state;
   loaded = true;
-  const { data, error } = await supabase.from('site_settings').select('key,value');
-  if (error) return state; // admin-tools.sql not run yet: keep the defaults
+  const { data, error } = await supabase.from('site_switches').select('key,value');
+  if (error) return state; // site-switches-tracking.sql not run yet: keep the defaults
   const next: SiteSettings = { ...SITE_DEFAULTS };
   for (const row of (data ?? []) as { key: keyof SiteSettings; value: unknown }[]) {
     if (row.key in SITE_DEFAULTS) (next as Record<string, unknown>)[row.key] = row.value;
@@ -100,6 +105,6 @@ export function useSiteBanner(): SiteBanner | null {
 export async function setSiteSetting<K extends keyof SiteSettings>(key: K, value: SiteSettings[K] | null): Promise<void> {
   if (!supabase) throw new Error('Not connected.');
   const { error } = await supabase.rpc('admin_set_setting', { p_key: key, p_value: value });
-  if (error) throw new Error(/admin_set_setting|schema cache|does not exist/.test(error.message) ? 'Run admin-tools.sql in the Supabase SQL Editor first.' : error.message);
+  if (error) throw new Error(/admin_set_setting|schema cache|does not exist/.test(error.message) ? 'Run site-switches-tracking.sql in the Supabase SQL Editor first.' : error.message);
   set({ ...state, [key]: value ?? SITE_DEFAULTS[key] });
 }
