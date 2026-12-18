@@ -3001,7 +3001,7 @@ const insuranceTypes: TravelHowto = {
           kind: 'bars',
           unit: '$',
           items: BY_GENERATION.map((g) => ({ label: g.label, value: g.premium })),
-          note: 'Average policy price by age group in 2026, from Squaremouth. Trips averaged 13–16 days and $6,600–8,500. Older travellers pay more because medical cover costs more.',
+          note: 'Average policy price by age group in 2026, from Squaremouth. Trips averaged 13–16 days and $6,600–8,500. Older travellers pay the most.',
         },
         {
           kind: 'table',
