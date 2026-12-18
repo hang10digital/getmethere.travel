@@ -1,5 +1,4 @@
 import { CARD_GUIDES, cardGuideHref, cardName, type CardGuide } from './card-guides';
-import { REWARDS } from './rewards-data';
 import type { Tool } from './rewards-learn';
 import type { TravelHowto } from './travel-howtos';
 import { CHECKED_HOWTOS } from './travel-howtos-checked';
@@ -40,7 +39,6 @@ const L = {
   wallet: { href: '/settings/wallet', icon: 'wallet', title: 'Your wallet', note: 'Which of your cards open lounges.' },
 } satisfies Record<string, Tool>;
 
-const HOTEL_IDS = ['marriott', 'hilton', 'hyatt', 'ihg', 'accor'];
 const CHECKED = 'December 2026';
 
 /** A card's name as a link to its guide. */
@@ -52,119 +50,8 @@ const perk = (g: CardGuide, title: RegExp) => g.perks.find((p) => title.test(p.t
 
 export const FOURTH_COMPARES: TravelHowto[] = [
   // ---------------------------------------------------------------- Hotels
-  {
-    id: 'hotel-elite-perks',
-    group: 'services',
-    title: 'Hotel elite perks compared: breakfast, upgrades and late checkout',
-    blurb: 'What each status level actually gets you at Marriott, Hilton, Hyatt, IHG and Accor, and how many nights it takes.',
-    cover: { file: '20190129 Sheraton 8950 (40392056993).jpg', path: 'e/e5', credit: 'Ray Swi-hymn, CC BY-SA' },
-    keywords: ['hotel elite perks', 'hotel status perks', 'hotel status benefits', 'free breakfast status', 'late checkout status', 'suite upgrade', 'room upgrade status', 'globalist', 'hilton gold', 'hilton diamond', 'marriott platinum', 'marriott gold', 'ihg diamond', 'accor platinum', 'is hotel status worth it', 'hotel elite status', 'status get me', 'elite perks'],
-    checked: CHECKED,
-    updated: CHECKED,
-    glance: [
-      { icon: 'check', label: 'Breakfast soonest', value: 'Hilton Gold (25 nights)' },
-      { icon: 'up', label: 'Best top tier', value: 'Hyatt Globalist' },
-      { icon: 'clock', label: '4 p.m. checkout', value: 'Marriott Platinum, Hyatt Globalist' },
-      { icon: 'wallet', label: 'Shortcut', value: 'Hotel credit cards' },
-    ],
-    sections: [
-      {
-        heading: 'Every tier side by side',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Program', 'Tier', 'Needs', 'What you get'],
-            rows: HOTEL_IDS.flatMap((id) => {
-              const r = REWARDS.find((x) => x.id === id);
-              if (!r?.tiers?.length) return [];
-              return r.tiers.map((t, i) => [i === 0 ? `[${r.name}](/rewards/${r.id})` : '', `**${t.name}**`, t.needs, t.perks]);
-            }),
-            note: 'Nights a calendar year. Perks are the program’s promises; “when available” perks like upgrades depend on the hotel that night. Checked December 2026 against each program’s own pages.',
-          },
-        ],
-      },
-      {
-        heading: 'What matters most',
-        blocks: [
-          {
-            kind: 'cards',
-            items: [
-              { icon: 'check', title: 'Breakfast', tag: 'Worth the most', text: 'Hilton Gold gives a daily food and drink credit (breakfast outside the US) from 25 nights. Marriott needs Platinum (50 nights) and Hyatt Globalist (60).' },
-              { icon: 'clock', title: 'Late checkout', tag: 'Easy to get', text: 'Hyatt Discoverist and Marriott Gold promise 2 p.m.; Marriott Platinum and Hyatt Globalist promise 4 p.m. Elsewhere it’s “when available”.' },
-              { icon: 'up', title: 'Suite upgrades', tag: 'Top tiers', text: 'Hyatt Globalist and Marriott Platinum and up can get suites. Hilton Diamond Reserve adds an upgrade you can confirm ahead.' },
-            ],
-          },
-          {
-            kind: 'compare',
-            good: { title: 'Chase status if', items: ['You stay 25+ nights a year anyway', 'Breakfast for two would cost you $40+ a day', 'One chain has hotels where you go'] },
-            poor: { title: 'Don’t bother if', items: ['You stay a handful of nights a year', 'You’d pay more just to stay with one brand', 'A credit card already gives you the tier'] },
-          },
-          { kind: 'tip', title: 'Status from a card', text: 'Several hotel cards hand out mid or top tiers outright (Hilton Gold or Diamond, Marriott Gold or Platinum, IHG Platinum). See [what travel cards include](/how-to/travel-card-perks).' },
-        ],
-      },
-    ],
-    tools: [L.programs, L.status, L.hotelPoints],
-    sources: [
-      { label: 'The Points Guy: best hotel loyalty programs', url: 'https://thepointsguy.com/guide/best-hotel-loyalty-programs/' },
-      { label: 'World of Hyatt', url: 'https://world.hyatt.com' },
-    ],
-  },
-  {
-    id: 'hotel-award-nights',
-    group: 'services',
-    title: 'Free hotel nights compared: fifth night free and resort fees on points',
-    blurb: 'Which programs give a night free on longer points stays, and which still charge resort fees when you pay with points.',
-    cover: { file: 'Beaches Resort Pool - Turks & Caicos (6709609799).jpg', path: 'a/a5', credit: 'Britt Reints, CC BY' },
-    keywords: ['points stay', 'resort fees', 'award stay', 'fifth night free', '5th night free', 'fourth night free', '4th night free', 'stay 5 pay 4', 'resort fee on award', 'resort fees on points', 'resort fee points stay', 'award stay resort fee', 'free night award', 'free night certificate', 'hotel award night', 'longer award stay'],
-    checked: CHECKED,
-    updated: CHECKED,
-    glance: [
-      { icon: 'bed', label: 'Free fifth night', value: 'Marriott, Hilton (status)' },
-      { icon: 'bed', label: 'Free fourth night', value: 'IHG cardholders' },
-      { icon: 'check', label: 'No resort fee on points', value: 'Hyatt, Hilton' },
-      { icon: 'x', label: 'Still charged', value: 'Marriott, IHG, Accor' },
-    ],
-    sections: [
-      {
-        heading: 'Side by side',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Program', 'Longer points stays', 'Resort fees on points stays'],
-            rows: [
-              ['[Marriott Bonvoy](/rewards/marriott)', 'Stay 5 nights on points, pay for 4. Every member. Free night certificates don’t count toward the 5.', 'Charged'],
-              ['[Hilton Honors](/rewards/hilton)', 'Every fifth night free on standard room rewards, for Silver status and up (10 nights a year, or a Hilton card).', '**Waived**'],
-              ['[World of Hyatt](/rewards/hyatt)', 'No free night deal', '**Waived**, on points and free night awards'],
-              ['[IHG One Rewards](/rewards/ihg)', 'Every fourth night free on standard room rewards, if you hold an IHG credit card.', 'Charged'],
-              ['[ALL Accor](/rewards/accor)', 'No free night deal: points come off the bill like cash.', 'Charged unless part of a prepaid rate'],
-              ['Wyndham Rewards', 'No free night deal', 'Meant to be waived, but some hotels still charge (and Caesars hotels always do)'],
-              ['Choice Privileges', 'No free night deal', 'Not included; the hotel can charge'],
-            ],
-            note: 'Points-only standard rooms in each case: points-plus-cash and premium rooms don’t count. Checked December 2026.',
-          },
-        ],
-      },
-      {
-        heading: 'Making the most of it',
-        blocks: [
-          {
-            kind: 'steps',
-            items: [
-              { title: 'Book the full stay as one award', text: 'Split bookings lose the free night. Book all 4 or 5 nights together, on points only.' },
-              { title: 'Check the resort fee before you book', text: 'On Marriott and IHG a $40–50 nightly resort fee can wipe out a cheap points rate. Look at the total, not the points.' },
-              { title: 'Use the certificate on the priciest night', text: 'Card free night certificates are capped at a points level. Use one on an expensive weekend night and points for the rest.' },
-            ],
-          },
-          { kind: 'tip', title: 'Resort fee hot spots', text: 'Las Vegas, Hawaii, Florida and the Caribbean. Hyatt and Hilton points stays there skip the fee, which can be worth as much as the room. See [hotel tips](/how-to/hotel-tips).' },
-        ],
-      },
-    ],
-    tools: [L.hotelPoints, L.programs, L.hotelTips],
-    sources: [
-      { label: 'The Points Guy: hotels with free nights on award stays (Dec 2026)', url: 'https://thepointsguy.com/loyalty-programs/free-nights-hotel-award-stays/' },
-      { label: 'AwardWallet: resort fees on award stays (Apr 2026)', url: 'https://awardwallet.com/blog/resort-fees-on-award-stays/' },
-    ],
-  },
+  checked('hotel-elite-perks'),
+  checked('hotel-award-nights'),
 
   // ---------------------------------------------------------------- Cards and cover
   {

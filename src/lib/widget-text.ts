@@ -1,3 +1,4 @@
+import { AWARD_NIGHT_RULES } from './award-night-rules';
 import { BASIC_FARES } from './basic-fares';
 import { DAY_PASSES, PP_TIERS, PP_VISIT } from './lounge-passes';
 import { ESIM_SELLERS, planLabel } from './esim-prices';
@@ -40,6 +41,11 @@ export function widgetText(id: string): string {
       return ESIM_SELLERS.map(
         (s) => `${s.name} Europe eSIM (${s.countries} countries, hotspot: ${s.hotspot}): ${s.plans.map((p) => `${planLabel(p)} $${p.price}`).join('; ')}. ${s.note}`,
       ).join('\n');
+    case 'award-nights':
+      return [
+        ...AWARD_NIGHT_RULES.map((r) => `${r.program} free nights on points stays (${r.who}): ${r.rule} A 5-night stay gets ${r.free(5)} free, 10 nights ${r.free(10)} free.`),
+        'Hyatt, Accor, Wyndham and Choice have no free-night deal on points stays.',
+      ].join('\n');
     default:
       return '';
   }
