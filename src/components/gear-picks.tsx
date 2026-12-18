@@ -4,7 +4,7 @@ import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'reac
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { logPartnerClick } from '@/lib/affiliate';
-import { AMAZON_DISCLOSURE, amazonUrl, GEAR_CHECKED, gearPicksFor, type GearPick } from '@/lib/gear-picks';
+import { AMAZON_DISCLOSURE, amazonUrl, GEAR, GEAR_CHECKED, gearPicksFor, type GearId, type GearPick } from '@/lib/gear-picks';
 
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
@@ -94,3 +94,24 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: Spacing.three, padding: Spacing.three, borderRadius: 12, alignItems: 'flex-start' },
   links: { gap: 2, alignItems: 'flex-start', maxWidth: '100%' },
 });
+
+/** Picks inside a gear guide (a `gear` block): just the rows; the page carries the disclosure once, at the top. */
+export function GearPickList({ ids }: { ids: string[] }) {
+  const picks = ids.flatMap((id): GearPick[] => (id in GEAR ? [GEAR[id as GearId]] : []));
+  return (
+    <View style={{ gap: Spacing.two }}>
+      {picks.map((p) => (
+        <PickRow key={p.name} p={p} />
+      ))}
+    </View>
+  );
+}
+
+/** The one-line Associates note a gear guide shows under its title. */
+export function AmazonNote() {
+  return (
+    <ThemedText type="small" themeColor="textSecondary">
+      {AMAZON_DISCLOSURE}
+    </ThemedText>
+  );
+}

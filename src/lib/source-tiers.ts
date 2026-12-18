@@ -66,6 +66,8 @@ export const TIER_1: string[] = [
   // Tourism boards and venues (a venue's own site is tier 1 for its own facts; add it here when used)
   'japan.travel', 'myswitzerland.com', 'parisjetaime.com',
   'visitcalifornia.com', 'sandiego.org', 'nps.gov', 'si.edu', 'unesco.org', 'whc.unesco.org',
+  // Product makers, for their own specs (gear guides)
+  'anker.com', 'apple.com', 'travelpro.com',
 ];
 
 /** Reference works, open data and established publications. */
@@ -83,6 +85,8 @@ export const TIER_2: string[] = [
   // Local public media and newspapers (city events)
   'irishtimes.com', 'which.co.uk', 'consumerreports.org', 'law.cornell.edu', 'japan-guide.com', 'ekitan.com', 'kpbs.org', 'sandiegouniontribune.com', 'timesofsandiego.com', 'nbcsandiego.com', 'nbclosangeles.com', 'latimes.com',
   'voiceofsandiego.org', 'sfchronicle.com', 'chicagotribune.com', 'washingtonpost.com', 'npr.org',
+  // Product testers (gear guides)
+  't3.com', 'trustedreviews.com', 'techradar.com', 'tomsguide.com', 'packhacker.com', 'outdoorgearlab.com', 'rtings.com', 'engadget.com', 'digitalcameraworld.com', 'rollingstone.com', 'smartertravel.com', 'today.com', 'pirg.org', 'khaleejtimes.com',
 ];
 
 /** Never enough alone. Listed so the form can say so; anything unknown is tier 3 too. */

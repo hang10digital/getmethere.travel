@@ -4,7 +4,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { onPhotoText } from '@/components/photo-scrim';
 import { ArticleColumns, articleStyles, sectionId, ToolsEnd } from '@/components/article-ui';
-import { GearPicks } from '@/components/gear-picks';
+import { AmazonNote, GearPicks } from '@/components/gear-picks';
 import { HeroTop, heroUp } from '@/components/hero-top';
 import { LearnBlockView } from '@/components/learn-ui';
 import { LearnTiles } from '@/components/learn-tiles';
@@ -68,6 +68,7 @@ export default function HowtoScreen() {
       <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: -Spacing.two }}>
         Checked {g.read ? readDay(g.read) : g.checked} · {learnMinutes(g)} min read
       </ThemedText>
+      {g.group === 'gear' ? <AmazonNote /> : null}
 
       <ArticleColumns
         intro={<ThemedText style={articleStyles.dek}>{g.blurb}</ThemedText>}

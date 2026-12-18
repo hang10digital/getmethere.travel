@@ -39,15 +39,15 @@ export function amazonUrl(p: Pick<GearPick, 'asin' | 'search'>): string {
 
 const P = {
   adapter: {
-    name: 'EPICKA universal travel adapter',
-    why: 'One block for 150+ countries (US, UK, EU, AU plugs) with USB-C and USB-A ports, so one wall socket charges everything.',
+    name: 'EPICKA TA-105 Max universal travel adapter (75W)',
+    why: 'Slide-out plugs for Type A, C, G and I (150+ countries) and five USB ports (3 USB-C, 2 USB-A) sharing 75W, so one socket charges a laptop and phones. Not for India or South Africa (D/M).',
     icon: 'plug',
-    asin: 'B095BJFBW9',
+    asin: 'B0C9SP5XB1',
     reviews: { label: 'T3 review', url: 'https://www.t3.com/home-living/travel/epicka-ta-105-max-world-travel-adapter-review-the-perfect-solution-for-globetrotters' },
   },
   powerBank: {
     name: 'Anker Nano power bank (10,000 mAh, built-in USB-C cable)',
-    why: 'About two phone charges, well under the 100 Wh carry-on limit, and the cable is built in so you can’t forget it.',
+    why: '10,000 mAh (about 37 Wh, far under the 100 Wh carry-on limit), 215 g, with a USB-C cable built in so you can’t forget it.',
     icon: 'phone',
     asin: 'B0C9CJKCH3',
     reviews: { label: 'Trusted Reviews', url: 'https://www.trustedreviews.com/reviews/anker-nano-power-bank-30w' },
@@ -74,36 +74,92 @@ const P = {
     reviews: { label: 'TODAY review', url: 'https://www.today.com/shop/etekcity-digital-luggage-scale-review-t253406' },
   },
   airtag: {
-    name: 'Apple AirTag (4 pack)',
-    why: 'Drop one in each checked bag and you can see where it is from your phone, which also helps the airline find it.',
+    name: 'Apple AirTag, 2nd generation (4 pack)',
+    why: 'One in each checked bag shows you where it is on your iPhone, and you can share its location with 50+ airlines if the bag goes missing.',
     icon: 'pin',
     asin: 'B0GJTXVN9Z',
     reviews: { label: 'Apple', url: 'https://www.apple.com/airtag/' },
   },
   carryOn: {
-    name: 'Travelpro Maxlite 5 carry-on spinner',
-    why: 'One of the lightest carry-ons that still fits US airline size limits, from the brand flight crews use. Pick the 21" carry-on size.',
+    name: 'Travelpro Platinum Elite 21" carry-on spinner',
+    why: 'Wirecutter’s and OutdoorGearLab’s top carry-on: tough fabric, steady magnetic wheels, and a warranty that covers airline damage once you register it.',
+    icon: 'luggage',
+    search: 'Travelpro Platinum Elite 21 inch expandable carry-on spinner',
+    reviews: { label: 'OutdoorGearLab review', url: 'https://www.outdoorgearlab.com/reviews/travel/carry-on-luggage/travelpro-platinum-elite-carry-on' },
+  },
+  carryOnLight: {
+    name: 'Travelpro Maxlite 5 21" carry-on spinner',
+    why: 'At 5.4 lb one of the lightest wheeled carry-ons, for about $160. Small wheels, and it can tip over when packed full.',
     icon: 'luggage',
     search: 'Travelpro Maxlite 5 21 inch carry-on spinner',
-    reviews: { label: 'BestReviews', url: 'https://bestreviews.com/best-travelpro-carry-on-luggage' },
+    reviews: { label: 'OutdoorGearLab', url: 'https://outdoorgearlab.com/topics/travel/best-carry-on-luggage' },
+  },
+  freeform: {
+    name: 'Samsonite Freeform 21" hardside spinner',
+    why: 'OutdoorGearLab’s best-value hard case: 6.6 lb and roomy (41 L), but at 23 × 15 × 10 in it’s over strict 22 × 14 × 9 in limits.',
+    icon: 'luggage',
+    search: 'Samsonite Freeform 21 inch carry-on spinner',
+    reviews: { label: 'OutdoorGearLab', url: 'https://outdoorgearlab.com/topics/travel/best-carry-on-luggage' },
+  },
+  bigBank: {
+    name: 'Anker 20K power bank (87W, built-in USB-C cable)',
+    why: '20,000 mAh (about 74 Wh, still under 100 Wh) and up to 65W from one port, enough to charge many laptops. Heavy at 439 g.',
+    icon: 'phone',
+    asin: 'B0CXDXP8VR',
+    reviews: { label: 'TechRadar review', url: 'https://www.techradar.com/phones/phone-accessories/anker-20-000mah-87w-power-bank-review' },
+  },
+  magBank: {
+    name: 'Anker MagGo 10K slim (Qi2, MagSafe)',
+    why: 'Snaps on the back of an iPhone 12 or newer and charges at 15W with no cable; about 1.8 charges of an iPhone 15 Pro in TechRadar’s test.',
+    icon: 'phone',
+    asin: 'B0D7DKJ75M',
+    reviews: { label: 'TechRadar review', url: 'https://techradar.com/phones/phone-accessories/anker-maggo-power-bank-10k-slim-review' },
+  },
+  cubesEagle: {
+    name: 'Eagle Creek Pack-It Reveal compression cubes (S/M)',
+    why: 'Light recycled ripstop with a mesh window and a lid that opens on three sides, so you see everything at a glance. Pricier than Gonex.',
+    icon: 'luggage',
+    asin: 'B0D5F6SPV3',
+    reviews: { label: 'Pack Hacker review', url: 'https://packhacker.com/travel-gear/eagle-creek/pack-it-reveal-packing-cubes/' },
+  },
+  earplugs: {
+    name: 'Loop Quiet 2 earplugs',
+    why: 'Soft reusable silicone that sits flush for side sleepers, cuts about 14 dB (NRR), with four tip sizes and a case.',
+    icon: 'moon',
+    asin: 'B0D3V61JC8',
+    reviews: { label: 'Tom’s Guide review', url: 'https://www.tomsguide.com/wellness/sleep-tech/loop-quiet-2-earplugs-review' },
+  },
+  smartTag: {
+    name: 'Samsung Galaxy SmartTag2',
+    why: 'The Android pick if you have a Samsung Galaxy phone: IP67, a replaceable battery Samsung rates at up to 500 days, and Ultra Wideband finding.',
+    icon: 'pin',
+    asin: 'B0CCBXRYRC',
+    reviews: { label: 'Tom’s Guide review', url: 'https://tomsguide.com/tech/samsung-galaxy-smarttag-2-review' },
+  },
+  chipolo: {
+    name: 'Chipolo POP',
+    why: 'Works with Apple Find My or Google’s Find Hub, so it suits any phone (and mixed families). Very loud (120 dB), replaceable battery, no Ultra Wideband.',
+    icon: 'pin',
+    asin: 'B0DZXXB7KF',
+    reviews: { label: 'Tom’s Guide review', url: 'https://www.tomsguide.com/tech/chipolo-pop-review' },
   },
   pillow: {
     name: 'Trtl travel pillow',
-    why: 'A wrap with a hidden brace that holds your head up instead of a bulky ring. Packs flat.',
+    why: 'A fleece wrap with a curved support inside that holds your head up, instead of a bulky ring. 4.5 oz, packs flat, machine-washable.',
     icon: 'moon',
     asin: 'B00LB7REBE',
     reviews: { label: 'CNN Underscored review', url: 'https://amp.cnn.com/cnn/cnn-underscored/reviews/trtl-travel-pillow' },
   },
   mask: {
     name: 'Manta sleep mask',
-    why: 'Fully blacks out cabin lights with no pressure on your eyes, so you can sleep on a day flight or in a bright hotel.',
+    why: 'Hollow eye cups block light around the nose and sides with no pressure on your eyes, so you can sleep on a day flight or in a bright room.',
     icon: 'moon',
     asin: 'B07PRG2CQY',
     reviews: { label: 'SmarterTravel review', url: 'https://www.smartertravel.com/manta-sleep-mask-review-a-100-percent-blackout-mask-for-light-sleepers/' },
   },
   headphones: {
     name: 'Sony WH-1000XM5 noise-cancelling headphones',
-    why: 'Takes out engine drone so long flights are far less tiring, with about 30 hours of battery.',
+    why: 'Class-leading noise cancelling for engine drone and about 30 hours of battery with it on. They don’t fold flat, so the case is bulky.',
     icon: 'sun',
     asin: 'B09XS7JWHH',
     reviews: { label: 'RTINGS review', url: 'https://rtings.com/headphones/reviews/sony/wh-1000xm5-wireless' },
@@ -137,6 +193,10 @@ const P = {
     reviews: { label: 'Rolling Stone', url: 'https://www.rollingstone.com/product-recommendations/lifestyle/best-voltage-converter-transformer-travel-adapter-1064363/' },
   },
 } satisfies Record<string, GearPick>;
+
+/** Every product we pick, by id. Gear guides (gear-guides.ts) list them by these ids in a `gear` block. */
+export const GEAR = P;
+export type GearId = keyof typeof P;
 
 /** Picks per page: how-to id (/how-to/<id>) or tool path (/resources/tools/<x>). 2–3 each. */
 export const GEAR_PICKS: Record<string, GearPick[]> = {
