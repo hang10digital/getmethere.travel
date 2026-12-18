@@ -199,11 +199,11 @@ export default function CompareCardsScreen() {
           sorts={SORTS}
           sort={sort}
           onSort={setSort}>
-          <SingleSelect label="Best for" value={bestFor} options={BEST_FOR.map(({ value, label }) => ({ value, label }))} onChange={setBestFor} />
-          <SingleSelect label="Card type" value={kind} options={KINDS} onChange={setKind} />
-          <SingleSelect label="Issuer" value={issuer} options={issuers} onChange={setIssuer} />
-          <SingleSelect label="Yearly fee" value={fee} options={FEES.map(({ value, label }) => ({ value, label }))} onChange={setFee} />
-          <SingleSelect label="Lounges" value={lounges ? 'yes' : 'any'} options={[{ value: 'any', label: 'Any' }, { value: 'yes', label: 'Lounge access' }]} onChange={(v) => setLounges(v === 'yes')} />
+          <SingleSelect label="Best for" off='any' value={bestFor} options={BEST_FOR.map(({ value, label }) => ({ value, label }))} onChange={setBestFor} />
+          <SingleSelect label="Card type" off='all' value={kind} options={KINDS} onChange={setKind} />
+          <SingleSelect label="Issuer" off='all' value={issuer} options={issuers} onChange={setIssuer} />
+          <SingleSelect label="Yearly fee" off='any' value={fee} options={FEES.map(({ value, label }) => ({ value, label }))} onChange={setFee} />
+          <SingleSelect label="Lounges" off="any" value={lounges ? 'yes' : 'any'} options={[{ value: 'any', label: 'Any' }, { value: 'yes', label: 'Lounge access' }]} onChange={(v) => setLounges(v === 'yes')} />
         </FilterBar>
       </View>
 
