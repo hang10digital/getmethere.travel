@@ -20,6 +20,6 @@ export const DONE: Record<string, { total: number; done: number; photo?: number 
   news: { total: 29, done: 18 },
   'points-howto': { total: 36, done: 32 },
   rewards: { total: 30, done: 30 },
-  'sweet-spot': { total: 24, done: 0 },
+  'sweet-spot': { total: 22, done: 22 },
   'transfer-bonus': { total: 3, done: 0 },
 };

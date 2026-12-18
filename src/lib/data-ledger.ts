@@ -47,7 +47,7 @@ import { BUILT_IN_LOUNGES } from './lounges';
 import { REWARDS } from './rewards-data';
 import { REWARDS_READ, REWARDS_READS } from './rewards-reads';
 import { confidenceOfTier, pickSource, tierOf, type Confidence } from './source-tiers';
-import { SWEET_SPOTS, SWEET_SPOTS_CHECKED } from './sweet-spots';
+import { SWEET_SPOTS, SWEET_SPOTS_READ } from './sweet-spots';
 import { BONUSES_CHECKED, LIVE_BONUSES } from './transfer-bonuses';
 import { CARD_TRIP_PERKS } from './trip-cards';
 import { CARDS_READ, CARD_READS, cardSources, perkSources } from './card-reads';
@@ -316,9 +316,9 @@ export function ledger(): LedgerRecord[] {
       key: s.id,
       label: s.title,
       path: '/rewards/sweet-spots',
-      confidence: 'sourced',
-      sourceNote: 'Program charts, cross-checked with dated write-ups named in the file.',
-      checked: SWEET_SPOTS_CHECKED,
+      confidence: withAddedSource('sweet-spot', s.id, readConfidence(s.sources, SWEET_SPOTS_READ)),
+      sourceUrl: s.sources[0]?.url,
+      checked: SWEET_SPOTS_READ,
       file: 'src/lib/sweet-spots.ts',
     });
   }
