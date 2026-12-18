@@ -13,7 +13,7 @@ import { BUSINESS_PRICE_LABEL } from '@/lib/business';
 import { creditsInPlainTerms, draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { formatCredits } from '@/lib/ai-trip';
 import { canSwitchPlanInApp, setPlan } from '@/lib/api';
-import { COMPARE, FEATURE_HINTS, MONTHLY_ALLOWANCE, planById, TRAVELLER_PLANS as PLANS, USE_CREDITS, type CompareValue, type Plan } from '@/lib/plans';
+import { BIG_GROUP_LINE, COMPARE, FEATURE_HINTS, MONTHLY_ALLOWANCE, planById, TRAVELLER_PLANS as PLANS, USE_CREDITS, type CompareValue, type Plan } from '@/lib/plans';
 import { selectCurrentUser, useStore } from '@/lib/store';
 import type { PlanId } from '@/lib/types';
 import { usePageMeta } from '@/lib/page-meta';
@@ -96,6 +96,11 @@ export default function PricingScreen() {
           ? 'Payments are not connected yet, so choosing a plan here just switches it in the demo.'
           : 'Paid plans open soon. Everything on Free works today.'}
       </ThemedText>
+      <Link href={'/support?from=big-group' as never} style={{ alignSelf: 'center' }}>
+        <ThemedText type="small" themeColor="textSecondary" style={{ textAlign: 'center', textDecorationLine: 'underline' }}>
+          {BIG_GROUP_LINE}
+        </ThemedText>
+      </Link>
 
       <CompareTable aiCell={(id) => (id === 'free' ? `${formatCredits(ai.trial)} to try` : `${formatCredits(ai.monthly[id])} / mo`)} />
 

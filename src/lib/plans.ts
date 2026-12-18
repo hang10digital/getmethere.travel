@@ -24,7 +24,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 0,
     tripLimit: 3,
     audience: 'Find, book and try planning',
-    features: ['Up to 3 trips', 'Itinerary, budget, map', 'Trip check on the trip', "Join friends' trips", 'AI planner and Ask AI', 'Flight and hotel search', 'Deals and booking links', '1 fare alert', 'Travel-day reminders', 'Wallet: cards and status', '50 MB files per trip'],
+    features: ['Up to 3 trips', "Join friends' trips", '1 fare alert', '50 MB files per trip', 'Itinerary, budget, map', 'Trip check on the trip', 'AI planner and Ask AI', 'Flight and hotel search', 'Deals and booking links', 'Travel-day reminders', 'Wallet: cards and status'],
   },
   {
     id: 'traveller',
@@ -32,7 +32,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 19,
     tripLimit: 25,
     audience: 'More trips, with your people',
-    features: ['Everything in Free', 'Up to 25 trips', 'Print or save as PDF', 'Live flight prices', '5 fare alerts', 'Invite up to 10 a trip', 'Group polls', 'Split costs, settle up', 'Travel documents', '250 MB files per trip', 'Soon: offline trips'],
+    features: ['Up to 25 trips', 'Up to 10 people a trip', '5 fare alerts', '250 MB files per trip', 'Everything in Free', 'Print or save as PDF', 'Live flight prices', 'Group polls', 'Split costs, settle up', 'Travel documents', 'Soon: offline trips'],
   },
   {
     id: 'explorer',
@@ -40,7 +40,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 39,
     tripLimit: 50,
     audience: 'We watch your trips for you',
-    features: ['Everything in Traveller', 'Up to 50 trips', 'Up to 20 people a trip', 'Trip check alerts', 'Price watch on bookings', 'Live flight-day updates', 'Email bookings in', 'AI reads your tickets', 'Wallet from statements', 'Points deals and tools', '25 fare alerts', '1 GB files per trip'],
+    features: ['Up to 50 trips', 'Up to 20 people a trip', '25 fare alerts', '1 GB files per trip', 'Everything in Traveller', 'Trip check alerts', 'Price watch on bookings', 'Live flight-day updates', 'Email bookings in', 'AI reads your tickets', 'Wallet from statements', 'Points deals and tools'],
   },
   {
     id: 'jetsetter',
@@ -48,7 +48,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 99,
     tripLimit: 150,
     audience: 'For points and miles pros',
-    features: ['Everything in Explorer', 'Up to 150 trips', 'No limit on people', 'Transfer bonus alerts', 'Card offer alerts', 'Points expiry reminders', '100 fare alerts', 'Most flight searches', 'Priority support', '2 GB files per trip', 'Soon: points seat alerts'],
+    features: ['Up to 150 trips', 'Up to 50 people a trip', '100 fare alerts', '2 GB files per trip', 'Everything in Explorer', 'Transfer bonus alerts', 'Card offer alerts', 'Points expiry reminders', 'Most flight searches', 'Priority support', 'Soon: points seat alerts'],
   },
   {
     id: 'planner',
@@ -126,7 +126,7 @@ export const COMPARE: CompareSection[] = [
       {
         label: 'People on one trip',
         hint: 'Counts you and everyone invited, except people who can’t make it. Set by the best plan among the trip’s planners. Joining is free on every plan.',
-        values: { free: 'Just you', traveller: '10', explorer: '20', jetsetter: 'No limit', planner: 'No limit' },
+        values: { free: 'Just you', traveller: '10', explorer: '20', jetsetter: '50', planner: 'No limit' },
       },
       { label: 'Split costs and settle up', hint: 'Each person’s share and who paid. Guests not on Getmethere, covered by their person. One paid planner unlocks it for the whole group.', values: paid() },
       { label: 'Group polls', hint: 'Put options side by side, everyone votes and a planner picks. Anyone on the trip can vote. One paid planner unlocks polls for the whole group.', values: paid() },
@@ -287,7 +287,9 @@ export const formatMb = (mb: number) => (mb >= 1024 ? `${+(mb / 1024).toFixed(1)
  * How many people can be on one trip (you included), by the best plan among the people planning it. null = no limit.
  * Keep in step with trip_people_cap in trip-people-cap.sql. Joining someone's trip is free on every plan.
  */
-export const PEOPLE_CAP: Record<PlanId, number | null> = { free: 1, traveller: 10, explorer: 20, jetsetter: null, planner: null };
+export const PEOPLE_CAP: Record<PlanId, number | null> = { free: 1, traveller: 10, explorer: 20, jetsetter: 50, planner: null };
+/** Schools, clubs and big organisers who need more than 50 people get in touch (Mark, 2026-12-17). */
+export const BIG_GROUP_LINE = 'Planning for a school, club or a group bigger than 50? Get in touch.';
 export const canInviteOnPlan = (plan: PlanId | undefined | null) => !!plan && INVITE_PLANS.includes(plan);
 
 export function planById(id: PlanId): Plan {
@@ -326,12 +328,13 @@ export const FEATURE_HINTS: Record<string, string> = {
   'Card offer alerts': 'When the sign-up bonus on a card you don’t have goes up, you hear about it.',
   'Points expiry reminders': 'Add expiry dates to balances in your Wallet and we remind you 90 and 30 days before they go.',
   'Wallet: cards and status': 'Type in your cards, points, miles and status. Explorer updates balances from statement emails.',
-  'Invite up to 10 a trip': 'Up to 10 people on a trip, you included. One paid planner covers the whole group.',
+  'Up to 10 people a trip': 'Invite people to plan with you: up to 10 on a trip, you included. One paid planner covers the whole group.',
   'Group polls': 'Put options side by side, everyone votes and a planner picks.',
   'Split costs, settle up': 'Each person’s share, who paid and who owes whom, guests included.',
   'Travel documents': 'Passport expiry, Known Traveler and member numbers. Text only, encrypted, private to you.',
   'Live flight prices': `Fresh prices on every search: ${n(A.flight_search.traveller)} a month, ${n(A.flight_lookup.traveller)} flight number lookups. Past that, ${USE_CREDITS.flight_search} credits a search.`,
   'Up to 20 people a trip': 'You included. Set by the best plan among the trip’s planners.',
+  'Up to 50 people a trip': 'You included. Planning for a school, club or bigger group? Get in touch.',
   'Email bookings in': 'Forward flight, hotel and ticket emails to your trip and AI lines them up for you to add. A few credits per email.',
   'AI reads your tickets': 'Upload a PDF or photo of a ticket or confirmation and AI finds the plans in it. A few credits per file.',
   'Wallet from statements': 'Forward statement emails and your points, miles and status update themselves.',
