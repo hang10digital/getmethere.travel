@@ -18,6 +18,7 @@ import type { ItemDetails } from '../src/lib/types';
 import type { DraftItem, Me } from './_ai';
 import { allowUse } from './_usage';
 import { cacheHours, IGNAV_KEY, ignavSearch, readStored, writeStored, type Cabin, type SearchAnswer, type SearchFlight } from './flight-search';
+import '../src/lib/geo-now';
 
 /** Most live searches one draft (or one change to a draft) may make: there and back plus a couple of hops. */
 export const MAX_DRAFT_SEARCHES = 4;

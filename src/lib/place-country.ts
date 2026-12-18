@@ -1,6 +1,7 @@
 import { countryByName } from './countries';
 import { placeOf } from './geo';
 import { placeInfo } from './places';
+import './geo-now';
 
 /** The ISO code of the country a typed place is in, if we know it. */
 export function countryCodeOf(place: string): string | undefined {

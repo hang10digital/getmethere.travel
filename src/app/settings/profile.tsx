@@ -44,6 +44,7 @@ import {
 } from '@/lib/profile';
 import { getState, selectAuthReady, selectCurrentUser, selectMyTripsAll, useStore, type State } from '@/lib/store';
 import type { ProfileVisibility, User } from '@/lib/types';
+import '@/lib/geo-now';
 
 /** Cities whose hand-picked cover photos fill the cover library after your own places. */
 const LIBRARY_CITIES = ['san diego', 'paris', 'tokyo', 'london', 'new york', 'sydney', 'rome', 'lisbon', 'barcelona', 'cape town', 'rio de janeiro', 'kyoto', 'reykjavik', 'san francisco'];

@@ -15,3 +15,6 @@ export const areaPageHref = (a: Pick<CityArea, 'cityKey' | 'key'>, page: AreaPag
 /** /places/san-diego/guide or /places/san-diego/areas/little-italy/guide. */
 export const guideHref = (cityKey: string, areaKey?: string) =>
   (areaKey ? `${areaHref({ cityKey, key: areaKey })}/guide` : `/places/${slug(cityKey)}/guide`) as Href;
+
+/** An airport's page. Here so links don't load the airport guide (airport-guide.ts re-exports it). */
+export const airportHref = (code: string) => `/airports/${code.toUpperCase()}` as const;

@@ -25,6 +25,7 @@ import type { Trip } from '@/lib/types';
 import { askToJoin } from '@/lib/join-prompt';
 import { usePageMeta } from '@/lib/page-meta';
 import { LookGroup } from '@/components/look-group';
+import '@/lib/geo-now';
 
 type Sort = 'popular' | 'newest' | 'copied' | 'saved';
 const SORTS: { value: Sort; label: string }[] = [

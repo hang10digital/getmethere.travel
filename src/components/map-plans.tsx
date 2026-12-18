@@ -6,7 +6,7 @@ import { formatDay } from '@/lib/dates';
 import { itemTime } from '@/lib/item-types';
 import type { ItineraryItem } from '@/lib/types';
 
-import { jumpTo } from './guide-ui';
+import { jumpTo } from './guide-contents';
 import { CompactRow } from './itinerary-views';
 import { ThemedText } from './themed-text';
 

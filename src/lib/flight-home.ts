@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { resolvePlace } from './geo';
 import { selectCurrentUser, useStore } from './store';
+import './geo-now';
 
 /**
  * The traveller's home airport as a From value ("San Diego (SAN)"), from their profile: the home

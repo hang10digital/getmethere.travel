@@ -12,17 +12,12 @@
  */
 import { airportInfo } from './airport-guide';
 import { originCode } from './fares';
+import { carPricesUrl } from './car-prices';
 import { isCarRental } from './item-types';
 import type { ItineraryItem } from './types';
 
 export { isCarRental };
-
-/** Car prices at an airport (IATA code), or around a city when there's no airport. */
-export function carPricesUrl(where: { code?: string; city?: string }) {
-  if (where.code && /^[A-Za-z]{3}$/.test(where.code)) return `https://www.economybookings.com/en?idpickval=${where.code.toLowerCase()}`;
-  if (where.city) return `https://www.economybookings.com/en?idpick=${encodeURIComponent(where.city)}`;
-  return 'https://www.economybookings.com/en';
-}
+export { carPricesUrl };
 
 /** DiscoverCars, the second partner to compare against. */
 export const discoverCarsUrl = 'https://www.discovercars.com/';

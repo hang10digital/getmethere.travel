@@ -4,6 +4,7 @@
  */
 import { airportWhere } from './geo';
 import type { FlightLeg, ItineraryItem } from './types';
+import './geo-now';
 
 export type SearchLegLike = {
   from: string;

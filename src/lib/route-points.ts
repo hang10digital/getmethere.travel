@@ -9,6 +9,7 @@ import { geocodeCity, metresBetween, type LatLng } from './geocode';
 import { placeOf } from './geo';
 import { roadTable } from './roads';
 import type { RouteMode } from './route-facts';
+import './geo-now';
 
 export async function cityPoint(name: string, country?: string): Promise<LatLng | null> {
   const hit = await geocodeCity(name, country);

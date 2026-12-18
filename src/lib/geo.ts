@@ -6,8 +6,14 @@
  * Every place gets a key, and a list of keys for everything it sits inside. SAN is inside San Diego,
  * which is inside California, the United States and North America; San Diego also counts its airports.
  * A search matches when the searched place's key is in a trip place's list.
+ *
+ * The list (~45 KB gzip) is loaded on demand so pages that never look up a place don't download it:
+ * - Code that runs while a page draws imports '@/lib/geo-now' once (it loads the list with the page).
+ * - Async code (api.ts) awaits loadGeo() before its first lookup.
+ * Before the list is in, every lookup answers "unknown" and nothing is remembered (see data()).
  */
-import { AIRPORTS, COUNTRY_NAMES, REGIONS } from './airports-data';
+import { useEffect, useState } from 'react';
+
 import { countryByCode } from './countries';
 import { placeInfo, type Continent } from './places';
 
@@ -61,12 +67,67 @@ type Region = { code: string; name: string; country: string };
 type Airport = { code: string; city: string; region: string; country: string; size: number };
 type City = { name: string; country: string; region: string; airports: string[]; size: number };
 
+export type GeoData = { AIRPORTS: string; COUNTRY_NAMES: string; REGIONS: string };
+let raw: GeoData | null = null;
+let loading: Promise<void> | null = null;
 let cache: ReturnType<typeof build> | undefined;
-const data = () => (cache ??= build());
+let empty: ReturnType<typeof build> | undefined;
+let warned = false;
 
-function build() {
+/** Hands the list over (geo-now.ts, or loadGeo once its chunk is in). */
+export function setGeoData(d: GeoData) {
+  if (raw) return;
+  raw = d;
+  placeMemo.clear();
+}
+
+/** True once the place list is in. */
+export const geoReady = () => raw !== null;
+
+/** Loads the place list once (its own chunk on the web). Await before the first lookup in async code. */
+export function loadGeo(): Promise<void> {
+  if (raw) return Promise.resolve();
+  loading ??= import('./airports-data').then(setGeoData, (e) => {
+    loading = null;
+    throw e;
+  });
+  return loading;
+}
+
+/**
+ * For search boxes: true once the place list is in. Starts loading it when `want` turns true (say, when the
+ * box gets focus), so a page with a box nobody types in never downloads it.
+ */
+export function useGeoReady(want = true): boolean {
+  const [ready, setReady] = useState(geoReady);
+  useEffect(() => {
+    if (ready || !want) return;
+    let live = true;
+    loadGeo().then(
+      () => live && setReady(true),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [ready, want]);
+  return ready;
+}
+
+const data = () => {
+  if (raw) return (cache ??= build(raw));
+  // Asked before the list is in: a bug in the caller (it should import geo-now or await loadGeo). Say so once,
+  // and answer from an empty list rather than crash.
+  if (!warned) {
+    warned = true;
+    console.warn('[geo] place lookup before the place list loaded; import @/lib/geo-now or await loadGeo()');
+  }
+  return (empty ??= build({ AIRPORTS: '', COUNTRY_NAMES: '', REGIONS: '' }));
+};
+
+function build({ AIRPORTS, COUNTRY_NAMES, REGIONS }: GeoData) {
   const countries = new Map<string, Country>();
-  for (const line of COUNTRY_NAMES.split('\n')) {
+  for (const line of COUNTRY_NAMES.split('\n').filter(Boolean)) {
     const [code, name, cont] = line.split('|');
     const known = countryByCode(code);
     if (code !== 'ZZ') countries.set(code, known ?? { code, name, continent: CONTINENTS[cont] });
@@ -77,7 +138,7 @@ function build() {
 
   const regions = new Map<string, Region>();
   const regionNames = new Map<string, Region[]>();
-  for (const line of REGIONS.split('\n')) {
+  for (const line of REGIONS.split('\n').filter(Boolean)) {
     const [code, name] = line.split('|');
     const r = { code, name, country: code.split('-')[0] };
     regions.set(code, r);
@@ -89,7 +150,7 @@ function build() {
 
   const airports = new Map<string, Airport>();
   const cities = new Map<string, City>();
-  for (const line of AIRPORTS.split('\n')) {
+  for (const line of AIRPORTS.split('\n').filter(Boolean)) {
     const [s, code, city, region] = line.split('|');
     const country = region.split('-')[0];
     const size = s === 'L' ? 3 : s === 'M' ? 2 : 1;
@@ -226,14 +287,15 @@ const placeMemo = new Map<string, Place | null>();
  * parts after it as qualifiers ("Marienplatz, Munich, Germany" → Munich).
  */
 export function placeOf(text?: string): Place | undefined {
-  const raw = text?.trim();
-  if (!raw) return;
-  if (placeMemo.has(raw)) return placeMemo.get(raw) ?? undefined;
-  const parts = raw.split(',').map((p) => p.trim()).filter(Boolean);
+  const typed = text?.trim();
+  if (!typed) return;
+  if (placeMemo.has(typed)) return placeMemo.get(typed) ?? undefined;
+  const parts = typed.split(',').map((p) => p.trim()).filter(Boolean);
   let found: Place | undefined;
   for (let i = 0; !found && i < parts.length; i++) found = resolvePlace(parts.slice(i).join(', '), { gazetteer: false });
-  found ??= resolvePlace(raw);
-  placeMemo.set(raw, found ?? null);
+  found ??= resolvePlace(typed);
+  // Only remember answers from the real list.
+  if (raw) placeMemo.set(typed, found ?? null);
   return found;
 }
 

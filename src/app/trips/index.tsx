@@ -27,6 +27,7 @@ import type { ItineraryItem, Trip } from '@/lib/types';
 import { WelcomeCard } from '@/components/welcome-ui';
 import { useNavMode } from '@/components/main-nav';
 import { useTripSearch } from '@/hooks/use-cities';
+import '@/lib/geo-now';
 
 const SORTS = {
   trips: [

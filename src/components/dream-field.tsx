@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { searchPlaces, type Place } from '@/lib/geo';
+import { searchPlaces, useGeoReady, type Place } from '@/lib/geo';
 import { LIMITS } from '@/lib/limits';
 
 import { ThemedText } from './themed-text';
@@ -20,9 +20,10 @@ export function DreamField({ taken, onAdd, disabled, placeholder }: { taken: str
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const have = useMemo(() => new Set(taken.map((t) => t.toLowerCase())), [taken]);
   const q = query.trim();
+  const geo = useGeoReady(focused);
   const hints = useMemo(
-    () => (focused && q ? searchPlaces(q, { continents: true, limit: 8 }).filter((p) => p.kind !== 'airport' && !have.has(p.label.toLowerCase())).slice(0, 6) : []),
-    [focused, q, have],
+    () => (focused && q && geo ? searchPlaces(q, { continents: true, limit: 8 }).filter((p) => p.kind !== 'airport' && !have.has(p.label.toLowerCase())).slice(0, 6) : []),
+    [focused, q, geo, have],
   );
   const add = (label: string) => {
     onAdd(label);

@@ -13,6 +13,8 @@ import { airportWhere, sameCityAirports } from './geo';
 import { isShown, withAddedSource } from './data-trust';
 import type { Continent } from './places';
 import type { Confidence } from './source-tiers';
+import './geo-now';
+import { airportHref } from './page-links';
 
 /**
  * How sure we are of an airport's written guide (data-trust.ts). Full guides were checked against the
@@ -101,7 +103,7 @@ export function airportInfo(raw: string | undefined): AirportInfo | null {
   return info;
 }
 
-export const airportHref = (code: string) => `/airports/${code.toUpperCase()}` as const;
+export { airportHref };
 
 /** True when we can show a page for this code. */
 export const hasAirportPage = (code: string | undefined) => !!airportInfo(code);

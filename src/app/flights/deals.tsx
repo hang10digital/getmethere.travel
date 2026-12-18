@@ -15,18 +15,8 @@ import { PlaceField } from '@/components/place-field';
 import { ThemedText } from '@/components/themed-text';
 import { Screen, Segmented } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
-import {
-  dealGoesTo,
-  dealLeavesFrom,
-  flightQuery,
-  fromNearHome,
-  isDream,
-  monthOf,
-  percentOff,
-  SAMPLE_FLIGHT_DEALS,
-  widerFrom,
-  type FlightDeal,
-} from '@/lib/deals';
+import { fromNearHome, isDream, monthOf, percentOff, SAMPLE_FLIGHT_DEALS, type FlightDeal } from '@/lib/deals';
+import { dealGoesTo, dealLeavesFrom, flightQuery, widerFrom } from '@/lib/flight-query';
 import type { AiField } from '@/lib/discover-ai';
 import { MONTH_ORDER } from '@/lib/explore';
 import { EMPTY_ALERT } from '@/lib/fare-alerts';
@@ -35,6 +25,7 @@ import { useFromField, useHomeFrom } from '@/lib/flight-home';
 import { resolvePlace } from '@/lib/geo';
 import { selectCurrentUser, useStore } from '@/lib/store';
 import { usePageMeta } from '@/lib/page-meta';
+import '@/lib/geo-now';
 
 const VIEW_KEY = 'flight-deals-view';
 /** Cards or List for the deals, remembered on this device. */

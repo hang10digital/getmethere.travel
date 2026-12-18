@@ -25,6 +25,7 @@ import { LIVE_FLIGHT_PLANS } from '../src/lib/plans';
 import { rpc, serviceMe, signedInUser } from './_ai';
 import { allowUse, type UseCheck } from './_usage';
 import { API, json, MARKER, nameOf, referenceList, TOKEN } from './_travelpayouts';
+import '../src/lib/geo-now';
 
 export const IGNAV_KEY = process.env.IGNAV_API_KEY ?? '';
 const IGNAV = 'https://ignav.com/api';

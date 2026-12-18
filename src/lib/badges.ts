@@ -29,6 +29,7 @@ import { airportByCode } from './flight-times';
 import { hotelBrandOf, subBrandOf } from './hotel-brands';
 import { airportCoords, flightsOf, isUnCountry, nightsAway, pastTrips, UN_COUNTRIES, type FlightLegStat } from './travel-stats';
 import type { ItineraryItem, Trip, User } from './types';
+import './geo-now';
 
 /**
  * Travel badges: things people earn from where they've been, worked out from their trips (no table of

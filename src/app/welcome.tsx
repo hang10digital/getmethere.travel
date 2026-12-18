@@ -28,6 +28,7 @@ import { MAX_DREAMS, MAX_STYLES, nameParts, TRAVEL_STYLES } from '@/lib/profile'
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 import type { User } from '@/lib/types';
 import { DREAM_TILES, STYLE_EMOJI, stepsFilled, WELCOME_STEPS, type WelcomeStep } from '@/lib/welcome';
+import '@/lib/geo-now';
 
 const titleCase = (k: string) => k.replace(/\b\w/g, (c) => c.toUpperCase());
 

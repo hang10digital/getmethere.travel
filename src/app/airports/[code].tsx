@@ -50,6 +50,7 @@ import { loungesAt } from '@/lib/lounges';
 import { usePageMeta } from '@/lib/page-meta';
 import { formatTime, usePrefs } from '@/lib/prefs';
 import { SomethingWrong } from '@/components/something-wrong';
+import '@/lib/geo-now';
 
 /**
  * An airport's own page, laid out like the city guides: a cover photo, At a glance and "In this guide"

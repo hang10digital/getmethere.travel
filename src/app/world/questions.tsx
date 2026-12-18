@@ -2,7 +2,7 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { ItemSheet } from '@/components/itinerary-views';
+import { ItemSheet } from '@/components/item-sheet';
 import { FilterBar, SearchBox, SearchDrop, ShowMore, SingleSelect } from '@/components/explore-ui';
 import { usePagedSearch } from '@/components/library-ui';
 import { AskSheet, QA_TAGLINE, QuestionList } from '@/components/qa-ui';
