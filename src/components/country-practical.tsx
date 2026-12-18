@@ -2,6 +2,7 @@ import { PhraseList, type PhraseRow } from '@/components/phrase-list';
 import { Linking, Pressable, View } from 'react-native';
 
 import { Callout, InfoTable, PointList, type ArticleSection, type GlanceFact } from '@/components/article-ui';
+import { EsimSellerList } from '@/components/partner-links';
 import { PassportPicker, usePassportChoice } from '@/components/passport-picker';
 import { ThemedText } from '@/components/themed-text';
 import { Accent, Spacing } from '@/constants/theme';
@@ -177,6 +178,23 @@ export function useCountryPractical(code: string): { glance: GlanceFact[]; secti
         </View>
       ),
     },
+    ...(code.toUpperCase() !== 'US'
+      ? [
+          {
+            id: 'phone-data',
+            heading: 'Phone data',
+            body: (
+              <View style={{ gap: Spacing.two }}>
+                <ThemedText>
+                  A travel eSIM for {c.name} usually costs far less than your carrier’s day pass. Check your phone is unlocked, install it on Wi-Fi before you go, and turn off data roaming on your home line.
+                </ThemedText>
+                <EsimSellerList code={code} source="esim" />
+                <PointList items={['[Travel eSIMs compared](/how-to/esim-providers): prices side by side.', '[Phone abroad: roaming vs eSIM](/resources/tools/phone-abroad): what your carrier would charge.']} icon="link" />
+              </View>
+            ),
+          },
+        ]
+      : []),
     {
       id: 'more',
       heading: 'More for this trip',

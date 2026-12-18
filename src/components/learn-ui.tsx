@@ -16,6 +16,7 @@ import { BagFeeCalc } from './bag-fee-calc';
 import { BasicFareCheck } from './basic-fare-check';
 import { AwardNightCheck } from './award-night-check';
 import { EsimCheck } from './esim-check';
+import { ClaimServices, EsimSellerList } from './partner-links';
 import { FxFeeCheck } from './fx-fee-check';
 import { TrustedPick } from './trusted-pick';
 import { CardPerkFinder } from './card-perk-finder';
@@ -88,7 +89,7 @@ export function LearnBlockView({ block }: { block: LearnBlock }) {
     case 'gear':
       return <GearPickList ids={block.ids} />;
     case 'widget':
-      return block.id === 'carry-on' ? <CarryOnChecker boxed /> : block.id === 'basic-fare' ? <BasicFareCheck /> : block.id === 'pets' ? <PetCheck /> : block.id === 'lounge-pass' ? <LoungePassCheck /> : block.id === 'roaming' ? <RoamingCheck /> : block.id === 'esim' ? <EsimCheck /> : block.id === 'award-nights' ? <AwardNightCheck /> : block.id === 'fx-fee' ? <FxFeeCheck /> : block.id === 'plugs' ? <PlugCheck /> : block.id === 'trusted-pick' ? <TrustedPick /> : block.id === 'card-perks' ? <CardPerkFinder /> : block.id === 'insurance-cost' ? <InsuranceCostCheck /> : block.id === 'status' ? <StatusCheck /> : block.id === 'budget-bag' ? <BudgetBagCheck /> : block.id === 'airport-to-city' ? <AirportToCity /> : block.id === 'jr-pass' ? <JrPassCheck /> : block.id === 'rental-tolls' ? <RentalExtrasCheck /> : block.id === 'book-direct' ? <BookDirectCheck /> : block.id === 'sports-gear' ? <SportsGearCheck /> : block.id === 'access-notice' ? <AccessNoticeCheck /> : block.id === 'bump-pay' ? <BumpPayCheck /> : block.id === 'pregnancy-fly' ? <PregnancyFlyCheck /> : <BagFeeCalc boxed />;
+      return block.id === 'carry-on' ? <CarryOnChecker boxed /> : block.id === 'basic-fare' ? <BasicFareCheck /> : block.id === 'pets' ? <PetCheck /> : block.id === 'lounge-pass' ? <LoungePassCheck /> : block.id === 'roaming' ? <RoamingCheck /> : block.id === 'esim' ? <EsimCheck /> : block.id === 'claim-services' ? <ClaimServices source="claims" /> : block.id === 'esim-sellers' ? <EsimSellerList source="esim" /> : block.id === 'award-nights' ? <AwardNightCheck /> : block.id === 'fx-fee' ? <FxFeeCheck /> : block.id === 'plugs' ? <PlugCheck /> : block.id === 'trusted-pick' ? <TrustedPick /> : block.id === 'card-perks' ? <CardPerkFinder /> : block.id === 'insurance-cost' ? <InsuranceCostCheck /> : block.id === 'status' ? <StatusCheck /> : block.id === 'budget-bag' ? <BudgetBagCheck /> : block.id === 'airport-to-city' ? <AirportToCity /> : block.id === 'jr-pass' ? <JrPassCheck /> : block.id === 'rental-tolls' ? <RentalExtrasCheck /> : block.id === 'book-direct' ? <BookDirectCheck /> : block.id === 'sports-gear' ? <SportsGearCheck /> : block.id === 'access-notice' ? <AccessNoticeCheck /> : block.id === 'bump-pay' ? <BumpPayCheck /> : block.id === 'pregnancy-fly' ? <PregnancyFlyCheck /> : <BagFeeCalc boxed />;
   }
 }
 

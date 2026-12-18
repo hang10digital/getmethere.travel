@@ -53,7 +53,7 @@ export type LearnBlock =
   /** Product picks from gear-picks.ts (GEAR ids), each with a "Check price on Amazon" link and its review. */
   | { kind: 'gear'; ids: string[] }
   /** One of our interactive tools, inside the article. */
-  | { kind: 'widget'; id: 'bag-fees' | 'carry-on' | 'basic-fare' | 'pets' | 'lounge-pass' | 'roaming' | 'esim' | 'award-nights' | 'fx-fee' | 'plugs' | 'trusted-pick' | 'card-perks' | 'insurance-cost' | 'status' | 'budget-bag' | 'airport-to-city' | 'jr-pass' | 'rental-tolls' | 'book-direct' | 'sports-gear' | 'access-notice' | 'bump-pay' | 'pregnancy-fly' };
+  | { kind: 'widget'; id: 'bag-fees' | 'carry-on' | 'basic-fare' | 'pets' | 'lounge-pass' | 'roaming' | 'esim' | 'award-nights' | 'fx-fee' | 'plugs' | 'trusted-pick' | 'card-perks' | 'insurance-cost' | 'status' | 'budget-bag' | 'airport-to-city' | 'jr-pass' | 'rental-tolls' | 'book-direct' | 'sports-gear' | 'access-notice' | 'bump-pay' | 'pregnancy-fly' | 'claim-services' | 'esim-sellers' };
 
 export type Tool = { href: string; icon: LineIconName; title: string; note: string; soon?: boolean };
 

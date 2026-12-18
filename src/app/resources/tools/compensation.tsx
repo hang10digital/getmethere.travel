@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
 import { Callout, PointList } from '@/components/article-ui';
+import { ClaimServices } from '@/components/partner-links';
 import { AirportField } from '@/components/airport-field';
 import { ResourcesTabs } from '@/components/resources-tabs';
 import { ThemedText } from '@/components/themed-text';
@@ -89,6 +90,7 @@ export default function CompensationTool() {
                   </Pressable>
                 ) : null}
               </View>
+              <ClaimServices source="claims" />
             </View>
           ) : (
             <ThemedText>No passenger-rights law we track covers this route (EU, UK or US). Check the airline’s own commitment and your travel insurance.</ThemedText>

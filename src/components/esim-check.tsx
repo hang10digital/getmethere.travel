@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Chip, Row } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { openPartner } from '@/lib/affiliate';
 import { cheapestPlan, ESIM_SELLERS, ESIM_USE, planLabel } from '@/lib/esim-prices';
 
 import { LineIcon } from './line-icon';
@@ -55,11 +56,18 @@ export function EsimCheck() {
               {plan ? `${planLabel(plan)}. ` : 'Nothing on its Europe page covers this in one plan. '}
               {s.note}
             </ThemedText>
+            {s.partner ? (
+              <Pressable onPress={() => openPartner(s.url, 'esim')} accessibilityRole="link" hitSlop={4}>
+                <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }}>
+                  See {s.name} plans ↗
+                </ThemedText>
+              </Pressable>
+            ) : null}
           </View>
         </View>
       ))}
       <ThemedText type="small" themeColor="textSecondary">
-        Europe plans, US dollars, from each seller’s own page in December 2026. Single-country plans can cost less.
+        Europe plans, US dollars, from each seller’s own page in December 2026. Single-country plans can cost less. We may earn a commission on “See plans” links; it doesn’t change the price.
       </ThemedText>
     </View>
   );

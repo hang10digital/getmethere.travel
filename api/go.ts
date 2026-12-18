@@ -19,6 +19,14 @@ const BRANDS = [
   'getyourguide.com',
   'viator.com',
   'airalo.com',
+  // More eSIMs (joined Dec 2026)
+  'saily.com',
+  'yesim.app',
+  'gigsky.com',
+  'drimsim.com',
+  // Flight-delay claims (joined Dec 2026)
+  'airhelp.com',
+  'compensair.com',
   'intui.travel',
   'welcomepickups.com',
   // Rental cars

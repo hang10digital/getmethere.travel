@@ -1856,6 +1856,8 @@ const phoneAbroad: TravelHowto = {
           good: { title: 'Your carrier’s plan makes sense when', items: ['You’re on T-Mobile or Google Fi Premium', 'It’s a short trip on Verizon or AT&T', 'You need calls on your US number'] },
           poor: { title: 'Get an eSIM instead when', items: ['You’re away over a week on a day-pass plan', 'You use lots of data or a hotspot', 'Several people would each need day passes'] },
         },
+        { kind: 'p', text: 'Travel eSIM sellers, each with plans for single countries and regions (prices side by side in [travel eSIMs compared](/how-to/esim-providers)):' },
+        { kind: 'widget', id: 'esim-sellers' },
       ],
     },
     {
@@ -1899,7 +1901,7 @@ const phoneAbroad: TravelHowto = {
   ],
   tools: [
     { href: '/resources/tools/phone-abroad', icon: 'phone', title: 'Roaming vs eSIM cost', note: 'Both checkers on one page.' },
-    { href: '/how-to/esim-providers', icon: 'wifi', title: 'Travel eSIMs compared', note: 'Airalo, Holafly, Saily and more.' },
+    { href: '/how-to/esim-providers', icon: 'wifi', title: 'Travel eSIMs compared', note: 'Airalo, Saily, Yesim and more.' },
     { href: '/how-to/phones-and-esims', icon: 'wifi', title: 'Phones and eSIMs', note: 'Staying connected without roaming bills.' },
     { href: '/resources/tools/world-clock', icon: 'clock', title: 'World clock', note: 'Know when to call home.' },
   ],
@@ -1926,15 +1928,15 @@ const esims: TravelHowto = {
   id: 'esim-providers',
   group: 'services',
   title: 'Travel eSIMs compared: Airalo, Holafly, Saily and Nomad',
-  blurb: 'What a travel eSIM costs for a trip around Europe from Airalo, Holafly, Saily and Nomad, unlimited vs pay-by-GB plans, a cheapest-plan check for your trip, and how to set one up without a roaming bill.',
+  blurb: 'What a travel eSIM costs for a trip around Europe from Airalo, Holafly, Saily, Nomad and Yesim, plus GigSky and Drimsim, unlimited vs pay-by-GB plans, a cheapest-plan check for your trip, and how to set one up without a roaming bill.',
   cover: { file: 'Young_people_texting_on_smartphones_using_thumbs.JPG', path: 'd/d0', credit: 'Tomwsulcer, CC0' },
-  keywords: ['esim', 'e-sim', 'esims', 'travel esim', 'airalo', 'holafly', 'saily', 'nomad esim', 'best esim', 'best travel esim', 'esim europe', 'europe esim', 'unlimited data abroad', 'airalo vs holafly', 'travel sim', 'data abroad', 'international data', 'is an esim worth it', 'how to set up esim'],
+  keywords: ['esim', 'e-sim', 'esims', 'travel esim', 'airalo', 'holafly', 'saily', 'nomad esim', 'yesim', 'gigsky', 'drimsim', 'best esim', 'best travel esim', 'esim europe', 'europe esim', 'unlimited data abroad', 'airalo vs holafly', 'travel sim', 'data abroad', 'international data', 'is an esim worth it', 'how to set up esim'],
   checked: 'December 2026',
   updated: 'December 2026',
   read: ESIM_READ,
   glance: [
     { icon: 'wifi', label: '1 week unlimited, Europe', value: `$${esimFrom('airalo', 7, Infinity)}–$${esimFrom('holafly', 7, Infinity)}` },
-    { icon: 'tag', label: '10 GB for 30 days', value: `From $${esimFrom('nomad', 30, 10)}` },
+    { icon: 'tag', label: '10 GB for 30 days', value: `From $${Math.min(...ESIM_SELLERS.map((s) => cheapestPlan(s, 30, 10)?.price ?? Infinity)).toFixed(2).replace(/\.00$/, '')}` },
     { icon: 'x', label: 'Carrier day pass, 1 week', value: '$84' },
     { icon: 'check', label: 'First check', value: 'Phone is unlocked' },
   ],
@@ -1942,7 +1944,7 @@ const esims: TravelHowto = {
     {
       heading: 'The short answer',
       blocks: [
-        { kind: 'p', text: 'A travel eSIM is a data plan you buy in an app and add to your phone without a physical SIM card. For a week around Europe, unlimited data costs **$25 on Airalo** and **$27.50 on Holafly**, against **$84 on a Verizon or AT&T day pass**. If you don’t need unlimited, a fixed pack is cheaper still: **Nomad sells 10 GB for 30 days for $20** and Saily **1 GB for a week for $4.99**.' },
+        { kind: 'p', text: 'A travel eSIM is a data plan you buy in an app and add to your phone without a physical SIM card. For a week around Europe, unlimited data costs **$25 on Airalo** and **$27.50 on Holafly**, against **$84 on a Verizon or AT&T day pass**. If you don’t need unlimited, a fixed pack is cheaper still: **Yesim sells 10 GB for 30 days for $17.60** (Nomad $20), and Yesim’s 1 GB for 30 days is $2.75.' },
         { kind: 'p', text: 'Pick **unlimited by the day** if you stream, video call or share a hotspot. Pick **a fixed number of GB** if you mostly use maps, messages and the odd photo upload. If you’re on a T-Mobile Experience plan or Google Fi Unlimited Premium, check what your own plan includes first: you may not need an eSIM at all (see [phone plans abroad](/how-to/phone-plans-abroad)).' },
       ],
     },
@@ -1959,13 +1961,14 @@ const esims: TravelHowto = {
           kind: 'bars',
           unit: '$',
           items: [
+            { label: 'Yesim 10 GB', value: esimFrom('yesim', 7, 10) },
             { label: 'Nomad 10 GB', value: esimFrom('nomad', 7, 10) },
             { label: 'Airalo', value: esimFrom('airalo', 7, Infinity) },
             { label: 'Holafly', value: esimFrom('holafly', 7, Infinity) },
             { label: 'Saily 10 GB', value: esimFrom('saily', 7, 10) },
             { label: 'Carrier day pass', value: 84 },
           ],
-          note: 'One week in Europe for one phone. Airalo and Holafly: unlimited for 7 days. Nomad and Saily: 10 GB lasting 30 days. Day pass: $12 a day on Verizon TravelPass or AT&T International Day Pass.',
+          note: 'One week in Europe for one phone. Airalo and Holafly: unlimited for 7 days. Yesim, Nomad and Saily: 10 GB lasting 30 days. Day pass: $12 a day on Verizon TravelPass or AT&T International Day Pass.',
         },
       ],
     },
@@ -1982,7 +1985,7 @@ const esims: TravelHowto = {
         { kind: 'p', text: '**Airalo.** Sells plans for single countries (like Japan) and regions (like Europe). Its Europe page lists unlimited plans from **$11 for 3 days to $60 for 30 days**, covering 41 countries. Its Japan unlimited plans run from $10 for 3 days to $60 for 30 days.' },
         { kind: 'p', text: '**Holafly.** Sells unlimited data by the day: **$11.90 for 3 days to $76.50 for 30 days** in 33 European countries. You can share **1 GB a day** as a hotspot. There’s no local phone number, and the network can slow you down for up to a day under its fair-use rules.' },
         { kind: 'p', text: '**Saily.** Fixed packs from **$4.99 for 1 GB (7 days)** up to 50 GB, plus unlimited plans (15 days for $49.99) that give 5 GB a day at full speed, then up to 1 Mbps. Includes an ad and tracker blocker, which Saily says cuts data use.' },
-        { kind: 'p', text: '**Nomad.** The cheapest fixed packs of the four in Europe: **$15 for 5 GB, $20 for 10 GB, $29 for 20 GB** (30 days each). Unlimited is sold only as 5 days ($19) or 10 days ($35). Hotspot is allowed.' },
+        { kind: 'p', text: '**Nomad.** Low-priced fixed packs in Europe: **$15 for 5 GB, $20 for 10 GB, $29 for 20 GB** (30 days each). Unlimited is sold only as 5 days ($19) or 10 days ($35). Hotspot is allowed.' },
         {
           kind: 'cards',
           items: [
@@ -1990,6 +1993,16 @@ const esims: TravelHowto = {
             { icon: 'tag', title: 'A fixed GB pack', tag: 'Light use', text: 'Maps, messages and photos on a longer trip. Top up in the app if you run low.' },
           ],
         },
+      ],
+    },
+    {
+      heading: 'More sellers worth a look',
+      blocks: [
+        { kind: 'p', text: '**Yesim.** Europe & UK packs covering 33 countries: **$2.75 for 1 GB, $10.56 for 5 GB, $17.60 for 10 GB, $30.80 for 30 GB** (30 days each). Sharing a hotspot is allowed at no extra charge. The prices are shown as discounts off higher list prices, so check them before you buy.' },
+        { kind: 'p', text: '**GigSky.** Sells Europe, world and cruise plans in its app, with unlimited hotspot sharing, and gives a **free 100 MB plan** when you sign up, which is enough to check it works when you land.' },
+        { kind: 'p', text: '**Drimsim.** Works differently: one SIM (physical or eSIM) for almost every country, charged only for the data you use, with no plans. In Germany that’s **€0.01 per MB** (about €10 a GB), and the SIM costs €10. Handy for short stops in many countries; a pack is cheaper for a week of normal use.' },
+        { kind: 'p', text: 'Plans for one country (Japan, the UK, Thailand…) usually cost less than a regional plan. Each seller’s page for a country is linked from that country’s page here, under Phone data.' },
+        { kind: 'widget', id: 'esim-sellers' },
       ],
     },
     {
@@ -2013,7 +2026,7 @@ const esims: TravelHowto = {
         {
           kind: 'faq',
           items: [
-            { q: 'Which eSIM is cheapest for Europe?', a: 'For a fixed amount of data, Nomad (10 GB for $20, 30 days). For unlimited data for a week, Airalo ($25 for 7 days) is a little cheaper than Holafly ($27.50). Prices read December 2026.' },
+            { q: 'Which eSIM is cheapest for Europe?', a: 'For a fixed amount of data, Yesim (10 GB for $17.60, 30 days), then Nomad ($20). For unlimited data for a week, Airalo ($25 for 7 days) is a little cheaper than Holafly ($27.50). Prices read December 2026.' },
             { q: 'Airalo or Holafly?', a: 'Both sell unlimited Europe plans by the day. Airalo is cheaper at every length on its Europe page ($25 vs $27.50 for a week; $60 vs $76.50 for 30 days) and covers 41 countries to Holafly’s 33. Holafly states a 1 GB-a-day hotspot allowance; Airalo’s page doesn’t say.' },
             { q: 'Is a travel eSIM cheaper than my carrier?', a: 'Than Verizon or AT&T, almost always: their day passes cost $12 a day, so a week is $84 per phone. T-Mobile Experience plans and Google Fi Unlimited Premium already include data abroad.' },
             { q: 'Does my iPhone support eSIM?', a: 'iPhone XS, XS Max, XR and later do, as long as the phone isn’t locked to a carrier.' },
@@ -2035,6 +2048,10 @@ const esims: TravelHowto = {
     { label: 'Holafly: Europe eSIM', url: 'https://esim.holafly.com/esim-europe/' },
     { label: 'Saily: Europe eSIM', url: 'https://saily.com/esim-europe/' },
     { label: 'Nomad: Europe eSIM', url: 'https://www.nomadesim.com/europe-esim' },
+    { label: 'Yesim: Europe & UK eSIM', url: 'https://yesim.app/regions/europe-esim/' },
+    { label: 'GigSky: eSIM in Europe', url: 'https://www.gigsky.com/region/esim-in-europe' },
+    { label: 'Drimsim: Europe', url: 'https://drimsim.com/en/continent/europe' },
+    { label: 'Drimsim: Germany rates', url: 'https://drimsim.com/en/country/germany' },
     { label: 'Apple: Use eSIM while travelling', url: 'https://support.apple.com/en-us/118227' },
     { label: 'Verizon: TravelPass', url: 'https://www.verizon.com/travelpass' },
   ],
