@@ -81,6 +81,8 @@ const FIXED = [
   '/support',
   '/support/contact',
   ...HELP_GROUPS.map((g) => helpTopicPath(g.id)),
+  '/legal',
+  ...['privacy', 'terms', 'cookies', 'affiliates', 'ai', 'payments', 'community'].map((d) => `/legal/${d}`),
   '/world/lists',
   '/world/days',
 ];

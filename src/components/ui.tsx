@@ -53,6 +53,10 @@ function SiteFooter() {
     ...(PRO_VISIBLE ? [{ label: 'For travel planners', href: '/pro' as Href }] : []),
     { label: 'For businesses', href: '/business' },
     { label: 'Help & support', href: '/support' },
+    { label: 'Privacy', href: '/legal/privacy' },
+    { label: 'Terms', href: '/legal/terms' },
+    { label: 'Cookies', href: '/legal/cookies' },
+    { label: 'Legal', href: '/legal' },
   ];
   return (
     <View style={[styles.footer, { borderColor: theme.backgroundSelected }]}>

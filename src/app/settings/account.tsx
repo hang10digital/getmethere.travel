@@ -87,6 +87,10 @@ function Billing({ user }: { user: User }) {
           <CreditsSection user={user} />
           <AllowanceSection plan={user.plan} />
           <YourDataCard user={user} />
+          <ThemedText type="small" themeColor="textSecondary">
+            How we use your data: <Link href="/legal/privacy" style={{ color: Accent }}>Privacy policy</Link> ·{' '}
+            <Link href="/legal/terms" style={{ color: Accent }}>Terms</Link> · <Link href="/legal" style={{ color: Accent }}>All legal pages</Link>
+          </ThemedText>
         </View>
         <View style={narrow ? styles.full : styles.side}>
           <SignInCard user={user} />

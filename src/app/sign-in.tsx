@@ -2,6 +2,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { LegalText } from '@/components/legal-ui';
 import { AuthField, AuthHeading, AuthLayout, AuthLink, AuthNotice } from '@/components/auth-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Turnstile, TURNSTILE_SITE_KEY } from '@/components/turnstile';
@@ -163,6 +164,15 @@ export default function SignInScreen() {
         <ErrorText message={error} />
         {notice ? <AuthNotice>{notice}</AuthNotice> : null}
         <Button block label={buttonLabel} disabled={busy} onPress={submit} />
+        {creating ? (
+          <View style={{ alignItems: 'center' }}>
+            <LegalText
+              type="small"
+              secondary
+              text="By creating an account you agree to our [[Terms|/legal/terms]] and [[Privacy policy|/legal/privacy]]."
+            />
+          </View>
+        ) : null}
 
         <View style={{ alignItems: 'center', gap: Spacing.two, marginTop: Spacing.one }}>
           {view === 'forgot' ? (

@@ -43,6 +43,10 @@ const SKIP = new Set([
   'hotels', 'flights', 'clients', 'business',
   // The Professional plan and planner directory, hidden for now (src/lib/pro-flag.ts): their lines come back with it.
   'pro', 'planners',
+  // Short addresses that redirect to /legal/<page>.
+  'privacy', 'terms', 'cookies',
+  // Traveller questions are reached from city, area and place pages (covered by the explore lines).
+  'questions',
 ]);
 for (const top of new Set(routes.map((r) => r.split('/')[1] ?? ''))) {
   if (!covered.has(top) && !SKIP.has(top)) {

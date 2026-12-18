@@ -31,6 +31,13 @@ export default function HelpCentreScreen() {
         <View style={{ flex: 1, gap: Spacing.one }}>
           <ThemedText type="subtitle">Help & support</ThemedText>
           <ThemedText themeColor="textSecondary">Find out how things work, or get in touch with a real person.</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Privacy, terms, refunds and community rules are on our{' '}
+            <Link href="/legal" style={{ color: Accent }}>
+              Legal and privacy
+            </Link>{' '}
+            pages.
+          </ThemedText>
         </View>
         <Button label="Contact support" onPress={() => router.push('/support/contact')} style={!wide && { alignSelf: 'flex-start' }} />
       </View>
