@@ -940,6 +940,7 @@ const pets: TravelHowto = {
     },
   ],
   tools: [
+    { href: '/resources/tools/pet-fees', icon: 'heart', title: 'Pet fee checker', note: 'The checker on its own page.' },
     TOOLS.carryOn,
     { href: '/how-to/basic-economy-compared', icon: 'sliders', title: 'Basic economy compared', note: 'Bags and seats on the cheapest fares.' },
     { href: '/how-to/babies-by-airline', icon: 'users', title: 'Babies by airline', note: 'Lap infants, bassinets and strollers.' },
@@ -1880,6 +1881,7 @@ const phoneAbroad: TravelHowto = {
     },
   ],
   tools: [
+    { href: '/resources/tools/phone-abroad', icon: 'phone', title: 'Roaming vs eSIM cost', note: 'Both checkers on one page.' },
     { href: '/how-to/esim-providers', icon: 'wifi', title: 'Travel eSIMs compared', note: 'Airalo, Holafly, Saily and more.' },
     { href: '/how-to/phones-and-esims', icon: 'wifi', title: 'Phones and eSIMs', note: 'Staying connected without roaming bills.' },
     { href: '/resources/tools/world-clock', icon: 'clock', title: 'World clock', note: 'Know when to call home.' },
@@ -2005,6 +2007,7 @@ const esims: TravelHowto = {
     },
   ],
   tools: [
+    { href: '/resources/tools/phone-abroad', icon: 'phone', title: 'Roaming vs eSIM cost', note: 'Both checkers on one page.' },
     { href: '/how-to/phone-plans-abroad', icon: 'wifi', title: 'Phone plans abroad', note: 'What your US carrier charges.' },
     { href: '/how-to/money-abroad', icon: 'banknote', title: 'Money abroad', note: 'Cards, cash and fees.' },
     { href: '/how-to/phones-and-esims', icon: 'wifi', title: 'Phones and eSIMs', note: 'Staying connected without roaming bills.' },
@@ -2784,6 +2787,7 @@ const trustedTravel: TravelHowto = {
     },
   ],
   tools: [
+    { href: '/resources/tools/precheck-or-global-entry', icon: 'shield', title: 'PreCheck or Global Entry?', note: 'The picker on its own page.' },
     { href: '/how-to/precheck-global-entry-clear', icon: 'check', title: 'PreCheck, Global Entry and CLEAR', note: 'How to sign up, step by step.' },
     { href: '/rewards/cards', icon: 'wallet', title: 'Compare travel cards', note: 'Which ones pay the fee.' },
     { href: '/airports', icon: 'plane', title: 'Airport guides', note: 'Security and terminals, airport by airport.' },

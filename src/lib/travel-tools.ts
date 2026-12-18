@@ -24,6 +24,8 @@ export const TOOL_GROUPS: { title: string; note: string; items: ToolLink[] }[] =
       { href: '/resources/tools/flight-distance', icon: 'plane', title: 'Flight distance and CO₂', note: 'Miles, flying time and carbon between any two airports.' },
       { href: '/resources/tools/carry-on', icon: 'luggage', title: 'Carry-on size checker', note: 'Will your bag fit? Checked against every big US airline.' },
       { href: '/resources/tools/landing-time', icon: 'planeLanding', title: 'Landing time', note: 'What time and day you land, in local time.' },
+      { href: '/resources/tools/pet-fees', icon: 'heart', title: 'Pet fee checker', note: 'What each airline charges for a pet in the cabin, and the rules.' },
+      { href: '/resources/tools/precheck-or-global-entry', icon: 'shield', title: 'PreCheck or Global Entry?', note: 'Three questions to the fast-lane program that fits you.' },
     ],
   },
   {
@@ -49,6 +51,7 @@ export const TOOL_GROUPS: { title: string; note: string; items: ToolLink[] }[] =
       { href: '/resources/tools/passport-validity', icon: 'calendar', title: 'Passport validity check', note: 'The 6-month rule, country by country.' },
       { href: '/how-to/currency', icon: 'shuffle', title: 'Currency converter', note: 'What a price abroad is in your own money.' },
       { href: '/resources/tools/paying-abroad', icon: 'banknote', title: 'Paying abroad', note: 'Card fees, ATM fees and “pay in dollars?” compared.' },
+      { href: '/resources/tools/phone-abroad', icon: 'phone', title: 'Phone abroad: roaming vs eSIM', note: 'Your carrier’s roaming cost for the trip, next to a travel eSIM.' },
       { href: '/settings/travel', icon: 'lock', title: 'Travel documents', note: 'Passport expiry and traveller numbers, kept private.' },
       { href: '/rewards/tools', icon: 'wallet', title: 'Points calculators', note: 'Award value, transfers and status.' },
     ],
