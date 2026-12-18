@@ -68,7 +68,8 @@ export function TodayView({
   } else if (today > days[days.length - 1]) banner = 'This trip is over. Hope it was a good one!';
 
   return (
-    <View style={{ gap: Spacing.three }}>
+    // While it shows today on the trip, this counts as "today in view" so the floating Jump to today pill hides.
+    <View nativeID={isToday && tripToday ? 'trip-today-day' : undefined} style={{ gap: Spacing.three }}>
       {banner ? (
         <ThemedText type="small" themeColor="textSecondary">
           {banner}

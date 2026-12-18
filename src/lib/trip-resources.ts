@@ -47,7 +47,7 @@ export type TripResource = {
 };
 
 /** What a trip save is called on its card. */
-export const RESOURCE_LABEL: Record<ResourceKind, string> = { flight: 'Flight', trip: 'Trip', list: 'Guide', area: 'Neighbourhood', day: 'Sample day', city: 'City', guide: 'Travel guide', country: 'Country', route: 'Route' };
+export const RESOURCE_LABEL: Record<ResourceKind, string> = { flight: 'Flight', trip: 'Trip', list: 'List', area: 'Neighbourhood', day: 'Sample day', city: 'City', guide: 'Travel guide', country: 'Country', route: 'Route' };
 
 /** A saved thing's own page. */
 export const resourceHref = (r: Pick<TripResource, 'kind' | 'key'>): string =>
