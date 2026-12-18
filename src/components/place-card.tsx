@@ -59,8 +59,9 @@ export function Photo({ id, url, icon, height, standIn, now, tag = true, hero = 
         <PhotoScrim />
       ) : (
         <LinearGradient
-          colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.05)', 'rgba(0,0,0,0.6)']}
-          locations={[0, 0.5, 1]}
+          // A bit stronger low down so white titles stay readable over bright photos (Mark, 2026-12-18).
+          colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.12)', 'rgba(0,0,0,0.5)', 'rgba(0,0,0,0.75)']}
+          locations={[0, 0.4, 0.72, 1]}
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
         />

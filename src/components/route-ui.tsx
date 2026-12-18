@@ -18,6 +18,7 @@ import { CardStats } from './card-stats';
 import { CitySection } from './city-ui';
 import { AddToTripButton } from './save-to-trip';
 import { CardGrid, Photo } from './place-card';
+import { onPhotoText } from './photo-scrim';
 import { Grid } from './ui';
 import { Shelf } from './shelf';
 import { ThemedText } from './themed-text';
@@ -145,10 +146,10 @@ export function RouteCard({
         <View>
           <Photo id={`route:${route.key}`} url={photo?.url} icon="🗺️" height={180} />
           <View style={styles.overlay}>
-            <ThemedText style={styles.kicker} numberOfLines={1}>
+            <ThemedText style={[styles.kicker, onPhotoText]} numberOfLines={1}>
               {[countries.slice(0, 3).join(' · '), `${route.stops.length} stops`].filter(Boolean).join(' · ')}
             </ThemedText>
-            <ThemedText style={styles.title} numberOfLines={2}>
+            <ThemedText style={[styles.title, onPhotoText]} numberOfLines={2}>
               {routeTitle(route)}
             </ThemedText>
           </View>
@@ -353,7 +354,7 @@ export function BuildRouteLink({ from }: { from?: PlanStop[] }) {
 const styles = StyleSheet.create({
   card: { gap: Spacing.two },
   overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: Spacing.three, gap: 2 },
-  kicker: { color: '#ffffff', fontSize: 13, fontWeight: '600', opacity: 0.9 },
+  kicker: { color: '#ffffff', fontSize: 13, fontWeight: '600' },
   title: { color: '#ffffff', fontSize: 22, lineHeight: 27, fontWeight: '700' },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 4 },
   lineStop: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
