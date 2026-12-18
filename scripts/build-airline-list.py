@@ -20,6 +20,8 @@ out = sys.argv[1]
 
 # Code → Wikidata item, roughly in order of how much travellers fly them within each region.
 AIRLINES = {
+    # Short-guide airlines without a full guide (airline-guide-data.ts): Level 1 facts from here since 18 Dec 2026.
+    'HA': 'Q642610', 'F9': 'Q1139541', 'WS': 'Q1059770', 'AM': 'Q381563', 'Y4': 'Q431757', 'CM': 'Q849404', 'AV': 'Q308911', 'LA': 'Q649178', 'VS': 'Q32277', 'IB': 'Q187972', 'EI': 'Q83716', 'KL': 'Q181912', 'LX': 'Q156776', 'OS': 'Q781770', 'SK': 'Q187854', 'AY': 'Q201821', 'TP': 'Q208232', 'AZ': 'Q108251249', 'TK': 'Q4548', 'FR': 'Q170614', 'U2': 'Q191551', 'W6': 'Q335147', 'VY': 'Q646741', 'DY': 'Q215392', 'EY': 'Q212304', 'SV': 'Q541179', 'ET': 'Q245233', 'CX': 'Q32141', 'NH': 'Q204284', 'JL': 'Q213140', 'KE': 'Q213147', 'CI': 'Q51756', 'BR': 'Q715113', 'TG': 'Q188710', 'MH': 'Q308952', 'QF': 'Q32491', 'NZ': 'Q204296', 'VA': 'Q727074', 'AI': 'Q69906', '6E': 'Q1057110', 'CA': 'Q51747', 'MU': 'Q291796', 'CZ': 'Q291090',
     # Alliance members
     'SN': 'Q153571', 'OU': 'Q308974', 'MS': 'Q374740', 'A3': 'Q380580', 'LO': 'Q204268', 'SA': 'Q223763', 'ZH': 'Q974899',
     'OZ': 'Q211165', 'FJ': 'Q407719', 'WY': 'Q860379', 'AT': 'Q866103', 'RJ': 'Q824225', 'UL': 'Q853293', 'AR': 'Q83535',
@@ -60,9 +62,13 @@ ALLIANCE = {
     **{c: 'star' for c in 'SN OU MS A3 LO SA ZH'.split()},
     **{c: 'oneworld' for c in 'FJ WY AT RJ UL I2'.split()},
     **{c: 'skyteam' for c in 'AR UX MF GA KQ ME RO VN'.split()},
+    # Checked against Wikipedia's member lists of the three alliances, 18 Dec 2026.
+    **{c: 'oneworld' for c in 'HA IB AY CX JL MH QF'.split()},
+    **{c: 'skyteam' for c in 'AM VS KL SK SV KE CI MU'.split()},
+    **{c: 'star' for c in 'CM AV LX OS TP AZ TK ET NH BR TG NZ AI CA'.split()},
 }
 
-LOW_COST = set('G4 SY MX XP F8 VB H2 JA FO P5 DM LS PC XQ VF EW HV TO V7 I2 BY X3 LL FZ G9 J9 XY F3 FA AK D7 FD QZ Z2 5J TR VJ VZ DD SL JT QG MM GK BC 7C LJ TW BX UO IT 9C IX SG QP JQ'.split())
+LOW_COST = set('F9 Y4 FR U2 W6 VY DY 6E G4 SY MX XP F8 VB H2 JA FO P5 DM LS PC XQ VF EW HV TO V7 I2 BY X3 LL FZ G9 J9 XY F3 FA AK D7 FD QZ Z2 5J TR VJ VZ DD SL JT QG MM GK BC 7C LJ TW BX UO IT 9C IX SG QP JQ'.split())
 
 # The names travellers know, where Wikidata's label is a legal name or missing.
 NAMES = {
@@ -73,13 +79,15 @@ NAMES = {
 }
 
 COUNTRY = {
-    "People's Republic of China": 'China', 'Turkey': 'Türkiye', 'The Bahamas': 'Bahamas', 'Ivory Coast': "Côte d'Ivoire",
+    "People's Republic of China": 'China', 'Republic of Ireland': 'Ireland', 'Turkey': 'Türkiye', 'The Bahamas': 'Bahamas', 'Ivory Coast': "Côte d'Ivoire",
 }
-COUNTRY_OF = {'HX': 'Hong Kong', 'UO': 'Hong Kong', 'NX': 'Macau', 'SB': 'New Caledonia', 'TN': 'French Polynesia',
+COUNTRY_OF = {'CX': 'Hong Kong', 'HX': 'Hong Kong', 'UO': 'Hong Kong', 'NX': 'Macau', 'SB': 'New Caledonia', 'TN': 'French Polynesia',
               'KX': 'Cayman Islands', 'FO': 'Argentina', 'IT': 'Taiwan', 'UR': 'Uganda', 'P5': 'Colombia'}
 
 # Wikidata lists hubs in no order: these go first (all are in Wikidata's own list).
 HUB_FIRST = {
+    # Short-guide airlines: our own hub order (only hubs Wikidata also lists are kept).
+    'HA': 'HNL OGG KOA LIH', 'F9': 'DEN LAS MCO ATL PHL', 'WS': 'YYC YYZ YVR', 'AM': 'MEX MTY GDL', 'Y4': 'GDL TIJ MEX CUN', 'CM': 'PTY', 'AV': 'BOG SAL LIM', 'LA': 'SCL GRU LIM BOG', 'VS': 'LHR MAN', 'IB': 'MAD', 'EI': 'DUB SNN', 'KL': 'AMS', 'LX': 'ZRH GVA', 'OS': 'VIE', 'SK': 'CPH OSL ARN', 'AY': 'HEL', 'TP': 'LIS OPO', 'AZ': 'FCO LIN', 'TK': 'IST SAW', 'FR': 'DUB STN BGY', 'U2': 'LGW LTN MAN BRS GVA', 'W6': 'BUD WAW OTP LTN', 'VY': 'BCN FCO ORY', 'DY': 'OSL ARN CPH HEL', 'EY': 'AUH', 'SV': 'JED RUH', 'ET': 'ADD', 'CX': 'HKG', 'NH': 'HND NRT', 'JL': 'HND NRT', 'KE': 'ICN GMP', 'CI': 'TPE', 'BR': 'TPE', 'TG': 'BKK', 'MH': 'KUL', 'QF': 'SYD MEL BNE PER', 'NZ': 'AKL CHC WLG', 'VA': 'BNE SYD MEL', 'AI': 'DEL BOM BLR', '6E': 'DEL BOM BLR HYD', 'CA': 'PEK CTU PVG', 'MU': 'PVG SHA KMG XIY', 'CZ': 'CAN PKX URC',
     'A3': 'ATH SKG', 'GA': 'CGK DPS', 'AK': 'KUL', 'ZH': 'SZX', 'JT': 'CGK', 'ID': 'CGK', '5J': 'MNL CEB', 'G3': 'GRU',
     'AD': 'VCP', 'G4': 'LAS', 'XP': 'HVN BUR', 'HU': 'HAK PEK', '3U': 'CTU', 'PK': 'KHI ISB', 'KC': 'ALA NQZ', 'WF': 'BGO OSL',
     'OZ': 'ICN', 'SA': 'JNB', 'TS': 'YUL YYZ', 'JQ': 'MEL', 'XY': 'RUH JED', 'MF': 'XMN', 'LJ': 'ICN', 'NT': 'LPA', 'SC': 'TNA',
@@ -87,7 +95,14 @@ HUB_FIRST = {
 }
 
 # Where Wikidata's hub list is wrong (Biman's is Dhaka, not Sylhet).
-HUB_SET = {'BG': 'DAC'}
+HUB_SET = {'BG': 'DAC', '6E': 'DEL', 'QF': 'SYD MEL BNE PER', 'HA': 'HNL OGG'}
+
+# Where Wikidata's website isn't the English one.
+SITE_SET = {'PC': 'https://www.flypgs.com/en'}
+
+# Where Wikidata's program is out of date or missing: each airline's Wikipedia infobox, read 18 Dec 2026.
+PROGRAM_SET = {'HA': 'Atmos Rewards', 'AI': 'Maharaja Club', 'EY': 'Etihad Guest', '6E': 'BluChip', 'KL': 'Flying Blue',
+               'WS': 'WestJet Rewards', 'IB': 'Iberia Club', 'Y4': 'altitude'}
 
 # Loyalty program values on Wikidata that aren't a program the airline runs or uses.
 NOT_PROGRAMS = {'Etihad Airways', 'Japan Airlines', 'International Airlines Group', 'China Eastern Airlines', 'Qantas Airways',
@@ -119,8 +134,8 @@ for code, qid in AIRLINES.items():
     hubs = HUB_SET[code].split() if code in HUB_SET else r.get('hubs', '').split()
     first = HUB_FIRST.get(code, '').split()
     hubs = [h for h in first if h in hubs] + sorted(h for h in hubs if h not in first)
-    progs = [p for p in r.get('prog', '').split('/') if p and p not in NOT_PROGRAMS]
-    site = r.get('site', '')
+    progs = [PROGRAM_SET[code]] if code in PROGRAM_SET else [p for p in r.get('prog', '').split('/') if p and p not in NOT_PROGRAMS]
+    site = SITE_SET.get(code, r.get('site', ''))
     founded = r.get('inc', '')[:4]
     kind = 'low' if code in LOW_COST else 'full'
     lines.append('|'.join([code, r.get('icao', ''), name, ALLIANCE.get(code, ''), country, ' '.join(hubs), progs[0] if progs else '', kind, site, qid, founded]))
@@ -128,8 +143,8 @@ for code, qid in AIRLINES.items():
 today = datetime.date.today().isoformat()
 with open(out, 'w') as f:
     f.write(f'''/**
- * Basic airline pages: {len(lines)} more major airlines, beyond the ones with a written guide
- * (airline-guide-data.ts). Built by scripts/build-airline-list.py from Wikidata on {today}; alliances from
+ * Airline facts (Level 1): {len(lines)} major airlines, including the short-guide airlines in airline-guide-data.ts
+ * (whose hand-written summaries stay hidden). Built by scripts/build-airline-list.py from Wikidata on {today}; alliances from
  * the alliances' own member lists. Full write-ups come later, in the weekly slot.
  *
  * One line per airline: IATA | ICAO | name | alliance | country | hubs | loyalty program | full or low | website | Wikidata item | founded.

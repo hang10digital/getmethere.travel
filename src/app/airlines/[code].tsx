@@ -68,12 +68,12 @@ const KIND_LABEL = { full: 'Full-service airline', low: 'Low-cost airline' } as 
 
 function AirlinePage({ a }: { a: AirlineInfo }) {
   const full = airlineFull(a.code);
-  // A basic-list airline gets the same general fare advice as a short guide, from its kind; no cabins yet.
-  const light = full ? undefined : (airlineLight(a.code) ?? (a.kind ? { kind: a.kind, site: a.site ?? '', cabins: [] } : undefined));
+  // A listed airline gets general fare advice from its sourced kind; no cabins until a guide reads them.
+  const light = full ? undefined : a.basic && a.kind ? { kind: a.kind, site: a.site ?? '', cabins: [] } : airlineLight(a.code);
   const photo = airlinePhoto(a.code);
   const narrow = useWindowDimensions().width < 600;
   const site = full?.site ?? (light?.site || undefined);
-  const checked = full?.checked ?? (a.inGuide ? 'December 2026' : a.basic ? checkedMonth(AIRLINE_LIST_CHECKED) : undefined);
+  const checked = full?.checked ?? (a.basic ? checkedMonth(AIRLINE_LIST_CHECKED) : a.inGuide ? 'December 2026' : undefined);
   usePageMeta({
     title: `${a.name} guide: fares, bags, seats and lounges`,
     description: a.summary ?? `Fares, cabins, lounges and loyalty on ${a.name}.`,
@@ -187,7 +187,7 @@ function glanceFor(a: AirlineInfo, full?: AirlineFull, light?: AirlineLight): Gl
     facts.push({ icon: 'plane', label: 'Codes', value: [`IATA ${a.code}`, a.icao ? `ICAO ${a.icao}` : ''].filter(Boolean).join(' · ') });
     if (a.founded) facts.push({ icon: 'calendar', label: 'Founded', value: a.founded });
   }
-  if (a.inGuide) facts.push({ icon: 'check', label: 'Checked', value: full?.checked ?? 'December 2026' });
+  if (a.inGuide && !a.basic) facts.push({ icon: 'check', label: 'Checked', value: full?.checked ?? 'December 2026' });
   if (a.basic) facts.push({ icon: 'check', label: 'Checked', value: checkedMonth(AIRLINE_LIST_CHECKED) });
   return facts;
 }
