@@ -75,10 +75,10 @@ export default function PeopleScreen() {
   const [query, setQuery] = useState('');
   const [followError, setFollowError] = useState<string | null>(null);
   // An exact @username is looked up on the server too, so it's found beyond the people already loaded.
-  const [handleHit, setHandleHit] = useState<string | null>(null);
+  const [handleFound, setHandleFound] = useState<{ handle: string; id: string } | null>(null);
   const handle = query.trim().replace(/^@/, '').toLowerCase();
+  const handleHit = handleFound?.handle === handle ? handleFound.id : null;
   useEffect(() => {
-    setHandleHit(null);
     if (!/^[a-z0-9_.]{3,30}$/.test(handle)) return;
     let live = true;
     const t = setTimeout(async () => {
@@ -86,7 +86,7 @@ export default function PeopleScreen() {
         const id = await findUserByHandle(handle);
         if (id && live) {
           await loadPeople([id]);
-          if (live) setHandleHit(id);
+          if (live) setHandleFound({ handle, id });
         }
       } catch {
         // The people already loaded still match; a failed handle lookup isn't worth an error.
@@ -156,7 +156,7 @@ export default function PeopleScreen() {
     return (
       <Screen>
         {head}
-        {isEmail && me ? <FindByEmail email={query} me={me} onError={setFollowError} /> : null}
+        {isEmail && me ? <FindByEmail key={query.trim().toLowerCase()} email={query} me={me} onError={setFollowError} /> : null}
         {hits.length ? (
           <View>
             {hits.map((p) => (

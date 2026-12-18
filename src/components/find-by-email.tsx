@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { PersonRow } from '@/components/person-row';
@@ -22,7 +22,6 @@ export function FindByEmail({ email, me, onError }: { email: string; me: User; o
   const theme = useTheme();
   const [state, setState] = useState<State>({ kind: 'idle' });
   const addr = email.trim().toLowerCase();
-  useEffect(() => setState({ kind: 'idle' }), [addr]);
   const users = useStore(selectUsers);
   const found = state.kind === 'found' ? users.find((u) => u.id === state.id) : undefined;
 

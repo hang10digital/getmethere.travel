@@ -475,7 +475,7 @@ export function DayChoice({
         ? none
         : '';
   return (
-    <View style={{ gap: Spacing.one + 2, minWidth: 0, flexBasis: '100%' }}>
+    <View style={{ gap: Spacing.one + 2, minWidth: 0, width: '100%' }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two, flexWrap: 'wrap' }}>
         {label ? <ThemedText type="smallBold">{label}</ThemedText> : null}
         {summary ? (

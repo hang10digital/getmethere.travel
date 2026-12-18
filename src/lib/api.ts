@@ -2066,7 +2066,8 @@ export async function markCommentsRead(tripId: string) {
 
 /** Unread chat messages on each of your trips, for My travel. */
 export async function loadUnreadComments() {
-  if (!supabase) return;
+  // Signed out there's nothing to count, and the call would only come back 401 on every page.
+  if (!supabase || !store.selectCurrentUser(storeSnapshot())) return;
   const { data, error } = await db().rpc('unread_trip_comments');
   if (error) return;
   // trip-chat-mentions.sql adds the mentions column; before it's run there are none.

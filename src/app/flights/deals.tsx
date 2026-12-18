@@ -1,5 +1,5 @@
 import { Link, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 
 import { QuietLinks } from '@/components/brand-ui';
@@ -39,10 +39,9 @@ import { usePageMeta } from '@/lib/page-meta';
 const VIEW_KEY = 'flight-deals-view';
 /** Cards or List for the deals, remembered on this device. */
 function useDealsView() {
-  const [view, setView] = useState<'cards' | 'list'>('cards');
-  useEffect(() => {
-    if (Platform.OS === 'web' && typeof localStorage !== 'undefined' && localStorage.getItem(VIEW_KEY) === 'list') setView('list');
-  }, []);
+  const [view, setView] = useState<'cards' | 'list'>(() =>
+    Platform.OS === 'web' && typeof localStorage !== 'undefined' && localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards',
+  );
   const choose = (v: 'cards' | 'list') => {
     setView(v);
     if (Platform.OS === 'web' && typeof localStorage !== 'undefined') localStorage.setItem(VIEW_KEY, v);
