@@ -8,7 +8,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { useCityCover } from '@/lib/city-photos';
 import type { City } from '@/lib/discover';
 import { routeBestMonths, routeStopsLine, routeTitle, searchRoutes, type Route } from '@/lib/routes';
-import { MODE_ICON, MODE_LABEL, routeHref } from '@/lib/route-facts';
+import { MODE_ICON, MODE_LABEL, routeHref, type RouteMode } from '@/lib/route-facts';
+import { cityPoint, legTimeLine, legTimes, type LegTimes } from '@/lib/route-points';
 import { buildHref, type PlanStop } from '@/lib/route-plan';
 
 import type { Heartable } from '@/lib/hearts';
@@ -17,6 +18,7 @@ import { CardStats } from './card-stats';
 import { CitySection } from './city-ui';
 import { AddToTripButton } from './save-to-trip';
 import { CardGrid, Photo } from './place-card';
+import { Grid } from './ui';
 import { Shelf } from './shelf';
 import { ThemedText } from './themed-text';
 
@@ -224,6 +226,115 @@ export function TopRoutes({ city, country, name, skip }: { city?: string; countr
   );
 }
 
+/** One leg into a city: where travellers came from, every way they came (most first), and a rough time. */
+type Arrival = { route: Route; from: number; here: number; ways: { mode: Exclude<RouteMode, ''>; trips: number }[] };
+
+const ARRIVALS_SHOWN = 6;
+
+/**
+ * "How people get to X" on a city page: the single A to B legs travellers took into (or out of) it, with how
+ * they went and a rough time. These legs aren't Explore routes (those have 3+ stops, Mark 2026-12-18); each row
+ * still opens the leg's own page, the arriving way round.
+ */
+export function HowPeopleGetHere({ city, name }: { city: string; name: string }) {
+  const theme = useTheme();
+  const [rows, setRows] = useState<Arrival[]>([]);
+  const [times, setTimes] = useState<Map<string, LegTimes | null>>(new Map());
+  const [all, setAll] = useState(false);
+  useLoad(async () => {
+    const r = await searchRoutes({ city, legs: true }, 0, 12).catch(() => null);
+    const list: Arrival[] = (r?.routes ?? [])
+      .filter((x) => x.stops.length === 2 && x.stops.includes(city))
+      .map((x) => {
+        const here = x.stops.indexOf(city);
+        const ways = Object.entries(x.modeCounts[0] ?? {})
+          .filter(([m]) => m in MODE_LABEL)
+          .map(([mode, trips]) => ({ mode: mode as Exclude<RouteMode, ''>, trips: Number(trips) }))
+          .sort((a, b) => b.trips - a.trips);
+        return { route: x, here, from: 1 - here, ways };
+      });
+    setRows(list);
+    if (!list.length) return;
+    // One road lookup per six legs: [from1, here, from2, here, ...] so every other hop is fromN → here.
+    const here = await cityPoint(name, list[0].route.countries[list[0].here] || undefined).catch(() => null);
+    if (!here) return;
+    const out = new Map<string, LegTimes | null>();
+    for (let i = 0; i < list.length; i += ARRIVALS_SHOWN) {
+      const part = list.slice(i, i + ARRIVALS_SHOWN);
+      const froms = await Promise.all(part.map((a) => cityPoint(a.route.names[a.from], a.route.countries[a.from] || undefined).catch(() => null)));
+      const hops = await legTimes(froms.flatMap((p) => [p, here])).catch(() => [] as (LegTimes | null)[]);
+      part.forEach((a, n) => out.set(a.route.key, hops[n * 2] ?? null));
+    }
+    setTimes(out);
+  }, `arrivals:${city}`);
+  if (!rows.length) return null;
+  const shown = all ? rows : rows.slice(0, ARRIVALS_SHOWN);
+  return (
+    <CitySection title={`How people get to ${name}`} note={`Where travellers came from on their trips, and how they got here.`}>
+      {/* Equal columns, three at most, so every row lines up (Mark: not 4 boxes over 2 wide ones). */}
+      <Grid minWidth={260} max={3}>
+        {shown.map((a) => {
+          const r = a.route;
+          const top = a.ways[0]?.mode ?? r.modes[0] ?? '';
+          const time = legTimeLine(times.get(r.key) ?? null, top as RouteMode);
+          const href = routeHref([r.slugs[a.from], r.slugs[a.here]]) as Href;
+          return (
+            <Link key={r.key} href={href} asChild>
+              <Pressable
+                style={StyleSheet.flatten([styles.arrival, { borderColor: theme.backgroundSelected }])}
+                accessibilityLabel={`${r.names[a.from]} to ${name}: ${a.ways.map((w) => `${MODE_LABEL[w.mode]} ${w.trips}`).join(', ') || 'way unknown'}`}>
+                <View style={styles.arrivalHead}>
+                  <ThemedText type="smallBold" numberOfLines={1} style={{ flexShrink: 1 }}>
+                    From {r.names[a.from]}
+                    {r.countries[a.from] && r.countries[a.from] !== r.countries[a.here] ? (
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {`, ${r.countries[a.from]}`}
+                      </ThemedText>
+                    ) : null}
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 0 }}>
+                    {r.travellers} {r.travellers === 1 ? 'traveller' : 'travellers'}
+                  </ThemedText>
+                </View>
+                <View style={styles.ways}>
+                  {a.ways.length ? (
+                    a.ways.slice(0, 3).map((w, i) => (
+                      <View
+                        key={w.mode}
+                        style={StyleSheet.flatten([styles.way, { backgroundColor: i === 0 ? theme.backgroundSelected : theme.backgroundElement }])}>
+                        <ThemedText type="small">
+                          {MODE_ICON[w.mode]} {MODE_LABEL[w.mode]}
+                          {a.ways.length > 1 ? ` · ${w.trips}` : ''}
+                        </ThemedText>
+                      </View>
+                    ))
+                  ) : (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      Way not shared
+                    </ThemedText>
+                  )}
+                </View>
+                {time ? (
+                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                    {time}
+                  </ThemedText>
+                ) : null}
+              </Pressable>
+            </Link>
+          );
+        })}
+      </Grid>
+      {rows.length > ARRIVALS_SHOWN ? (
+        <Pressable onPress={() => setAll((v) => !v)} accessibilityRole="button">
+          <ThemedText type="smallBold" style={{ color: Accent }}>
+            {all ? 'Show fewer' : `Show all ${rows.length}`}
+          </ThemedText>
+        </Pressable>
+      ) : null}
+    </CitySection>
+  );
+}
+
 /** A quiet "Build your own route" link card, for the end of route lists. */
 export function BuildRouteLink({ from }: { from?: PlanStop[] }) {
   const theme = useTheme();
@@ -248,5 +359,9 @@ const styles = StyleSheet.create({
   lineStop: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
   nightPill: { borderRadius: 8, paddingHorizontal: 5, paddingVertical: 1 },
   nightText: { fontSize: 11, lineHeight: 15, fontWeight: '600' },
+  arrival: { flex: 1, borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: Spacing.two },
+  arrivalHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.two },
+  ways: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  way: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
   build: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 14, padding: Spacing.three, alignItems: 'center' },
 });

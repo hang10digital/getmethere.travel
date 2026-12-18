@@ -47,10 +47,18 @@ export default function RouteScreen() {
       </Screen>
     );
   }
-  return <RoutePage route={got.route} />;
+  // A single A to B leg isn't in Explore → Routes (3+ stops only, Mark 2026-12-18): it's reached from the city
+  // page's "How people get to X", which links it arriving there, so that city is the parent.
+  const r = got.route;
+  const end = r.slugs.indexOf(String(slug ?? '').toLowerCase().split('--').pop() ?? '');
+  const parent =
+    r.stops.length === 2 && end >= 0
+      ? { label: r.names[end], href: cityHref({ key: r.stops[end] }) as Href }
+      : { label: 'Routes', href: '/world/routes' as Href };
+  return <RoutePage route={r} parent={parent} />;
 }
 
-function RoutePage({ route }: { route: Route }) {
+function RoutePage({ route, parent }: { route: Route; parent: { label: string; href: Href } }) {
   const theme = useTheme();
   const title = routeTitle(route);
   const countries = [...new Set(route.countries.filter(Boolean))];
@@ -98,7 +106,7 @@ function RoutePage({ route }: { route: Route }) {
 
   return (
     <Screen>
-      <BackLink parent={{ label: 'Routes', href: '/world/routes' }} title={title} />
+      <BackLink parent={parent} title={title} />
       <View style={{ gap: Spacing.one }}>
         <ThemedText type="small" themeColor="textSecondary">
           {[countries.join(' · '), `${route.stops.length} stops`].filter(Boolean).join(' · ')}

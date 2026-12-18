@@ -17,11 +17,25 @@ export const ROUTE_LENGTHS: { value: RouteLength; label: string }[] = [
   { value: 'mid', label: '1 to 2 weeks' },
   { value: 'long', label: '2 weeks or more' },
 ];
+/**
+ * Explore lists routes of 3 or more stops: the value is seeing how people string places together. A single A to B
+ * leg is a "getting there" fact, shown under "How people get here" on city pages instead (Mark, 2026-12-18).
+ * Leg pages (/routes/a--b) still open from there.
+ */
 export const ROUTE_STOP_COUNTS: { value: string; label: string }[] = [
-  { value: '2', label: '2 stops' },
-  { value: '3', label: '3 stops' },
-  { value: '4', label: '4 or more' },
+  { value: '3-4', label: '3–4 stops' },
+  { value: '5-6', label: '5–6 stops' },
+  { value: '7+', label: '7+ stops' },
 ];
+/** Exact stop counts per Stops choice (Mark, 2026-12-18). Trip routes have at most MAX_ROUTE_STOPS (10); 20 leaves room. */
+const STOP_BUCKETS: Record<string, number[]> = { '3-4': [3, 4], '5-6': [5, 6], '7+': [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] };
+
+/** The exact stop counts a search asks for: legs only, else the picked buckets, else every route of 3+ stops. */
+function stopCounts(s: RouteSearch): number[] {
+  if (s.legs) return [2];
+  const picked = (s.stops ?? []).flatMap((b) => STOP_BUCKETS[b] ?? []);
+  return picked.length ? picked : Object.values(STOP_BUCKETS).flat();
+}
 
 /** The Travel filter: Fly, Train, Drive... */
 export const ROUTE_MODE_OPTIONS: { value: RouteMode; label: string }[] = ROUTE_MODES.filter((m) => m !== 'other').map((m) => ({ value: m, label: `${MODE_ICON[m]} ${MODE_LABEL[m]}` }));
@@ -61,6 +75,8 @@ export type RouteSearch = {
   from?: string;
   to?: string;
   sort?: RouteSort;
+  /** Single A to B legs (2 stops) only, for "How people get here". Otherwise only routes of 3+ stops. */
+  legs?: boolean;
 };
 
 type RouteRow = {
@@ -213,7 +229,7 @@ function localSearch(s: RouteSearch): Route[] {
       (!words.length || words.every((w) => text(r).includes(w))) &&
       (!s.country || r.countries.includes(s.country)) &&
       (!s.city || r.stops.includes(s.city.toLowerCase())) &&
-      (!s.stops?.length || s.stops.some((n) => (n === '4' ? r.stops.length >= 4 : r.stops.length === Number(n)))) &&
+      stopCounts(s).includes(r.stops.length) &&
       (!s.lengths?.length || s.lengths.some((l) => (l === 'short' ? r.days <= 7 : l === 'mid' ? r.days >= 8 && r.days <= 14 : r.days >= 15))) &&
       (!s.months?.length || s.months.some((m) => r.monthCounts[m] > 0)) &&
       (!s.modes?.length || r.modes.some((m) => !!m && s.modes!.includes(m))) &&
@@ -249,7 +265,8 @@ export async function searchRoutes(s: RouteSearch, offset: number, limit: number
       p_words: s.words?.trim() ? s.words.trim().split(/\s+/) : null,
       p_country: s.country || null,
       p_city: s.city || null,
-      p_stops: s.stops?.length ? s.stops.map(Number) : null,
+      // Exact counts once route-stop-buckets.sql is run (before it, a 4 in the list reads as "4 or more").
+      p_stops: stopCounts(s),
       p_lengths: s.lengths?.length ? s.lengths : null,
       p_months: s.months?.length ? s.months : null,
       // Only sent when picked, so the tab still loads before route-modes-filter.sql is run.
