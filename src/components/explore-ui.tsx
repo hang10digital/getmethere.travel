@@ -550,11 +550,14 @@ export function SingleSelect<V extends string | number>({
   onChange,
   align,
   find: findBox,
+  off: _off,
 }: {
   label: string;
   value: V;
   options: Option<V>[];
   onChange: (v: V) => void;
+  /** The value that means "no filter"; when set, anything else counts toward the phone Filters badge. */
+  off?: V;
   align?: 'left' | 'right';
   /** Show a Find box on top. On by itself for long lists (12+ options). */
   find?: boolean;
@@ -633,8 +636,9 @@ function activeCount(fields: React.ReactNode[]): number {
   let n = 0;
   for (const f of fields) {
     if (!isValidElement(f)) continue;
-    const p = f.props as { values?: unknown[]; sections?: MoreSection[]; selected?: boolean; children?: React.ReactNode };
-    if (Array.isArray(p.sections)) n += p.sections.filter((s) => s.values.length).length;
+    const p = f.props as { values?: unknown[]; sections?: MoreSection[]; selected?: boolean; children?: React.ReactNode; off?: unknown; value?: unknown };
+    if (p.off !== undefined) n += p.value !== p.off ? 1 : 0;
+    else if (Array.isArray(p.sections)) n += p.sections.filter((s) => s.values.length).length;
     else if (Array.isArray(p.values)) n += p.values.length ? 1 : 0;
     else if (p.selected === true) n += 1;
     else if (f.type === Fragment || (p.children && !p.values)) n += activeCount(Children.toArray(p.children));

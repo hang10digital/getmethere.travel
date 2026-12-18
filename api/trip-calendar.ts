@@ -16,7 +16,7 @@ import { settled } from '../src/lib/options';
 import type { ItineraryItem, Trip } from '../src/lib/types';
 import { serviceMe } from './_ai';
 
-type ItemRow = { id: string; trip_id: string; category: ItineraryItem['category']; subtype: string; day: string | null; sort_time: string | null; title: string; details: ItineraryItem['details'] | null; created_by: string | null; created_at: string };
+type ItemRow = { id: string; trip_id: string; category: ItineraryItem['category']; subtype: string; day: string | null; sort_time: string | null; title: string; details: ItineraryItem['details'] | null; created_by: string | null; created_at: string; confirmation_code?: string | null };
 
 const plain = (status: number, body: string) => new Response(body, { status, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
 
@@ -47,7 +47,13 @@ export async function GET(request: Request): Promise<Response> {
   if (trip.owner_id !== link.user_id && !member) return plain(404, 'Not found');
   const planner = trip.owner_id === link.user_id || member?.role === 'planner';
 
-  const rows = (await get<ItemRow[]>(`itinerary_items?select=id,trip_id,category,subtype,day,sort_time,title,details,created_by,created_at&trip_id=eq.${trip.id}&day=not.is.null&limit=2000`)) ?? [];
+  // Planners' feeds carry confirmation numbers, which live apart from details (item-private-codes.sql).
+  const cols = 'id,trip_id,category,subtype,day,sort_time,title,details,created_by,created_at';
+  const where = `trip_id=eq.${trip.id}&day=not.is.null&limit=2000`;
+  const rows =
+    (planner ? await get<ItemRow[]>(`itinerary_items?select=${cols},confirmation_code:item_confirmation&${where}`) : null) ??
+    (await get<ItemRow[]>(`itinerary_items?select=${cols}&${where}`)) ??
+    [];
   const items: ItineraryItem[] = rows.map((r) => ({
     id: r.id,
     tripId: r.trip_id,
@@ -56,7 +62,7 @@ export async function GET(request: Request): Promise<Response> {
     day: r.day,
     time: r.sort_time ? r.sort_time.slice(0, 5) : null,
     title: r.title,
-    details: r.details ?? {},
+    details: r.confirmation_code ? { ...(r.details ?? {}), confirmation: r.confirmation_code } : (r.details ?? {}),
     createdBy: r.created_by ?? '',
     createdAt: r.created_at,
   }));

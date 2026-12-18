@@ -38,6 +38,6 @@ export function itemFacts(item: ItineraryItem, opts: { place?: boolean; booked?:
     if (place && d.location) facts.push(d.location);
     if (d.endDay && d.endDay !== item.day) facts.push(`until ${formatDay(d.endDay)}${d.endTime ? ` ${formatTime(d.endTime)}` : ''}`);
   }
-  if (booked && d.confirmation) facts.push('✓ Booked');
+  if (booked && (d.confirmation || d.hasConfirmation)) facts.push('✓ Booked');
   return facts;
 }

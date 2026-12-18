@@ -117,7 +117,7 @@ function programLabel(p: string) {
 export function BankPrograms() {
   return (
     <LookGroup>
-      <Grid minWidth={280} max={3}>
+      <Grid minWidth={280} max={3} rowGap={Spacing.two}>
         {rewardsPrograms('card').map((r) => (
           <RewardsTile key={r.id} r={r} />
         ))}

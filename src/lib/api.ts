@@ -15,7 +15,7 @@ import { buildCities, CITY_STYLES, filterCities, itemIsListed, itemPlaceKey, pla
 import { catalogPlaceOf, itemPlaceName } from './plan-kind';
 import { compile, EMPTY_FILTERS, matches, norm, tripFacts, tripWhen, type Filters, type TripFacts } from './explore';
 import { exploreRows, FACTS_VERSION, summarize, type CitySummary } from './explore-index';
-import { ITEM_SELECT, itemFromRow, tripFromRow, type ItemRow } from './trip-rows';
+import { ITEM_SELECT, ITEM_SELECT_BASE, itemFromRow, needsItemCodesSql, tripFromRow, type ItemRow } from './trip-rows';
 import { searchParams } from './explore-search-params';
 import { resetAlerts } from './fare-alerts';
 import { resetNotifications } from './notifications';
@@ -26,6 +26,7 @@ import type { SocialCounts } from './badges';
 import { HEART_KINDS, thingId, type Heart, type Heartable, type HeartKind, type ThingStats } from './hearts';
 import { cleanWallet, EMPTY_WALLET, type Wallet } from './wallet';
 import { watchChannel } from './live-channels';
+import { liveBroadcast, liveOr, onLive } from './live';
 import { checkHeldVoters, noteAccount } from './vote-trust';
 import { adoptProfilePrefs, getChosenPrefs, setPrefs, type Prefs } from './prefs';
 import { adoptWelcome, noteJustJoined, setWelcomeLocal, welcomeForProfile, type WelcomeStatus } from './welcome';
@@ -779,6 +780,36 @@ export async function loadPlaceRowLite(placeKey: string) {
   );
 }
 
+/** loadPlaceRowLite for many places in one request (Hotels → Browse's picks were 30 requests). */
+export async function loadPlaceRowsLite(placeKeys: string[]) {
+  const rows = store.getState().placeRows;
+  const want = [...new Set(placeKeys)].filter((k) => !placeRowJobs.has(k) && rows?.[k] === undefined);
+  if (!want.length) return;
+  if (!supabase) return want.forEach((k) => store.cachePlaceRow(k, null));
+  want.forEach((k) => placeRowJobs.add(k));
+  const { data, error } = await db()
+    .from('places')
+    .select('city_key, slug, name, category, subtype, location, google_place_id, info')
+    .in('slug', [...new Set(want.map((k) => splitKey(k).slug))]);
+  const found = new Map(((error ? [] : data) ?? []).map((r) => [`${r.city_key}/${r.slug}`, r as PlaceRow]));
+  for (const k of want) {
+    const r = found.get(k);
+    store.cachePlaceRow(
+      k,
+      r
+        ? {
+            name: r.name,
+            category: r.category ?? undefined,
+            subtype: r.subtype ?? undefined,
+            location: r.location ?? undefined,
+            googlePlaceId: r.google_place_id ?? undefined,
+            info: r.info ?? undefined,
+          }
+        : null,
+    );
+  }
+}
+
 /**
  * Saves a place's details from free sources (OpenStreetMap, Wikipedia) so later visitors read them from
  * the database (place-info.sql). Fills or refreshes only (180 days); best effort, signed-in only.
@@ -1484,15 +1515,20 @@ export async function loadMyTrips() {
   cacheTripRows((data ?? []) as TripRow[]);
 }
 
+/** Reads plans of some trips with their confirmation numbers (planners only), or without while that SQL hasn't run. */
+async function itemsOf(tripIds: string[]) {
+  const read = (cols: string) => db().from('itinerary_items').select(cols).in('trip_id', tripIds).returns<ItemRow[]>();
+  const first = await read(ITEM_SELECT);
+  return needsItemCodesSql(first.error) ? read(ITEM_SELECT_BASE) : first;
+}
+
 /** Loads the itineraries of trips already in the cache (e.g. to work out where your trips went). */
 export async function loadItemsFor(tripIds: string[]) {
   if (!supabase || !tripIds.length) return;
   // Supabase returns at most 1,000 rows per request, so ask for a few dozen trips' items at a time.
   const chunks: string[][] = [];
   for (let i = 0; i < tripIds.length; i += ITEMS_CHUNK) chunks.push(tripIds.slice(i, i + ITEMS_CHUNK));
-  const results = await Promise.all(
-    chunks.map((ids) => db().from('itinerary_items').select(ITEM_SELECT).in('trip_id', ids)),
-  );
+  const results = await Promise.all(chunks.map((ids) => itemsOf(ids)));
   const all: ItineraryItem[] = [];
   for (const { data, error } of results) {
     fail(error);
@@ -1511,7 +1547,7 @@ export async function loadTrip(id: string): Promise<boolean> {
   cacheTripRows([data]);
   const memberIds = (data.trip_members ?? []).map((m) => m.user_id);
   const [{ data: items }, { data: people }] = await Promise.all([
-    db().from('itinerary_items').select(ITEM_SELECT).eq('trip_id', id),
+    itemsOf([id]),
     memberIds.length
       ? db().from('profiles').select(PROFILE_BASIC).in('id', memberIds)
       : Promise.resolve({ data: [] as ProfileRow[] }),
@@ -1782,20 +1818,24 @@ export function watchTrip(tripId: string, onPresence: (names: string[]) => void)
       clearTimeout(timer);
       timer = setTimeout(() => void loadTrip(tripId), 300);
     };
-    const channel = client
-      .channel(`trip:${tripId}`, { config: { presence: { key: me?.id ?? 'viewer' } } })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'itinerary_items', filter: `trip_id=eq.${tripId}` }, reload)
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'itinerary_items', filter: `trip_id=eq.${tripId}` }, reload)
-      // Supabase can't filter delete events and only sends the deleted row's id, so check it against this trip.
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'itinerary_items' }, (p) => {
-        const id = p.old && 'id' in p.old ? String(p.old.id) : '';
-        if (id && store.selectItems(tripId)(storeSnapshot()).some((i) => i.id === id)) {
-          store.uncacheItem(id);
-          reload();
-        }
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'trips', filter: `id=eq.${tripId}` }, reload)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_members', filter: `trip_id=eq.${tripId}` }, reload)
+    let channel = client.channel(`trip:${tripId}`, { config: { presence: { key: me?.id ?? 'viewer' } } });
+    // Changes come by Broadcast (watchTripChanges below) once live-broadcast.sql has run; until then, here.
+    if (!liveBroadcast()) {
+      channel = channel
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'itinerary_items', filter: `trip_id=eq.${tripId}` }, reload)
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'itinerary_items', filter: `trip_id=eq.${tripId}` }, reload)
+        // Supabase can't filter delete events and only sends the deleted row's id, so check it against this trip.
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'itinerary_items' }, (p) => {
+          const id = p.old && 'id' in p.old ? String(p.old.id) : '';
+          if (id && store.selectItems(tripId)(storeSnapshot()).some((i) => i.id === id)) {
+            store.uncacheItem(id);
+            reload();
+          }
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'trips', filter: `id=eq.${tripId}` }, reload)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_members', filter: `trip_id=eq.${tripId}` }, reload);
+    }
+    channel = channel
       .on('presence', { event: 'sync' }, () => {
         const state = channel.presenceState<{ name: string; id: string }>();
         const names = [
@@ -1814,8 +1854,17 @@ export function watchTrip(tripId: string, onPresence: (names: string[]) => void)
       });
     return channel;
   });
+  // Plans, the trip and its members, by Broadcast (a no-op until live-broadcast.sql has run).
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stopLive = onLive(`trip-view:${tripId}`, (c) => {
+    if (c.table === 'itinerary_items' && c.op === 'delete') c.ids?.forEach((id) => id && store.uncacheItem(id));
+    clearTimeout(timer);
+    timer = setTimeout(() => void loadTrip(tripId), 300);
+  });
   return () => {
     stop();
+    stopLive();
+    clearTimeout(timer);
     watchers.delete(onPresence);
     if (!watchers.size) {
       presenceWatchers.delete(tripId);
@@ -2066,8 +2115,14 @@ export async function markCommentsRead(tripId: string) {
 
 /** Unread chat messages on each of your trips, for My travel. */
 export async function loadUnreadComments() {
-  // Signed out there's nothing to count, and the call would only come back 401 on every page.
+  // Signed out there are none (the call only answered 401 on every page). The header and My travel both
+  // ask at once: share one call.
   if (!supabase || !store.selectCurrentUser(storeSnapshot())) return;
+  unreadLoad ??= loadUnreadNow().finally(() => (unreadLoad = null));
+  return unreadLoad;
+}
+let unreadLoad: Promise<void> | null = null;
+async function loadUnreadNow() {
   const { data, error } = await db().rpc('unread_trip_comments');
   if (error) return;
   // trip-chat-mentions.sql adds the mentions column; before it's run there are none.
@@ -2080,14 +2135,28 @@ export async function loadUnreadComments() {
 
 /** New messages arrive live while the trip is open. Returns a function that stops listening. */
 export function watchComments(tripId: string): () => void {
+  const fresh = (row: CommentRow) => {
+    const c = toComment(row);
+    if (!store.selectUser(c.userId)(storeSnapshot())) void loadPeople([c.userId]);
+    store.putComment(c);
+  };
+  return liveOr(
+    `trip-members:${tripId}`,
+    (c) => {
+      if (c.table !== 'trip_comments') return;
+      if (c.op === 'insert' && c.new) fresh(c.new as CommentRow);
+      if (c.op === 'delete') c.ids?.forEach((id) => id && store.removeComment(tripId, id));
+    },
+    () => watchCommentsOld(tripId, fresh),
+  );
+}
+
+/** Before live-broadcast.sql: Postgres Changes. */
+function watchCommentsOld(tripId: string, fresh: (row: CommentRow) => void): () => void {
   return watchChannel(`chat:${tripId}`, (client) =>
     client
       .channel(`chat:${tripId}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'trip_comments', filter: `trip_id=eq.${tripId}` }, (p) => {
-        const c = toComment(p.new as CommentRow);
-        if (!store.selectUser(c.userId)(storeSnapshot())) void loadPeople([c.userId]);
-        store.putComment(c);
-      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'trip_comments', filter: `trip_id=eq.${tripId}` }, (p) => fresh(p.new as CommentRow))
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_comments' }, (p) => {
         const id = p.old && 'id' in p.old ? String(p.old.id) : '';
         if (id) store.removeComment(tripId, id);
@@ -2109,6 +2178,10 @@ function clipDetails(d: ItemDetails): ItemDetails {
   cut('confirmation', LIMITS.confirmation);
   cut('flightNumber', LIMITS.flightNumber);
   cut('notes', LIMITS.itemNotes);
+  // The number is kept apart from details (item-private-codes.sql), and a save without one leaves it as
+  // it was. So a planner clearing it has to say so with an empty value.
+  if (out.hasConfirmation && !out.confirmation?.trim()) out.confirmation = '';
+  delete out.hasConfirmation;
   return out;
 }
 

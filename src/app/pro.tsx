@@ -15,9 +15,7 @@ import { pickAndUploadPhoto } from '@/lib/photos';
 import { useCoverIdeas } from '@/lib/cover-ideas';
 import { formatDay } from '@/lib/dates';
 import {
-  callingCode,
   isPro,
-  joinPhone,
   LANGUAGE_CHOICES,
   loadClients,
   loadInquiries,
@@ -29,8 +27,8 @@ import {
   saveClient,
   savePlannerProfile,
   SPECIALTIES,
-  splitPhone,
 } from '@/lib/pro';
+import { callingCode, joinPhone, splitPhone } from '@/lib/phone';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 import type { User } from '@/lib/types';
 import { HScroll } from '@/components/hscroll';

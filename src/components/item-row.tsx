@@ -47,7 +47,7 @@ import { usePlanAddress } from '@/lib/plan-address';
 
 /** Which part of a plan a detail row shows, for changing it in place. */
 type RowKey = 'start' | 'end' | 'confirmation' | 'price';
-const isBookedStay = (i: ItineraryItem) => !!i.details.confirmation || !!i.details.booked;
+const isBookedStay = (i: ItineraryItem) => !!i.details.confirmation || !!i.details.hasConfirmation || !!i.details.booked;
 type DetailRow = { label: string; value: string; key?: RowKey };
 
 /**

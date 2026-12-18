@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 import { formatDay } from './dates';
 import { watchChannel } from './live-channels';
+import { liveOr } from './live';
 import { clip } from './limits';
 import { updateItem as showItemNow } from './store';
 import { supabase } from './supabase';
@@ -36,7 +37,7 @@ export type TripTodo = {
 export const TODO_TITLE_LIMIT = 160;
 
 /** Booked: marked ✓ Booked, or has a confirmation number. */
-export const isBooked = (i: Pick<ItineraryItem, 'details'>) => !!i.details?.confirmation || !!i.details?.booked;
+export const isBooked = (i: Pick<ItineraryItem, 'details'>) => !!i.details?.confirmation || !!i.details?.hasConfirmation || !!i.details?.booked;
 /**
  * Plans that usually need booking, so their opened card always shows a Booking line (✓ Booked, To book, or
  * Not booked yet): stays, flights / trains / buses / ferries, tours, rental cars, insurance and
@@ -120,12 +121,18 @@ export function useTripTodos(tripId: string, enabled: boolean): Entry {
     if (!enabled || !supabase) return;
     void load(tripId);
     const reload = () => void load(tripId);
-    return watchChannel(`todos:${tripId}`, (client) =>
-      client
-        .channel(`todos:${tripId}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_todos', filter: `trip_id=eq.${tripId}` }, reload)
-        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_todos' }, reload)
-        .subscribe(),
+    // By Broadcast once live-broadcast.sql has run (see live.ts); until then, Postgres Changes.
+    return liveOr(
+      `trip-members:${tripId}`,
+      (c) => c.table === 'trip_todos' && reload(),
+      () =>
+        watchChannel(`todos:${tripId}`, (client) =>
+          client
+            .channel(`todos:${tripId}`)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_todos', filter: `trip_id=eq.${tripId}` }, reload)
+            .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_todos' }, reload)
+            .subscribe(),
+        ),
     );
   }, [tripId, enabled]);
   const entry = useSyncExternalStore(

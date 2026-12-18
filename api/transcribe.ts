@@ -22,11 +22,12 @@
  * Live words while you talk: the mic also sends short pieces of the clip as it records, so the words show up in the box, then sends the whole clip when you stop, which replaces them. Only one
  * clip is counted: the first call of a recording is charged and answers with a `pass` (signed, for this
  * user, a few minutes); later pieces and the final clip send it back in x-voice-pass and aren't charged
- * again. x-context (URI-encoded) carries the words so far, so each piece is written out in line with them.
+ * again, up to one recording's worth (60 calls / 12 MB per pass, voice-pass-caps.sql), after which the next call is
+ * charged as a new recording. x-context (URI-encoded) carries the words so far, so each piece is written out in line with them.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-import { signedInUser } from './_ai';
+import { rpc, serviceMe, signedInUser } from './_ai';
 import { allowUse } from './_usage';
 
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -65,6 +66,17 @@ function passOk(pass: string, userId: string): boolean {
   return want.length === got.length && timingSafeEqual(want, got);
 }
 
+/**
+ * Counts a call against its pass and says whether the pass still has room (60 calls, 12 MB: a 2-minute
+ * recording is about 40 live pieces and the final clip). Before voice-pass-caps.sql has run, always yes.
+ */
+async function passRoom(userId: string, pass: string, bytes: number): Promise<boolean> {
+  const sv = serviceMe();
+  if (!sv) return true;
+  const ok = await rpc<boolean>(sv, 'voice_pass_use', { p_user: userId, p_pass: pass, p_bytes: bytes });
+  return ok !== false;
+}
+
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
 const EXT: [RegExp, string][] = [
@@ -96,11 +108,13 @@ export async function POST(request: Request): Promise<Response> {
   const held = request.headers.get('x-voice-pass') ?? '';
   let pass = held;
   let use: { via: string; freeLeft?: number; creditsLeft?: number } | undefined;
-  if (!held || !passOk(held, user.id)) {
+  // A pass covers one recording's worth of calls and audio (voice-pass-caps.sql); past that it's a new charge.
+  if (!held || !passOk(held, user.id) || !(await passRoom(user.id, held, audio.byteLength))) {
     const allowed = await allowUse(user, 'voice', 'voice');
     use = { via: allowed.via, freeLeft: allowed.freeLeft, creditsLeft: allowed.creditsLeft };
     if (!allowed.ok) return json({ error: 'allowance-used', use }, 402);
     pass = makePass(user.id);
+    await passRoom(user.id, pass, audio.byteLength);
   }
 
   // The words said so far (live pieces), so names and sentences carry on across pieces.
