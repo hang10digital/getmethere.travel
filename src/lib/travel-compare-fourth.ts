@@ -340,58 +340,5 @@ export const FOURTH_COMPARES: TravelHowto[] = [
   },
   checked('lounge-access-compared'),
   // ---------------------------------------------------------------- On the go
-  {
-    id: 'phone-plans-abroad',
-    group: 'services',
-    title: 'Using your phone abroad: carrier plans vs eSIMs',
-    blurb: 'Verizon, AT&T, T-Mobile and Google Fi roaming side by side, against a travel eSIM or a local SIM.',
-    cover: { file: '202504 Sim cards sold in Sham Shui Po, Hong Kong 01.jpg', path: '7/73', credit: 'Jonashtand, CC BY-SA' },
-    keywords: ['phone abroad', 'phone plan abroad', 'international phone plan', 'international roaming', 'roaming charges', 'verizon travelpass', 'travelpass', 'att international day pass', 'international day pass', 't-mobile international', 'tmobile abroad', 'google fi abroad', 'roaming vs esim', 'cell phone abroad', 'data abroad'],
-    checked: CHECKED,
-    updated: CHECKED,
-    glance: [
-      { icon: 'wifi', label: 'Included free', value: 'T-Mobile, Google Fi' },
-      { icon: 'tag', label: 'Verizon / AT&T', value: '$12 a day' },
-      { icon: 'check', label: 'Cheapest data', value: 'Travel eSIM' },
-      { icon: 'lightbulb', label: 'Tip', value: 'Keep your number on' },
-    ],
-    sections: [
-      {
-        heading: 'Your carrier abroad',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Carrier', 'What it costs abroad', 'Good to know'],
-            rows: [
-              ['**Verizon** TravelPass', '$12 a day (most countries), $6 in Mexico and Canada', 'Only charged on days you use the phone. Fast data stops after 5 GB, then slows'],
-              ['**AT&T** International Day Pass', '$12 a day, $6 for each extra line', 'At most 10 days charged per bill, then free for the rest of that bill. Mexico and Canada free on most plans'],
-              ['**T-Mobile**', 'Included on most plans', 'Experience More gets 5 GB fast data in 215+ countries, Beyond 15 GB; Essentials is slow (256 kbps). Passes from $5 a day'],
-              ['**Google Fi**', 'Included', 'Unlimited Premium includes 50 GB in 200+ places; Flexible charges $10 a GB'],
-            ],
-            note: 'Plus taxes. Checked December 2026 against Verizon’s and AT&T’s own pages and Tom’s Guide (October 2026).',
-          },
-        ],
-      },
-      {
-        heading: 'Carrier plan, eSIM or local SIM',
-        blocks: [
-          {
-            kind: 'cards',
-            items: [
-              { icon: 'wifi', title: 'Carrier plan', tag: 'Easiest', text: 'Nothing to set up, and your number works as normal. Fine for a few days; a week on a day pass gets expensive.' },
-              { icon: 'check', title: 'Travel eSIM', tag: 'Cheapest data', text: 'Buy data before you go for a few dollars a GB. Keep your own line on for texts and codes. See [eSIMs compared](/how-to/esim-providers).' },
-              { icon: 'pin', title: 'Local SIM', tag: 'Long stays', text: 'Best value for a month or more in one country. Needs a passport in many places, and a phone with a free SIM slot.' },
-            ],
-          },
-          { kind: 'warn', title: 'Turn off data roaming on your main line', text: 'If you use an eSIM for data, switch off roaming on your home line, or one stray app update can start a $12 day.' },
-        ],
-      },
-    ],
-    tools: [L.esims, L.phones, L.wallet],
-    sources: [
-      { label: 'Verizon: TravelPass', url: 'https://www.verizon.com/travelpass' },
-      { label: 'AT&T: International Day Pass terms', url: 'https://att.com/international/day-pass/terms-conditions' },
-      { label: 'Tom’s Guide: best international phone plans (Oct 2026)', url: 'https://www.tomsguide.com/us/wireless-carriers-international-travel-plans,review-4327.html' },
-    ],
-  },
+  checked('phone-plans-abroad'),
 ];

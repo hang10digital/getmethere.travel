@@ -2,6 +2,7 @@ import { BAG_FEES, BAG_FEES_READ, BAG_FEES_VARY, HEAVY_BAG_FEES } from './bag-fe
 import { BASIC_FARES, BASIC_FARES_READ } from './basic-fares';
 import { DAY_PASSES, LOUNGE_PASSES_READ, PP_TIERS, PP_VISIT, PP_VISIT_NOW } from './lounge-passes';
 import { PET_RULES, PET_RULES_READ } from './pet-rules';
+import { ROAMING_PLANS, ROAMING_READ } from './phone-roaming';
 import { CARRY_ON_ABROAD, CARRY_ON_LIMITS, CARRY_ON_READ, dimsLabel } from './carry-on';
 import type { Tool } from './rewards-learn';
 import type { TravelHowto } from './travel-howtos';
@@ -1734,4 +1735,150 @@ const loungeAccess: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess];
+const roamingCost = (id: string, days: number) => {
+  const p = ROAMING_PLANS.find((x) => x.id === id);
+  return p ? Math.round(p.cost(days, days)) : 0;
+};
+
+const phoneAbroad: TravelHowto = {
+  id: 'phone-plans-abroad',
+  group: 'services',
+  title: 'Using your phone abroad: carrier plans vs eSIMs',
+  blurb: 'What Verizon, AT&T, T-Mobile and Google Fi charge to use your phone abroad, how much fast data each gives you, a cost check for your trip, and when a travel eSIM or local SIM is the better deal.',
+  cover: { file: '202504 Sim cards sold in Sham Shui Po, Hong Kong 01.jpg', path: '7/73', credit: 'Jonashtand, CC BY-SA' },
+  keywords: ['phone abroad', 'phone plan abroad', 'international phone plan', 'international roaming', 'roaming charges', 'verizon travelpass', 'travelpass', 'att international day pass', 'international day pass', 't-mobile international', 'tmobile abroad', 'google fi abroad', 'roaming vs esim', 'cell phone abroad', 'data abroad', 'avoid roaming charges', 'phone in europe', 'phone in mexico', 'phone in canada'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: ROAMING_READ,
+  glance: [
+    { icon: 'wifi', label: 'Included', value: 'T-Mobile, Google Fi Premium' },
+    { icon: 'tag', label: 'Verizon / AT&T', value: '$12 a day' },
+    { icon: 'check', label: 'Week abroad, Verizon', value: `$${roamingCost('vz', 7)}` },
+    { icon: 'lightbulb', label: 'Before you fly', value: 'Check your plan name' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'It depends almost entirely on your carrier and plan. **T-Mobile** (Experience More and Beyond) and **Google Fi** (Unlimited Premium) include data in 200+ countries at no extra cost. **Verizon** and **AT&T** charge **$12 a day** for each day you use your phone abroad, so a week costs about **$84 a line** before taxes. AT&T stops charging after 10 days on one bill; Verizon doesn’t.' },
+        { kind: 'p', text: 'If your plan charges by the day and your trip is longer than a few days, a **travel eSIM** for data is usually cheaper, and you can keep your own number on for texts and sign-in codes. Prices below are for most countries outside the US; Canada and Mexico have their own rules (see further down).' },
+      ],
+    },
+    {
+      heading: 'What each carrier charges abroad',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Plan', 'Cost abroad', 'Fast data', 'After that'],
+          rows: [
+            ['**Verizon** TravelPass', '$12 a day per line', '5 GB a day', '3G speeds'],
+            ['**AT&T** International Day Pass', '$12 a day; extra lines $6', 'Your home plan', 'Home plan rules'],
+            ['**T-Mobile** Experience More', 'Included', '5 GB', '256 kbps'],
+            ['**T-Mobile** Experience Beyond', 'Included', '15 GB', '256 kbps'],
+            ['**Google Fi** Unlimited Premium', 'Included', '50 GB', '256 kbps'],
+            ['**Google Fi** Flexible', '$10 a GB', 'Pay as you go', '—'],
+          ],
+          note: 'Plus taxes. Read 18 December 2026 on Verizon’s TravelPass page, AT&T’s Day Pass terms, T-Mobile’s travel page and Google Fi’s international rates. Covers 200+ countries each; Canada and Mexico differ.',
+        },
+        {
+          kind: 'bars',
+          legend: ['1 week', '2 weeks'],
+          unit: '$',
+          items: [
+            { label: 'Verizon TravelPass', value: roamingCost('vz', 7), second: roamingCost('vz', 14) },
+            { label: 'AT&T Day Pass', value: roamingCost('att', 7), second: roamingCost('att', 14) },
+            { label: 'Google Fi Flexible', value: roamingCost('fi-flex', 7), second: roamingCost('fi-flex', 14) },
+            { label: 'T-Mobile More / Beyond', value: 0, second: 0 },
+            { label: 'Google Fi Premium', value: 0, second: 0 },
+          ],
+          note: 'Extra cost for one line, using the phone every day and about 1 GB a day. AT&T stops at 10 day fees a bill, which is why its two-week cost is lower than Verizon’s.',
+        },
+      ],
+    },
+    {
+      heading: 'Check your trip',
+      blocks: [
+        { kind: 'p', text: 'Pick how long you’re away and how you use your phone. The check shows the extra cost on each plan and whether the fast data lasts.' },
+        { kind: 'widget', id: 'roaming' },
+      ],
+    },
+    {
+      heading: 'Carrier by carrier',
+      blocks: [
+        { kind: 'p', text: '**Verizon TravelPass.** $12 a day in 210+ countries, charged only on a day you use your phone (a call, a text or data). Each day gives 5 GB of fast data, then 3G for the rest of that day. The Verizon Visa card adds 2 free TravelPass days a year.' },
+        { kind: 'p', text: '**AT&T International Day Pass.** $12 for each 24 hours in 210+ destinations, $6 for each extra line on the account. You use your home plan’s data, talk and text. You pay for at most 10 days in one bill period; after that, the rest of the days on that bill are free. On a cruise ship at sea it’s $20 a day with no cap.' },
+        { kind: 'p', text: '**T-Mobile.** Experience More includes 5 GB of fast data in 215+ countries and Experience Beyond 15 GB; after that, data keeps working at 256 kbps (fine for messages and maps, slow for photos). Texts are free and calls cost $0.50 a minute; Wi-Fi calls to the US are free. Older and cheaper plans vary, so check yours in the T-Mobile app.' },
+        { kind: 'p', text: '**Google Fi.** Unlimited Premium includes 50 GB in 200+ destinations, then slows to 256 kbps. Flexible charges $10 a GB, the same as at home. Unlimited Standard covers only Canada and Mexico, and Unlimited Essentials has no international data. Texts are free; calls are 20¢ a minute.' },
+      ],
+    },
+    {
+      heading: 'Carrier plan, travel eSIM or local SIM',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'wifi', title: 'Your carrier’s plan', tag: 'Easiest', text: 'Nothing to set up and your number works as normal. Free on T-Mobile and Fi Premium; on Verizon and AT&T it’s fine for a short trip but adds up fast.' },
+            { icon: 'check', title: 'Travel eSIM', tag: 'Cheapest data', text: 'Buy a data plan in an app before you go and switch it on when you land. Your own line can stay on for texts and codes. Needs an unlocked phone that takes eSIMs. See [eSIMs compared](/how-to/esim-providers).' },
+            { icon: 'pin', title: 'Local SIM or eSIM', tag: 'Long stays', text: 'Best for a month or more in one country, and you get a local number. Some countries ask for your passport to register it.' },
+          ],
+        },
+        {
+          kind: 'compare',
+          good: { title: 'Your carrier’s plan makes sense when', items: ['You’re on T-Mobile or Google Fi Premium', 'It’s a short trip on Verizon or AT&T', 'You need calls on your US number'] },
+          poor: { title: 'Get an eSIM instead when', items: ['You’re away over a week on a day-pass plan', 'You use lots of data or a hotspot', 'Several people would each need day passes'] },
+        },
+      ],
+    },
+    {
+      heading: 'Canada and Mexico',
+      blocks: [
+        { kind: 'p', text: 'Most US plans treat Canada and Mexico more kindly. Verizon TravelPass is **$6 a day** there instead of $12. AT&T charges no Day Pass fee in Canada and Mexico if your plan includes them. T-Mobile’s Experience plans give more fast data there (15 GB on More, 30 GB on Beyond), and Google Fi’s Unlimited Standard includes Canada and Mexico but no other countries.' },
+      ],
+    },
+    {
+      heading: 'Avoid a surprise bill',
+      blocks: [
+        {
+          kind: 'checklist',
+          items: [
+            'Check your plan’s name in your carrier’s app before you go: what it includes abroad depends on the plan, not just the carrier.',
+            'On Verizon or AT&T, remember a call, a sent text or background data can start a $12 day.',
+            'Using a travel eSIM for data? Set it as the data line and switch off data roaming on your home line.',
+            'Turn on Wi-Fi calling so calls and texts work over hotel Wi-Fi.',
+            'Download offline maps and translation packs before you fly.',
+            'On a cruise ship, keep the phone in airplane mode at sea unless you’ve checked the ship rate (AT&T: $20 a day).',
+          ],
+        },
+        { kind: 'warn', title: 'Turn off data roaming on your main line', text: 'If you rely on Wi-Fi or an eSIM, switch off data roaming for your home line in the phone’s settings. Otherwise one app update can start a day charge.' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'How much is Verizon TravelPass?', a: '$12 a day per line in 210+ countries and $6 a day in Canada and Mexico, charged only on days you use the phone. You get 5 GB of fast data a day, then 3G.' },
+            { q: 'How much is the AT&T International Day Pass?', a: '$12 a day for the first line and $6 a day for each extra line, charged for at most 10 days in one bill period. You use your home plan’s data, talk and text.' },
+            { q: 'Does T-Mobile charge for international roaming?', a: 'Not on Experience More or Beyond: both include data in 215+ countries (5 GB and 15 GB fast, then 256 kbps). Calls are $0.50 a minute; texts are free.' },
+            { q: 'Does Google Fi work abroad?', a: 'Yes. Unlimited Premium includes 50 GB in 200+ destinations and Flexible charges $10 a GB, the same as at home. Unlimited Standard covers only Canada and Mexico.' },
+            { q: 'Can I keep my number and use an eSIM for data?', a: 'Yes, on a phone that takes two lines. Leave your home line on for calls and texts, set the travel eSIM as the data line, and turn off data roaming on the home line.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/how-to/esim-providers', icon: 'wifi', title: 'Travel eSIMs compared', note: 'Airalo, Holafly, Saily and more.' },
+    { href: '/how-to/phones-and-esims', icon: 'wifi', title: 'Phones and eSIMs', note: 'Staying connected without roaming bills.' },
+    { href: '/resources/tools/world-clock', icon: 'clock', title: 'World clock', note: 'Know when to call home.' },
+  ],
+  sources: [
+    { label: 'Verizon: TravelPass', url: 'https://www.verizon.com/travelpass' },
+    { label: 'AT&T: International Day Pass terms', url: 'https://att.com/international/day-pass/terms-conditions' },
+    { label: 'T-Mobile: Travel abroad', url: 'https://www.t-mobile.com/benefits/travel' },
+    { label: 'Google Fi: International rates', url: 'https://fi.google.com/about/international-rates' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad];
