@@ -42,7 +42,7 @@ export function CardPerkFinder() {
       ) : (
         cards.map((g) => (
           <Link key={g.id} href={cardGuideHref(g.id)} asChild>
-            <Pressable style={[styles.line, { borderTopColor: theme.backgroundSelected }]}>
+            <Pressable style={StyleSheet.flatten([styles.line, { borderTopColor: theme.backgroundSelected }])}>
               <Row style={{ justifyContent: 'space-between', gap: Spacing.two }}>
                 <ThemedText type="smallBold" style={{ flexShrink: 1 }}>
                   {cardTitle(g)}
