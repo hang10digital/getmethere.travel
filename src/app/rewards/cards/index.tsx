@@ -13,13 +13,14 @@ import { BankPrograms } from '@/components/rewards-hub';
 import { RewardsTabs } from '@/components/rewards-tabs';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Screen } from '@/components/ui';
-import { CardTile } from '@/components/wallet-ui';
+import { CardTile, MarkLogo } from '@/components/wallet-ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { CARD_GUIDES, CARD_KIND_LABELS, cardCents, cardGuideHref, cardName, feeDollars, hasLounges, SPEND_TOTAL, yearSum, type CardGuide, type CardKind, type SpendKind } from '@/lib/card-guides';
 import { loadRewardsStats, type RewardsStat } from '@/lib/api';
 import { anyPartnerCards, openApply, PARTNER_NOTE } from '@/lib/card-links';
 import { currentOffer, offerValue } from '@/lib/card-offers';
+import { rewardsById, rewardsMark } from '@/lib/rewards';
 import { usePageMeta } from '@/lib/page-meta';
 import { dollars, pointValue } from '@/lib/points';
 import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
@@ -28,6 +29,8 @@ import { CARDS, type CardProduct } from '@/lib/wallet';
 type Kind = 'all' | CardKind;
 type Fee = 'any' | 'none' | 'low' | 'mid' | 'premium';
 type Sort = 'offer' | 'earning' | 'fee' | 'popular' | 'votes';
+
+const KIND_ICON: Record<CardKind, React.ComponentProps<typeof LineIcon>['name']> = { bank: 'wallet', cash: 'banknote', airline: 'plane', hotel: 'bed' };
 
 const SORTS: { value: Sort; label: string }[] = [
   { value: 'offer', label: 'Best offer' },
@@ -245,6 +248,9 @@ export default function CompareCardsScreen() {
 function CardRow({ r, stat, wide, phone, held, picked, full, onPick }: { r: Row; stat?: RewardsStat; wide: boolean; phone?: boolean; held: boolean; picked: boolean; full: boolean; onPick: () => void }) {
   const theme = useTheme();
   const { g, card } = r;
+  const screenW = useWindowDimensions().width;
+  const prog = rewardsById(g.program);
+  const issuerMark = prog ? rewardsMark(prog) : null;
   // Inside the page's LookGroup a row opens the card's quick look; both halves of the row are the same card.
   const press = useLookPress({ kind: 'card', id: g.id, name: cardName(card), fee: g.fee, bestFor: g.bestFor, offer: r.offerText ?? undefined, pros: g.pros.slice(0, 3), cons: g.cons.slice(0, 2) });
   const opens = (el: React.ReactElement<{ onPress?: () => void }>) =>
@@ -258,12 +264,21 @@ function CardRow({ r, stat, wide, phone, held, picked, full, onPick }: { r: Row;
   return (
     <View style={[styles.row, { borderColor: picked ? Accent : theme.backgroundSelected }, picked && styles.rowPicked, wide && styles.rowWide]}>
       {opens(
-        <Pressable style={styles.rowMain} accessibilityRole="link" accessibilityLabel={`${cardName(card)} guide`}>
-          <CardTile card={card} width={wide ? 128 : phone ? 76 : 104} held={held} />
-          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-              {CARD_KIND_LABELS[g.kind]} · {card.issuer}
-            </ThemedText>
+        <Pressable style={[styles.rowMain, phone && styles.rowMainPhone]} accessibilityRole="link" accessibilityLabel={`${cardName(card)} guide`}>
+          <View style={phone ? { alignSelf: 'center' } : undefined}>
+            <CardTile card={card} width={wide ? 128 : phone ? Math.min(screenW - 64, 320) : 104} held={held} />
+          </View>
+          <View style={{ flex: phone ? undefined : 1, minWidth: 0, gap: phone ? 4 : 2 }}>
+            <View style={styles.meta}>
+              <LineIcon name={KIND_ICON[g.kind]} color={theme.textSecondary} size={14} />
+              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                {CARD_KIND_LABELS[g.kind]}
+              </ThemedText>
+              {issuerMark ? <MarkLogo mark={issuerMark} size={16} /> : null}
+              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12, flexShrink: 1 }} numberOfLines={1}>
+                {card.issuer}
+              </ThemedText>
+            </View>
             <ThemedText type="smallBold" style={{ fontSize: 17 }}>
               {cardName(card)}
             </ThemedText>
@@ -362,6 +377,8 @@ const styles = StyleSheet.create({
   row: { borderWidth: 1, borderRadius: 16, padding: Spacing.two + 4, gap: Spacing.two },
   rowWide: { flexDirection: 'row', alignItems: 'center' },
   rowMain: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 4, flex: 1.4, minWidth: 0 },
+  rowMainPhone: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.two + 2 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: Spacing.two },
   factsWide: { flex: 1.6, flexWrap: 'nowrap' },
   fact: { minWidth: 96, flex: 1, gap: 1 },
