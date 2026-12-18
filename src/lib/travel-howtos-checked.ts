@@ -1,0 +1,1371 @@
+import { BAG_FEES, BAG_FEES_READ, BAG_FEES_VARY, HEAVY_BAG_FEES } from './bag-fees';
+import { BASIC_FARES, BASIC_FARES_READ } from './basic-fares';
+import { PET_RULES, PET_RULES_READ } from './pet-rules';
+import { CARRY_ON_ABROAD, CARRY_ON_LIMITS, CARRY_ON_READ, dimsLabel } from './carry-on';
+import type { Tool } from './rewards-learn';
+import type { TravelHowto } from './travel-howtos';
+
+/**
+ * Articles rewritten in the Data health pass (December 2026): every fact read on the page listed in `sources`
+ * on the day in `read`, and the article built to stand next to the best-ranking pages on the topic (length,
+ * the points they cover, tables, charts and our own tools and cards). Each one here replaces the article of
+ * the same id in ALL_HOWTOS. Recheck prices in the weekly slot and bump `read`.
+ */
+
+const link = (code: string, name: string) => `[${name}](/airlines/${code})`;
+const money = (n: number | undefined) => (n === undefined ? '—' : `$${n}`);
+const withLate = (ahead: number, late?: number) => (late && late !== ahead ? `${money(ahead)} ahead, ${money(late)} later` : money(ahead));
+
+const TOOLS: Record<string, Tool> = {
+  bagCalc: { href: '/resources/tools/bag-fees', icon: 'luggage', title: 'Bag fee calculator', note: 'Checked bags for the whole group, both ways.' },
+  carryOn: { href: '/how-to/carry-on-sizes', icon: 'luggage', title: 'Carry-on sizes by airline', note: 'What fits in the cabin, airline by airline.' },
+  cards: { href: '/rewards/cards', icon: 'wallet', title: 'Airline credit cards', note: 'Free bags, lounges and trip cover compared.' },
+  lost: { href: '/how-to/lost-luggage', icon: 'luggage', title: 'Lost or late luggage', note: 'What to do at the airport and after.' },
+};
+
+const checkedBagFees: TravelHowto = {
+  id: 'checked-bag-fees',
+  group: 'compare',
+  title: 'Checked bag fees by airline',
+  blurb: 'What every big US airline charges for a first, second and third bag, the weight limits and overweight fees, and the ways to pay nothing at all.',
+  cover: { file: 'Halifax_Stanfield_International_Airport_check-in_hall.jpg', path: 'c/c6', credit: 'Ben MacLeod, CC BY-SA' },
+  keywords: ['bag fee', 'bag fees', 'baggage fee', 'baggage fees', 'checked bag fee', 'checked bag fees', 'how much to check a bag', 'cost to check a bag', 'free checked bag', 'free bags', 'checked bag', 'checked luggage', 'luggage fee', 'cheapest bag fees', 'overweight bag', 'overweight fee', 'third bag', '50 lb', 'bag weight limit'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: BAG_FEES_READ,
+  glance: [
+    { icon: 'luggage', label: 'First bag', value: '$45 on most big airlines' },
+    { icon: 'tag', label: 'Second bag', value: '$55 on most' },
+    { icon: 'clock', label: 'Pay late', value: '$5–15 more on some' },
+    { icon: 'wallet', label: 'Pay nothing', value: 'Airline card, status or fare' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'On American, United, Delta, Southwest and Alaska, a first checked bag on a flight within the US costs **$45** and a second **$55**, each way, if you pay the cheapest way. JetBlue starts at **$50** and **$70**. Low-cost airlines price bags by route and date, and charge the most at the airport.' },
+        { kind: 'p', text: 'Fees went up across the industry in spring 2026, and American, United and JetBlue now charge more if you leave paying until the last day or the check-in desk. The figures below are for economy, one bag, one way, for a traveller with no airline status and no airline credit card.' },
+      ],
+    },
+    {
+      heading: 'Fees side by side',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', '1st bag', '2nd bag', '3rd bag', 'Good to know'],
+          rows: BAG_FEES.map((r) => [link(r.code, r.name), withLate(r.first, r.firstLate), withLate(r.second, r.secondLate), money(r.third), r.note]),
+          note: 'Economy, within the US, one way, read on each airline’s fee page on 18 December 2026 (United from The Points Guy’s October 2026 fee guide, as united.com’s pages don’t load without a browser). The airline’s own page and your booking are final.',
+        },
+        {
+          kind: 'bars',
+          legend: ['Paid ahead', 'Paid later or at the airport'],
+          unit: '$',
+          items: BAG_FEES.map((r) => ({ label: r.name, value: r.first, second: r.firstLate ?? r.first, href: `/airlines/${r.code}` })),
+          note: 'First checked bag, each way. Delta, Southwest and Alaska list one price, with no discount for paying ahead. JetBlue’s later price is off-peak and rises to $70 on peak days.',
+        },
+      ],
+    },
+    {
+      heading: 'Work out your trip',
+      blocks: [
+        { kind: 'p', text: 'Bag fees are per person and per direction, so a family of four with a bag each pays the fee eight times on a round trip. Pick an airline to see the total for your group.' },
+        { kind: 'widget', id: 'bag-fees' },
+      ],
+    },
+    {
+      heading: 'Low-cost airlines',
+      blocks: [
+        { kind: 'p', text: 'Budget airlines don’t publish one bag price. It depends on the route, the dates and, above all, when you add the bag: while booking is cheapest, the gate is dearest. Add bags when you buy the ticket if you know you need them.' },
+        {
+          kind: 'table',
+          head: ['Airline', 'How bags are priced'],
+          rows: BAG_FEES_VARY.map((r) => [link(r.code, r.name), r.text]),
+        },
+        { kind: 'warn', title: 'Frontier’s limit is 40 lb', text: 'A checked bag on Frontier can weigh 40 lb, not the usual 50. Anything from 41 to 50 lb costs another $75, and bags over 50 lb cost $129 more on bookings from 4 April 2026.' },
+        { kind: 'note', title: 'Spirit is gone', text: 'Spirit Airlines stopped flying on 2 May 2026, so older guides that list its bag fees are out of date.' },
+      ],
+    },
+    {
+      heading: 'Weight, size and overweight fees',
+      blocks: [
+        { kind: 'p', text: 'Almost every US airline lets an economy bag weigh up to **50 lb (23 kg)** and measure up to **62 inches (158 cm)** when you add length, width and height. First and business class usually get **70 lb (32 kg)**. Go over and a second fee is added on top of the bag fee, often bigger than the bag fee itself. The table shows the overweight fee by the bag’s weight, and the oversize fee.' },
+        {
+          kind: 'table',
+          head: ['Airline', '51–70 lb', '71–100 lb', 'Oversize'],
+          rows: HEAVY_BAG_FEES.map((r) => [link(r.code, r.name), r.over50, r.over70, r.oversize]),
+          note: 'Each way, on top of the bag fee, read on each airline’s page on 18 December 2026. A bag that is both heavy and large can pay both fees on some airlines.',
+        },
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Weigh it at home', text: 'A small luggage scale pays for itself the first time it saves an overweight fee. Weigh the bag packed, with everything in it.' },
+            { title: 'Move weight into your carry-on', text: 'Shoes, books and chargers are dense: put them in your cabin bag or personal item. See [carry-on sizes by airline](/how-to/carry-on-sizes).' },
+            { title: 'Two light bags can beat one heavy one', text: 'On Delta a second bag costs $55, while a 60 lb first bag pays $100 on top of its $45. Splitting the load is cheaper.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'How to check bags for free',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'wallet', title: 'An airline credit card', tag: 'Easiest', text: 'Most co-brand cards give the cardholder a free first bag, and many cover companions on the same booking too. See the table below.' },
+            { icon: 'up', title: 'Airline status', tag: 'Frequent flyers', text: 'The first elite tier on most airlines includes at least one free bag, and higher tiers two or three.' },
+            { icon: 'check', title: 'A fare that includes bags', tag: 'Compare the price', text: 'First and business class include bags on American, and Southwest’s Choice Extra and JetBlue’s BlueFirst and Mint fares include them too.' },
+            { icon: 'shield', title: 'Military', tag: 'With ID or orders', text: 'American, Southwest and Alaska waive bag fees for active-duty military; Alaska allows up to five free bags, American up to five on orders.' },
+          ],
+        },
+        { kind: 'p', text: 'Every card we cover that comes with a free checked bag, and who the bag covers:' },
+        { kind: 'free-bag-cards' },
+        { kind: 'card-guides', ids: ['delta-platinum', 'united-explorer', 'citi-aadvantage-executive', 'southwest-priority'] },
+      ],
+    },
+    {
+      heading: 'Free bags with status',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Free checked bags with status'],
+          rows: [
+            [link('AA', 'American'), 'AAdvantage Gold and oneworld Ruby: 1st bag. Platinum and oneworld Sapphire: 2 bags. Platinum Pro, Executive Platinum and oneworld Emerald: 3 bags.'],
+            [link('UA', 'United'), 'Premier Silver: 1st bag, for you and up to nine companions on the booking. Premier Gold: 2 bags. Platinum, 1K and Global Services: 3 bags on most routes.'],
+            [link('DL', 'Delta'), 'Every Medallion member checks a first standard bag free.'],
+            [link('WN', 'Southwest'), 'A-List: 1st bag free, 2nd $35. A-List Preferred: 2 bags, plus up to eight companions on the booking. From 1 January 2027 the tiers become Silver (1st bag), Gold and Platinum (2 bags).'],
+            [link('AS', 'Alaska'), 'Atmos Rewards elite members keep their free bags: the first tier (and oneworld Ruby) gets a first bag free, plus companions on the booking.'],
+            [link('B6', 'JetBlue'), 'Mosaic 1: 1st bag. Mosaic 2 to 4: 2 bags.'],
+            [link('F9', 'Frontier'), 'Platinum: 1 checked bag. Diamond: 2. Both cover up to eight others on the booking.'],
+          ],
+          note: 'Read on each airline’s bag or fee page on 18 December 2026 (United from The Points Guy). Status bags are usually free on the airline’s own flights only, not on partners.',
+        },
+      ],
+    },
+    {
+      heading: 'International flights',
+      blocks: [
+        { kind: 'p', text: 'Flights abroad follow different fee charts, and some fares include a first bag while the cheapest ones don’t. Check what your fare includes before you pay for a bag you may already have.' },
+        { kind: 'p', text: 'JetBlue is a clear example: on its flights to Europe, **Main** fares include the first bag, while **Main Base** fares pay $80 for it off-peak and up to $100 on peak days within a day of departure.' },
+      ],
+    },
+    {
+      heading: 'If your bag arrives late',
+      blocks: [
+        { kind: 'p', text: 'US rules say a checked bag fee must be refunded when the bag is **significantly delayed**: not delivered within **12 hours** of a domestic flight landing, within **15 hours** of an international flight of 12 hours or less, or within **30 hours** of a longer one. You still have to report the bag to the airline.' },
+        { kind: 'tip', title: 'Report it before you leave the airport', text: 'File the missing bag report at the airline’s desk in arrivals and keep the reference number. Our [lost luggage guide](/how-to/lost-luggage) covers what to buy while you wait and how to claim it back.' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Which airline has the cheapest checked bags?', a: 'Among the big US airlines, American, United, Delta, Southwest and Alaska all charge $45 for a first bag when you pay the cheapest way. Delta, Southwest and Alaska list one price with no discount for paying ahead. Low-cost airlines can be cheaper if you add the bag while booking, and much dearer if you don’t.' },
+            { q: 'Is it cheaper to pay for bags online?', a: 'On American, United and JetBlue, yes: paying ahead saves $5 to $15 a bag. Delta, Southwest and Alaska list a single price.' },
+            { q: 'Do I pay the bag fee each way?', a: 'Yes. Fees are per bag, per person, per direction, so a round trip doubles them.' },
+            { q: 'How much does a third bag cost?', a: '$200 on American, United, Delta, Alaska and JetBlue, and $150 on Southwest.' },
+            { q: 'Does an airline credit card cover my family’s bags?', a: 'Often. Delta’s and Southwest’s cards cover up to eight people on the same booking, and American’s Citi cards up to four or eight depending on the card. The cardholder usually has to be travelling on that booking.' },
+            { q: 'Can I get my bag fee back if my bag is late?', a: 'Yes, in the US, if it arrives more than 12 hours after a domestic flight (15 or 30 hours after an international one).' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [TOOLS.bagCalc, TOOLS.carryOn, TOOLS.cards, TOOLS.lost],
+  sources: [
+    ...BAG_FEES.map((r) => r.source),
+    ...BAG_FEES_VARY.map((r) => r.source),
+    { label: 'Delta: excess and overweight baggage', url: 'https://www.delta.com/us/en/baggage/checked-baggage/excess-overweight-baggage' },
+    { label: 'American Airlines: oversize and overweight bags', url: 'https://www.aa.com/i18n/travel-info/baggage/oversize-and-overweight-baggage.jsp' },
+    { label: 'US Department of Transportation: refunds', url: 'https://www.transportation.gov/individuals/aviation-consumer-protection/refunds' },
+    { label: 'PBS NewsHour: Spirit Airlines ceases operations (May 2026)', url: 'https://pbs.org/newshour/economy/spirit-airlines-goes-out-of-business-after-34-years-ceases-operations-immediately' },
+  ],
+};
+
+
+/** Litres a bag of these inches holds (1 cubic inch = 0.016387 litres), to one decimal. */
+const litres = (d: number[]) => Math.round(d[0] * d[1] * d[2] * 0.016387);
+
+const carryOnSizes: TravelHowto = {
+  id: 'carry-on-sizes',
+  group: 'compare',
+  title: 'Carry-on sizes by airline',
+  blurb: 'The carry-on and personal item limits on every big US airline and the airlines abroad Americans fly most, which fares leave the carry-on out, and a checker for your own bag.',
+  cover: { file: 'Aboard_Air_France_plane_to_Ljubljana_(5745913505).jpg', path: '5/5d', credit: 'Eric Bréchemier, CC BY' },
+  keywords: ['carry on size', 'carry-on size', 'carry on dimensions', 'carry-on dimensions', 'cabin bag size', 'personal item size', 'size limit', 'bag size', 'will my bag fit', 'overhead bin size', '22 x 14 x 9', 'under seat bag', 'carry on weight', 'cabin bag weight', 'hand luggage size', 'ryanair bag size', 'easyjet bag size'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: CARRY_ON_READ,
+  glance: [
+    { icon: 'luggage', label: 'Most US airlines', value: '22 × 14 × 9 in' },
+    { icon: 'up', label: 'Roomiest', value: 'Southwest, Frontier, Sun Country' },
+    { icon: 'x', label: 'No carry-on', value: 'United Basic, budget fares' },
+    { icon: 'check', label: 'Counts', value: 'Wheels and handles' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'A bag of **22 × 14 × 9 inches** (56 × 36 × 23 cm), wheels and handles included, is accepted as a carry-on by every big US airline. Southwest and Frontier take up to **24 × 16 × 10 in**, and Sun Country 24 × 16 × 11 in. On top of the carry-on, every airline lets you bring one **personal item** that fits under the seat in front of you.' },
+        { kind: 'p', text: 'The catch is the fare, not the size. United’s Basic Economy and the cheapest fares on Frontier, Allegiant and Sun Country include only the personal item, and the carry-on costs extra. Abroad, airlines also set weight limits, and Europe’s low-cost airlines charge for anything bigger than an under-seat bag.' },
+      ],
+    },
+    {
+      heading: 'US airlines side by side',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Carry-on', 'Personal item', 'Cheapest fare includes'],
+          rows: CARRY_ON_LIMITS.map((a) => [link(a.code, a.name), dimsLabel(a.carryOn), a.personal ? dimsLabel(a.personal) : 'Fits under the seat', a.cheapest]),
+          note: 'Inches, wheels and handles included. Read on each airline’s page on 18 December 2026 (United and Alaska from The Points Guy, June 2026; Sun Country from Thrifty Traveler). Delta also caps carry-ons at 45 inches added up.',
+        },
+        {
+          kind: 'bars',
+          legend: ['Carry-on', 'Personal item'],
+          suffix: ' L',
+          items: CARRY_ON_LIMITS.filter((a) => a.personal).map((a) => ({ label: a.name, value: litres(a.carryOn), second: litres(a.personal as number[]), href: `/airlines/${a.code}` })),
+          note: 'How much the biggest allowed bag holds, in litres, worked out from the limits above. Airlines that only say “fits under the seat” for the personal item are left out.',
+        },
+      ],
+    },
+    {
+      heading: 'Will your bag fit?',
+      blocks: [
+        { kind: 'p', text: 'Put in your bag’s three sides, measured packed and including wheels and handles, to see which airlines take it as a carry-on or as a free personal item.' },
+        { kind: 'widget', id: 'carry-on' },
+      ],
+    },
+    {
+      heading: 'Carry-on or personal item?',
+      blocks: [
+        {
+          kind: 'compare',
+          good: { title: 'Personal item', items: ['Goes under the seat in front of you', 'Free on every fare, on every airline here', 'A purse, laptop bag, briefcase or small backpack', 'Mostly about 17–18 × 13–14 × 8–9 in where an airline gives a size'] },
+          poor: { title: 'Carry-on', items: ['Goes in the overhead bin', 'Free on most fares at the big airlines; extra on basic and low-cost fares', 'A wheeled cabin bag or a large backpack', 'Usually 22 × 14 × 9 in'] },
+        },
+        { kind: 'tip', title: 'These don’t count', text: 'American lets you bring a diaper bag for each child, a breast pump, a small cooler of breast milk, child seats, strollers and medical or mobility devices on top of your two bags. Delta adds a jacket, an umbrella, food bought after security and a bag of duty-free shopping.' },
+      ],
+    },
+    {
+      heading: 'Fares that leave the carry-on out',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'x', title: 'United Basic Economy', tag: 'Big airline', text: 'One personal item that fits under the seat. A full-size carry-on isn’t included.' },
+            { icon: 'x', title: 'Frontier, Allegiant, Sun Country', tag: 'Low cost', text: 'Every fare includes a personal item; a carry-on is extra, cheapest when added while booking. Sun Country charges about $25–40 while booking and $55 at the airport.' },
+            { icon: 'x', title: 'Air Canada Economy Basic', tag: 'Canada', text: 'Personal item only on flights within Canada and to the US, Mexico and the Caribbean. Bags that turn up at the gate cost CA/US $65–78.' },
+            { icon: 'x', title: 'Lufthansa Economy Basic', tag: 'Europe', text: 'On short and medium-haul flights, a 40 × 30 × 15 cm personal item only.' },
+          ],
+        },
+        { kind: 'p', text: 'JetBlue, by contrast, says every fare includes one carry-on and one personal item, and American, Delta, Southwest and Alaska list a carry-on and a personal item for economy travellers.' },
+      ],
+    },
+    {
+      heading: 'Flying abroad',
+      blocks: [
+        { kind: 'p', text: 'Airlines outside the US publish limits in centimetres, and many add a weight limit that US airlines don’t have. The size is a little different on almost every airline, so check the one you’re flying.' },
+        {
+          kind: 'table',
+          head: ['Airline', 'Cabin bag (cm)', 'Personal item (cm)', 'Weight', 'Cheapest fare'],
+          rows: CARRY_ON_ABROAD.map((a) => [link(a.code, a.name), a.carryOn.replace(/ cm$/, ''), a.personal.replace(/ cm$/, ''), a.weight, a.cheapest]),
+          note: 'Read on each airline’s page on 18 December 2026 (British Airways’ weight from The Points Guy; Ryanair from the Irish Times, January 2026).',
+        },
+        { kind: 'warn', title: 'Weight limits are checked abroad', text: 'Lufthansa allows 8 kg in economy and easyJet 15 kg. Delta caps carry-ons at 22 lb on flights to Beijing and Shanghai and 15 lb on flights to Singapore.' },
+      ],
+    },
+    {
+      heading: 'Getting it on board',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Measure it packed, wheels and all', text: 'Airlines measure from the bottom of the wheels to the top of the handle. A full front pocket can push a bag over.' },
+            { title: 'Soft bags flex; hard cases don’t', text: 'A soft bag a little over the limit may still squeeze into the sizer at the gate. A hard case won’t.' },
+            { title: 'Add a paid carry-on while booking', text: 'On low-cost airlines the price rises the later you add it, and it’s highest at the gate.' },
+            { title: 'Know what can’t go in the bag', text: 'Liquids, power banks and spare batteries have their own rules. See [carry-on and liquids rules](/how-to/carry-on-rules).' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'What size carry-on fits every US airline?', a: '22 × 14 × 9 inches (56 × 36 × 23 cm), including wheels and handles. Every big US airline accepts it as a carry-on.' },
+            { q: 'Do US airlines weigh carry-on bags?', a: 'Mostly not. JetBlue says it has no carry-on weight limit, while Frontier and Sun Country set 35 lb and Hawaiian 25 lb.' },
+            { q: 'Is a backpack a personal item?', a: 'A small one, yes, if it fits under the seat in front of you. Where airlines give a size it’s about 17–18 × 13–14 × 8–9 inches; United’s is smaller at 17 × 10 × 9 in.' },
+            { q: 'Can I bring a carry-on on Basic Economy?', a: 'Not on United, which allows only a personal item. JetBlue says every fare includes a carry-on, and American, Delta, Southwest and Alaska list no such limit on their carry-on pages.' },
+            { q: 'What is the Ryanair free bag size?', a: '40 × 30 × 20 cm, under the seat. A bigger 10 kg cabin bag comes with Priority boarding, which costs extra.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/carry-on', icon: 'luggage', title: 'Carry-on size checker', note: 'Your bag against every airline.' },
+    { href: '/how-to/carry-on-rules', icon: 'luggage', title: 'Carry-on and liquids rules', note: 'The 3-1-1 rule and batteries.' },
+    { href: '/how-to/checked-bag-fees', icon: 'wallet', title: 'Checked bag fees', note: 'If it won’t fit.' },
+    { href: '/how-to/packing-light', icon: 'check', title: 'Packing light', note: 'Carry-on only, without missing anything.' },
+  ],
+  sources: [
+    ...CARRY_ON_LIMITS.map((a) => a.source).filter((src, i, all) => all.findIndex((o) => o.url === src.url) === i),
+    ...CARRY_ON_ABROAD.map((a) => a.source),
+  ],
+};
+
+
+const fareLink = (f: (typeof BASIC_FARES)[number]) => `${link(f.code, f.airline)} ${f.fare}`;
+
+const basicEconomy: TravelHowto = {
+  id: 'basic-economy-compared',
+  group: 'compare',
+  title: 'Basic economy compared',
+  blurb: 'What the cheapest fare leaves out on American, Delta, United, Alaska, JetBlue and Southwest: carry-ons, seats, changes, miles and upgrades, and when it’s worth booking.',
+  cover: { file: 'Serelo_Economy_Class_Seat.jpg', path: '8/82', credit: 'Gaudi Renanda, CC BY-SA' },
+  keywords: ['basic economy', 'basic fare', 'main basic', 'blue basic', 'main base', 'is basic economy worth it', 'basic vs main', 'main cabin vs basic', 'basic economy vs main cabin', 'cheapest fare', 'saver fare', 'alaska saver', 'southwest basic', 'wanna get away', 'fare classes', 'fare types', 'basic economy carry on', 'basic economy seats'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: BASIC_FARES_READ,
+  glance: [
+    { icon: 'luggage', label: 'No carry-on', value: 'United Basic Economy' },
+    { icon: 'x', label: 'Changes', value: 'Almost never' },
+    { icon: 'users', label: 'Seats', value: 'Assigned, or pay' },
+    { icon: 'tag', label: 'Typical saving', value: '$87–113 round trip' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Basic economy is the same seat on the same plane as the regular economy fare, sold with fewer rights. On every big US airline it means **no seat choice without paying**, **boarding last** and **no changes**, and on most it now means **no miles** as well. United goes furthest: its Basic Economy doesn’t include a full-size carry-on on flights within the US.' },
+        { kind: 'p', text: 'In return it’s cheaper. NerdWallet’s October 2026 comparison put the average gap to the next fare up at **$87 to $113** for a domestic round trip, depending on the airline. Whether that’s a good deal depends on what you’d otherwise pay for, so the check below runs through it for your trip.' },
+      ],
+    },
+    {
+      heading: 'Side by side',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Fare', 'Full-size carry-on', 'Seat', 'Changes', 'Miles'],
+          rows: BASIC_FARES.map((f) => [fareLink(f), f.short.carryOn, f.short.seat, f.short.changes, f.short.miles]),
+          note: 'Flights within the US, for a member with no airline status or airline credit card. Pick the airline in the check below for each rule in full. Read on each airline’s page on 18 December 2026 (United from NerdWallet’s October 2026 guide, as united.com’s pages don’t load without a browser). On tickets bought at least 7 days before departure, US rules make every airline either refund a cancellation within 24 hours or hold the fare for 24 hours.',
+        },
+        { kind: 'warn', title: 'United’s carry-on rule catches people out', text: 'On a United Basic Economy ticket within the US, only a personal item that fits under the seat is included. A full-size carry-on is allowed if you have Premier status or an eligible United card; otherwise it has to be checked and paid for.' },
+      ],
+    },
+    {
+      heading: 'Should you book basic?',
+      blocks: [
+        { kind: 'p', text: 'Pick the airline and tick what matters on this trip. The check shows which of those the cheapest fare leaves out.' },
+        { kind: 'widget', id: 'basic-fare' },
+      ],
+    },
+    {
+      heading: 'What you give up',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'users', title: 'Choosing a seat', tag: 'All six', text: 'You get whatever seat is left at or after check-in unless you pay to pick one. Groups and couples can end up apart. United seats children under 12 next to an adult in their party for free on every fare.' },
+            { icon: 'x', title: 'Changing plans', tag: 'Most', text: 'American, Delta, United and Alaska don’t allow changes after 24 hours. Southwest only lets you change by upgrading the fare. JetBlue charges $150.' },
+            { icon: 'wallet', title: 'Miles and status', tag: 'Most', text: 'American, Delta and United (for members without status or a card) give no miles. Alaska gives 30% of the miles flown, Southwest 2 points per dollar and JetBlue 1.' },
+            { icon: 'clock', title: 'Boarding', tag: 'All six', text: 'Basic fares board last, so overhead bins can be full by the time you get on.' },
+          ],
+        },
+        {
+          kind: 'table',
+          head: ['Fare', 'Boarding', 'Upgrades'],
+          rows: BASIC_FARES.map((f) => [fareLink(f), f.boarding, f.upgrades]),
+        },
+        { kind: 'note', title: 'Status doesn’t fix everything any more', text: 'From 18 May 2026, American status members on Basic Economy have to pay for seats and get no upgrades. Alaska elites on Saver fares only get upgrades in the last 2 hours before departure.' },
+      ],
+    },
+    {
+      heading: 'What it saves',
+      blocks: [
+        { kind: 'p', text: 'The average extra for the next fare up, for a domestic round trip. The real gap on your dates can be smaller or much bigger, and it’s usually bigger on international routes.' },
+        {
+          kind: 'bars',
+          unit: '$',
+          items: [...BASIC_FARES].sort((a, b) => b.gap - a.gap).map((f) => ({ label: f.airline, value: f.gap, href: `/airlines/${f.code}` })),
+          note: 'Average gap between the basic fare and the next fare up, domestic round trip, from NerdWallet (October 2026).',
+        },
+        { kind: 'tip', title: 'Do the sums', text: 'Add what you’d pay on top of the basic fare: a seat for each person who wants to sit together, a checked bag on United if your carry-on won’t fit under the seat, and the ticket itself if plans might change. On American, Basic Economy tickets bought from 18 May 2026 also pay $5 more for each checked bag. If that comes close to the gap, book the next fare up.' },
+      ],
+    },
+    {
+      heading: 'When basic is a good buy',
+      blocks: [
+        {
+          kind: 'compare',
+          good: { title: 'Good fit', items: ['Solo trips where any seat will do', 'Short flights with a carry-on (or just a personal item on United)', 'Fixed plans, like a wedding or a conference', 'Airlines where you don’t collect miles anyway'] },
+          poor: { title: 'Pay for the next fare up', items: ['Couples and groups who want to sit together', 'Plans that might move', 'United trips with a cabin bag and no status or card', 'Trips you’re flying to earn status'] },
+        },
+      ],
+    },
+    {
+      heading: 'Getting perks back with a card',
+      blocks: [
+        { kind: 'p', text: 'An airline’s own credit card brings back some of what basic leaves out. United cardholders can bring a full-size carry-on on Basic Economy and board earlier. American’s cardmembers board in their usual group and keep their free first checked bag on flights within the US and Canada. These cards are the ones we cover:' },
+        { kind: 'card-guides', ids: ['united-explorer', 'citi-aadvantage-executive', 'delta-platinum', 'alaska-atmos-summit'] },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Can I bring a carry-on in basic economy?', a: 'Yes on American, Delta, Alaska, JetBlue and Southwest. On United, Basic Economy within the US includes only a personal item unless you have Premier status or an eligible United card.' },
+            { q: 'Can I pick my seat in basic economy?', a: 'Only by paying. Otherwise the airline assigns a seat at or after check-in, and people on the same booking can be split up. United seats children under 12 next to an adult for free.' },
+            { q: 'Can I cancel a basic economy ticket?', a: 'Within 24 hours of booking you can usually cancel for a full refund, if you booked at least 7 days ahead (US rules let an airline offer a 24-hour hold instead). After that it depends: Southwest gives a credit for 6 months, Alaska a 50% credit if you cancel 14 or more days out, JetBlue a credit minus $150, and American a credit minus a fee for AAdvantage members who booked with American. United doesn’t allow it.' },
+            { q: 'Do you earn miles on basic economy?', a: 'Not on American or Delta, and not on United unless you have status or a United card. Alaska gives 30% of the miles flown, Southwest 2 points per dollar and JetBlue 1 point per dollar.' },
+            { q: 'Is basic economy worth it?', a: 'For a solo traveller with fixed plans and a bag that fits the rules, usually yes. For families, groups or anyone whose plans might change, the next fare up is often worth the $87 to $113 average difference.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    TOOLS.bagCalc,
+    TOOLS.carryOn,
+    { href: '/how-to/family-seating-by-airline', icon: 'users', title: 'Seating families together', note: 'Each airline’s rules for children.' },
+    TOOLS.cards,
+  ],
+  sources: [
+    ...BASIC_FARES.map((f) => f.source),
+    { label: 'American Airlines newsroom: bag fees and Basic Economy (Apr 2026)', url: 'https://news.aa.com/news/news-details/2026/American-Airlines-updates-bag-fees-and-Basic-Economy-fares-OPS-POL-04/default.aspx' },
+    { label: 'United: families sitting together (Feb 2023)', url: 'https://united.mediaroom.com/2023-02-20-United-Makes-It-Easier-for-Families-to-Sit-Together' },
+    { label: 'JetBlue: fares simplified', url: 'https://www.jetblue.com/flying-with-us/fares-simplified' },
+    { label: 'NerdWallet: basic economy vs main cabin (Oct 2026)', url: 'https://www.nerdwallet.com/travel/learn/basic-economy-vs-main-cabin' },
+    { label: 'US Department of Transportation: buying a ticket (24-hour rule)', url: 'https://www.transportation.gov/individuals/aviation-consumer-protection/buying-ticket' },
+  ],
+};
+
+/** Average economy pitch on the 10 busiest US domestic routes (Upgraded Points study, updated January 2026). */
+const PITCH_STUDY: { code: string; name: string; pitch: number }[] = [
+  { code: 'B6', name: 'JetBlue', pitch: 32.3 },
+  { code: 'WN', name: 'Southwest', pitch: 31.8 },
+  { code: 'DL', name: 'Delta', pitch: 31.0 },
+  { code: 'AS', name: 'Alaska', pitch: 31.0 },
+  { code: 'AA', name: 'American', pitch: 30.2 },
+  { code: 'UA', name: 'United', pitch: 30.1 },
+  { code: 'HA', name: 'Hawaiian', pitch: 29.0 },
+  { code: 'F9', name: 'Frontier', pitch: 28.0 },
+];
+
+const legroom: TravelHowto = {
+  id: 'legroom-by-airline',
+  group: 'compare',
+  title: 'Legroom by airline',
+  blurb: 'Economy seat pitch on each big US airline, what the extra-legroom seats add, and how to get a roomier seat without paying for first class.',
+  cover: { file: 'Airplane_seating_(6327493213).jpg', path: '3/38', credit: 'Matthew Hurst, CC BY-SA' },
+  keywords: ['legroom', 'leg room', 'seat pitch', 'pitch', 'most legroom', 'least legroom', 'extra legroom', 'economy plus', 'comfort plus', 'comfort+', 'delta comfort', 'main cabin extra', 'even more space', 'evenmore', 'premium class', 'tall', 'seat size', 'roomiest', 'exit row', 'bulkhead'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: '2026-12-18',
+  glance: [
+    { icon: 'up', label: 'Most legroom', value: 'JetBlue, 32.3 in' },
+    { icon: 'down', label: 'Least', value: 'Frontier, 28 in' },
+    { icon: 'sliders', label: 'Typical', value: '30–32 inches' },
+    { icon: 'check', label: 'Extra-legroom seats', value: '3–6 inches more' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: '**JetBlue** gives the most legroom in economy of the big US airlines, about **32 inches** of seat pitch on average, followed by **Southwest**. **Delta** and **Alaska** sit at about 31 inches, **American** and **United** at about 30, and **Frontier** at 28. Every one of them sells extra-legroom seats that add roughly 3 to 6 inches.' },
+        { kind: 'p', text: '**Seat pitch** is the distance from a point on one seat to the same point on the seat in front. More pitch usually means more room for your knees, though a thinner seat back can feel roomier than the number suggests. The same airline can differ by 2 or 3 inches between planes, so the seat map for your flight has the final word.' },
+      ],
+    },
+    {
+      heading: 'Economy legroom, ranked',
+      blocks: [
+        {
+          kind: 'bars',
+          suffix: '"',
+          items: PITCH_STUDY.map((r) => ({ label: r.name, value: r.pitch, href: `/airlines/${r.code}` })),
+          note: 'Average economy seat pitch in inches across each airline’s flights on the 10 busiest US domestic routes. Upgraded Points study, last updated January 2026, using late-2023 route data.',
+        },
+        {
+          kind: 'table',
+          head: ['Airline', 'Economy pitch', 'Extra-legroom seat', 'What it adds'],
+          rows: [
+            [link('B6', 'JetBlue'), 'About 32 in', 'EvenMore', 'Up to 38 in of legroom'],
+            [link('WN', 'Southwest'), 'About 32 in', 'Extra Legroom', 'Up to 5 in more, at the front and by the exits'],
+            [link('DL', 'Delta'), '30–32 in (31 on the A321neo)', 'Delta Comfort', '33–34 in, earlier boarding, free drinks on flights of 350+ miles'],
+            [link('AS', 'Alaska'), 'About 31 in', 'Premium Class', '4 in more, early boarding, free drinks'],
+            [link('AA', 'American'), 'About 30 in', 'Main Cabin Extra', '33–39 in on the A321neo, 33 in on the 737 MAX'],
+            [link('UA', 'United'), 'About 30 in', 'Economy Plus', '3 to 6 in more'],
+            [link('F9', 'Frontier'), '28 in', 'Premium seats, from 5 March 2027', 'Up to 34 in in rows 3 to 8'],
+          ],
+          note: 'Economy pitch is the study average, except Delta (from delta.com’s seat tables). Extra-legroom figures from each airline’s own page, except American (Upgraded Points, June 2026) and United (One Mile at a Time). Read 18 December 2026.',
+        },
+        { kind: 'airlines', codes: ['B6', 'WN', 'DL', 'AS', 'AA', 'UA'] },
+      ],
+    },
+    {
+      heading: 'Who gets the roomy seats free',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Seat', 'Free for'],
+          rows: [
+            ['Southwest Extra Legroom', 'Choice Extra fares at booking; A-List Preferred at booking; A-List and some card members within 48 hours of departure'],
+            ['United Economy Plus', 'Premier 1K and Platinum at booking (plus up to 8 companions); Gold at booking and Silver at check-in (plus 1 companion); not on Basic Economy'],
+            ['American Main Cabin Extra', 'Executive Platinum, Platinum Pro and Platinum at booking (plus up to 8 companions); Gold within 24 hours of departure; not on Basic Economy'],
+            ['Delta Comfort', 'Sold as its own fare; Main Basic can’t pick or upgrade into it'],
+          ],
+          note: 'Southwest from southwest.com/seats; United from One Mile at a Time; American from The Points Guy; Delta from delta.com.',
+        },
+      ],
+    },
+    {
+      heading: 'Seat width',
+      blocks: [
+        { kind: 'p', text: 'Width varies less than legroom. On Delta it’s **17.3 inches** on the 737-900ER and **18 inches** on the A321neo, and JetBlue lists **18 inches** on its A321neo and **17.8** on its older A320s. On American, Main Cabin Extra seats run from about 16 to 18.7 inches depending on the plane.' },
+        { kind: 'tip', title: 'More on planes', text: 'Our [plane guides](/resources/planes) compare the main jets US airlines fly, and [seat width by plane](/how-to/seat-width-by-plane) lines them up side by side.' },
+      ],
+    },
+    {
+      heading: 'More room without paying much',
+      blocks: [
+        {
+          kind: 'checklist',
+          items: [
+            'Exit rows often have extra legroom (American’s Main Cabin Extra reaches 38 inches at the exit rows on some 737-800s), but US rules keep anyone under 15, or anyone caring for small children, out of them, and you must be able to open the exit.',
+            'Look at the plane type before you book: Delta’s own tables show 30 to 32 inches in Main on different 737-900ER layouts.',
+            'Elite status often brings extra-legroom seats free (see the table above).',
+            'Avoid basic fares if legroom matters: they can’t pick seats without paying, and on American status members lose free seat picks on Basic Economy too.',
+          ],
+        },
+        { kind: 'tip', title: 'Tall? Book the seat when you buy', text: 'Extra-legroom seats sell out first on busy flights. See [basic fares compared](/how-to/basic-economy-compared) for what the cheapest tickets leave out.' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Which US airline has the most legroom in economy?', a: 'JetBlue, at about 32.3 inches on average on the busiest domestic routes, followed by Southwest at 31.8 inches.' },
+            { q: 'Which has the least?', a: 'Frontier, at 28 inches. From 5 March 2027 Frontier adds extra-legroom seats with up to 34 inches in rows 3 to 8.' },
+            { q: 'Is Delta Comfort worth it over Main?', a: 'You get 33 to 34 inches instead of 30 to 32, earlier boarding, dedicated bin space and free beer, wine and spirits on flights of 350 miles or more. On a long flight the extra 2 to 3 inches is noticeable.' },
+            { q: 'What is seat pitch?', a: 'The distance from one point on a seat to the same point on the seat in front. It’s the standard way airlines describe legroom, but seat thickness also changes how much space you actually have.' },
+            { q: 'How do I get an exit row?', a: 'Pick it on the seat map when booking (many airlines charge for it) or ask at check-in. On US airlines you must be at least 15, not caring for small children, and able to open the exit and follow crew instructions.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/how-to/basic-economy-compared', icon: 'sliders', title: 'Basic economy compared', note: 'What the cheapest fares leave out.' },
+    { href: '/resources/planes', icon: 'plane', title: 'Know your plane', note: 'The jets US airlines fly.' },
+    TOOLS.carryOn,
+  ],
+  sources: [
+    { label: 'Upgraded Points: US airline legroom study (updated Jan 2026)', url: 'https://upgradedpoints.com/travel/airlines/us-airline-legroom-data/' },
+    { label: 'Delta: Boeing 737-900ER seats', url: 'https://www.delta.com/us/en/aircraft/boeing/737-900er' },
+    { label: 'Delta: Airbus A321neo seats', url: 'https://www.delta.com/us/en/aircraft/airbus/a321-neo' },
+    { label: 'Delta: Delta Comfort', url: 'https://www.delta.com/us/en/onboard/onboard-experience/delta-comfort' },
+    { label: 'JetBlue: seats', url: 'https://www.jetblue.com/help/seats' },
+    { label: 'Southwest: seats', url: 'https://www.southwest.com/seats' },
+    { label: 'Alaska Airlines: Premium Class', url: 'https://www.alaskaair.com/content/travel-info/flight-experience/premium-class' },
+    { label: 'Frontier: inflight experience', url: 'https://www.flyfrontier.com/inflight-experience/' },
+    { label: 'Upgraded Points: American economy seats (Jun 2026)', url: 'https://upgradedpoints.com/travel/airlines/american-airlines-economy-seat-guide/' },
+    { label: 'The Points Guy: American economy seats', url: 'https://thepointsguy.com/airline/beginners-guide-aa-economy-seats' },
+    { label: 'One Mile at a Time: United Economy Plus', url: 'https://onemileatatime.com/guides/united-airlines-economy-plus/' },
+    { label: 'eCFR: 14 CFR 121.585, exit seating', url: 'https://www.ecfr.gov/current/title-14/chapter-I/subchapter-G/part-121/subpart-T/section-121.585' },
+  ],
+};
+
+const wifi: TravelHowto = {
+  id: 'wifi-by-airline',
+  group: 'compare',
+  title: 'Free Wi-Fi by airline',
+  blurb: 'Which US airlines give free Wi-Fi now, who gets it, which planes have fast Starlink, and where there’s still none.',
+  cover: { file: 'Helvetic_Airways_E90-E2_economy_class_seat.jpg', path: 'c/c4', credit: 'Stimpy, CC BY-SA' },
+  keywords: ['wifi', 'wi-fi', 'free wifi', 'free wi-fi', 'internet on plane', 'starlink', 'inflight wifi', 'in-flight wifi', 'wifi on plane', 'stream on plane', 'work on the plane', 'delta sync', 'fly-fi', 't-mobile wifi', 'at&t wifi', 'which airlines have free wifi'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: '2026-12-18',
+  glance: [
+    { icon: 'wifi', label: 'Free for everyone', value: 'JetBlue' },
+    { icon: 'check', label: 'Free for members', value: 'Delta, United, American, Alaska, Hawaiian, Southwest' },
+    { icon: 'clock', label: 'Coming 2027', value: 'Frontier (Starlink)' },
+    { icon: 'lightbulb', label: 'Tip', value: 'Join the free program first' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Seven of the biggest US airlines now give free Wi-Fi, and on six of them you only need to be a member of the airline’s loyalty program. **JetBlue** is the one that asks for nothing at all: its Fly-Fi is free at every seat on every plane.' },
+        { kind: 'p', text: '2026 was the year it changed. American made Wi-Fi free for AAdvantage members in January, Alaska and Hawaiian switched on free Starlink for Atmos Rewards members by mid-July, and United, Southwest and Alaska spent the year fitting Starlink, which is fast enough to stream. Sign up before you fly and keep your member number handy.' },
+      ],
+    },
+    {
+      heading: 'Who has free Wi-Fi',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Free for', 'Where it works', 'Sponsor'],
+          rows: [
+            [link('B6', 'JetBlue'), 'Everyone', 'Every seat, every plane', '—'],
+            [link('DL', 'Delta'), 'SkyMiles members', 'Nearly all mainline flights; some regional jets still charge', 'T-Mobile'],
+            [link('UA', 'United'), 'MileagePlus members, on Starlink planes', 'Over 400 Starlink planes in June 2026, close to 1,000 expected by the end of 2026', '—'],
+            [link('AA', 'American'), 'AAdvantage members', 'Narrow-body and two-class regional jets from January 2026; nearly every flight by spring', 'AT&T'],
+            [link('AS', 'Alaska'), 'Atmos Rewards members', 'All regional jets; mainline being fitted, done in 2027', 'T-Mobile'],
+            [link('HA', 'Hawaiian'), 'Atmos Rewards members', 'Flights to North America and abroad; none between the islands', 'T-Mobile'],
+            [link('WN', 'Southwest'), 'Rapid Rewards members', 'Fleetwide; Starlink on 300+ planes by the end of 2026', 'T-Mobile'],
+            [link('F9', 'Frontier'), '—', 'Starlink from early 2027', '—'],
+          ],
+          note: 'Read on each airline’s Wi-Fi page or newsroom on 18 December 2026. Coverage depends on the plane: your booking or the app tells you before you fly.',
+        },
+        { kind: 'airlines', codes: ['B6', 'DL', 'UA', 'AA', 'AS', 'WN'] },
+      ],
+    },
+    {
+      heading: 'Starlink and streaming',
+      blocks: [
+        { kind: 'p', text: 'Starlink is SpaceX’s satellite internet, and Alaska says it is at least **7 times faster** than older airline Wi-Fi. United, Alaska, Hawaiian and Southwest are fitting it, and Frontier will start in early 2027. On Delta, streaming video and music works on planes with Delta Sync Wi-Fi, but voice and video calls are not allowed.' },
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'wifi', title: 'United', tag: 'Starlink', text: 'Free for MileagePlus members on Starlink planes. You get a notice before the flight if yours has it.' },
+            { icon: 'wifi', title: 'Alaska and Hawaiian', tag: 'Starlink', text: 'Free for Atmos Rewards members. Under-18s can log in with their booking details instead.' },
+            { icon: 'wifi', title: 'Southwest', tag: 'Starlink', text: 'Free for Rapid Rewards members on every plane, with Starlink on more than 300 by the end of 2026.' },
+            { icon: 'wifi', title: 'Frontier', tag: 'From 2027', text: 'Starlink starts on the first planes in early 2027, and USB-C power at the seat is planned across the fleet the same year.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Where Wi-Fi drops out',
+      blocks: [
+        {
+          kind: 'checklist',
+          items: [
+            'Hawaiian’s flights between the islands have no Wi-Fi.',
+            'Delta has no Wi-Fi over China or Morocco, and it can drop briefly over Alaska.',
+            'On flights to or from Argentina, Guatemala, Hong Kong, Saudi Arabia and South Korea, Delta switches it off below 10,000 feet.',
+            'Regional jets that haven’t been fitted may still charge, or have none.',
+          ],
+        },
+        { kind: 'tip', title: 'Download first anyway', text: 'Save films, maps and work files before you board. Free Wi-Fi is great when it works, but the plane you get decides whether it’s there.' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Which US airlines have free Wi-Fi?', a: 'JetBlue for everyone; Delta, United (on Starlink planes), American, Alaska, Hawaiian and Southwest for members of their loyalty programs.' },
+            { q: 'Do I have to pay to join the loyalty program?', a: 'No. Delta and Alaska both say joining is free, and Delta lets you join on board.' },
+            { q: 'Can I stream Netflix on the plane?', a: 'On Starlink planes and on Delta Sync Wi-Fi, yes. Video and voice calls aren’t allowed on Delta.' },
+            { q: 'Does Frontier have Wi-Fi?', a: 'Frontier plans Starlink from early 2027.' },
+            { q: 'Does Hawaiian have Wi-Fi between the islands?', a: 'No. Wi-Fi is on Hawaiian’s flights to North America and international routes only.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [{ href: '/how-to/phones-and-esims', icon: 'wifi', title: 'Phones abroad', note: 'Data when you land.' }, { href: '/how-to/legroom-by-airline', icon: 'up', title: 'Legroom by airline', note: 'Economy and extra-legroom seats.' }, TOOLS.cards],
+  sources: [
+    { label: 'JetBlue: flying with us (Fly-Fi)', url: 'https://www.jetblue.com/flying-with-us' },
+    { label: 'Delta: onboard Wi-Fi', url: 'https://www.delta.com/us/en/onboard/inflight-entertainment/onboard-wifi' },
+    { label: 'United: Starlink rollout (Jun 2026)', url: 'https://united.mediaroom.com/2026-06-22-United-Accelerates-Starlink-Wi-Fi-Rollout-with-First-Widebody-Transatlantic-Flight' },
+    { label: 'American Airlines: free Wi-Fi sponsored by AT&T (Jan 2026)', url: 'https://news.aa.com/news/news-details/2026/American-Airlines-launches-FREE-high-speed-Wi-Fi-sponsored-by-ATT-available-on-more-aircraft-than-any-other-carrier-in-the-world/default.aspx' },
+    { label: 'Alaska Airlines: free Wi-Fi on Alaska and Hawaiian (Jun 2026)', url: 'https://news.alaskaair.com/guest-experience/atmos-rewards-members-unlock-free-inflight-wi-fi-on-alaska-hawaiian-airlines-thanks-to-t-mobile/' },
+    { label: 'Southwest: Starlink Wi-Fi (Feb 2026)', url: 'https://investors.southwest.com/news-events/press-releases/detail/1917/southwest-airlines-brings-starlink-ultra-fast-wifi-onboard' },
+    { label: 'Frontier: inflight experience', url: 'https://www.flyfrontier.com/inflight-experience/' },
+  ],
+};
+
+const familySeating: TravelHowto = {
+  id: 'family-seating-by-airline',
+  group: 'compare',
+  title: 'Seating families together by airline',
+  blurb: 'Which US airlines promise to seat children next to a parent for free, even on the cheapest fares, the rule the government says is coming, and what to do if you’re split up.',
+  cover: { file: 'Airplane_to_Ljubljana_(5745904109).jpg', path: '8/86', credit: 'Eric Bréchemier, CC BY' },
+  keywords: ['sit together', 'seat together', 'seated together', 'family seating', 'seats together', 'kids seat', 'sit with my child', 'sit with my kid', 'split up', 'not sitting together', 'family seats', 'seat next to my child', 'family seating rule', 'family seating fee', 'dot family seating'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: '2026-12-18',
+  glance: [
+    { icon: 'check', label: 'Free promise', value: 'Alaska, American, Frontier, Hawaiian, JetBlue' },
+    { icon: 'users', label: 'Ages covered', value: '13 and under' },
+    { icon: 'tag', label: 'Book', value: 'Everyone on one reservation' },
+    { icon: 'clock', label: 'US rule', value: 'Promised by the end of 2026' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Five US airlines promise the Department of Transportation that a child **13 or under** sits next to an accompanying adult **at no extra cost, on every fare**: **Alaska**, **American**, **Frontier**, **Hawaiian** and **JetBlue**. **United** has its own promise for children **under 12**. **Delta** and **Southwest** try, but don’t guarantee it, and Allegiant doesn’t commit to it either.' },
+        { kind: 'p', text: 'That may change soon. The government proposed a rule in August 2024 that would make free family seating the law for children 13 and under, and in December 2026 Transportation Secretary Sean Duffy told senators it would be finalized before the end of the year.' },
+      ],
+    },
+    {
+      heading: 'Who promises what',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Free seats together?', 'Good to know'],
+          rows: [
+            [link('AS', 'Alaska'), '**Yes**, 13 and under, every fare', 'Saver fares get seats at check-in'],
+            [link('AA', 'American'), '**Yes**, every fare', 'American’s own policy covers children under 15; on Basic Economy, picking seats yourself costs extra'],
+            [link('F9', 'Frontier'), '**Yes**, 13 and under', 'Seated automatically with a parent, even without paying for seats'],
+            [link('HA', 'Hawaiian'), '**Yes**, 13 and under, every fare', ''],
+            [link('B6', 'JetBlue'), '**Yes**, 13 and under, every fare', 'Includes the cheapest fares'],
+            [link('UA', 'United'), '**Yes**, under 12, every fare', 'The seat map finds free seats together, opening Preferred seats if needed; if none, a free switch to another flight'],
+            [link('DL', 'Delta'), 'No guarantee', 'Says it “strives to seat family members together upon request”; Main Basic can’t pick seats ahead'],
+            [link('WN', 'Southwest'), 'No guarantee', 'Does its best for children 12 and under on the same reservation; Basic fares get seats at check-in'],
+          ],
+          note: 'The yes/no is from the Department of Transportation’s family seating dashboard; details from each airline (United, Delta) or The Points Guy’s March 2026 guide (American, Frontier, Southwest). Read 18 December 2026.',
+        },
+        { kind: 'note', title: 'The conditions behind every promise', text: 'These are the Department of Transportation’s “limited conditions” for the five airlines that guarantee family seating. Read them before you rely on the promise:' },
+        {
+          kind: 'checklist',
+          items: [
+            'The child and adult must be on the **same reservation**.',
+            'Adjacent seats must be open when you book, in the cabin you booked.',
+            'The promise can fall through if the airline swaps to a smaller plane, or if you change your own seat choice afterwards.',
+            'Where the airline assigns seats for you, it must do so by the day before the flight.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'The rule that’s coming',
+      blocks: [
+        { kind: 'p', text: 'The August 2024 proposal would require airlines to seat a child 13 or under next to an accompanying adult for free within 48 hours of booking when adjacent seats are open, in every class, without pushing basic fares into middle seats only. If there are no seats together, families would choose between a full refund and waiting; if seats still don’t open by boarding, the airline would have to rebook them free on the next flight with seats together.' },
+        { kind: 'note', title: 'Not law yet', text: 'As of 18 December 2026 the rule hadn’t been published. We’ll update this page when it is.' },
+      ],
+    },
+    {
+      heading: 'How to make sure you sit together',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Book everyone on one reservation', text: 'Every promise above depends on it.' },
+            { title: 'Choose seats when you book', text: 'If your fare lets you pick seats, do it straight away while pairs are still open.' },
+            { title: 'On basic fares, check the app', text: 'Alaska, Southwest and Delta assign seats on their cheapest fares at or after check-in. Check in as soon as it opens and look at what you got.' },
+            { title: 'Ask before boarding', text: 'If you’re split up, talk to the gate agent before boarding starts. On United, ask about a free switch to a flight where you can sit together.' },
+          ],
+        },
+        { kind: 'tip', title: 'Under 2?', text: 'The FAA says the safest place for a child under two is in an approved car seat or harness, not on your lap. Look for “certified for use in aircraft” on the label. Our [babies by airline](/how-to/babies-by-airline) guide covers lap infants and bassinets.' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Do I have to pay to sit with my child?', a: 'Not on Alaska, American, Frontier, Hawaiian or JetBlue for children 13 and under, or on United for children under 12, as long as you meet the conditions. Delta and Southwest don’t guarantee it.' },
+            { q: 'Is there a law that families must sit together?', a: 'Not yet. A rule proposed in August 2024 would require it for children 13 and under, and the Transportation Secretary said in December 2026 it would be finalized by the end of the year.' },
+            { q: 'Does it work on basic economy?', a: 'On the five airlines with the DOT promise, yes: it covers every fare. United’s policy covers Basic Economy too.' },
+            { q: 'What if the airline changes the plane?', a: 'A swap to a smaller plane is one of the conditions that can undo the promise. Ask the gate agent to reseat you before boarding.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/how-to/travelling-with-kids', icon: 'users', title: 'Travelling with kids', note: 'Documents, seats and sanity.' },
+    { href: '/how-to/babies-by-airline', icon: 'users', title: 'Babies by airline', note: 'Lap infants, bassinets and strollers.' },
+    { href: '/how-to/basic-economy-compared', icon: 'sliders', title: 'Basic economy compared', note: 'What the cheapest fares leave out.' },
+  ],
+  sources: [
+    { label: 'US Department of Transportation: family seating dashboard', url: 'https://www.transportation.gov/airconsumer/airline-family-seating-dashboard' },
+    { label: 'US Department of Transportation: proposed family seating rule (Aug 2024)', url: 'https://www.transportation.gov/briefing-room/biden-harris-administration-proposes-ban-family-seating-junk-fees-charged-airlines' },
+    { label: 'United: families sitting together (Feb 2023)', url: 'https://united.mediaroom.com/2023-02-20-United-Makes-It-Easier-for-Families-to-Sit-Together' },
+    { label: 'Delta: children and infant travel', url: 'https://www.delta.com/us/en/children-infant-travel/overview' },
+    { label: 'The Points Guy: family seating by airline (Mar 2026)', url: 'https://thepointsguy.com/guide/family-seats-together-plane/' },
+    { label: 'Simple Flying: DOT to finalize family seating rule (Dec 2026)', url: 'https://simpleflying.com/us-dot-ban-airlines-charging-parents-sit-with-young-kids/' },
+    { label: 'FAA: flying with children', url: 'https://www.faa.gov/travelers/fly_children' },
+  ],
+};
+
+const pets: TravelHowto = {
+  id: 'pets-by-airline',
+  group: 'compare',
+  title: 'Flying with pets by airline',
+  blurb: 'What each US airline charges to bring a dog or cat in the cabin, carrier sizes, where pets can’t go, the hold, service dogs, and the paperwork for Hawaii and abroad.',
+  cover: { file: 'Air_Travel_With_A_Cat.jpg', path: '6/66', credit: 'Anthony Baratier, CC BY-SA' },
+  keywords: ['pet', 'pets', 'dog', 'dogs', 'cat', 'cats', 'fly with my dog', 'fly with my cat', 'pet fee', 'pet carrier', 'pet in cabin', 'puppy', 'kitten', 'pet travel', 'animal on plane', 'emotional support animal', 'service dog', 'pet policy', 'airline pet policy', 'dog in cabin', 'pet in cargo'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: PET_RULES_READ,
+  glance: [
+    { icon: 'wallet', label: 'Cabin fee', value: '$100–$150 each way' },
+    { icon: 'luggage', label: 'Counts as', value: 'Your carry-on, usually' },
+    { icon: 'x', label: 'Emotional support', value: 'Flies as a pet' },
+    { icon: 'globe', label: 'Abroad', value: 'Paperwork months ahead' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Every big US airline lets a small dog or cat fly in the cabin, in a carrier under the seat in front of you, for a fee each way: **$100 on Alaska and Hawaiian**, **$125 on Southwest and JetBlue**, **$149 on Frontier** and **$150 on American, Delta and United** within the US. The carrier usually takes the place of your carry-on bag, and each flight only takes a few pets, so add the pet when you book.' },
+        { kind: 'p', text: 'Bigger pets are harder. **Alaska and Hawaiian** still fly pets in the baggage hold with their owner. American only does that for military and Foreign Service staff on orders, and **United, Southwest, JetBlue and Frontier** don’t at all, which leaves cargo shippers.' },
+      ],
+    },
+    {
+      heading: 'Fees and carriers side by side',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Fee each way', 'Carrier (in)', 'Counts as'],
+          rows: PET_RULES.map((r) => [link(r.code, r.airline), r.feeText, r.carrier, r.countsAs]),
+          note: 'Fees for a pet in the cabin, per carrier, read 18 December 2026 on each airline’s pet page, Southwest’s and Frontier’s fee lists, and NerdWallet’s guides for United (March 2026) and JetBlue (May 2026). Southwest’s carrier size is from Upgraded Points (January 2026).',
+        },
+        {
+          kind: 'bars',
+          unit: '$',
+          items: [...PET_RULES].sort((a, b) => a.fee - b.fee).map((r) => ({ label: r.airline, value: r.fee, href: `/airlines/${r.code}` })),
+          note: 'Fee each way for one pet in the cabin within the mainland US. A round trip is double.',
+        },
+      ],
+    },
+    {
+      heading: 'Can my pet fly?',
+      blocks: [
+        { kind: 'p', text: 'Pick the airline and the kind of trip to see whether your pet can ride in the cabin, what it costs and the carrier limit.' },
+        { kind: 'widget', id: 'pets' },
+      ],
+    },
+    {
+      heading: 'Where pets can’t fly in the cabin',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Not in the cabin'],
+          rows: [
+            [link('AA', 'American'), 'Hawaii, across the Atlantic or Pacific, Jamaica, Argentina, Brazil, Chile, Colombia, Uruguay'],
+            [link('DL', 'Delta'), 'Hawaii, Australia, Barbados, Hong Kong, Iceland, Jamaica, New Zealand, South Africa, the UAE, the UK'],
+            [link('B6', 'JetBlue'), 'The UK and Europe, Colombia, the Dominican Republic, Ecuador, Guatemala, Guyana, Haiti, Honduras, Trinidad and Tobago'],
+            [link('WN', 'Southwest'), 'Anywhere outside the US, and between the mainland and Hawaii'],
+            [link('AS', 'Alaska'), 'Dogs and cats only on flights to Hawaii and abroad'],
+          ],
+          note: 'From each airline’s pet page, 18 December 2026. United, Hawaiian and Frontier publish their own country lists: check them for your route.',
+        },
+        { kind: 'tip', title: 'Rules on the seat', text: 'American and JetBlue don’t seat pets in exit rows or bulkhead seats, where there’s no seat in front to put the carrier under, and JetBlue doesn’t allow pets in Mint. Expect the same on other airlines, and pick your seat with the pet in mind.' },
+      ],
+    },
+    {
+      heading: 'Bigger pets and the baggage hold',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'check', title: 'Alaska and Hawaiian', tag: 'In the hold', text: '$200 each way per kennel, pet and kennel up to 150 lb together. Pets often can’t go in the hold when it’s above 85°F or below 45°F at either end.' },
+            { icon: 'users', title: 'American', tag: 'Orders only', text: 'Only active-duty US military and Foreign Service staff on official orders can check a pet. Everyone else uses American Airlines Cargo.' },
+            { icon: 'x', title: 'United, Southwest, JetBlue, Frontier', tag: 'Cabin only', text: 'No pets in the hold with you. If the pet doesn’t fit under the seat, it needs a cargo shipper.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Service dogs and emotional support animals',
+      blocks: [
+        { kind: 'p', text: 'Since the Department of Transportation’s 2020 rule, a **service animal** on a US flight is a **dog individually trained to do work or perform tasks** for a person with a disability. Service dogs fly in the cabin free. **Emotional support animals are no longer service animals**, so airlines treat them as pets, fee and carrier included. Psychiatric service dogs count as service dogs.' },
+        {
+          kind: 'checklist',
+          items: [
+            'Airlines can ask for the **DOT service animal form** about the dog’s health, behaviour and training, up to **48 hours** before the flight if you booked earlier than that.',
+            'They can’t make you check in at the airport instead of online because you travel with a service dog.',
+            'They can limit you to **two** service dogs and ask that the dog fits in your foot space or on your lap.',
+            'The dog must be harnessed, leashed or tethered in the airport and on the plane.',
+            'Airlines can’t refuse a dog for its breed alone, but they can refuse one that behaves aggressively.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Hawaii and trips abroad',
+      blocks: [
+        { kind: 'p', text: 'Hawaii is rabies-free and has its own rules for dogs and cats arriving from the mainland. To skip quarantine, pets go through the state’s **Five Day Or Less** program, which lets them be released at the airport if every step is done. Getting an adult pet with at least one rabies vaccination ready takes **at least four months**; a puppy or kitten takes at least ten.' },
+        { kind: 'p', text: 'Coming home matters too. **Every dog entering or returning to the US needs a CDC Dog Import Form receipt**. A dog that has only been in the US, Canada and Mexico just needs the online form; other dogs must also look healthy, have a microchip and be at least six months old, with more rules after high-risk countries.' },
+        { kind: 'warn', title: 'Start early', text: 'Other countries set their own rules for microchips, rabies shots, blood tests and health certificates, and some take months. Look up the country on the USDA’s pet travel pages before you book.' },
+      ],
+    },
+    {
+      heading: 'Before you fly',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Add the pet when you book', text: 'Each flight takes only a few pets in the cabin (Southwest usually 6; Alaska 3 in First and 8 in the main cabin). Some airlines want a call or chat to add one.' },
+            { title: 'Buy the carrier for the airline', text: 'Soft carriers squash to fit. Check the size above, and that your pet can stand up and turn around in it.' },
+            { title: 'Plan your bags', text: 'The carrier usually replaces your carry-on (JetBlue and Frontier count it as your personal item), so pack light.' },
+            { title: 'Pay at check-in', text: 'Most airlines take the pet fee at the airport, so leave extra time at the counter.' },
+            { title: 'Keep it in the carrier', text: 'The pet stays zipped in, under the seat in front, for the whole flight.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Which airline is cheapest for flying with a pet?', a: 'Alaska and Hawaiian, at $100 each way in the cabin ($35 on trips within Hawaii). Southwest and JetBlue charge $125, Frontier $149, and American, Delta and United $150.' },
+            { q: 'Does my pet count as a carry-on?', a: 'Usually yes. On American, Delta, United, Alaska and Southwest the carrier takes one of your bag spots; on JetBlue and Frontier it counts as your personal item, so a carry-on still fits.' },
+            { q: 'Can my emotional support animal fly free?', a: 'No. Since 2021 US airlines treat emotional support animals as pets. Only trained service dogs fly free.' },
+            { q: 'Can I fly my dog to Hawaii?', a: 'Alaska and Hawaiian take pets in the cabin and the hold. American and Delta don’t take pets in the cabin to Hawaii, and Southwest only flies pets between the islands. Hawaii’s own entry program takes at least four months to prepare.' },
+            { q: 'What about big dogs?', a: 'Only Alaska and Hawaiian still take pets in the hold with you. Otherwise use a pet cargo service, or drive.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    TOOLS.carryOn,
+    { href: '/how-to/basic-economy-compared', icon: 'sliders', title: 'Basic economy compared', note: 'Bags and seats on the cheapest fares.' },
+    { href: '/how-to/babies-by-airline', icon: 'users', title: 'Babies by airline', note: 'Lap infants, bassinets and strollers.' },
+  ],
+  sources: [
+    { label: 'Alaska Airlines: pets in the cabin', url: 'https://www.alaskaair.com/content/travel-info/policies/pets-traveling-with-pets/pets-in-cabin' },
+    { label: 'Alaska Airlines news: travelling with a dog (Aug 2026)', url: 'https://news.alaskaair.com/company/international-dog-day-2026/' },
+    { label: 'American Airlines: travelling with pets', url: 'https://www.aa.com/i18n/travel-info/special-assistance/pets.jsp' },
+    { label: 'Delta: pet travel', url: 'https://www.delta.com/us/en/pet-travel/overview' },
+    { label: 'JetBlue: travelling with pets', url: 'https://jetblue.com/help/traveling-with-pets' },
+    { label: 'Southwest: optional travel charges', url: 'https://www.southwest.com/html/customer-service/travel-fees.html' },
+    { label: 'Frontier: optional services', url: 'https://www.flyfrontier.com/fees' },
+    { label: 'US Department of Transportation: final rule on service animals', url: 'https://www.transportation.gov/briefing-room/us-department-transportation-announces-final-rule-traveling-air-service-animals' },
+    { label: 'Hawaii Department of Agriculture: animal quarantine', url: 'https://dab.hawaii.gov/ai/aqs/' },
+    { label: 'CDC: dog importation questions', url: 'https://www.cdc.gov/importation/dogs/faqs.html' },
+    { label: 'NerdWallet: most pet-friendly airlines (Mar 2026)', url: 'https://www.nerdwallet.com/travel/learn/what-it-costs-to-fly-with-your-pet-in-the-plane-cabin' },
+    { label: 'NerdWallet: JetBlue pet policy (May 2026)', url: 'https://www.nerdwallet.com/travel/learn/jetblue-pet-policy' },
+    { label: 'Upgraded Points: Southwest pet policy (Jan 2026)', url: 'https://upgradedpoints.com/travel/airlines/southwest-airlines-pet-policy/' },
+    { label: 'The Points Guy: United pet policy', url: 'https://thepointsguy.com/guide/united-airlines-pet-policy' },
+  ],
+};
+
+const babies: TravelHowto = {
+  id: 'babies-by-airline',
+  group: 'compare',
+  title: 'Flying with a baby by airline',
+  blurb: 'Lap infant rules on each big US airline: how young a baby can fly, what lap infants cost abroad, bassinets, free strollers and car seats, and getting milk and formula through security.',
+  cover: { file: 'Stroller&baby,japan.JPG', path: '2/22', credit: 'katorisi, CC BY' },
+  keywords: ['baby', 'babies', 'infant', 'lap infant', 'lap child', 'bassinet', 'skycot', 'stroller', 'pushchair', 'car seat', 'flying with a baby', 'baby on plane', 'toddler', 'under 2', 'formula', 'breast milk', 'newborn', 'how old does a baby have to be to fly', 'infant fare', 'lap infant fee'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: '2026-12-18',
+  glance: [
+    { icon: 'users', label: 'Lap infant (US)', value: 'Free, under 2' },
+    { icon: 'globe', label: 'Lap infant abroad', value: 'Taxes, sometimes ~10% of fare' },
+    { icon: 'clock', label: 'Youngest', value: '2 days (American)' },
+    { icon: 'luggage', label: 'Stroller + car seat', value: 'Free to check' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'A baby **under 2** can fly on your lap **free on US domestic flights**, one lap infant per adult. On international trips you pay something: Alaska, JetBlue and Southwest charge only taxes and fees, while American and Delta can charge a share of the adult fare (Delta says usually about **10%**). The child must still be under 2 on the last flight home, or they need a seat.' },
+        { kind: 'p', text: 'Every big US airline lets you check a **stroller and a car seat free**, at the counter or the gate. The **FAA** says the safest place for a child under two is their own seat in an approved car seat, not your lap, and buying that seat is the only way to be sure you can use one.' },
+      ],
+    },
+    {
+      heading: 'Airline by airline',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Newborns from', 'Lap infant abroad', 'Bassinets'],
+          rows: [
+            [link('AA', 'American'), '2 days (doctor’s letter under 7 days)', 'Taxes and a share of the adult fare', '777 and 787 jets, at the gate, up to 20 lb; not in First or Business'],
+            [link('DL', 'Delta'), '7 days (younger with a doctor’s letter)', 'Usually about 10% of the adult fare', 'SkyCots on long flights, under 25 lb and 26 in, two a plane; request ahead'],
+            [link('UA', 'United'), '7 days', 'Ask United', 'Polaris business and some international economy; call to check'],
+            [link('AS', 'Alaska'), 'No set minimum (ask your doctor)', 'Taxes and fees, about $18 from Canada or Mexico', 'None'],
+            [link('B6', 'JetBlue'), '3 days (doctor’s note under 14 days)', 'An infant fee on flights to the US', 'None'],
+            [link('WN', 'Southwest'), 'Over 14 days', 'Government taxes and fees', 'None'],
+          ],
+          note: 'From each airline’s infant page (American, Delta, Alaska, JetBlue, Southwest) and Upgraded Points’ United guide (July 2026), read 18 December 2026. A lap infant is always one per adult, and never in an exit row.',
+        },
+        {
+          kind: 'bars',
+          suffix: ' days',
+          items: [
+            { label: 'American', value: 2, href: '/airlines/AA' },
+            { label: 'JetBlue', value: 3, href: '/airlines/B6' },
+            { label: 'Delta', value: 7, href: '/airlines/DL' },
+            { label: 'United', value: 7, href: '/airlines/UA' },
+            { label: 'Southwest', value: 15, href: '/airlines/WN' },
+          ],
+          note: 'The youngest a baby can fly, in days. American wants a doctor’s letter under 7 days, JetBlue under 14 days and Delta under 7 days. Southwest wants babies older than 14 days. Alaska sets no minimum.',
+        },
+      ],
+    },
+    {
+      heading: 'Lap or their own seat?',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'users', title: 'Lap infant', tag: 'Cheapest', text: 'Free in the US. You get no extra bag for the baby on most airlines (Alaska counts the diaper bag in your own carry-on; American allows one diaper bag per child). Only one lap infant per row on some planes, because of the oxygen masks.' },
+            { icon: 'check', title: 'Own seat', tag: 'Safest', text: 'The only way to be sure you can use a car seat. It must say “certified for use in aircraft”, goes in a window seat, and never in an exit row or aisle seat. Delta doesn’t allow booster seats.' },
+          ],
+        },
+        { kind: 'tip', title: 'Ask about an empty seat', text: 'If you fly with a lap infant and the flight isn’t full, ask at the gate about an open seat next to you. Delta lets you use a car seat in an open seat in your row.' },
+      ],
+    },
+    {
+      heading: 'Strollers, car seats and baby bags',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Free to check', 'Good to know'],
+          rows: [
+            [link('AA', 'American'), '1 stroller + 1 car seat', '1 carry-on diaper bag per child'],
+            [link('DL', 'Delta'), 'Stroller + car seat', 'A breast pump and cooler bag are an extra free carry-on'],
+            [link('UA', 'United'), 'Stroller + car seat', 'Gate-check them, or bring a car seat on board for a seat you bought'],
+            [link('AS', 'Alaska'), 'Stroller + car seat', 'Stroller-wagons too, if they fold under 90 in and 35 lb'],
+            [link('B6', 'JetBlue'), '1 stroller + 1 car seat', 'One diaper bag; no car seats in most Mint suites'],
+            [link('WN', 'Southwest'), '1 stroller + 1 car seat per child', 'Pack ’n plays count as a normal bag'],
+          ],
+          note: 'None of these count toward your bag allowance. Read 18 December 2026.',
+        },
+      ],
+    },
+    {
+      heading: 'Milk, formula and security',
+      blocks: [
+        {
+          kind: 'checklist',
+          items: [
+            'Formula, breast milk, toddler drinks and baby food (pouches too) can go through security in amounts over 3.4 oz, outside the quart bag.',
+            'Tell the officer at the start and take them out to be screened on their own. Clear bottles are easier to screen than pouches.',
+            'Ice packs and gel packs to keep them cool are allowed, with or without milk.',
+            'Strollers, baby carriers and car seats go through the X-ray; bigger ones get a hand check.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Before you go',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Add the baby to the booking', text: 'Lap infants still need to be on the reservation, with the name on their ID and date of birth. On Delta you can add one in My Trips.' },
+            { title: 'Bring proof of age', text: 'A birth certificate or passport. Southwest won’t take screenshots, photos or vaccination records, and makes you buy a seat without proof.' },
+            { title: 'Get a passport for trips abroad', text: 'Babies need their own passport to fly internationally.' },
+            { title: 'Ask for a bassinet early', text: 'On American they go first come, first served at the gate; on Delta request one through reservations.' },
+            { title: 'Feed on take-off and landing', text: 'Sucking helps little ears with the pressure change.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'How old does a baby have to be to fly?', a: 'American takes babies from 2 days old (with a doctor’s letter under 7 days), JetBlue from 3 days, Delta and United from 7 days and Southwest once they’re over 14 days old. Alaska sets no minimum but suggests asking your doctor.' },
+            { q: 'Do lap infants fly free?', a: 'Yes, on US domestic flights. Internationally you pay taxes and fees, and some airlines (American, Delta) also charge a share of the adult fare, often about 10%.' },
+            { q: 'What if my baby turns 2 during the trip?', a: 'On American the child must be under 2 for the whole trip, so you need a seat for the flight home. Check with your airline before you book.' },
+            { q: 'Can I bring a car seat on the plane?', a: 'Yes, if it’s labelled “certified for use in aircraft” and your child has a seat. It goes by the window, never in an exit row.' },
+            { q: 'Can I take breast milk or formula through security?', a: 'Yes, more than 3.4 oz, outside the quart bag. Tell the officer at the start of screening.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/how-to/family-seating-by-airline', icon: 'users', title: 'Family seating by airline', note: 'Which airlines seat kids with you free.' },
+    { href: '/how-to/travelling-with-kids', icon: 'users', title: 'Travelling with kids', note: 'Documents, seats and sanity.' },
+    TOOLS.carryOn,
+  ],
+  sources: [
+    { label: 'American Airlines: travelling with children', url: 'https://www.aa.com/i18n/travel-info/special-assistance/traveling-children.jsp' },
+    { label: 'Delta: children and infant travel', url: 'https://www.delta.com/us/en/children-infant-travel/overview' },
+    { label: 'Delta: infant air travel', url: 'https://www.delta.com/us/en/children-infant-travel/infant-travel' },
+    { label: 'Delta: children and infant baggage items', url: 'https://www.delta.com/us/en/baggage/special-items/children-infant-items' },
+    { label: 'Alaska Airlines: travelling with infants and children', url: 'https://www.alaskaair.com/content/travel-info/policies/traveling-with-lap-infants' },
+    { label: 'JetBlue: travelling with lap infants', url: 'https://www.jetblue.com/help/traveling-with-lap-infants' },
+    { label: 'Southwest: flying with infants', url: 'https://support.southwest.com/helpcenter/article/flying-with-infants' },
+    { label: 'Upgraded Points: flying United with kids (Jul 2026)', url: 'https://upgradedpoints.com/travel/airlines/flying-united-with-kids/' },
+    { label: 'FAA: flying with children', url: 'https://www.faa.gov/travelers/fly_children' },
+    { label: 'TSA: travelling with children', url: 'https://www.tsa.gov/travel/special-procedures/traveling-children' },
+    { label: 'The Points Guy: flying with a lap infant', url: 'https://thepointsguy.com/guide/flying-with-lap-infant/' },
+  ],
+};
+
+const changeFees: TravelHowto = {
+  id: 'seat-and-change-fees',
+  group: 'compare',
+  title: 'Seat selection and change fees by airline',
+  blurb: 'What it costs to change or cancel a flight on each US airline, same-day changes, how long credits last, what you’re owed when the airline changes your flight, and what seats cost.',
+  cover: { file: 'Airplane_seat_belt_1.jpg', path: 'b/bc', credit: 'Daniel Schwen, CC BY-SA' },
+  keywords: ['seat selection', 'seat fee', 'seat fees', 'pick a seat', 'choose my seat', 'change fee', 'change fees', 'cancel fee', 'cancellation fee', 'change my flight', 'cancel my flight', 'flight credit', 'future flight credit', 'ecredit', 'same day change', 'same-day standby', 'refund', 'airline refund', 'travel credit expire'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: '2026-12-18',
+  glance: [
+    { icon: 'check', label: 'Normal economy', value: 'No change fee (US trips)' },
+    { icon: 'x', label: 'Cheapest fares', value: 'Fee, or no changes' },
+    { icon: 'clock', label: 'Same day', value: '$50–$100, or free' },
+    { icon: 'wallet', label: 'Airline cancels', value: 'Cash refund if you ask' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'On a normal economy ticket for a trip starting in the US, **American, Delta, United, Alaska, JetBlue and Southwest don’t charge a change fee**: you pay only any difference in fare, and if you cancel you get a travel credit. The **cheapest fares** are different: some can’t be changed at all, and others cost **$99–$199** to cancel (American) or **$150** to change or cancel (JetBlue).' },
+        { kind: 'p', text: 'Two rules protect every ticket. You can cancel within **24 hours** of booking for a full refund on most US bookings, and if the **airline** cancels or significantly changes your flight and you don’t accept the new plan, you’re owed your money back, not a credit.' },
+      ],
+    },
+    {
+      heading: 'Changing or cancelling, airline by airline',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Normal economy', 'Same-day change', 'Cheapest fare'],
+          rows: [
+            [link('AA', 'American'), 'No fee from North or South America; up to $400 elsewhere', 'From $60', BASIC_FARES[0].short.changes],
+            [link('DL', 'Delta'), 'No fee from the US and Canada', 'From $75', 'No changes on most routes; a fee where allowed'],
+            [link('UA', 'United'), 'No fee on most domestic flights', 'Free standby for everyone', 'No changes; partial credit if you cancel'],
+            [link('AS', 'Alaska'), 'No fee', '$50 ($25 within California)', BASIC_FARES[3].short.changes],
+            [link('B6', 'JetBlue'), 'No fee', '$100 switch or standby', '$150 to change or cancel; $100 same-day switch'],
+            [link('WN', 'Southwest'), 'No fee (Choice fares)', 'Free on Choice fares', 'Only by upgrading the fare; 6-month credit'],
+            [link('F9', 'Frontier'), 'Free 60+ days out, $49 at 7–59 days, $99 within 6 days', 'Counts as within 6 days ($99)', 'Same fees; $99 to cancel. Bundles change free'],
+          ],
+          note: 'You always pay any difference in fare. Read 18 December 2026 on American’s fee list, Delta’s change page, JetBlue’s fee list and Southwest’s fare page; United from NerdWallet (October 2026); Alaska and Frontier from Upgraded Points (June 2026).',
+        },
+        { kind: 'p', text: 'Not sure the cheapest fare is worth the risk? Pick your airline below and tick “plans might change” to see what you’d give up.' },
+        { kind: 'widget', id: 'basic-fare' },
+      ],
+    },
+    {
+      heading: 'How long travel credits last',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Credit from a cancelled ticket'],
+          rows: [
+            [link('WN', 'Southwest'), '12 months from booking on Choice fares (and transferable); **6 months** on Basic'],
+            [link('DL', 'Delta'), '1 year from the original ticket date'],
+            [link('UA', 'United'), '1 year from issue'],
+            [link('AS', 'Alaska'), '12 months from the original ticket, or 30 days from cancelling if later'],
+            [link('B6', 'JetBlue'), '12 months from the original booking'],
+            [link('AA', 'American'), '1 year for AAdvantage members; 6 months if you’re not a member'],
+            [link('F9', 'Frontier'), 'Book within 90 days of getting it'],
+          ],
+          note: 'Southwest from its fare page (18 December 2026); others from The Points Guy’s April 2025 guide. Credits usually have to be used, not just booked, by the date: check yours in the airline app.',
+        },
+        { kind: 'tip', title: 'Join the loyalty program first', text: 'On American, a credit lasts twice as long if you’re an AAdvantage member, and only members can cancel Basic Economy for credit at all. Joining is free.' },
+      ],
+    },
+    {
+      heading: 'What you’re owed when the airline changes things',
+      blocks: [
+        { kind: 'p', text: 'Under the Department of Transportation’s 2024 refund rule, you’re owed a **refund** if the airline **cancels** your flight, whatever the reason, or makes a **significant change** you don’t accept, and you don’t take another flight it offers.' },
+        {
+          kind: 'checklist',
+          items: [
+            'A significant change means leaving or arriving **3+ hours** off schedule in the US, or **6+ hours** on international flights.',
+            'Also: a different departure or arrival airport, more connections, or a lower class of service.',
+            'Refunds are due within **7 business days** to a credit card, or **20 days** for other payment methods.',
+            'The airline can’t give you a voucher or credit instead of cash unless you choose to take it.',
+            'If you report a checked bag as mishandled and it’s badly late, you get the bag fee back too.',
+          ],
+        },
+        { kind: 'tip', title: 'The 24-hour rule', text: 'If you book a US flight at least 7 days before departure, you can cancel within 24 hours for a full refund (or hold the fare for 24 hours without paying, depending on the airline). It works on every fare, basic included.' },
+      ],
+    },
+    {
+      heading: 'Picking a seat',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'On the cheapest fare', 'Extra-legroom seats'],
+          rows: [
+            [link('AA', 'American'), BASIC_FARES[0].short.seat, 'Main Cabin Extra $20–$280; Preferred seats $4–$139 a flight'],
+            [link('DL', 'Delta'), BASIC_FARES[1].short.seat, 'Comfort, sold by flight'],
+            [link('UA', 'United'), BASIC_FARES[2].short.seat, 'Economy Plus, sold by flight'],
+            [link('AS', 'Alaska'), BASIC_FARES[3].short.seat, 'Premium Class, sold by flight'],
+            [link('B6', 'JetBlue'), BASIC_FARES[4].short.seat, 'EvenMore; price varies by route and fare'],
+            [link('WN', 'Southwest'), BASIC_FARES[5].short.seat, 'Extra Legroom seats, if available'],
+          ],
+          note: 'On normal economy fares a standard seat is free to choose on all six. American’s prices are from its fee list; the rest of the cheapest-fare rules are from our basic economy comparison, read 18 December 2026.',
+        },
+        { kind: 'note', title: 'Travelling with kids?', text: 'Several airlines seat children next to a parent for free even on the cheapest fares. See [family seating by airline](/how-to/family-seating-by-airline).' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Do airlines still charge change fees?', a: 'Not on normal economy tickets for trips from the US on American, Delta, United, Alaska, JetBlue or Southwest. You pay only the fare difference. Cheapest fares and some international tickets still have fees, and Frontier charges by how close to the flight you change.' },
+            { q: 'Can I get a refund instead of a credit?', a: 'If you cancel a non-refundable ticket yourself after 24 hours, you usually get a credit. If the airline cancels or significantly changes your flight and you don’t accept the alternative, you’re owed a cash refund.' },
+            { q: 'How much is a same-day change?', a: 'From $60 on American, from $75 on Delta, $50 on Alaska and $100 on JetBlue. Southwest includes it on Choice fares, and United lets anyone stand by for an earlier flight free.' },
+            { q: 'Do I have to pay to pick a seat?', a: 'Not for a standard seat on normal economy. On the cheapest fares you usually pay to choose, or get a seat free at check-in. Extra-legroom seats always cost extra unless your status covers them.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/how-to/basic-economy-compared', icon: 'sliders', title: 'Basic economy compared', note: 'What the cheapest fares leave out.' },
+    { href: '/how-to/legroom-by-airline', icon: 'expand', title: 'Legroom by airline', note: 'Seat pitch and extra-legroom seats.' },
+    { href: '/resources/tools/compensation', icon: 'shield', title: 'Delay and cancellation rights', note: 'What you’re owed in the US and EU.' },
+  ],
+  sources: [
+    { label: 'American Airlines: optional service fees', url: 'https://www.aa.com/i18n/customer-service/support/optional-service-fees.jsp' },
+    { label: 'Delta: change and cancel', url: 'https://www.delta.com/us/en/change-cancel/overview' },
+    { label: 'JetBlue: optional services and fees', url: 'https://www.jetblue.com/legal/fees' },
+    { label: 'Southwest: fare types and benefits', url: 'https://www.southwest.com/airfare-types-benefits' },
+    { label: 'US Department of Transportation: the automatic refund rule', url: 'https://www.transportation.gov/briefing-room/what-airline-passengers-need-know-about-dots-automatic-refund-rule' },
+    { label: 'US Department of Transportation: buying a ticket (24-hour rule)', url: 'https://www.transportation.gov/individuals/aviation-consumer-protection/buying-ticket' },
+    { label: 'NerdWallet: United fees (Oct 2026)', url: 'https://www.nerdwallet.com/travel/learn/what-you-need-to-know-about-united-airlines-baggage-and-other-fees' },
+    { label: 'Upgraded Points: change and cancellation fees (Jun 2026)', url: 'https://upgradedpoints.com/travel/airlines/airline-ticket-change-cancellation-fees-cash-tickets/' },
+    { label: 'The Points Guy: cancellation policies by airline (Apr 2025)', url: 'https://thepointsguy.com/guide/airline-change-and-cancellation-policies' },
+  ],
+};
+
+const premiumEconomy: TravelHowto = {
+  id: 'premium-economy-compared',
+  group: 'compare',
+  title: 'Premium economy compared',
+  blurb: 'What American Premium Economy, Delta Premium Select and United Premium Plus actually give you: seat sizes, recline, meals, bags and kits, how it differs from extra-legroom economy, and when it’s worth paying for.',
+  cover: { file: 'Lucky_Air.A320-200.aircraft_cabin.2013.jpg', path: '9/95', credit: 'FRED, CC BY-SA' },
+  keywords: ['premium economy', 'premium select', 'premium plus', 'delta premium select', 'united premium plus', 'american premium economy', 'comfort plus', 'delta comfort', 'economy plus', 'extra legroom', 'main cabin extra', 'is premium economy worth it', 'upgrade from economy', 'premium economy vs economy'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: '2026-12-18',
+  glance: [
+    { icon: 'expand', label: 'Legroom', value: '38 in pitch (vs 31–33)' },
+    { icon: 'clock', label: 'Recline', value: 'Up to 6–7 in, leg rests' },
+    { icon: 'utensils', label: 'Food', value: 'Better meals, kits on long flights' },
+    { icon: 'x', label: 'Not included', value: 'Lie-flat seat or lounge' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Premium economy is a **separate cabin** between economy and business: a wider seat (about **18.5–19 inches** on Delta and United), **38 inches** of seat pitch instead of 31–33, deeper recline and a **leg rest**, better meals, noise-cancelling headphones and an amenity kit on long flights. It is **not** a lie-flat bed, and it doesn’t come with lounge access.' },
+        { kind: 'p', text: 'Don’t confuse it with **extra-legroom economy** (Delta Comfort, United Economy Plus, American Main Cabin Extra): that’s the normal economy seat with a few more inches of legroom, on almost every plane. On Delta’s A350, Comfort gets 34 inches of pitch to Premium Select’s 38, with the same 17.4-inch seat as Main.' },
+      ],
+    },
+    {
+      heading: 'The three US cabins side by side',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['', 'American Premium Economy', 'Delta Premium Select', 'United Premium Plus'],
+          rows: [
+            ['**Seat width**', 'Not published', 'Up to 19 in (18.5 in on A350 and A330-900)', 'Up to 20 in (19 in on the 767-400)'],
+            ['**Pitch**', 'Not published', 'Up to 38 in', '38 in'],
+            ['**Recline**', 'Not published', 'Up to 7 in', '6 in'],
+            ['**Leg and foot rest**', 'Yes', 'Yes, on widebodies (not the 757)', 'Yes'],
+            ['**Meals**', 'Chef-inspired meal, free alcohol where there’s full drink service', 'Not listed on Delta’s page', 'One or two hot mains with salad, fruit and dessert; pre-order up to 5 days ahead'],
+            ['**Kit and headphones**', 'Noise-reducing headphones; kit on international and some LA and New York flights', 'Kit with LE LABO mist, noise-cancelling headphones', 'Wellness kit and noise-reducing headphones on international flights'],
+            ['**Checked bags**', '2 free', 'Check your fare', '2 free'],
+            ['**Where**', '777 and 787 jets, select international and domestic flights', 'A350, A330-900 and select widebodies; some 757 routes', 'Every widebody international flight and select transcontinental routes'],
+          ],
+          note: 'Read 18 December 2026 on American’s Premium Economy and bag pages, Delta’s Premium Select and aircraft pages, and NerdWallet’s United Premium Plus guide (September 2026). American doesn’t publish seat sizes for Premium Economy.',
+        },
+      ],
+    },
+    {
+      heading: 'How much more room?',
+      blocks: [
+        {
+          kind: 'bars',
+          suffix: ' in',
+          items: [
+            { label: 'Delta Main', value: 31 },
+            { label: 'Delta Comfort', value: 34 },
+            { label: 'Delta Premium Select', value: 38 },
+            { label: 'United Economy', value: 31 },
+            { label: 'United Economy Plus', value: 34 },
+            { label: 'United Premium Plus', value: 38 },
+          ],
+          note: 'Seat pitch, the distance from one seat to the same point on the seat in front: Delta on the A350, United on the 767-400. Delta’s figures are from its A350 page (Main is 31–32 in); United’s from NerdWallet’s seat table.',
+        },
+        {
+          kind: 'table',
+          head: ['United 767-400', 'Pitch', 'Recline', 'Width'],
+          rows: [
+            ['Economy', '31 in', '2 in', '18–18.5 in'],
+            ['Economy Plus', '34 in', '3 in', '18.5 in'],
+            ['**Premium Plus**', '**38 in**', '**6 in**', '**19 in**'],
+          ],
+          note: 'From NerdWallet’s United Premium Plus review (February 2026). Recline triples from economy, which matters most on a night flight.',
+        },
+      ],
+    },
+    {
+      heading: 'Premium economy or extra legroom?',
+      blocks: [
+        {
+          kind: 'compare',
+          good: {
+            title: 'Premium economy',
+            items: ['Its own cabin, with 6 to 8 seats across instead of 9 or 10', 'Wider seat, 38 in pitch, leg rest', 'Better meals, kit and headphones on long flights', 'Priority check-in, security and boarding', 'Mostly on long-haul widebody jets'],
+          },
+          poor: {
+            title: 'Extra-legroom economy',
+            items: ['The normal economy seat, about 3–4 in more legroom', 'Same seat width as economy', 'The economy meal service', 'Sold seat by seat, often cheaply', 'On almost every plane, short flights too'],
+          },
+        },
+        { kind: 'tip', title: 'Short flight? Buy legroom, not the cabin', text: 'On a flight of a few hours, an extra-legroom seat gets you most of the comfort for a fraction of the price. Premium economy earns its price on long overnight flights, where recline and the leg rest help you sleep.' },
+      ],
+    },
+    {
+      heading: 'Is it worth it?',
+      blocks: [
+        { kind: 'p', text: 'On cash fares, premium economy can cost **nearly double** economy on long-haul routes, so it’s worth it mainly on long overnight flights or when someone else is paying. On **miles** the gap can be much smaller: NerdWallet found Zurich to Washington for **39,600 miles in economy and 50,000 in Premium Plus**, only 10,400 more, with the same $62 in taxes.' },
+        {
+          kind: 'checklist',
+          items: [
+            'Worth it: overnight flights of 8 hours or more, when you need to work or sleep on arrival.',
+            'Worth it: when the miles price is close to economy, or an upgrade with miles is cheap.',
+            'Not worth it: daytime flights under about 5 hours, where extra legroom does the job.',
+            'Not worth it: if you want to lie flat or use a lounge. That’s business class.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'What’s the difference between Delta Comfort and Premium Select?', a: 'Comfort is a normal economy seat with more legroom (34 in on the A350). Premium Select is a separate cabin with a wider seat (18.5 in), 38 in of pitch, up to 7 in of recline and a leg rest.' },
+            { q: 'Does premium economy include lounge access?', a: 'No, not on American, Delta or United. United sometimes sells discounted United Club passes to Premium Plus passengers on long international flights.' },
+            { q: 'Do you get free checked bags?', a: 'American and United give premium economy two free checked bags. Check your fare on Delta.' },
+            { q: 'Is premium economy available on domestic flights?', a: 'On some routes: United on select coast-to-coast flights, American on some domestic flights with 777s and 787s, and Delta on some routes. Most domestic flights only have extra-legroom economy.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/how-to/legroom-by-airline', icon: 'expand', title: 'Legroom by airline', note: 'Economy pitch and extra-legroom seats.' },
+    { href: '/how-to/long-haul-flights', icon: 'moon', title: 'Surviving a long-haul flight', note: 'Seats, sleep and food.' },
+    { href: '/rewards/sweet-spots', icon: 'lightbulb', title: 'Sweet spots', note: 'Upgrades that cost fewer points.' },
+  ],
+  sources: [
+    { label: 'American Airlines: Premium Economy', url: 'https://www.aa.com/i18n/travel-info/experience/seats/premium-economy.jsp' },
+    { label: 'American Airlines: checked bags', url: 'https://www.aa.com/i18n/travel-info/baggage/checked-baggage-policy.jsp' },
+    { label: 'Delta: Premium Select', url: 'https://pro.delta.com/content/agency/us/en/products-and-services/in-flight/delta-premium-select.html' },
+    { label: 'Delta: Airbus A350-900', url: 'https://www.delta.com/us/en/aircraft/airbus/a350' },
+    { label: 'Delta: Airbus A330-900neo', url: 'https://www.delta.com/us/en/aircraft/airbus/a330-900' },
+    { label: 'NerdWallet: United premium economy (Sep 2026)', url: 'https://www.nerdwallet.com/travel/learn/united-premium-economy-guide' },
+    { label: 'NerdWallet: is United Premium Plus worth it? (Feb 2026)', url: 'https://www.nerdwallet.com/travel/learn/is-united-premium-plus-worth-it' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy];

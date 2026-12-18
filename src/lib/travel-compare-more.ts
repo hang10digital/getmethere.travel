@@ -1,4 +1,5 @@
 import type { Tool } from './rewards-learn';
+import { CHECKED_HOWTOS } from './travel-howtos-checked';
 import type { TravelHowto } from './travel-howtos';
 
 /**
@@ -7,6 +8,14 @@ import type { TravelHowto } from './travel-howtos';
  * into town). Prices only where comparing them is the point, each with "Checked <month>", refreshed in the
  * weekly slot (project memory travel-howtos.md). Provider names are facts, not endorsements: no paid placement.
  */
+
+
+/** An article rewritten in the Data health pass (travel-howtos-checked.ts), kept in its place in this list. */
+function checked(id: string): TravelHowto {
+  const a = CHECKED_HOWTOS.find((x) => x.id === id);
+  if (!a) throw new Error(`No checked article ${id}`);
+  return a;
+}
 
 const L = {
   insurance: { href: '/how-to/travel-insurance', icon: 'shield', title: 'Is travel insurance worth it?', note: 'What a policy covers.' },
@@ -30,228 +39,10 @@ const L = {
 
 export const MORE_COMPARES: TravelHowto[] = [
   // ---------------------------------------------------------------- Compare airlines
-  {
-    id: 'seat-and-change-fees',
-    group: 'compare',
-    title: 'Seat selection and change fees by airline',
-    blurb: 'What it costs to pick a seat, change a flight or cancel, on each US airline’s cheapest and standard fares.',
-    cover: { file: 'Airplane_seat_belt_1.jpg', path: 'b/bc', credit: 'Daniel Schwen, CC BY-SA' },
-    keywords: ['seat selection', 'seat fee', 'seat fees', 'pick a seat', 'choose my seat', 'change fee', 'change fees', 'cancel fee', 'cancellation fee', 'change my flight', 'cancel my flight', 'flight credit', 'future flight credit', 'ecredit', 'sit together'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'check', label: 'Main cabin changes', value: 'No fee (big US airlines)' },
-      { icon: 'x', label: 'Basic fares', value: 'Fee or no changes' },
-      { icon: 'tag', label: 'Seat fees', value: 'Extra-legroom and basic' },
-      { icon: 'users', label: 'Kids under 14', value: 'Seated free with a parent' },
-    ],
-    sections: [
-      {
-        heading: 'Changing or cancelling',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Airline', 'Standard economy', 'Cheapest fare'],
-            rows: [
-              ['[American](/airlines/AA)', 'No change fee; cancel for credit', 'No changes. Cancel for credit, minus $99–$199, only for AAdvantage members'],
-              ['[Delta](/airlines/DL)', 'No change fee; cancel for credit', 'Main Basic (bought since Nov 2025): change or cancel for $99 (US, Canada, Mexico, Caribbean) or $199'],
-              ['[United](/airlines/UA)', 'No change fee; cancel for credit', 'No changes. Cancel for credit minus $99 round trip in the US ($199 abroad)'],
-              ['[Alaska](/airlines/AS)', 'No change fee; cancel for credit', 'Saver: no changes; cancel 14+ days out for 50% credit'],
-              ['[JetBlue](/airlines/B6)', 'No change fee on Blue and up', 'Base (booked since July 30, 2026): change or cancel for $150'],
-              ['[Southwest](/airlines/WN)', 'Choice fares: free changes', 'Basic: upgrade the fare to change; cancel by 10 minutes before for credit that lasts 6 months'],
-            ],
-            note: 'Checked December 2026. You still pay any fare difference when you change. Credits usually expire after 12 months.',
-          },
-          { kind: 'tip', title: 'The 24-hour rule', text: 'On US flights booked 7+ days ahead you can cancel for a full refund within 24 hours of booking, on any fare.' },
-        ],
-      },
-      {
-        heading: 'Picking a seat',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Airline', 'Standard seat on a normal fare', 'On the cheapest fare'],
-            rows: [
-              ['[American](/airlines/AA)', 'Free; Main Cabin Extra and “preferred” seats cost extra', 'Pay to choose, or get one at check-in'],
-              ['[Delta](/airlines/DL)', 'Free; Comfort and preferred seats cost extra', 'Pay to choose on most routes, or get one at check-in'],
-              ['[United](/airlines/UA)', 'Free; Economy Plus and preferred seats cost extra', 'Pay to choose, or get one at check-in'],
-              ['[Southwest](/airlines/WN)', 'Assigned seats since January 2026; extra-legroom costs more', 'Seat given at check-in, pay to choose'],
-              ['Low-cost airlines', 'Every chosen seat costs extra', 'Random seat for free'],
-            ],
-            note: 'Seat prices change with route and demand, from a few dollars to over $100 for extra legroom.',
-          },
-          { kind: 'note', title: 'Families sit together', text: 'American, Alaska, Frontier, JetBlue and United promise to seat children 13 and under next to an adult at no extra cost, even on basic fares, when booked on the same reservation.' },
-        ],
-      },
-    ],
-    tools: [L.basic, L.legroom, L.bags],
-  },
-  {
-    id: 'pets-by-airline',
-    group: 'compare',
-    title: 'Flying with pets by airline',
-    blurb: 'In-cabin pet fees, carrier sizes and where your dog or cat can fly, on each US airline.',
-    cover: { file: 'Air_Travel_With_A_Cat.jpg', path: '6/66', credit: 'Anthony Baratier, CC BY-SA' },
-    keywords: ['pet', 'pets', 'dog', 'dogs', 'cat', 'cats', 'fly with my dog', 'fly with my cat', 'pet fee', 'pet carrier', 'pet in cabin', 'puppy', 'kitten', 'pet travel', 'animal on plane', 'emotional support animal', 'service dog'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'wallet', label: 'Usual fee', value: '$95–$150 each way' },
-      { icon: 'luggage', label: 'Counts as', value: 'Your carry-on, often' },
-      { icon: 'x', label: 'Emotional support', value: 'No longer free' },
-      { icon: 'globe', label: 'Abroad', value: 'Paperwork months ahead' },
-    ],
-    sections: [
-      {
-        heading: 'In-cabin pet fees',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Airline', 'Fee each way', 'Soft carrier (in)', 'Good to know'],
-            rows: [
-              ['[Alaska](/airlines/AS)', '$100', '17 × 11 × 9.5', 'Also takes pets in the hold'],
-              ['[American](/airlines/AA)', '$150', '18 × 11 × 11', 'Some international routes only'],
-              ['[Delta](/airlines/DL)', '$150 US, $200 international', '18 × 11 × 11', 'Not to some places, including Hawaii'],
-              ['[United](/airlines/UA)', '$150', '18 × 11 × 11', 'Not to Hawaii, the UK or Ireland'],
-              ['[Southwest](/airlines/WN)', '$125', '18.5 × 13.5 × 9.5', 'US only; replaces a bag'],
-              ['[JetBlue](/airlines/B6)', '$150', '17 × 12.5 × 8.5', 'Not on most international flights'],
-              ['[Hawaiian](/airlines/HA)', '$35 between islands, $100 to the mainland', '17 × 11 × 9.5', ''],
-              ['[Frontier](/airlines/F9)', '$99', '18 × 14 × 8', 'Domestic only'],
-            ],
-            note: 'Checked December 2026. Most airlines cap how many pets ride in each cabin: book the pet when you book your seat.',
-          },
-        ],
-      },
-      {
-        heading: 'Before you fly',
-        blocks: [
-          {
-            kind: 'checklist',
-            items: [
-              'The pet must stay in its carrier under the seat in front for the whole flight.',
-              'Emotional support animals are treated as pets by US airlines (since 2021). Trained service dogs fly free with the DOT form.',
-              'Many airlines don’t take snub-nosed breeds in the hold.',
-              'Abroad: microchip, rabies jab and health certificate, often months in advance. The UK, Australia, New Zealand and Hawaii are strictest.',
-              'Book a direct flight if you can, and avoid hot summer days for pets in the hold.',
-            ],
-          },
-        ],
-      },
-    ],
-    tools: [L.bags, L.sizes, L.airports],
-  },
-  {
-    id: 'babies-by-airline',
-    group: 'compare',
-    title: 'Flying with a baby by airline',
-    blurb: 'Lap infant fees, bassinets, strollers and car seats, airline by airline.',
-    cover: { file: 'Stroller&baby,japan.JPG', path: '2/22', credit: 'katorisi, CC BY' },
-    keywords: ['baby', 'babies', 'infant', 'lap infant', 'lap child', 'bassinet', 'stroller', 'pushchair', 'car seat', 'flying with a baby', 'baby on plane', 'toddler', 'under 2', 'formula', 'breast milk'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'users', label: 'Lap infant (US)', value: 'Free, under 2' },
-      { icon: 'globe', label: 'Lap infant abroad', value: '~10% of fare + taxes' },
-      { icon: 'bed', label: 'Bassinet', value: 'Ask early, long-haul' },
-      { icon: 'luggage', label: 'Stroller and car seat', value: 'Free to check' },
-    ],
-    sections: [
-      {
-        heading: 'Seat or lap?',
-        blocks: [
-          {
-            kind: 'cards',
-            items: [
-              { icon: 'users', title: 'Lap infant', tag: 'Under 2', text: 'Free on US domestic flights. On international trips airlines charge about 10% of the adult fare plus taxes. One lap infant per adult.' },
-              { icon: 'check', title: 'Own seat', tag: 'Safest', text: 'Pay for a seat and bring an FAA-approved car seat. Many airlines sell infant seats at a discount on international flights.' },
-            ],
-          },
-          {
-            kind: 'table',
-            head: ['Airline', 'Bassinets', 'Free to check'],
-            rows: [
-              ['[American](/airlines/AA)', 'Long-haul widebodies, request ahead', 'Stroller and car seat'],
-              ['[Delta](/airlines/DL)', 'Long-haul widebodies, request ahead', 'Stroller and car seat'],
-              ['[United](/airlines/UA)', 'Long-haul widebodies, request ahead', 'Stroller and car seat'],
-              ['[Alaska](/airlines/AS)', 'None', 'Stroller and car seat'],
-              ['[Southwest](/airlines/WN)', 'None', 'Stroller and car seat'],
-              ['British Airways, Emirates, Qatar, Singapore', 'Most long-haul flights, request ahead', 'Stroller and car seat'],
-            ],
-            note: 'Checked December 2026. Bassinets have weight and size limits (often around 10–11 kg) and are first come, first served.',
-          },
-        ],
-      },
-      {
-        heading: 'Making it easier',
-        blocks: [
-          {
-            kind: 'checklist',
-            items: [
-              'Baby formula, breast milk and baby food are allowed through security in reasonable amounts: tell the officer.',
-              'Feed on take-off and landing to help little ears.',
-              'Gate-check the stroller and get it back at the aircraft door.',
-              'Bring a birth certificate for a lap infant; airlines can ask for proof of age.',
-              'Babies need their own passport to fly abroad.',
-            ],
-          },
-        ],
-      },
-    ],
-    tools: [L.kids, { href: '/how-to/seat-and-change-fees', icon: 'users', title: 'Family seating rules', note: 'Which airlines seat kids with you free.' }, { href: '/how-to/carry-on-rules', icon: 'luggage', title: 'Carry-on and liquids', note: 'Milk and formula through security.' }],
-  },
-  {
-    id: 'premium-economy-compared',
-    group: 'compare',
-    title: 'Premium economy compared',
-    blurb: 'What you get for the step up from economy, and how it differs from extra-legroom seats.',
-    cover: { file: 'Lucky_Air.A320-200.aircraft_cabin.2013.jpg', path: '9/95', credit: 'FRED, CC BY-SA' },
-    keywords: ['premium economy', 'premium select', 'premium plus', 'comfort plus', 'comfort+', 'economy plus', 'extra legroom', 'main cabin extra', 'is premium economy worth it', 'upgrade from economy'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'expand', label: 'Seat', value: 'Wider, more recline' },
-      { icon: 'utensils', label: 'Food', value: 'Better meals, amenity kit' },
-      { icon: 'luggage', label: 'Bags', value: 'Often 2 free checked' },
-      { icon: 'clock', label: 'Worth it', value: 'On 8+ hour flights' },
-    ],
-    sections: [
-      {
-        heading: 'Two very different products',
-        blocks: [
-          {
-            kind: 'compare',
-            good: {
-              title: 'True premium economy',
-              items: ['A separate cabin with wider seats (about 2 inches more)', 'More legroom and recline, leg rests', 'Better meals, noise-cancelling headphones, amenity kit', 'Earlier boarding and often extra bags', 'Mostly on long-haul widebody jets'],
-            },
-            poor: {
-              title: 'Extra-legroom economy',
-              items: ['The same economy seat, a few more inches of legroom', 'Same food (sometimes free drinks)', 'Sold as Comfort, Economy Plus, Main Cabin Extra', 'Common on short flights too', 'Much cheaper add-on'],
-            },
-          },
-        ],
-      },
-      {
-        heading: 'US airlines side by side',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Airline', 'Premium economy', 'Extra-legroom economy'],
-            rows: [
-              ['[American](/airlines/AA)', 'Premium Economy (787, 777, A321XLR)', 'Main Cabin Extra'],
-              ['[Delta](/airlines/DL)', 'Premium Select (long-haul and some domestic)', 'Comfort'],
-              ['[United](/airlines/UA)', 'Premium Plus (long-haul and some domestic)', 'Economy Plus'],
-              ['[Alaska](/airlines/AS) and [Hawaiian](/airlines/HA)', 'On Hawaiian’s A330s and 787s', 'Premium Class'],
-              ['International examples', 'British Airways, Air France, Lufthansa, Singapore, Qantas, ANA, Emirates', ''],
-            ],
-            note: 'Checked December 2026. Seats vary by plane: check the seat map for your flight.',
-          },
-          { kind: 'tip', title: 'Often the best upgrade on points', text: 'Premium economy awards and cash upgrades can cost far less than business class while fixing the worst of a long flight.' },
-        ],
-      },
-    ],
-    tools: [L.legroom, { href: '/how-to/long-haul-flights', icon: 'moon', title: 'Surviving a long-haul flight', note: 'Seats, sleep and food.' }, { href: '/rewards/sweet-spots', icon: 'lightbulb', title: 'Sweet spots', note: 'Upgrades that cost fewer points.' }],
-  },
+  checked('seat-and-change-fees'),
+  checked('pets-by-airline'),
+  checked('babies-by-airline'),
+  checked('premium-economy-compared'),
   {
     id: 'airline-status-compared',
     group: 'compare',

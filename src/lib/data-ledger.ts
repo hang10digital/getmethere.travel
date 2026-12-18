@@ -272,8 +272,11 @@ export function ledger(): LedgerRecord[] {
       label: h.title,
       path: `/how-to/${h.id}`,
       confidence: howtoConfidence(h),
-      sourceNote: compare ? 'Prices and rules with a checked month but no sources saved.' : 'Advice written by us; no sources saved.',
-      checked: h.checked,
+      sourceUrl: h.read ? h.sources?.[0]?.url : undefined,
+      sourceNote: h.read && h.sources?.length
+        ? `${h.sources.length} pages read on ${h.read}, listed at the end of the article.`
+        : compare ? 'Prices and rules with a checked month but no sources saved.' : 'Advice written by us; no sources saved.',
+      checked: h.read ?? h.checked,
       file: 'src/lib/travel-howtos*.ts',
     });
   }

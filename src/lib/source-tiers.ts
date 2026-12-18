@@ -24,9 +24,9 @@ export const CONFIDENCE_LABEL: Record<Confidence, string> = {
 /** Official sites. A domain here also covers its subdomains (news.delta.com counts as delta.com). */
 export const TIER_1: string[] = [
   // Governments and official travel bodies (any .gov / .gov.xx / .gouv.xx / .europa.eu also counts, see below)
-  'travel.state.gov', 'cbp.gov', 'tsa.gov', 'gov.uk', 'canada.ca', 'smartraveller.gov.au', 'europa.eu', 'iata.org', 'icao.int',
+  'travel.state.gov', 'cbp.gov', 'tsa.gov', 'transportation.gov', 'faa.gov', 'gov.uk', 'canada.ca', 'smartraveller.gov.au', 'europa.eu', 'iata.org', 'icao.int',
   // US airlines
-  'aa.com', 'delta.com', 'united.com', 'southwest.com', 'alaskaair.com', 'jetblue.com', 'hawaiianairlines.com',
+  'aa.com', 'united.mediaroom.com', 'delta.com', 'united.com', 'southwest.com', 'alaskaair.com', 'jetblue.com', 'hawaiianairlines.com',
   'flyfrontier.com', 'spirit.com', 'suncountry.com', 'allegiantair.com',
   // Other airlines
   'aircanada.com', 'westjet.com', 'aeromexico.com', 'volaris.com', 'copaair.com', 'avianca.com', 'latamairlines.com',
@@ -71,7 +71,7 @@ export const TIER_2: string[] = [
   // Travel and aviation news (travel news posts)
   'travelpulse.com', 'skift.com', 'businesstraveller.com', 'executivetraveller.com', 'milelion.com', 'princeoftravel.com', 'axios.com', 'cnn.com', 'cbsnews.com', 'nbcnews.com', 'abcnews.go.com', 'usatoday.com', 'goodmorningamerica.com', 'euronews.com', 'pbs.org', 'air-journal.fr', 'tiqets.com', 'google.com/maps', 'maps.google.com',
   // Local public media and newspapers (city events)
-  'kpbs.org', 'sandiegouniontribune.com', 'timesofsandiego.com', 'nbcsandiego.com', 'nbclosangeles.com', 'latimes.com',
+  'irishtimes.com', 'which.co.uk', 'kpbs.org', 'sandiegouniontribune.com', 'timesofsandiego.com', 'nbcsandiego.com', 'nbclosangeles.com', 'latimes.com',
   'voiceofsandiego.org', 'sfchronicle.com', 'chicagotribune.com', 'washingtonpost.com', 'npr.org',
 ];
 
