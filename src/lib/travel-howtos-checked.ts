@@ -4329,7 +4329,7 @@ const seatWidth: TravelHowto = {
         {
           kind: 'faq',
           items: [
-            { q: 'Which plane has the widest economy seats?', a: 'Among narrow-bodies, the Airbus A220: 18.5 inches, 19 in the middle seat. On long-haul jets, an 8-across 787 or a 10-across A380 main deck reach about 19 inches, and the A350 and A330 give 18.' },
+            { q: 'Which plane has the widest economy seats?', a: 'Among narrow-bodies, the Airbus A220: 18.5 inches, 19 in the middle seat. On long-haul jets, an 8-across 787 reaches 19 inches, though few airlines choose it; the A350, A330 and A380 give 18.' },
             { q: 'How wide is a 787 economy seat?', a: 'About 17.5 inches in the usual 9-across layout, and up to 19 inches where an airline fits 8 across.' },
             { q: 'Are budget airline seats narrower?', a: 'Not in Europe: Which? found easyJet, Ryanair, Wizz Air and Vueling at 18 inches, like Lufthansa. They have less legroom instead.' },
             { q: 'How wide are economy seats on Delta?', a: 'Delta lists 18 inches on its A321neo and 17.3 on its 737-900ER. Which? put Delta’s long-haul economy at 18 inches.' },
@@ -4354,6 +4354,7 @@ const seatWidth: TravelHowto = {
     { label: 'Wikipedia: Airbus A380', url: 'https://en.wikipedia.org/wiki/Airbus_A380' },
     { label: 'Wikipedia: Boeing 787', url: 'https://en.wikipedia.org/wiki/Boeing_787_Dreamliner' },
     { label: 'Wikipedia: Boeing 777X', url: 'https://en.wikipedia.org/wiki/Boeing_777X' },
+    { label: 'Wikipedia: Wide-body aircraft', url: 'https://en.wikipedia.org/wiki/Wide-body_aircraft' },
   ],
 };
 

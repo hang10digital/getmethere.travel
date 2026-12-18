@@ -12,10 +12,10 @@ export type PlaneWidth = { plane: string; guide?: string; layout: string; across
 /** Economy seat width by plane and layout, widest first. */
 export const PLANE_WIDTHS: PlaneWidth[] = [
   { plane: 'Boeing 787', guide: 'boeing-787', layout: '2-4-2', across: 8, inches: 19, note: 'Up to 19 in; few airlines choose 8 across' },
-  { plane: 'Airbus A380', guide: 'airbus-a380', layout: '3-4-3 (main deck)', across: 10, inches: 19, note: 'Up to 19 in' },
   { plane: 'Airbus A220', guide: 'airbus-a220', layout: '2-3', across: 5, inches: 18.5, note: '18.5 in, middle seat 19 in' },
   { plane: 'Airbus A350', guide: 'airbus-a350', layout: '3-3-3', across: 9, inches: 18, note: '18 in, half an inch wider than a 9-across 787' },
   { plane: 'Airbus A330', guide: 'airbus-a330', layout: '2-4-2', across: 8, inches: 18, note: '18 in' },
+  { plane: 'Airbus A380', guide: 'airbus-a380', layout: '3-4-3 main deck, 2-4-2 upper', across: 10, inches: 18, note: '18 in on both decks' },
   { plane: 'Boeing 777X', layout: '3-4-3', across: 10, inches: 18, note: 'A wider cabin than older 777s fits 18-in seats 10 across' },
   { plane: 'Boeing 787', guide: 'boeing-787', layout: '3-3-3', across: 9, inches: 17.5, note: '17.5 in, the usual layout' },
   { plane: 'Airbus A350', guide: 'airbus-a350', layout: '3-4-3', across: 10, inches: 17, note: '17 in, on the few airlines that fit 10 across' },

@@ -24,7 +24,7 @@ export default function ResourcesPlanes() {
     <Screen>
       <ResourcesTabs active="planes" intro="The planes you’ll fly most, side by side, and where to sit on each." />
       <View style={{ gap: Spacing.five }}>
-        <CitySection title="All planes compared" note="Typical figures: each airline fits its own seats. Checked December 2026.">
+        <CitySection title="All planes compared" note="Seats as US airlines fit them; seat width is the maker’s figure or Delta’s seat map. Read December 18, 2026.">
           <View style={{ gap: Spacing.three }}>
             <ChipRow>
               {BODIES.map((b) => (
