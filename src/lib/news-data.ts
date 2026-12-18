@@ -695,7 +695,7 @@ const POSTS: NewsPost[] = [
     when: "Now",
     who: "Bilt Rewards members",
     background: ["Bilt Rewards is the points program behind the Bilt cards, best known for earning points on rent. Its points move to more than a dozen airline and hotel programs, usually one to one.", "Miles & More is the loyalty program of the Lufthansa Group: Lufthansa, Swiss, Austrian, Brussels Airlines and others. It’s one of the few programs that can book Lufthansa first class, and those seats tend to open to partners only in the last couple of weeks before departure."],
-    affects: ["Bilt members now have a direct route into Miles & More. Before, the main bank way in was Capital One. Most people will still book Star Alliance flights more cheaply through partners such as United MileagePlus, Air Canada Aeroplan or Avianca LifeMiles, which Bilt and other banks also transfer to."],
+    affects: ["Bilt members now have a direct route into Miles & More. None of the other big US bank programs (Amex, Chase, Capital One, Citi) list it as a partner. Most people will still book Star Alliance flights more cheaply through partners such as United MileagePlus, Air Canada Aeroplan or Avianca LifeMiles, which Bilt and other banks also transfer to."],
     steps: ["Find the award seat on the Miles & More site before you move any points.", "Compare the price, including taxes and fees, with booking the same seat through another Star Alliance program.", "Only then transfer from Bilt. Transfers can’t be undone."],
     tags: ['rewards'],
     sources: [{ label: 'AwardWallet news roundup, December 12, 2026', url: 'https://awardwallet.com/news/travel-news-roundup-december-12-2026' }],
