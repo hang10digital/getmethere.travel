@@ -444,4 +444,141 @@ const basicEconomy: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy];
+/** Average economy pitch on the 10 busiest US domestic routes (Upgraded Points study, updated January 2026). */
+const PITCH_STUDY: { code: string; name: string; pitch: number }[] = [
+  { code: 'B6', name: 'JetBlue', pitch: 32.3 },
+  { code: 'WN', name: 'Southwest', pitch: 31.8 },
+  { code: 'DL', name: 'Delta', pitch: 31.0 },
+  { code: 'AS', name: 'Alaska', pitch: 31.0 },
+  { code: 'AA', name: 'American', pitch: 30.2 },
+  { code: 'UA', name: 'United', pitch: 30.1 },
+  { code: 'HA', name: 'Hawaiian', pitch: 29.0 },
+  { code: 'F9', name: 'Frontier', pitch: 28.0 },
+];
+
+const legroom: TravelHowto = {
+  id: 'legroom-by-airline',
+  group: 'compare',
+  title: 'Legroom by airline',
+  blurb: 'Economy seat pitch on each big US airline, what the extra-legroom seats add, and how to get a roomier seat without paying for first class.',
+  cover: { file: 'Airplane_seating_(6327493213).jpg', path: '3/38', credit: 'Matthew Hurst, CC BY-SA' },
+  keywords: ['legroom', 'leg room', 'seat pitch', 'pitch', 'most legroom', 'least legroom', 'extra legroom', 'economy plus', 'comfort plus', 'comfort+', 'delta comfort', 'main cabin extra', 'even more space', 'evenmore', 'premium class', 'tall', 'seat size', 'roomiest', 'exit row', 'bulkhead'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: '2026-12-18',
+  glance: [
+    { icon: 'up', label: 'Most legroom', value: 'JetBlue, 32.3 in' },
+    { icon: 'down', label: 'Least', value: 'Frontier, 28 in' },
+    { icon: 'sliders', label: 'Typical', value: '30–32 inches' },
+    { icon: 'check', label: 'Extra-legroom seats', value: '3–6 inches more' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: '**JetBlue** gives the most legroom in economy of the big US airlines, about **32 inches** of seat pitch on average, followed by **Southwest**. **Delta** and **Alaska** sit at about 31 inches, **American** and **United** at about 30, and **Frontier** at 28. Every one of them sells extra-legroom seats that add roughly 3 to 6 inches.' },
+        { kind: 'p', text: '**Seat pitch** is the distance from a point on one seat to the same point on the seat in front. More pitch usually means more room for your knees, though a thinner seat back can feel roomier than the number suggests. The same airline can differ by 2 or 3 inches between planes, so the seat map for your flight has the final word.' },
+      ],
+    },
+    {
+      heading: 'Economy legroom, ranked',
+      blocks: [
+        {
+          kind: 'bars',
+          suffix: '"',
+          items: PITCH_STUDY.map((r) => ({ label: r.name, value: r.pitch, href: `/airlines/${r.code}` })),
+          note: 'Average economy seat pitch in inches across each airline’s flights on the 10 busiest US domestic routes. Upgraded Points study, last updated January 2026, using late-2023 route data.',
+        },
+        {
+          kind: 'table',
+          head: ['Airline', 'Economy pitch', 'Extra-legroom seat', 'What it adds'],
+          rows: [
+            [link('B6', 'JetBlue'), 'About 32 in', 'EvenMore', 'Up to 38 in of legroom'],
+            [link('WN', 'Southwest'), 'About 32 in', 'Extra Legroom', 'Up to 5 in more, at the front and by the exits'],
+            [link('DL', 'Delta'), '30–32 in (31 on the A321neo)', 'Delta Comfort', '33–34 in, earlier boarding, free drinks on flights of 350+ miles'],
+            [link('AS', 'Alaska'), 'About 31 in', 'Premium Class', '4 in more, early boarding, free drinks'],
+            [link('AA', 'American'), 'About 30 in', 'Main Cabin Extra', '33–39 in on the A321neo, 33 in on the 737 MAX'],
+            [link('UA', 'United'), 'About 30 in', 'Economy Plus', '3 to 6 in more'],
+            [link('F9', 'Frontier'), '28 in', 'Premium seats, from 5 March 2027', 'Up to 34 in in rows 3 to 8'],
+          ],
+          note: 'Economy pitch is the study average, except Delta (from delta.com’s seat tables). Extra-legroom figures from each airline’s own page, except American (Upgraded Points, June 2026) and United (One Mile at a Time). Read 18 December 2026.',
+        },
+        { kind: 'airlines', codes: ['B6', 'WN', 'DL', 'AS', 'AA', 'UA'] },
+      ],
+    },
+    {
+      heading: 'Who gets the roomy seats free',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Seat', 'Free for'],
+          rows: [
+            ['Southwest Extra Legroom', 'Choice Extra fares at booking; A-List Preferred at booking; A-List and some card members within 48 hours of departure'],
+            ['United Economy Plus', 'Premier 1K and Platinum at booking (plus up to 8 companions); Gold at booking and Silver at check-in (plus 1 companion); not on Basic Economy'],
+            ['American Main Cabin Extra', 'Executive Platinum, Platinum Pro and Platinum at booking (plus up to 8 companions); Gold within 24 hours of departure; not on Basic Economy'],
+            ['Delta Comfort', 'Sold as its own fare; Main Basic can’t pick or upgrade into it'],
+          ],
+          note: 'Southwest from southwest.com/seats; United from One Mile at a Time; American from The Points Guy; Delta from delta.com.',
+        },
+      ],
+    },
+    {
+      heading: 'Seat width',
+      blocks: [
+        { kind: 'p', text: 'Width varies less than legroom. On Delta it’s **17.3 inches** on the 737-900ER and **18 inches** on the A321neo, and JetBlue lists **18 inches** on its A321neo and **17.8** on its older A320s. On American, Main Cabin Extra seats run from about 16 to 18.7 inches depending on the plane.' },
+        { kind: 'tip', title: 'More on planes', text: 'Our [plane guides](/resources/planes) compare the main jets US airlines fly, and [seat width by plane](/how-to/seat-width-by-plane) lines them up side by side.' },
+      ],
+    },
+    {
+      heading: 'More room without paying much',
+      blocks: [
+        {
+          kind: 'checklist',
+          items: [
+            'Exit rows often have extra legroom (American’s Main Cabin Extra reaches 38 inches at the exit rows on some 737-800s), but US rules keep anyone under 15, or anyone caring for small children, out of them, and you must be able to open the exit.',
+            'Look at the plane type before you book: Delta’s own tables show 30 to 32 inches in Main on different 737-900ER layouts.',
+            'Elite status often brings extra-legroom seats free (see the table above).',
+            'Avoid basic fares if legroom matters: they can’t pick seats without paying, and on American status members lose free seat picks on Basic Economy too.',
+          ],
+        },
+        { kind: 'tip', title: 'Tall? Book the seat when you buy', text: 'Extra-legroom seats sell out first on busy flights. See [basic fares compared](/how-to/basic-economy-compared) for what the cheapest tickets leave out.' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Which US airline has the most legroom in economy?', a: 'JetBlue, at about 32.3 inches on average on the busiest domestic routes, followed by Southwest at 31.8 inches.' },
+            { q: 'Which has the least?', a: 'Frontier, at 28 inches. From 5 March 2027 Frontier adds extra-legroom seats with up to 34 inches in rows 3 to 8.' },
+            { q: 'Is Delta Comfort worth it over Main?', a: 'You get 33 to 34 inches instead of 30 to 32, earlier boarding, dedicated bin space and free beer, wine and spirits on flights of 350 miles or more. On a long flight the extra 2 to 3 inches is noticeable.' },
+            { q: 'What is seat pitch?', a: 'The distance from one point on a seat to the same point on the seat in front. It’s the standard way airlines describe legroom, but seat thickness also changes how much space you actually have.' },
+            { q: 'How do I get an exit row?', a: 'Pick it on the seat map when booking (many airlines charge for it) or ask at check-in. On US airlines you must be at least 15, not caring for small children, and able to open the exit and follow crew instructions.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/how-to/basic-economy-compared', icon: 'sliders', title: 'Basic economy compared', note: 'What the cheapest fares leave out.' },
+    { href: '/resources/planes', icon: 'plane', title: 'Know your plane', note: 'The jets US airlines fly.' },
+    TOOLS.carryOn,
+  ],
+  sources: [
+    { label: 'Upgraded Points: US airline legroom study (updated Jan 2026)', url: 'https://upgradedpoints.com/travel/airlines/us-airline-legroom-data/' },
+    { label: 'Delta: Boeing 737-900ER seats', url: 'https://www.delta.com/us/en/aircraft/boeing/737-900er' },
+    { label: 'Delta: Airbus A321neo seats', url: 'https://www.delta.com/us/en/aircraft/airbus/a321-neo' },
+    { label: 'Delta: Delta Comfort', url: 'https://www.delta.com/us/en/onboard/onboard-experience/delta-comfort' },
+    { label: 'JetBlue: seats', url: 'https://www.jetblue.com/help/seats' },
+    { label: 'Southwest: seats', url: 'https://www.southwest.com/seats' },
+    { label: 'Alaska Airlines: Premium Class', url: 'https://www.alaskaair.com/content/travel-info/flight-experience/premium-class' },
+    { label: 'Frontier: inflight experience', url: 'https://www.flyfrontier.com/inflight-experience/' },
+    { label: 'Upgraded Points: American economy seats (Jun 2026)', url: 'https://upgradedpoints.com/travel/airlines/american-airlines-economy-seat-guide/' },
+    { label: 'The Points Guy: American economy seats', url: 'https://thepointsguy.com/airline/beginners-guide-aa-economy-seats' },
+    { label: 'One Mile at a Time: United Economy Plus', url: 'https://onemileatatime.com/guides/united-airlines-economy-plus/' },
+    { label: 'eCFR: 14 CFR 121.585, exit seating', url: 'https://www.ecfr.gov/current/title-14/chapter-I/subchapter-G/part-121/subpart-T/section-121.585' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom];

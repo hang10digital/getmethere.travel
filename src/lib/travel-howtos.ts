@@ -1247,62 +1247,7 @@ const FIRST_HOWTOS: TravelHowto[] = [
 
   // ---------------------------------------------------------------- Compare airlines (prices allowed; refreshed weekly)
   rewritten('checked-bag-fees'),
-  {
-    id: 'legroom-by-airline',
-    group: 'compare',
-    title: 'Legroom by airline',
-    blurb: 'Economy seat pitch on each US airline, and what extra-legroom seats get you.',
-    cover: { file: 'Airplane_seating_(6327493213).jpg', path: '3/38', credit: 'Matthew Hurst, CC BY-SA' },
-    keywords: ['legroom', 'leg room', 'seat pitch', 'pitch', 'most legroom', 'extra legroom', 'economy plus', 'comfort plus', 'comfort+', 'delta comfort', 'main cabin extra', 'even more space', 'premium class', 'tall', 'seat size', 'roomiest'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'up', label: 'Most legroom', value: 'JetBlue' },
-      { icon: 'down', label: 'Least', value: 'Frontier' },
-      { icon: 'sliders', label: 'Typical', value: '30–31 inches' },
-      { icon: 'check', label: 'Upgrade', value: '33–36 inches' },
-    ],
-    sections: [
-      {
-        heading: 'Economy legroom, ranked',
-        blocks: [
-          { kind: 'p', text: '**Seat pitch** is the distance from a point on one seat to the same point on the seat in front. More pitch usually means more room for your knees. It varies by plane, so these are typical figures.' },
-          {
-            kind: 'table',
-            head: ['Airline', 'Economy pitch', 'Extra-legroom seats'],
-            rows: [
-              ['[JetBlue](/airlines/B6)', '32 in, the most of the big US airlines', 'EvenMore Space, about 35–36 in'],
-              ['[Delta](/airlines/DL)', '31 in on most planes', 'Delta Comfort, about 33–34 in'],
-              ['[Southwest](/airlines/WN)', '31 in', 'Extra-legroom rows since assigned seats began in 2026, about 34 in'],
-              ['[Alaska](/airlines/AS)', 'About 31 in', 'Premium Class, a few inches more'],
-              ['[American](/airlines/AA)', '30 in on most planes (31–32 on some Airbus jets)', 'Main Cabin Extra, a few inches more'],
-              ['[United](/airlines/UA)', '30 in (31 on some 737s)', 'Economy Plus, about 33–36 in'],
-              ['[Hawaiian](/airlines/HA)', 'About 29–31 in', 'Extra Comfort'],
-              ['[Frontier](/airlines/F9)', '28 in', 'Paid extra-legroom seats in the first rows and exit rows'],
-            ],
-            note: 'Typical figures as reported in 2026 (Simple Flying, March 2026; AeroCorner, October 2026). Your exact seat depends on the plane: check the seat map when you book.',
-          },
-        ],
-      },
-      {
-        heading: 'Getting more room without paying much',
-        blocks: [
-          {
-            kind: 'checklist',
-            items: [
-              'Exit rows often have the most legroom in economy, but you must be willing and able to help in an emergency.',
-              'Bulkhead rows have no seat in front, but the armrests don’t lift and bags go overhead.',
-              'Status members often get extra-legroom seats free or at a discount.',
-              'Check the plane type: the same airline can be 2–3 inches apart between aircraft.',
-              'Seat width matters too: on most narrow-body jets it’s about 17–18 in whatever the airline.',
-            ],
-          },
-          { kind: 'tip', title: 'Tall? Book the seat when you buy', text: 'Extra-legroom seats sell out first on busy flights, and basic fares often can’t pick seats at all. See [basic fares compared](/how-to/basic-economy-compared).' },
-        ],
-      },
-    ],
-    tools: [{ href: '/how-to/basic-economy-compared', icon: 'sliders', title: 'Basic fares compared', note: 'What the cheapest fares leave out.' }, T.flights, T.lounges],
-  },
+  rewritten('legroom-by-airline'),
   rewritten('basic-economy-compared'),
   rewritten('carry-on-sizes'),
   {
