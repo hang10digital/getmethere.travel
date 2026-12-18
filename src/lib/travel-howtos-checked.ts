@@ -1887,10 +1887,11 @@ const esimFrom = (id: string, days: number, gb: number) => {
   const p = s ? cheapestPlan(s, days, gb) : undefined;
   return p?.price ?? 0;
 };
+const usd = (n: number) => `$${n % 1 ? n.toFixed(2) : n}`;
 const unlimitedFor = (s: (typeof ESIM_SELLERS)[number]) =>
-  s.plans.filter((p) => p.gb === Infinity).map((p) => `${p.days}d $${p.price}`).join(' · ') || '—';
+  s.plans.filter((p) => p.gb === Infinity).map((p) => `${p.days} days ${usd(p.price)}`).join(' · ') || '—';
 const fixedFor = (s: (typeof ESIM_SELLERS)[number]) =>
-  s.plans.filter((p) => p.gb !== Infinity).map((p) => `${p.gb} GB $${p.price}`).join(' · ') || 'Not on Europe page';
+  s.plans.filter((p) => p.gb !== Infinity).map((p) => `${p.gb} GB ${usd(p.price)}`).join(' · ') || 'Not on Europe page';
 
 const esims: TravelHowto = {
   id: 'esim-providers',
@@ -1922,20 +1923,20 @@ const esims: TravelHowto = {
         {
           kind: 'table',
           head: ['eSIM', 'Unlimited plans', 'Fixed-GB plans', 'Countries', 'Hotspot'],
-          rows: ESIM_SELLERS.map((s) => [`[**${s.name}**](${s.url})`, unlimitedFor(s), fixedFor(s), String(s.countries), s.hotspot]),
+          rows: ESIM_SELLERS.map((s) => [`[${s.name}](${s.url})`, unlimitedFor(s), fixedFor(s), String(s.countries), s.hotspot]),
           note: 'Europe regional plans in US dollars, read 18 December 2026 on each seller’s own Europe page. Fixed-GB plans last 30 days unless the price says otherwise (Saily and Nomad 1 GB: 7 days; Saily 50 GB: 90 days). Prices change often.',
         },
         {
           kind: 'bars',
           unit: '$',
           items: [
-            { label: 'Nomad 10 GB (30 days)', value: esimFrom('nomad', 7, 10) },
-            { label: 'Airalo unlimited', value: esimFrom('airalo', 7, Infinity) },
-            { label: 'Holafly unlimited', value: esimFrom('holafly', 7, Infinity) },
-            { label: 'Saily 10 GB (30 days)', value: esimFrom('saily', 7, 10) },
-            { label: 'Verizon or AT&T day pass', value: 84 },
+            { label: 'Nomad 10 GB', value: esimFrom('nomad', 7, 10) },
+            { label: 'Airalo', value: esimFrom('airalo', 7, Infinity) },
+            { label: 'Holafly', value: esimFrom('holafly', 7, Infinity) },
+            { label: 'Saily 10 GB', value: esimFrom('saily', 7, 10) },
+            { label: 'Carrier day pass', value: 84 },
           ],
-          note: 'One week in Europe for one phone. Day pass: $12 a day on Verizon TravelPass or AT&T International Day Pass.',
+          note: 'One week in Europe for one phone. Airalo and Holafly: unlimited for 7 days. Nomad and Saily: 10 GB lasting 30 days. Day pass: $12 a day on Verizon TravelPass or AT&T International Day Pass.',
         },
       ],
     },
@@ -1954,9 +1955,11 @@ const esims: TravelHowto = {
         { kind: 'p', text: '**Saily.** Fixed packs from **$4.99 for 1 GB (7 days)** up to 50 GB, plus unlimited plans (15 days for $49.99) that give 5 GB a day at full speed, then up to 1 Mbps. Includes an ad and tracker blocker, which Saily says cuts data use.' },
         { kind: 'p', text: '**Nomad.** The cheapest fixed packs of the four in Europe: **$15 for 5 GB, $20 for 10 GB, $29 for 20 GB** (30 days each). Unlimited is sold only as 5 days ($19) or 10 days ($35). Hotspot is allowed.' },
         {
-          kind: 'compare',
-          good: { title: 'Unlimited by the day suits', items: ['Streaming, video calls, sharing a hotspot', 'Trips under two weeks', 'Not wanting to watch your data'] },
-          poor: { title: 'A fixed GB pack suits', items: ['Maps, messages and photos only', 'Long trips with light use', 'Topping up only if you need to'] },
+          kind: 'cards',
+          items: [
+            { icon: 'wifi', title: 'Unlimited by the day', tag: 'Heavy use', text: 'Streaming, video calls or sharing a hotspot on a trip of up to about two weeks, without watching your data.' },
+            { icon: 'tag', title: 'A fixed GB pack', tag: 'Light use', text: 'Maps, messages and photos on a longer trip. Top up in the app if you run low.' },
+          ],
         },
       ],
     },

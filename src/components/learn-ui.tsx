@@ -77,7 +77,8 @@ export function LearnBlockView({ block }: { block: LearnBlock }) {
 function Bars({ block }: { block: Extract<LearnBlock, { kind: 'bars' }> }) {
   const theme = useTheme();
   const max = Math.max(...block.items.map((it) => Math.max(it.value, it.second ?? 0)), 1);
-  const num = (v: number) => `${block.unit ?? ''}${v}${block.suffix ?? ''}`;
+  // Money keeps cents as two digits ($27.50, not $27.5).
+  const num = (v: number) => `${block.unit ?? ''}${block.unit === '$' && v % 1 ? v.toFixed(2) : v}${block.suffix ?? ''}`;
   const SECOND = '#4C7DD9';
   return (
     <View style={{ gap: Spacing.two }}>
