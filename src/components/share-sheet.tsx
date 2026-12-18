@@ -359,12 +359,15 @@ export function ShareSheet({
             <UpgradeCard
               compact
               icon="👥"
-              plans={cap! < 20 ? 'Explorer and Jetsetter' : 'Jetsetter'}
+              plans={cap! < 20 ? 'Explorer and Jetsetter' : cap! < 50 ? 'Jetsetter' : 'Big groups'}
+              secondary={cap! >= 50 ? { label: 'Get in touch', href: '/support?from=big-group' } : undefined}
               title={`This trip is full: ${headcount.count} of ${cap} people`}
               text={
                 cap! < 20
-                  ? 'Explorer fits 20 people on a trip and Jetsetter has no limit. Or make room: people who say they can’t make it don’t count. Joining stays free for everyone.'
-                  : 'Jetsetter has no limit on people. Or make room: people who say they can’t make it don’t count. Joining stays free for everyone.'
+                  ? 'Explorer fits 20 people on a trip and Jetsetter fits 50. Or make room: people who say they can’t make it don’t count. Joining stays free for everyone.'
+                  : cap! < 50
+                    ? 'Jetsetter fits 50 people on a trip. Or make room: people who say they can’t make it don’t count. Joining stays free for everyone.'
+                    : 'Planning for a school, club or a group bigger than 50? Get in touch. Or make room: people who say they can’t make it don’t count.'
               }
             />
           ) : null}

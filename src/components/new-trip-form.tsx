@@ -272,7 +272,7 @@ export function NewTripForm({ to, client, onClose }: { to?: string; client?: str
             {peopleCap !== null && (overCap || 1 + people.length + emails.length >= peopleCap - 2) ? (
               <ThemedText type="small" style={overCap ? { color: Danger } : undefined} themeColor={overCap ? undefined : 'textSecondary'}>
                 {1 + people.length + emails.length} of {peopleCap} people, you included.
-                {overCap ? ` That’s more than your plan fits on one trip. ${peopleCap < 20 ? 'Explorer fits 20 and Jetsetter has no limit.' : 'Jetsetter has no limit.'}` : ''}
+                {overCap ? ` That’s more than your plan fits on one trip. ${peopleCap < 20 ? 'Explorer fits 20 and Jetsetter 50.' : peopleCap < 50 ? 'Jetsetter fits 50.' : 'For a bigger group, get in touch through Help & support.'}` : ''}
               </ThemedText>
             ) : null}
           </>
