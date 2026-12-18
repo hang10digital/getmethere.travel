@@ -249,6 +249,7 @@ function CardRow({ r, stat, wide, phone, held, picked, full, onPick }: { r: Row;
   const theme = useTheme();
   const { g, card } = r;
   const screenW = useWindowDimensions().width;
+  const [artW, setArtW] = useState(0);
   const prog = rewardsById(g.program);
   const issuerMark = prog ? rewardsMark(prog) : null;
   // Inside the page's LookGroup a row opens the card's quick look; both halves of the row are the same card.
@@ -265,8 +266,8 @@ function CardRow({ r, stat, wide, phone, held, picked, full, onPick }: { r: Row;
     <View style={[styles.row, { borderColor: picked ? Accent : theme.backgroundSelected }, picked && styles.rowPicked, wide && styles.rowWide]}>
       {opens(
         <Pressable style={[styles.rowMain, phone && styles.rowMainPhone]} accessibilityRole="link" accessibilityLabel={`${cardName(card)} guide`}>
-          <View style={phone ? { alignSelf: 'center' } : undefined}>
-            <CardTile card={card} width={wide ? 128 : phone ? Math.min(screenW - 64, 280) : 104} held={held} />
+          <View style={phone ? { alignSelf: 'stretch' } : undefined} onLayout={phone ? (e) => setArtW(Math.floor(e.nativeEvent.layout.width)) : undefined}>
+            <CardTile card={card} width={wide ? 128 : phone ? artW || screenW - 64 : 104} held={held} />
           </View>
           <View style={{ flex: phone ? undefined : 1, minWidth: 0, gap: phone ? 4 : 2 }}>
             {phone ? (
