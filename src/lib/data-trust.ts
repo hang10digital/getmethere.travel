@@ -163,6 +163,44 @@ export const fixesFor = (kind: DataKind, key: string): DataFix[] => live.get(rec
  * Kinds whose unverified records stay up only until a date (Mark, 16 Dec 2026: keep how-tos and comparisons
  * up while the Friday re-check sources them first; any still unsourced after two weeks hides).
  */
+/**
+ * How often the daily server re-check looks at each kind again (Mark, 18 Dec 2026): weekly for things that change
+ * all the time, monthly for prices, perks and rules, quarterly for guides, yearly for what describes a past
+ * moment or rarely moves. Reported records are always checked first, whatever their interval.
+ */
+export const RECHECK_DAYS: Record<DataKind, number> = {
+  'transfer-bonus': 7,
+  'card-offer': 7,
+  card: 30,
+  'card-perk': 30,
+  rewards: 30,
+  'sweet-spot': 30,
+  'entry-rule': 30,
+  lounge: 30,
+  event: 30,
+  howto: 90,
+  'points-howto': 90,
+  compare: 90,
+  airline: 90,
+  airport: 90,
+  'hotel-brand': 90,
+  'hotel-sub-brand': 90,
+  country: 90,
+  'country-guide': 90,
+  news: 365,
+  'entry-matrix': 365,
+  'city-guide': 365,
+  place: 365,
+  city: 365,
+};
+
+/** True when a record checked on `checked` (ISO day) is due again under its kind's interval. */
+export function recheckDue(kind: string, checked: string | null | undefined, now = Date.now()): boolean {
+  if (!checked) return true;
+  const days = RECHECK_DAYS[kind as DataKind] ?? 90;
+  return now - Date.parse(`${checked.slice(0, 10)}T00:00:00Z`) >= days * 86_400_000;
+}
+
 export const HIDE_UNVERIFIED_FROM: Partial<Record<DataKind, string>> = { howto: '2026-12-31', compare: '2026-12-31' };
 
 const hidesUnverified = (kind: DataKind, now = Date.now()) =>

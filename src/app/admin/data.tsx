@@ -85,7 +85,7 @@ export default function AdminDataHealth() {
     <Screen>
       <AdminNav
         title="Data health"
-        intro="Done = verified, and written at the size it deserves (Short, Regular or Full guide). Verified = every fact read on official pages, dated. Sourced = a trusted link, not checked fact by fact. Unverified = no source yet. Photo = pages showing a photo of that very thing, not a stock picture. The Friday re-check keeps them current."
+        intro="Done = verified, and written at the size it deserves (Short, Regular or Full guide). Verified = every fact read on official pages, dated. Sourced = a trusted link, not checked fact by fact. Unverified = no source yet. Photo = pages showing a photo of that very thing, not a stock picture. A daily re-check keeps them current: weekly for bonuses and card offers, monthly for cards, rewards, entry rules and lounges, every 3 months for guides, yearly for news and places."
       />
       <ErrorText message={error ?? loadError} />
       {notice ? (
@@ -110,7 +110,7 @@ export default function AdminDataHealth() {
             <ThemedText type="small" themeColor="textSecondary">
               {lastRun
                 ? `Last run ${ago(lastRun.started_at)} (${lastRun.run_by}): ${lastRun.checked} checked, ${lastRun.passed} still confirmed, ${lastRun.failed} failed, ${lastRun.removed} taken down, ${lastRun.confirmed} fixes confirmed.`
-                : 'Not run yet. It runs by itself every Friday morning.'}
+                : 'Not run yet. It runs by itself every morning.'}
             </ThemedText>
           </View>
           <Action
@@ -270,7 +270,7 @@ export default function AdminDataHealth() {
         </View>
       </Section>
 
-      <Section title="Up next" note="What the re-check looks at next: reported first, then the least sure, then the oldest. Records with no link wait for the Friday weekly slot, where sources are found and the data files updated.">
+      <Section title="Up next" note="What the re-check looks at next: reported first, then the least sure, then the oldest, once each kind’s interval has passed. Records with no link wait for the Friday weekly slot, where sources are found and the data files updated.">
         {(data?.queue ?? []).map((q, i, list) => (
           <ListRow key={`${q.kind}:${q.key}`} last={i === list.length - 1}>
             <View style={{ flex: 1, gap: 2 }}>

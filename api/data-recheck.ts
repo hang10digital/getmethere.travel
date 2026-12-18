@@ -1,6 +1,7 @@
 /// <reference types="node" />
 /**
- * Weekly data re-check (Vercel Cron, Fridays; vercel.json "crons", CRON_SECRET). An admin can also run it
+ * Daily data re-check (Vercel Cron; vercel.json "crons", CRON_SECRET). Each kind has its own interval
+ * (RECHECK_DAYS in src/lib/data-trust.ts), so a run only looks at records that are due. An admin can also run it
  * from Admin → Data health ("Run now"). No AI and no paid calls: it only fetches public source pages.
  *
  *   1. Copies the code's ledger (api/_assets/data-ledger.json, built by scripts/data-health/build-ledger.mjs)
@@ -21,10 +22,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { recheckDue } from '../src/lib/data-trust';
 import { isHintSite, tierOf, type Tier } from '../src/lib/source-tiers';
 import { reply, rpc, serviceMe, signedInUser, type Me } from './_ai';
 
-const RECORDS_PER_RUN = 25;
+const RECORDS_PER_RUN = 35;
+/** How many candidates to look through for ones whose interval has passed (RECHECK_DAYS). */
+const DUE_SCAN = 200;
 const REPORTS_PER_RUN = 15;
 const TIME_BUDGET_MS = 100_000;
 const FETCH_MS = 10_000;
@@ -43,7 +47,7 @@ type LedgerRow = {
   expect?: string[];
   file: string;
 };
-type DueRecord = { kind: string; key: string; label: string; source_url: string | null; expect: string[] | null; confidence: string };
+type DueRecord = { kind: string; key: string; label: string; source_url: string | null; expect: string[] | null; confidence: string; checked_at: string | null; priority: number };
 type DueReport = { id: string; kind: string; key: string; label: string; field: string; value: string; source_url: string | null; record_url: string | null };
 type Page = { ok: true; text: string } | { ok: false; gone: boolean; why: string };
 
@@ -137,6 +141,18 @@ const syncRow = (r: LedgerRow) => {
   };
 };
 
+/** Every record the server can check (a saved link, not unverified, not taken down), oldest check first. */
+async function checkableQueue(svc: Me): Promise<DueRecord[]> {
+  const q = 'select=kind,key,label,source_url,expect,confidence,checked_at,priority&status=neq.removed&source_url=not.is.null&confidence=neq.unverified&or=(in_code.eq.true,priority.gt.0)&order=checked_at.asc.nullsfirst&limit=5000';
+  try {
+    const res = await fetch(`${svc.url}/rest/v1/data_records?${q}`, { headers: svc.headers });
+    if (res.ok) return (await res.json()) as DueRecord[];
+  } catch {
+    // fall through to the RPC
+  }
+  return (await rpc<DueRecord[]>(svc, 'data_recheck_due', { p_limit: DUE_SCAN, p_server: true })) ?? [];
+}
+
 /** City events, graded the way the app grades them (city-events.ts eventConfidence). */
 async function eventRows(svc: Me) {
   try {
@@ -206,7 +222,12 @@ export async function run(svc: Me, runBy: 'cron' | 'admin') {
   }
 
   // 3. Re-check a batch of records.
-  const due = (await rpc<DueRecord[]>(svc, 'data_recheck_due', { p_limit: RECORDS_PER_RUN, p_server: true })) ?? [];
+  // Reported records always; the rest only once their kind's interval (RECHECK_DAYS) has passed.
+  // Read the whole checkable queue (oldest check first) so records that aren't due yet can't crowd out ones that are.
+  const due = (await checkableQueue(svc))
+    .filter((d) => d.priority > 0 || recheckDue(d.kind, d.checked_at))
+    .sort((a, b) => b.priority - a.priority)
+    .slice(0, RECORDS_PER_RUN);
   for (const d of due) {
     if (!timeLeft()) break;
     tally.checked++;
