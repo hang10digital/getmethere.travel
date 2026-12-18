@@ -93,8 +93,8 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
   // The box starts small and grows with the question (typed, spoken or an idea), then scrolls.
   const smallRef = useRef<ComponentRef<typeof TextInput>>(null);
   const bigRef = useRef<ComponentRef<typeof TextInput>>(null);
-  const small = useGrowingInput(smallRef, INPUT_MIN, INPUT_MAX);
-  const bigBox = useGrowingInput(bigRef, BIG_MIN, BIG_MAX);
+  const small = useGrowingInput(smallRef, INPUT_MIN, INPUT_MAX, text);
+  const bigBox = useGrowingInput(bigRef, BIG_MIN, BIG_MAX, text);
   // The panel switching between side and large popup changes the width: fit the box again.
   const bigPanel = useAskBubbleBig();
   const regrow = small.grow;

@@ -365,7 +365,7 @@ export function PageAiPanel({ covers }: { covers: boolean }) {
   const credits = useCredits();
   const [text, setText] = useState('');
   const input = useRef<ComponentRef<typeof TextInput>>(null);
-  const box = useGrowingInput(input, 44, 160);
+  const box = useGrowingInput(input, 44, 160, text);
   const write = (t: string) => {
     setText(t.slice(0, AI_QUESTION_MAX));
     box.grow();

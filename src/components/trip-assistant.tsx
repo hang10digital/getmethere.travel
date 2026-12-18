@@ -125,7 +125,7 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
   const [text, setText] = useState('');
   // Grows with the message (about eight lines), then scrolls.
   const boxRef = useRef<ComponentRef<typeof TextInput>>(null);
-  const box = useGrowingInput(boxRef, 44, 200);
+  const box = useGrowingInput(boxRef, 44, 200, text);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [upgrade, setUpgrade] = useState(false);
