@@ -2,6 +2,7 @@
  * Site search (the 🔍 in the header): one box over everything Discover has. The written catalogs (countries,
  * airports, airlines, hotel groups and brands, rewards programs, how-tos, tools) are matched in the browser
  * as you type; cities and places come from the database (list_cities, search_places), a moment later.
+ * Matching is forgiving (search-relevance.ts): questions work, not just names.
  */
 import type { Href } from 'expo-router';
 
@@ -15,7 +16,8 @@ import { norm } from './geo';
 import { hotelBrandHref, hotelBrands, subBrandHref, subBrandsOf } from './hotel-brands';
 import { rewardsHref, rewardsPrograms } from './rewards';
 import { LEARN } from './rewards-learn';
-import { TRAVEL_HOWTOS, howtoPath } from './travel-howtos';
+import { cleanQuery, closeTypo, makeDoc, namedIn, queryTerms, relevance, termWeights, type Doc } from './search-relevance';
+import { TRAVEL_HOWTOS, howtoPath, howtoText } from './travel-howtos';
 import { ALL_TOOLS } from './travel-tools';
 
 export type SearchKind = 'city' | 'country' | 'place' | 'airport' | 'airline' | 'hotel' | 'rewards' | 'article' | 'tool' | 'shortcut';
@@ -71,34 +73,6 @@ export function matchScore(query: string, ...texts: (string | undefined)[]): num
   return best;
 }
 
-/** Typing slips (letters swapped, missing, extra or wrong) between two words, stopping early past `max`. */
-function editDistance(a: string, b: string, max: number): number {
-  if (Math.abs(a.length - b.length) > max) return max + 1;
-  let prev2: number[] = [];
-  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const row = [i];
-    for (let j = 1; j <= b.length; j++) {
-      row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], prev2[j - 2] + 1);
-    }
-    if (Math.min(...row) > max) return max + 1;
-    prev2 = prev;
-    prev = row;
-  }
-  return prev[b.length];
-}
-
-/**
- * A close typo of a long word: same first letter, one slip for 5–7 letters, two from 8. Also against the
- * start of a longer word. "tower" isn't "power".
- */
-function closeTypo(w: string, x: string): boolean {
-  if (w.length < 5 || w[0] !== x[0]) return false;
-  const max = w.length >= 8 ? 2 : 1;
-  return editDistance(w, x, max) <= max || (x.length > w.length && editDistance(w, x.slice(0, w.length), max) <= max);
-}
-
 /**
  * Like matchScore, but a close typo of a long word still counts, a little below a real match ("colloseum"
  * finds the Colosseum). The database's fuzzy search sends those along with plenty of weak look-alikes.
@@ -127,51 +101,134 @@ const airlines = () =>
     .filter((a) => !!a)
     .map((a) => ({ code: a.code, name: a.name, country: a.country, loyalty: a.loyalty })));
 
-/** Matches from the written catalogs: instant, no network. */
+/** One searchable item from the written catalogs: its words, prepared once, and the row it shows as. */
+type Entry = {
+  doc: Doc;
+  hit: Omit<SearchHit, 'score'>;
+  code?: string;
+  codeScore?: number;
+  /** Names it's matched by exactly (matchScore). */
+  names: string[];
+  /** Names that, typed among other words, mean this item ("delta" in "checked bag on delta"). */
+  named?: (string | undefined)[];
+  boost?: (score: number, exact: number) => number;
+};
+
+/** Everyday 3-letter words that are also airport codes: not codes inside a longer search ("bag" is BAG). */
+const STOP_CODES = new Set('the and for how can are was you any bag fee fly car big top new old get see eat day map pet dog cat kid tip way bus own one two all who why ski spa bar inn sea sun air out off use far art war'.split(' '));
+
+let corpus: Entry[] | null = null;
+/**
+ * Everything the written catalogs hold, as search entries. Built on the first search (articles bring their
+ * whole text, a few hundred kilobytes of words) and kept.
+ */
+function entries(): Entry[] {
+  if (corpus) return corpus;
+  const out: Entry[] = [];
+  const push = (e: Omit<Entry, 'doc'>, parts: Parameters<typeof makeDoc>[0]) => out.push({ ...e, doc: makeDoc(parts) });
+  for (const c of COUNTRIES) push({ hit: { kind: 'country', title: c.name, href: countryHref(c.code), icon: flag(c.code) }, code: c.code, codeScore: 3, names: [c.name], named: [c.name] }, { title: c.name });
+  for (const a of airports()) {
+    push(
+      { hit: { kind: 'airport', title: `${a.code} · ${a.name}`, note: [a.city, a.country].filter(Boolean).join(', '), href: airportHref(a.code) }, code: a.code, codeScore: 5, names: [a.name, a.city], named: [a.name] },
+      { title: `${a.name} ${a.code}`, keys: [a.city, a.country, 'airport'] },
+    );
+  }
+  for (const a of airlines()) {
+    push(
+      { hit: { kind: 'airline', title: a.name, note: [a.code, a.country].filter(Boolean).join(' · '), href: airlineHref(a.code) }, code: a.code, codeScore: 4, names: [a.name, a.loyalty ?? ''], named: [a.name, a.loyalty] },
+      { title: a.name, keys: [a.code, a.loyalty, a.country, 'airline'] },
+    );
+  }
+  for (const g of hotelBrands()) {
+    push({ hit: { kind: 'hotel', title: g.name, note: g.loyalty ? `Hotel group · ${g.loyalty}` : 'Hotel group', href: hotelBrandHref(g.id) }, names: [g.name, g.loyalty ?? ''], named: [g.name, g.loyalty] }, { title: g.name, keys: [g.loyalty, 'hotel'] });
+    for (const b of subBrandsOf(g)) {
+      if (b.fallback) continue;
+      // A brand ranks a step below its group.
+      push({ hit: { kind: 'hotel', title: b.name, note: `${g.name} brand`, href: subBrandHref(b) }, names: [b.name], boost: (s) => Math.max(1, s - 1) }, { title: b.name, keys: [g.name, 'hotel'] });
+    }
+  }
+  for (const r of rewardsPrograms()) push({ hit: { kind: 'rewards', title: r.name, note: r.by, href: rewardsHref(r.id) }, names: [r.name, r.by], named: [r.name] }, { title: r.name, keys: [r.by, 'rewards points'] });
+  for (const g of TRAVEL_HOWTOS) {
+    // Written guides: title and keywords, then the whole article. A title match counts a point more.
+    push(
+      { hit: { kind: 'article', title: g.title, note: 'How-to', href: howtoPath(g) as Href }, names: [g.title, ...g.keywords], boost: (s, exact) => s + (exact ? 1 : 0) },
+      { title: g.title, keys: [g.blurb, ...g.keywords], body: howtoText(g, 20000) },
+    );
+  }
+  for (const g of LEARN) {
+    push({ hit: { kind: 'article', title: g.title, note: 'Points how-to', href: `/rewards/learn/${g.id}` as Href }, names: [g.title] }, { title: g.title, keys: [g.blurb], body: howtoText(g, 20000) });
+  }
+  for (const t of ALL_TOOLS) if (!t.soon) push({ hit: { kind: 'tool', title: t.title, note: t.note, href: t.href as Href }, names: [t.title, t.note] }, { title: t.title, keys: [t.note, 'tool'] });
+  return (corpus = out);
+}
+
+/** Builds the search catalog ahead of the first keystroke (call when the search box opens). */
+export const warmSearch = () => void entries();
+
+/** The prepared catalog, for weighting terms in database results too. */
+const corpusDocs = () => entries().map((e) => e.doc);
+
+/**
+ * Matches from the written catalogs: instant, no network. Forgiving (search-relevance.ts): filler words
+ * dropped, plurals and synonyms folded, close typos kept, article text searched, best fits first.
+ */
 export function searchLocal(query: string): SearchHit[] {
   const q = query.trim();
   if (q.length < 2) return [];
+  const terms = queryTerms(q);
+  if (!terms.length) return [];
+  const weights = termWeights(terms, corpusDocs());
+  // A code anywhere in what was typed: "SFO", "lounge with showers sfo", "UA bag fees".
+  // Inside a longer search only 3-letter codes count, or 2-letter airline codes typed in capitals ("UA bags"),
+  // so "is" isn't Iceland. Countries go by code only when the code is all that was typed.
+  const only = /^[a-z0-9]{2,3}$/i.test(q);
+  const codes = new Set(
+    only ? [q.toUpperCase()] : q.split(/[^A-Za-z0-9]+/).filter((w) => (/^[a-z]{3}$/i.test(w) && !STOP_CODES.has(w.toLowerCase())) || /^[A-Z0-9]{2}$/.test(w)).map((w) => w.toUpperCase()),
+  );
   const hits: SearchHit[] = [];
-  const add = (score: number, hit: Omit<SearchHit, 'score'>) => score > 0 && hits.push({ ...hit, score });
-  const code = /^[a-z0-9]{2,3}$/i.test(q) ? q.toUpperCase() : null;
-
-  for (const c of COUNTRIES) add(code === c.code ? 3 : matchScore(q, c.name), { kind: 'country', title: c.name, href: countryHref(c.code), icon: flag(c.code) });
-  for (const a of airports()) {
-    add(code === a.code ? 5 : matchScore(q, a.name, a.city), { kind: 'airport', title: `${a.code} · ${a.name}`, note: [a.city, a.country].filter(Boolean).join(', '), href: airportHref(a.code) });
+  for (const e of entries()) {
+    const exact = matchScore(q, ...e.names);
+    let score = Math.max(exact, relevance(terms, weights, e.doc));
+    if (e.named && score < 3 && namedIn(terms, ...e.named)) score = 3;
+    if (e.code && codes.has(e.code) && (only || e.hit.kind !== 'country')) score = Math.max(score, only ? e.codeScore! : e.codeScore! - 1);
+    if (e.boost && score > 0) score = e.boost(score, matchScore(q, e.hit.title));
+    if (score > 0) hits.push({ ...e.hit, score });
   }
-  for (const a of airlines()) {
-    add(code === a.code ? 4 : matchScore(q, a.name, a.loyalty), { kind: 'airline', title: a.name, note: [a.code, a.country].filter(Boolean).join(' · '), href: airlineHref(a.code) });
-  }
-  for (const g of hotelBrands()) {
-    add(matchScore(q, g.name, g.loyalty), { kind: 'hotel', title: g.name, note: g.loyalty ? `Hotel group · ${g.loyalty}` : 'Hotel group', href: hotelBrandHref(g.id) });
-    for (const b of subBrandsOf(g)) {
-      if (b.fallback) continue;
-      add(matchScore(q, b.name) && Math.max(1, matchScore(q, b.name) - 1), { kind: 'hotel', title: b.name, note: `${g.name} brand`, href: subBrandHref(b) });
-    }
-  }
-  for (const r of rewardsPrograms()) add(matchScore(q, r.name, r.by), { kind: 'rewards', title: r.name, note: r.by, href: rewardsHref(r.id) });
-  for (const g of TRAVEL_HOWTOS) add(matchScore(q, g.title, ...g.keywords) && matchScore(q, g.title, ...g.keywords) + (matchScore(q, g.title) ? 1 : 0), { kind: 'article', title: g.title, note: 'How-to', href: howtoPath(g) as Href });
-  for (const g of LEARN) add(matchScore(q, g.title), { kind: 'article', title: g.title, note: 'Points how-to', href: `/rewards/learn/${g.id}` as Href });
-  for (const t of ALL_TOOLS) if (!t.soon) add(matchScore(q, t.title, t.note) && (matchScore(q, t.title) || 1), { kind: 'tool', title: t.title, note: t.note, href: t.href as Href });
   return hits;
 }
 
 /** Cities and places from the database. Never throws: no results instead. */
 export async function searchRemote(query: string): Promise<SearchHit[]> {
-  const q = query.trim();
-  if (q.length < 2) return [];
-  // Name matches (site-search.sql). Before that SQL is run: the city search, which also finds cities by their
-  // things to do ("rome" → Nice's Promenade des Anglais), with plenty asked for and only name matches kept.
-  const quick = await siteSearchNames(q).catch(() => ({ cities: [], places: [] }));
+  const typed = query.trim();
+  if (typed.length < 2) return [];
+  // The database matches names, so it gets the words that mean something ("rome food" → "rome food", then
+  // "rome" and "food" on their own when the whole phrase names nothing).
+  const q = cleanQuery(typed) || typed;
+  const terms = queryTerms(typed);
+  const singles = terms.length > 1 ? terms.map((t) => t.word).filter((w) => w.length >= 3).slice(0, 3) : [];
+  const ask = [q, ...singles.filter((w) => w !== q)];
+  const answers = await Promise.all(ask.map((x) => siteSearchNames(x).catch(() => ({ cities: [], places: [] }))));
+  const quick = answers.some((a) => a === null)
+    ? null
+    : { cities: answers.flatMap((a) => a!.cities), places: answers.flatMap((a) => a!.places) };
   const [cities, places] = await Promise.all([
+    // Before site-search.sql is run: the city search, which also finds cities by their things to do ("rome" →
+    // Nice's Promenade des Anglais), with plenty asked for and only name matches kept.
     quick ? { cities: quick.cities.map((c) => ({ ...c, hits: [] as string[] })) } : findCities({ query: q, sort: 'popular' }, 0, 60).catch(() => ({ cities: [] })),
     // When no place has a word starting with it, the loose search, for typos of longer words ("colloseum").
     quick?.places.length ? quick.places : quick && q.length < 5 ? [] : searchCatalog(q, { limit: 10 }).catch(() => []),
   ]);
+  const weights = termWeights(terms, corpusDocs());
   const hits: SearchHit[] = [];
+  const seen = new Set<string>();
   const named = cities.cities
-    .map((c) => ({ c, score: c.hits.length ? 0 : matchScore(q, c.name) }))
-    .filter((x) => x.score >= 2)
+    .filter((c) => !seen.has(c.key) && !!seen.add(c.key))
+    .map((c) => ({
+      c,
+      score: c.hits.length ? 0 : Math.max(matchScore(q, c.name), relevance(terms, weights, makeDoc({ title: c.name, keys: [c.country] })), namedIn(terms, c.name) ? 3 : 0),
+    }))
+    // A city by its own name only: whole words or word starts, never a lone look-alike.
+    .filter((x) => x.score >= 1.5)
     // Best name match first, then the most trips (the order they came in).
     .sort((a, b) => b.score - a.score);
   for (const { c, score } of named) {
@@ -183,10 +240,15 @@ export async function searchRemote(query: string): Promise<SearchHit[]> {
       hits.push({ kind: 'shortcut', title: `Routes through ${c.name}`, note: 'Where travellers go before and after', href: { pathname: '/world/routes', params: { city: c.key } } as Href, score: 2 });
     }
   }
+  const placeSeen = new Set<string>();
   for (const p of places) {
-    // The database matches loosely (look-alike words); keep real matches and close typos only.
-    const score = fuzzyScore(q, p.name);
-    if (!score) continue;
+    if (placeSeen.has(p.placeKey)) continue;
+    placeSeen.add(p.placeKey);
+    // The database matches loosely (look-alike words); keep real matches and close typos only, judged on the
+    // whole search: "pizza little italy" ranks Little Italy's pizza places over every other pizza place.
+    const doc = makeDoc({ title: p.name, keys: [p.subtype, p.location, p.category === 'stay' ? 'hotel stay' : p.category] });
+    const score = Math.max(fuzzyScore(q, p.name), relevance(terms, weights, doc));
+    if (score < 1) continue;
     const i = p.placeKey.indexOf('/');
     hits.push({
       kind: 'place',
