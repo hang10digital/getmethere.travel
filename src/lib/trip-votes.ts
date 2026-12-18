@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
 import { watchChannel } from './live-channels';
+import { liveOr } from './live';
 import { supabase } from './supabase';
 
 /**
@@ -41,18 +42,24 @@ export function useTripVotes(tripId: string, enabled: boolean): Entry {
     if (!enabled || !supabase) return;
     void load(tripId);
     const reload = () => void load(tripId);
-    return watchChannel(`votes:${tripId}`, (client) =>
-      client
-        .channel(`votes:${tripId}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_item_votes', filter: `trip_id=eq.${tripId}` }, reload)
-        // Deletes can't be filtered by trip, so this hears every taken-back vote on the site: reload only
-        // for one of ours (its old row carries the primary key: item and user).
-        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_item_votes' }, (payload) => {
-          const old = payload.old as { item_id?: string; user_id?: string } | undefined;
-          const mine = byTrip.get(tripId)?.votes ?? [];
-          if (!old?.item_id || mine.some((v) => v.itemId === old.item_id && v.userId === old.user_id)) reload();
-        })
-        .subscribe(),
+    // By Broadcast once live-broadcast.sql has run (see live.ts); until then, Postgres Changes.
+    return liveOr(
+      `trip-members:${tripId}`,
+      (c) => c.table === 'trip_item_votes' && reload(),
+      () =>
+        watchChannel(`votes:${tripId}`, (client) =>
+          client
+            .channel(`votes:${tripId}`)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_item_votes', filter: `trip_id=eq.${tripId}` }, reload)
+            // Deletes can't be filtered by trip, so this hears every taken-back vote on the site: reload only
+            // for one of ours (its old row carries the primary key: item and user).
+            .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_item_votes' }, (payload) => {
+              const old = payload.old as { item_id?: string; user_id?: string } | undefined;
+              const mine = byTrip.get(tripId)?.votes ?? [];
+              if (!old?.item_id || mine.some((v) => v.itemId === old.item_id && v.userId === old.user_id)) reload();
+            })
+            .subscribe(),
+        ),
     );
   }, [tripId, enabled]);
   const entry = useSyncExternalStore(

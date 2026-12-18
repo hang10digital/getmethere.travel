@@ -13,6 +13,7 @@ import type { FlightDeal } from './deals';
 import { heartHref, type Heartable, type HeartKind } from './hearts';
 import * as store from './store';
 import { watchChannel } from './live-channels';
+import { liveOr } from './live';
 import { isSupabaseConfigured, supabase } from './supabase';
 
 /** 'trip': someone else's public trip, kept to borrow from (key: its id). */
@@ -115,12 +116,18 @@ export function useTripResources(tripId: string, enabled: boolean): TripResource
     if (!enabled || !supabase) return;
     void loadTripResources(tripId);
     const reload = () => void loadTripResources(tripId);
-    return watchChannel(`trip-resources:${tripId}`, (client) =>
-      client
-        .channel(`trip-resources:${tripId}`)
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'trip_resources', filter: `trip_id=eq.${tripId}` }, reload)
-        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_resources' }, reload)
-        .subscribe(),
+    // By Broadcast once live-broadcast.sql has run (see live.ts); until then, Postgres Changes.
+    return liveOr(
+      `trip-members:${tripId}`,
+      (c) => c.table === 'trip_resources' && reload(),
+      () =>
+        watchChannel(`trip-resources:${tripId}`, (client) =>
+          client
+            .channel(`trip-resources:${tripId}`)
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'trip_resources', filter: `trip_id=eq.${tripId}` }, reload)
+            .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_resources' }, reload)
+            .subscribe(),
+        ),
     );
   }, [tripId, enabled]);
   const list = useSyncExternalStore(

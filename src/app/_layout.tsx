@@ -16,7 +16,7 @@ import { useScheme } from '@/lib/color-scheme';
 import { usePrefsVersion } from '@/lib/prefs';
 import { recordPath } from '@/lib/nav-trail';
 import { loadDataStatus } from '@/lib/data-status';
-import { loadSiteContent, useContentVersion } from '@/lib/site-content';
+import { loadSiteContent, usePageContentVersion } from '@/lib/site-content';
 import { loadTicketLinks } from '@/lib/ticket-links';
 
 export default function RootLayout() {
@@ -43,7 +43,8 @@ export default function RootLayout() {
     return () => clearTimeout(t);
   }, []);
   // Admin-edited content (lounges etc.) lives outside React state, so pages are remounted when it changes.
-  const contentVersion = useContentVersion();
+  // Settings (AI credits) re-render through their own hook and don't count: see site-content.ts.
+  const contentVersion = usePageContentVersion();
   // Likewise for display preferences (12h/24h, miles/km, ...), which are read by plain formatting functions.
   const prefsVersion = usePrefsVersion();
   // New ticket matches (read by plain lookups) show on the next page you open, without remounting this one:

@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { clipFileName } from './limits';
 import { getState, selectCurrentUser } from './store';
 import { watchChannel } from './live-channels';
+import { liveOr } from './live';
 import { supabase } from './supabase';
 
 /**
@@ -82,13 +83,19 @@ export function useTripAttachments(tripId: string, enabled: boolean): Attachment
     if (!enabled || !supabase) return;
     void loadAttachments(tripId);
     const reload = () => void loadAttachments(tripId);
-    return watchChannel(`attachments:${tripId}`, (client) =>
-      client
-        .channel(`attachments:${tripId}`)
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'item_attachments', filter: `trip_id=eq.${tripId}` }, reload)
-        // Delete events can't be filtered; reloading is cheap and row-level security still applies.
-        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'item_attachments' }, reload)
-        .subscribe(),
+    // By Broadcast once live-broadcast.sql has run (see live.ts); until then, Postgres Changes.
+    return liveOr(
+      `trip-planners:${tripId}`,
+      (c) => c.table === 'item_attachments' && reload(),
+      () =>
+        watchChannel(`attachments:${tripId}`, (client) =>
+          client
+            .channel(`attachments:${tripId}`)
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'item_attachments', filter: `trip_id=eq.${tripId}` }, reload)
+            // Delete events can't be filtered; reloading is cheap and row-level security still applies.
+            .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'item_attachments' }, reload)
+            .subscribe(),
+        ),
     );
   }, [tripId, enabled]);
   const list = useSyncExternalStore(

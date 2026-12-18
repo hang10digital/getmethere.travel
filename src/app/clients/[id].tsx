@@ -9,7 +9,8 @@ import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/
 import { Accent, Spacing } from '@/constants/theme';
 import { updateTrip } from '@/lib/api';
 import { usePageTitle } from '@/lib/nav-trail';
-import { deleteClient, formatPhone, isPro, phoneHref } from '@/lib/pro';
+import { deleteClient, isPro } from '@/lib/pro';
+import { formatPhone, phoneHref } from '@/lib/phone';
 import { selectAuthReady, useStore } from '@/lib/store';
 
 /** /clients/<id>: one client, their trips (newest first) and starting another trip for them. */

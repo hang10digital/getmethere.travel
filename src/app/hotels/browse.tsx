@@ -17,7 +17,7 @@ import { daysUntil } from '@/lib/dates';
 import { hotelStatus, SAMPLE_HOTEL_DEALS, type HotelDeal } from '@/lib/deals';
 import { cityKeyOf, citySlug, placeKeyOf } from '@/lib/discover';
 import { useKnownCities } from '@/hooks/use-cities';
-import { loadCatalogStays, loadPlaceRowLite } from '@/lib/api';
+import { loadCatalogStays, loadPlaceRowsLite } from '@/lib/api';
 import { placeOf } from '@/lib/geo';
 import { placeInfo } from '@/lib/places';
 import { adminHidden } from '@/lib/travel-place';
@@ -75,7 +75,7 @@ export default function HotelsScreen() {
   const rows = useStore((st) => st.placeRows);
   useEffect(() => {
     // Catalog hotels bring their class with them; only our picks need their place rows read.
-    for (const d of SAMPLE_HOTEL_DEALS) void loadPlaceRowLite(placeKeyOf(d.name, d.city));
+    void loadPlaceRowsLite(SAMPLE_HOTEL_DEALS.map((d) => placeKeyOf(d.name, d.city)));
   }, []);
   const starsOf = (d: HotelDeal) => {
     const n = d.stars ?? ((rows?.[placeKeyOf(d.name, d.city)]?.info as StoredPlaceInfo | undefined)?.osm?.stars) ?? 0;

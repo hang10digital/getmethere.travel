@@ -201,7 +201,10 @@ export function useNotifications(userId?: string | null): { list: AppNotificatio
       loadedAt = 0;
     }
     void loadNotifications();
-    const timer = setInterval(() => void loadNotifications(true), REFRESH_MS);
+    // Only while the page is in front: a hidden tab catches up on focus below.
+    const timer = setInterval(() => {
+      if (Platform.OS !== 'web' || typeof document === 'undefined' || document.visibilityState !== 'hidden') void loadNotifications(true);
+    }, REFRESH_MS);
     // Fresh when they come back to the tab or the app.
     const onFocus = () => void loadNotifications();
     let off = () => {};

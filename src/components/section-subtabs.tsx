@@ -1,10 +1,9 @@
 import { Link, usePathname, type Href } from 'expo-router';
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing, WideContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { rewardsById } from '@/lib/rewards';
 
 import { FLIGHT_TABS } from './flight-tabs';
 import { HOTEL_TABS } from './hotel-tabs';
@@ -28,7 +27,7 @@ export const TRAVEL_TABS: Tab[] = [
  * second row of tabs themselves, so this works out which row and which tab they belong to. Pages that
  * draw their own row (the tab pages: /flights/deals, /world/cities...) get null.
  */
-export function subTabsFor(pathname: string): { tabs: Tab[]; active: string } | null {
+export function subTabsFor(pathname: string, programKind?: (id: string) => string | undefined): { tabs: Tab[]; active: string } | null {
   const seg = pathname.split('/').filter(Boolean);
   const [a, b, c] = seg;
   switch (a) {
@@ -77,7 +76,9 @@ export function subTabsFor(pathname: string): { tabs: Tab[]; active: string } | 
       if (b === 'tools') return c ? { tabs: REWARDS_TABS, active: 'tools' } : null;
       if (REWARDS_TABS.some((t) => t.value === b)) return null;
       // A program guide sits under Airlines or Hotels by the program's kind; bank points under Cards.
-      const kind = rewardsById(b)?.kind;
+      // Which row it sits under needs the program list: no row until it has loaded (useProgramKind).
+      if (!programKind) return null;
+      const kind = programKind(b);
       return { tabs: REWARDS_TABS, active: kind === 'hotel' ? 'hotels' : kind === 'airline' ? 'airlines' : 'cards' };
     }
     default:
@@ -89,7 +90,8 @@ export function subTabsFor(pathname: string): { tabs: Tab[]; active: string } | 
 export function SectionSubTabs() {
   const pathname = usePathname();
   const theme = useTheme();
-  const found = subTabsFor(pathname);
+  const programKind = useProgramKind(pathname.startsWith('/rewards/'));
+  const found = subTabsFor(pathname, programKind);
   if (!found) return null;
   return (
     <View style={[styles.band, { backgroundColor: theme.background }]}>
@@ -98,6 +100,27 @@ export function SectionSubTabs() {
       </View>
     </View>
   );
+}
+
+/**
+ * A rewards program's kind (airline / hotel / bank), read from the program list only on /rewards pages: the
+ * list is ~40 KB, and this row is on every page, so it is loaded on demand (the program's page loads it anyway).
+ */
+let kindOf: ((id: string) => string | undefined) | null = null;
+function useProgramKind(wanted: boolean) {
+  const [, setReady] = useState(!!kindOf);
+  useEffect(() => {
+    if (!wanted || kindOf) return;
+    let live = true;
+    void import('@/lib/rewards').then((m) => {
+      kindOf = (id) => m.rewardsById(id)?.kind;
+      if (live) setReady(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [wanted]);
+  return kindOf ?? undefined;
 }
 
 export function SubTabRow({ tabs, active }: { tabs: Tab[]; active: string }) {

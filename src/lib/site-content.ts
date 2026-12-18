@@ -7,8 +7,11 @@
  * Everyone reads it; only admins can write it (database functions check is_admin()).
  *
  * The edits are kept in the browser too, so a returning visitor sees them on the first paint, and are
- * refreshed from the database at startup. `useContentVersion` changes whenever they do; the root layout
- * remounts the pages then, so every list picks the change up.
+ * refreshed from the database at startup. `useContentVersion` changes whenever they do. `usePageContentVersion`
+ * changes only when content that plain functions read (lounges, places, areas...) does; the root layout remounts
+ * the pages then, so every list picks the change up. Settings (kind 'setting', e.g. AI credits) are read through
+ * hooks that re-render on their own, so they never remount a page: on a first visit the settings row arrived
+ * after the page and the remount ran every load on it twice (speed audit, 2026-12-18).
  */
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
@@ -26,6 +29,8 @@ const BUCKET = 'site-content';
 setContentEdits(readCache());
 const edits = () => allContentEdits();
 let version = 0;
+/** Bumped only for changes that need the pages remounted (everything but settings). */
+let pageVersion = 0;
 const listeners = new Set<() => void>();
 const appliers: Partial<Record<ContentKind, (e: ContentEdits) => void>> = {};
 
@@ -38,8 +43,15 @@ function readCache(): AllContentEdits {
   return {};
 }
 
+/** The kinds whose edits differ between two snapshots. */
+function changedKinds(a: AllContentEdits, b: AllContentEdits): ContentKind[] {
+  const kinds = new Set([...Object.keys(a), ...Object.keys(b)] as ContentKind[]);
+  return [...kinds].filter((k) => JSON.stringify(a[k] ?? {}) !== JSON.stringify(b[k] ?? {}));
+}
+
 function changed(next: AllContentEdits) {
-  const same = JSON.stringify(next) === JSON.stringify(edits());
+  const prev = edits();
+  const same = JSON.stringify(next) === JSON.stringify(prev);
   setContentEdits(next);
   try {
     if (typeof localStorage !== 'undefined') localStorage.setItem(CACHE_KEY, JSON.stringify(next));
@@ -49,6 +61,7 @@ function changed(next: AllContentEdits) {
   if (same) return;
   for (const [kind, apply] of Object.entries(appliers)) apply(next[kind as ContentKind] ?? {});
   version++;
+  if (changedKinds(prev, next).some((k) => k !== 'setting')) pageVersion++;
   listeners.forEach((l) => l());
 }
 
@@ -65,6 +78,7 @@ export function onContentEdits(kind: ContentKind, apply: (e: ContentEdits) => vo
 export function reapplyContent() {
   for (const [kind, apply] of Object.entries(appliers)) apply(edits()[kind as ContentKind] ?? {});
   version++;
+  pageVersion++;
   listeners.forEach((l) => l());
 }
 
@@ -104,6 +118,8 @@ const subscribe = (l: () => void) => {
 
 /** Changes whenever the site content does. */
 export const useContentVersion = () => useSyncExternalStore(subscribe, () => version, () => version);
+/** Changes when content read by plain functions does (not settings): the root layout remounts the pages on it. */
+export const usePageContentVersion = () => useSyncExternalStore(subscribe, () => pageVersion, () => pageVersion);
 
 /**
  * Lets an admin pick a photo and uploads it to the public site-content bucket. Returns its URL, or null

@@ -16,6 +16,7 @@ import { AppState, Platform } from 'react-native';
 
 import { clip, LIMITS } from './limits';
 import { watchChannel } from './live-channels';
+import { liveOr } from './live';
 import { supabase } from './supabase';
 
 export type Conversation = {
@@ -384,7 +385,10 @@ export function useInbox(userId?: string | null): { inbox: Conversation[] | null
       void loadBlocks();
     }
     void loadInbox();
-    const timer = setInterval(() => void loadInbox(true), REFRESH_MS);
+    // Only while the page is in front: a hidden tab catches up on focus below.
+    const timer = setInterval(() => {
+      if (Platform.OS !== 'web' || typeof document === 'undefined' || document.visibilityState !== 'hidden') void loadInbox(true);
+    }, REFRESH_MS);
     const onFocus = () => void loadInbox();
     let off = () => {};
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -396,14 +400,21 @@ export function useInbox(userId?: string | null): { inbox: Conversation[] | null
     }
     // A new message (or a read on another device) changes one of your dm_members rows.
     let pending: ReturnType<typeof setTimeout> | null = null;
-    const stop = watchChannel(`dm-inbox:${userId}`, (client) =>
-      client
-        .channel(`dm-inbox:${userId}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'dm_members', filter: `user_id=eq.${userId}` }, () => {
-          if (pending) clearTimeout(pending);
-          pending = setTimeout(() => void loadInbox(true), 400);
-        })
-        .subscribe(),
+    const changed = () => {
+      if (pending) clearTimeout(pending);
+      pending = setTimeout(() => void loadInbox(true), 400);
+    };
+    // By Broadcast once live-broadcast.sql has run (see live.ts); until then, Postgres Changes.
+    const stop = liveOr(
+      `user:${userId}`,
+      (c) => c.table === 'dm_members' && changed(),
+      () =>
+        watchChannel(`dm-inbox:${userId}`, (client) =>
+          client
+            .channel(`dm-inbox:${userId}`)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'dm_members', filter: `user_id=eq.${userId}` }, changed)
+            .subscribe(),
+        ),
     );
     return () => {
       clearInterval(timer);
@@ -426,19 +437,31 @@ export function useThread(threadId: string | undefined): { messages: DirectMessa
   const s = useState_();
   useEffect(() => {
     if (!threadId || !supabase) return;
-    return watchChannel(`dm:${threadId}`, (client) =>
-      client
-        .channel(`dm:${threadId}`)
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'dm_messages', filter: `thread_id=eq.${threadId}` }, (p) => {
-          const m = toMsg(p.new as MsgRow);
-          putMessage(m);
-          bump(m);
-        })
-        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'dm_messages' }, (p) => {
-          const id = p.old && 'id' in p.old ? String(p.old.id) : '';
-          if (id) dropMessage(threadId, id);
-        })
-        .subscribe(),
+    const fresh = (row: MsgRow) => {
+      const m = toMsg(row);
+      putMessage(m);
+      bump(m);
+    };
+    // By Broadcast once live-broadcast.sql has run (see live.ts); until then, Postgres Changes. The old
+    // channel is named dm-old:<thread> so it never shares a name with the private dm:<thread> channel.
+    return liveOr(
+      `dm:${threadId}`,
+      (c) => {
+        if (c.table !== 'dm_messages') return;
+        if (c.op === 'insert' && c.new) fresh(c.new as MsgRow);
+        if (c.op === 'delete') c.ids?.forEach((id) => id && dropMessage(threadId, id));
+      },
+      () =>
+        watchChannel(`dm-old:${threadId}`, (client) =>
+          client
+            .channel(`dm-old:${threadId}`)
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'dm_messages', filter: `thread_id=eq.${threadId}` }, (p) => fresh(p.new as MsgRow))
+            .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'dm_messages' }, (p) => {
+              const id = p.old && 'id' in p.old ? String(p.old.id) : '';
+              if (id) dropMessage(threadId, id);
+            })
+            .subscribe(),
+        ),
     );
   }, [threadId]);
   return { messages: threadId ? (s.threads[threadId] ?? null) : null, meta: threadId ? (s.meta[threadId] ?? null) : null };

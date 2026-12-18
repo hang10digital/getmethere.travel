@@ -215,16 +215,34 @@ export function eventConfidence(e: Pick<CityEvent, 'officialUrl' | 'sources'>): 
 
 const cache = new Map<string, Promise<CityEvent[]>>();
 
+/** Cities asked for in the same moment, fetched together (Home asked for six cities in six requests). */
+let batch: Map<string, (rows: Row[] | null) => void> | null = null;
+function fetchCity(cityKey: string): Promise<Row[] | null> {
+  return new Promise((resolve) => {
+    if (!batch) {
+      const mine = (batch = new Map());
+      setTimeout(() => {
+        batch = null;
+        const keys = [...mine.keys()];
+        Promise.resolve(supabase!.from('city_events').select('*').in('city_key', keys).eq('hidden', false)).then(
+          ({ data, error }) => {
+            const rows = error ? null : ((data ?? []) as Row[]);
+            for (const [k, done] of mine) done(rows ? rows.filter((r) => r.city_key === k) : null);
+          },
+          () => mine.forEach((done) => done(null)),
+        );
+      }, 0);
+    }
+    batch.set(cityKey, resolve);
+  });
+}
+
 /** A city's events (empty until city-events.sql has run, or for a city with none yet). */
 export function loadCityEvents(cityKey: string): Promise<CityEvent[]> {
   if (!supabase) return Promise.resolve([]);
   let p = cache.get(cityKey);
   if (!p) {
-    p = Promise.resolve(supabase.from('city_events').select('*').eq('city_key', cityKey).eq('hidden', false)).then(
-      ({ data, error }) =>
-        error ? [] : ((data ?? []) as Row[]).map(fromRow).filter((e) => isShown('event', e.id, eventConfidence(e))),
-      () => [],
-    );
+    p = fetchCity(cityKey).then((rows) => (rows ? rows.map(fromRow).filter((e) => isShown('event', e.id, eventConfidence(e))) : []));
     cache.set(cityKey, p);
     setTimeout(() => cache.delete(cityKey), 10 * 60 * 1000);
   }
