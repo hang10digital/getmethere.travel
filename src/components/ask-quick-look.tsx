@@ -24,6 +24,11 @@ import { ResourcePreview } from "@/components/resource-sheet";
 import { RouteLook } from "@/components/route-look";
 import { LoungeLook, QuestionLook } from "@/components/more-looks";
 import { LookPushCtx } from "@/components/look-push";
+import {
+  ExperienceLook,
+  useExpGroup,
+  type ExpLookCard,
+} from "@/components/experience-look";
 import { asItem } from "@/components/save-to-trip";
 import { SheetGrab, useSwipeDown } from "@/components/swipe-sheet";
 import { ThemedText } from "@/components/themed-text";
@@ -39,7 +44,13 @@ import { askCardPath, PHOTO_CARD_KINDS, type AskCard } from "@/lib/ask-cards";
 import { airlineLogoUrl } from "@/lib/airlines";
 import { loungeById } from "@/lib/lounges";
 import { buildHref, routeStayIdeas } from "@/lib/route-plan";
-import { areaHeartKey, dayHeartKey, guideHeartKey } from "@/lib/hearts";
+import {
+  areaHeartKey,
+  dayHeartKey,
+  experienceHeartKey,
+  guideHeartKey,
+} from "@/lib/hearts";
+import { citySlug, slug } from "@/lib/discover";
 import { askToJoin } from "@/lib/join-prompt";
 import { standInFor } from "@/lib/stock-photos";
 import { selectCurrentUser, useStore } from "@/lib/store";
@@ -55,7 +66,9 @@ export type LookCard =
   /** A traveller question (Explore → Questions): the question, then its answers. */
   | { kind: "question"; id: string; body: string; where: string }
   /** An airport lounge (Flights → Lounges): hours, who gets in, what's there. */
-  | { kind: "lounge"; id: string; photo?: string };
+  | { kind: "lounge"; id: string; photo?: string }
+  /** One kind of experience in a city (a city page's Experiences): who runs it, where, how to book. */
+  | ExpLookCard;
 
 /** A card's name, for "from …" and the back arrow's label. */
 export const lookTitle = (card: LookCard): string => {
@@ -84,7 +97,9 @@ const lookPath = (card: LookCard): string | null =>
     ? `/questions/${card.id}`
     : card.kind === "lounge"
       ? `/lounges/${card.id}`
-      : askCardPath(card);
+      : card.kind === "expgroup"
+        ? `/places/${citySlug(card.cityKey)}/experiences/${slug(card.key)}`
+        : askCardPath(card);
 
 const SIDE_W = 460;
 const BIG_KEY = "quick-look-big";
@@ -130,6 +145,7 @@ const KICKER: Record<LookCard["kind"], string> = {
   route: "Route",
   question: "Question",
   lounge: "Lounge",
+  expgroup: "Experience",
 };
 
 const resourceOf = (
@@ -456,6 +472,7 @@ function PlaceLook({ card }: { card: Extract<LookCard, { kind: "place" }> }) {
 function Body({ card, big }: { card: LookCard; big?: boolean }) {
   if (card.kind === "question") return <QuestionLook card={card} />;
   if (card.kind === "lounge") return <LoungeLook id={card.id} photo={card.photo} />;
+  if (card.kind === "expgroup") return <ExperienceLook card={card} />;
   if (card.kind === "city") {
     const facts = [
       card.trips
@@ -1033,6 +1050,33 @@ function Actions({
         withLabel
       />
     );
+  } else if (card.kind === "expgroup") {
+    main = <ExpBook card={card} />;
+    add = () =>
+      openTripPicker({
+        name: card.name,
+        where: card.cityName,
+        items: [
+          asItem({
+            title: card.name,
+            category: "activity",
+            subtype: "tour",
+            location: card.cityName,
+          }),
+        ],
+      });
+    save = (
+      <HeartButton
+        thing={{
+          kind: "experience",
+          key: experienceHeartKey(card.cityKey, card.key),
+          name: card.name,
+          location: card.cityName,
+        }}
+        look="text"
+        withLabel
+      />
+    );
   } else if (card.kind === "experience") {
     main = (
       <Button label="Get tickets ↗" onPress={() => openPartner(card.url)} />
@@ -1089,6 +1133,19 @@ function Actions({
         </ThemedText>
       ) : null}
     </View>
+  );
+}
+
+/** Book on Tiqets when there's one way to book it (several are listed in the look itself). */
+function ExpBook({ card }: { card: ExpLookCard }) {
+  const { group } = useExpGroup(card);
+  const offers = group?.offers ?? [];
+  if (offers.length !== 1) return null;
+  return (
+    <Button
+      label="Book on Tiqets ↗"
+      onPress={() => openPartner(offers[0].url, "city")}
+    />
   );
 }
 
