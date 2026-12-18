@@ -26,6 +26,7 @@ import type { SocialCounts } from './badges';
 import { HEART_KINDS, thingId, type Heart, type Heartable, type HeartKind, type ThingStats } from './hearts';
 import { cleanWallet, EMPTY_WALLET, type Wallet } from './wallet';
 import { watchChannel } from './live-channels';
+import { liveBroadcast, liveOr, onLive } from './live';
 import { checkHeldVoters, noteAccount } from './vote-trust';
 import { adoptProfilePrefs, getChosenPrefs, setPrefs, type Prefs } from './prefs';
 import { adoptWelcome, noteJustJoined, setWelcomeLocal, welcomeForProfile, type WelcomeStatus } from './welcome';
@@ -1812,20 +1813,24 @@ export function watchTrip(tripId: string, onPresence: (names: string[]) => void)
       clearTimeout(timer);
       timer = setTimeout(() => void loadTrip(tripId), 300);
     };
-    const channel = client
-      .channel(`trip:${tripId}`, { config: { presence: { key: me?.id ?? 'viewer' } } })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'itinerary_items', filter: `trip_id=eq.${tripId}` }, reload)
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'itinerary_items', filter: `trip_id=eq.${tripId}` }, reload)
-      // Supabase can't filter delete events and only sends the deleted row's id, so check it against this trip.
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'itinerary_items' }, (p) => {
-        const id = p.old && 'id' in p.old ? String(p.old.id) : '';
-        if (id && store.selectItems(tripId)(storeSnapshot()).some((i) => i.id === id)) {
-          store.uncacheItem(id);
-          reload();
-        }
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'trips', filter: `id=eq.${tripId}` }, reload)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_members', filter: `trip_id=eq.${tripId}` }, reload)
+    let channel = client.channel(`trip:${tripId}`, { config: { presence: { key: me?.id ?? 'viewer' } } });
+    // Changes come by Broadcast (watchTripChanges below) once live-broadcast.sql has run; until then, here.
+    if (!liveBroadcast()) {
+      channel = channel
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'itinerary_items', filter: `trip_id=eq.${tripId}` }, reload)
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'itinerary_items', filter: `trip_id=eq.${tripId}` }, reload)
+        // Supabase can't filter delete events and only sends the deleted row's id, so check it against this trip.
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'itinerary_items' }, (p) => {
+          const id = p.old && 'id' in p.old ? String(p.old.id) : '';
+          if (id && store.selectItems(tripId)(storeSnapshot()).some((i) => i.id === id)) {
+            store.uncacheItem(id);
+            reload();
+          }
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'trips', filter: `id=eq.${tripId}` }, reload)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_members', filter: `trip_id=eq.${tripId}` }, reload);
+    }
+    channel = channel
       .on('presence', { event: 'sync' }, () => {
         const state = channel.presenceState<{ name: string; id: string }>();
         const names = [
@@ -1844,8 +1849,17 @@ export function watchTrip(tripId: string, onPresence: (names: string[]) => void)
       });
     return channel;
   });
+  // Plans, the trip and its members, by Broadcast (a no-op until live-broadcast.sql has run).
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stopLive = onLive(`trip-view:${tripId}`, (c) => {
+    if (c.table === 'itinerary_items' && c.op === 'delete') c.ids?.forEach((id) => id && store.uncacheItem(id));
+    clearTimeout(timer);
+    timer = setTimeout(() => void loadTrip(tripId), 300);
+  });
   return () => {
     stop();
+    stopLive();
+    clearTimeout(timer);
     watchers.delete(onPresence);
     if (!watchers.size) {
       presenceWatchers.delete(tripId);
@@ -2116,14 +2130,28 @@ async function loadUnreadNow() {
 
 /** New messages arrive live while the trip is open. Returns a function that stops listening. */
 export function watchComments(tripId: string): () => void {
+  const fresh = (row: CommentRow) => {
+    const c = toComment(row);
+    if (!store.selectUser(c.userId)(storeSnapshot())) void loadPeople([c.userId]);
+    store.putComment(c);
+  };
+  return liveOr(
+    `trip-members:${tripId}`,
+    (c) => {
+      if (c.table !== 'trip_comments') return;
+      if (c.op === 'insert' && c.new) fresh(c.new as CommentRow);
+      if (c.op === 'delete') c.ids?.forEach((id) => id && store.removeComment(tripId, id));
+    },
+    () => watchCommentsOld(tripId, fresh),
+  );
+}
+
+/** Before live-broadcast.sql: Postgres Changes. */
+function watchCommentsOld(tripId: string, fresh: (row: CommentRow) => void): () => void {
   return watchChannel(`chat:${tripId}`, (client) =>
     client
       .channel(`chat:${tripId}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'trip_comments', filter: `trip_id=eq.${tripId}` }, (p) => {
-        const c = toComment(p.new as CommentRow);
-        if (!store.selectUser(c.userId)(storeSnapshot())) void loadPeople([c.userId]);
-        store.putComment(c);
-      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'trip_comments', filter: `trip_id=eq.${tripId}` }, (p) => fresh(p.new as CommentRow))
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_comments' }, (p) => {
         const id = p.old && 'id' in p.old ? String(p.old.id) : '';
         if (id) store.removeComment(tripId, id);

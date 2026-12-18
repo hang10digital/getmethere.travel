@@ -6,6 +6,7 @@ import { itemTime } from './item-types';
 import type { Category, ItineraryItem, Trip } from './types';
 import { getPrefs } from './prefs';
 import { watchChannel } from './live-channels';
+import { liveOr } from './live';
 import { supabase } from './supabase';
 
 /**
@@ -302,17 +303,23 @@ export function useTripBudget(tripId: string, enabled: boolean): Entry {
     if (!enabled || !supabase) return;
     void load(tripId);
     const reload = () => void load(tripId);
-    return watchChannel(`budget:${tripId}`, (client) =>
-      client
-        .channel(`budget:${tripId}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'item_costs', filter: `trip_id=eq.${tripId}` }, reload)
-        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'item_costs' }, reload)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_budgets', filter: `trip_id=eq.${tripId}` }, reload)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_payments', filter: `trip_id=eq.${tripId}` }, reload)
-        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_payments' }, reload)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_expenses', filter: `trip_id=eq.${tripId}` }, reload)
-        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_expenses' }, reload)
-        .subscribe(),
+    // By Broadcast once live-broadcast.sql has run (see live.ts); until then, Postgres Changes.
+    return liveOr(
+      `trip-planners:${tripId}`,
+      (c) => (c.table === 'item_costs' || c.table === 'trip_budgets' || c.table === 'trip_payments' || c.table === 'trip_expenses') && reload(),
+      () =>
+        watchChannel(`budget:${tripId}`, (client) =>
+          client
+            .channel(`budget:${tripId}`)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'item_costs', filter: `trip_id=eq.${tripId}` }, reload)
+            .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'item_costs' }, reload)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_budgets', filter: `trip_id=eq.${tripId}` }, reload)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_payments', filter: `trip_id=eq.${tripId}` }, reload)
+            .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_payments' }, reload)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'trip_expenses', filter: `trip_id=eq.${tripId}` }, reload)
+            .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_expenses' }, reload)
+            .subscribe(),
+        ),
     );
   }, [tripId, enabled]);
   const entry = useSyncExternalStore(
