@@ -2563,7 +2563,7 @@ const adapters: TravelHowto = {
         {
           kind: 'cards',
           items: [
-            { icon: 'check', title: 'Adapter only', tag: 'Most things', text: 'Anything marked INPUT 100–240 V: phone, tablet, laptop and camera chargers, most electric toothbrush and shaver chargers. Check the label on the plug or brick.' },
+            { icon: 'check', title: 'Adapter only', tag: 'Most things', text: 'Anything marked INPUT 100–240 V on the plug or brick, which is what phone, tablet, laptop and camera chargers usually say. Check the label.' },
             { icon: 'x', title: 'Needs a converter', tag: '120 V only', text: 'US hair dryers, straighteners, curling irons and kettles made for 120 V. On 230 V they can overheat. Buying a dual-voltage version is usually simpler than carrying a converter.' },
             { icon: 'globe', title: 'Universal adapter', tag: 'Easiest', text: 'One adapter that covers A, C, G and I plugs, ideally with USB-C ports, handles almost every trip. Type D, M and N countries (India, South Africa, Brazil) need checking.' },
           ],
