@@ -17,11 +17,23 @@ export const ROUTE_LENGTHS: { value: RouteLength; label: string }[] = [
   { value: 'mid', label: '1 to 2 weeks' },
   { value: 'long', label: '2 weeks or more' },
 ];
+/**
+ * Explore lists routes of 3 or more stops: the value is seeing how people string places together. A single A to B
+ * leg is a "getting there" fact, shown under "How people get here" on city pages instead (Mark, 2026-12-18).
+ * Leg pages (/routes/a--b) still open from there.
+ */
 export const ROUTE_STOP_COUNTS: { value: string; label: string }[] = [
-  { value: '2', label: '2 stops' },
   { value: '3', label: '3 stops' },
   { value: '4', label: '4 or more' },
 ];
+const MULTI_STOPS = ['3', '4'];
+
+/** The stop counts a search asks for: legs only, else the picked counts of 3+ (an old "2" link falls back to all 3+). */
+function stopCounts(s: RouteSearch): string[] {
+  if (s.legs) return ['2'];
+  const picked = (s.stops ?? []).filter((n) => MULTI_STOPS.includes(n));
+  return picked.length ? picked : MULTI_STOPS;
+}
 
 /** The Travel filter: Fly, Train, Drive... */
 export const ROUTE_MODE_OPTIONS: { value: RouteMode; label: string }[] = ROUTE_MODES.filter((m) => m !== 'other').map((m) => ({ value: m, label: `${MODE_ICON[m]} ${MODE_LABEL[m]}` }));
@@ -61,6 +73,8 @@ export type RouteSearch = {
   from?: string;
   to?: string;
   sort?: RouteSort;
+  /** Single A to B legs (2 stops) only, for "How people get here". Otherwise only routes of 3+ stops. */
+  legs?: boolean;
 };
 
 type RouteRow = {
@@ -213,7 +227,7 @@ function localSearch(s: RouteSearch): Route[] {
       (!words.length || words.every((w) => text(r).includes(w))) &&
       (!s.country || r.countries.includes(s.country)) &&
       (!s.city || r.stops.includes(s.city.toLowerCase())) &&
-      (!s.stops?.length || s.stops.some((n) => (n === '4' ? r.stops.length >= 4 : r.stops.length === Number(n)))) &&
+      stopCounts(s).some((n) => (n === '4' ? r.stops.length >= 4 : r.stops.length === Number(n))) &&
       (!s.lengths?.length || s.lengths.some((l) => (l === 'short' ? r.days <= 7 : l === 'mid' ? r.days >= 8 && r.days <= 14 : r.days >= 15))) &&
       (!s.months?.length || s.months.some((m) => r.monthCounts[m] > 0)) &&
       (!s.modes?.length || r.modes.some((m) => !!m && s.modes!.includes(m))) &&
@@ -249,7 +263,7 @@ export async function searchRoutes(s: RouteSearch, offset: number, limit: number
       p_words: s.words?.trim() ? s.words.trim().split(/\s+/) : null,
       p_country: s.country || null,
       p_city: s.city || null,
-      p_stops: s.stops?.length ? s.stops.map(Number) : null,
+      p_stops: stopCounts(s).map(Number),
       p_lengths: s.lengths?.length ? s.lengths : null,
       p_months: s.months?.length ? s.months : null,
       // Only sent when picked, so the tab still loads before route-modes-filter.sql is run.

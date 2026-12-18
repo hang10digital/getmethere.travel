@@ -62,7 +62,8 @@ const ANY = "";
 
 /**
  * Explore → Routes: the city routes travellers take ("Rome → Florence → Venice"), from real trips, most
- * travellers first. Each opens its own page with nights per stop, how people got between stops, best months and
+ * travellers first. Only routes of 3 or more stops: single A to B legs show on city pages under "How people get
+ * here" (Mark, 2026-12-18). Each opens its own page with nights per stop, how people got between stops, best months and
  * the trips that took it. ?country=Italy or ?city=rome (from country and city pages) start filtered.
  */
 export default function RoutesScreen() {
@@ -386,7 +387,7 @@ export default function RoutesScreen() {
         <ThemedText themeColor="textSecondary">
           {filtered
             ? "No routes like that yet. Try fewer filters."
-            : "No routes yet. They appear as travellers share trips with more than one stop."}
+            : "No routes yet. They appear as travellers share trips with three or more stops."}
         </ThemedText>
       ) : null}
       {fit ? <AiPicksHead ai={ai} noun="routes" /> : null}
