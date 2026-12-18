@@ -28,6 +28,8 @@ const SRC = {
   marriott: { label: 'AwardWallet: Marriott transfer partners (Apr 2026)', url: 'https://awardwallet.com/blog/marriott-transfer-partners' },
   buyCard: { label: 'One Mile at a Time: which card to buy points with (Jan 2026)', url: 'https://onemileatatime.com/reviews/credit-cards/credit-card-buy-points/' },
   whenBuy: { label: 'The Points Guy: when to buy points and miles (Jul 2026)', url: 'https://thepointsguy.com/guide/when-to-buy-points-miles/' },
+  aeroplanPolicy: { label: 'Air Canada: Aeroplan flight reward policy (CA$39 partner booking fee)', url: 'https://www.aircanada.com/us/en/aco/home/aeroplan/legal/aeroplan-flight-reward-policy.html' },
+  aaTerms: { label: 'American Airlines: AAdvantage terms and conditions (sections 6.A and 6.H)', url: 'https://www.aa.com/web/i18n/aadvantage-program/aadvantage-terms-and-conditions.html' },
   oneworld: { label: 'oneworld: status benefits', url: 'https://oneworld.com/ffp/oneworld-benefits' },
   skyteam: { label: 'SkyTeam: frequent flyer benefits', url: 'https://skyteam.com/en/frequent-flyers/' },
   gmail: { label: 'Google: automatically forward Gmail messages', url: 'https://support.google.com/mail/answer/10957' },
@@ -292,7 +294,7 @@ const awardSeats: LearnGuide = {
   tools: [T.deals, T.search, T.worth, T.alerts],
   updated: 'December 2026',
   checked: LEARN_READ,
-  sources: [SRC.pointMe, SRC.thrifty, SRC.surcharges, wiki('Frequent-flyer_program'), SRC.rewards],
+  sources: [SRC.pointMe, SRC.thrifty, SRC.surcharges, SRC.aeroplanPolicy, wiki('Frequent-flyer_program'), SRC.rewards],
 };
 
 // ---------------------------------------------------------------- Points basics
@@ -357,7 +359,7 @@ const basics: LearnGuide = {
           good: { title: 'Good uses', items: ['Business class on long flights', 'Hotels in expensive cities or busy weeks', 'Flights that cost a lot in cash, like holidays or last-minute trips', 'Moving bank points to a partner for a specific award'] },
           poor: { title: 'Poor uses', items: ['Gift cards and merchandise', 'Paying at checkout in online shops', 'Cheap economy flights you could easily pay for', 'Points kept “for later”: programs can raise prices at any time'] },
         },
-        { kind: 'warn', title: 'Points lose value', text: 'Program terms let airlines change award prices whenever they like (AAdvantage’s terms allow changes “even if the changes affect the value of AAdvantage Rewards already accumulated”). Earn with a trip in mind. See [when programs devalue](/rewards/learn/when-programs-devalue).' },
+        { kind: 'warn', title: 'Points lose value', text: 'Program terms let airlines change award prices whenever they like (AAdvantage’s terms allow changes “even if the changes affect the value of AAdvantage Rewards and Benefits” already earned, status included). Earn with a trip in mind. See [when programs devalue](/rewards/learn/when-programs-devalue).' },
       ],
     },
     {
@@ -380,7 +382,7 @@ const basics: LearnGuide = {
   tools: [T.programs, T.wallet, T.deals],
   updated: 'December 2026',
   checked: LEARN_READ,
-  sources: [wiki('Frequent-flyer_program'), SRC.rewards],
+  sources: [wiki('Frequent-flyer_program'), SRC.aaTerms, SRC.rewards],
 };
 
 // ---------------------------------------------------------------- Buying points
@@ -539,7 +541,7 @@ const earnWithoutFlying: LearnGuide = {
           kind: 'table',
           head: ['Way', 'What to know'],
           rows: [
-            ['**Marriott points to miles**', 'About 37 airline partners, usually **3 points to 1 mile**, plus **5,000 bonus miles** for every 60,000 points moved at once (10,000 with United). No bonus to American, Delta or LifeMiles.'],
+            ['**Marriott points to miles**', 'About 38 airline partners, usually **3 points to 1 mile**, plus **5,000 bonus miles** for every 60,000 points moved at once (10,000 with United). No bonus to American, Delta or LifeMiles.'],
             ['**Rent**', 'Bilt’s cards earn points on rent or a mortgage, up to 1.25 points a dollar depending on your other card spending.'],
             ['**Transfer bonuses**', 'Banks run limited-time bonuses on moving points to partners. [Live bonuses](/rewards/bonuses).'],
           ],
@@ -552,7 +554,7 @@ const earnWithoutFlying: LearnGuide = {
   tools: [T.bonuses, T.wallet, T.chart],
   updated: 'December 2026',
   checked: LEARN_READ,
-  sources: [SRC.dining, SRC.portals, SRC.marriott, wiki('Frequent-flyer_program'), SRC.rewards],
+  sources: [SRC.dining, SRC.portals, SRC.marriott, { label: 'Marriott: how to transfer points to miles', url: 'https://www.marriott.com/loyalty/redeem/travel/points-to-miles.mi' }, wiki('Frequent-flyer_program'), SRC.rewards],
 };
 
 // ---------------------------------------------------------------- Expiry and pooling
@@ -577,7 +579,7 @@ const expiryPooling: LearnGuide = {
           head: ['Program', 'When points expire'],
           rows: [
             ['**United, Delta, Southwest, JetBlue, Atmos Rewards (Alaska), Virgin Atlantic**', 'Never, while your account is open'],
-            ['**American AAdvantage**', '24 months with no earning or spending (exceptions for cardholders and under-21s)'],
+            ['**American AAdvantage**', '24 months with no activity; earning with an AAdvantage card counts, and members under 21 are exempt'],
             ['**Air Canada Aeroplan**', '18 months with no activity (expiry is paused for now)'],
             ['**Cathay Asia Miles**', '18 months with no activity'],
             ['**Avianca LifeMiles**', '12 months with no earning'],
@@ -651,7 +653,7 @@ const expiryPooling: LearnGuide = {
   tools: [T.wallet, T.programs, T.worth],
   updated: 'December 2026',
   checked: LEARN_READ,
-  sources: [SRC.expiry, SRC.pooling, SRC.rewards],
+  sources: [SRC.expiry, SRC.pooling, SRC.aaTerms, { label: 'Chase: do rewards points expire?', url: 'https://www.chase.com/personal/credit-cards/education/rewards-benefits/do-credit-card-points-expire' }, SRC.rewards],
 };
 
 // ---------------------------------------------------------------- Statement emails

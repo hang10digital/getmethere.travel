@@ -214,7 +214,7 @@ const transfers: LearnGuide = {
     {
       heading: 'Hotel points to airlines',
       blocks: [
-        { kind: 'p', text: 'Hotel programs move points to airlines too, but at poor rates. **Marriott Bonvoy** is the best of them: about 37 airline partners, usually **3 points to 1 mile**, plus **5,000 bonus miles** for every 60,000 points moved at once (10,000 with United). There’s no bonus to American, Delta or LifeMiles.' },
+        { kind: 'p', text: 'Hotel programs move points to airlines too, but at poor rates. **Marriott Bonvoy** is the best of them: about 38 airline partners, usually **3 points to 1 mile**, plus **5,000 bonus miles** for every 60,000 points moved at once (10,000 with United). There’s no bonus to American, Delta or LifeMiles.' },
         { kind: 'p', text: 'So 60,000 Marriott points usually become 25,000 miles. It can top up an account for one award, but at our values those points are worth more on hotel nights. AwardWallet’s guide puts Marriott transfers at about a day to Alaska, 1–2 days to Delta and 1–3 days to Air France KLM and British Airways.' },
       ],
     },
