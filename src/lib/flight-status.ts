@@ -144,26 +144,67 @@ export function pickAdb(list: AdbFlight[], fromCode: string): AdbFlight | null {
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
-/** Paid checks a flight gets at most. */
-export const MAX_CHECKS = 9;
+/** Paid checks a flight gets at most. A normal flight uses about 16 (2 AeroDataBox units each, about 5¢ a flight on API.Market Pro). */
+export const MAX_CHECKS = 18;
 
 /**
- * The next paid check: a day before (terminal, times), then 3h, 90m, 45m and 15m before take-off (gates and
- * delays), then 5m, 35m and 90m after the expected landing (landed, bags). Null = done.
+ * Check points before take-off, in minutes. One a day before (terminal, times) and one 6 hours before (early
+ * delays and cancellations), then close together in the last 3 hours, when gates are given and most delays are
+ * announced: every 30 minutes, then every 15 in the last hour. The check run comes every 5 minutes, so a point
+ * is never more than 5 minutes late.
  */
-export function nextCheckAt(o: { dep: number; arr: number | null; live: FlightLive | null; checks: number; now: number }): number | null {
+export const BEFORE_DEP = [24 * 60, 6 * 60, 180, 150, 120, 90, 60, 45, 30, 15, 5];
+/** After take-off: one to confirm it left, then around the expected landing (landed, bag belt). */
+export const AFTER_DEP = 20;
+export const AROUND_ARR = [-20, 5, 30, 75];
+
+/** Every check point for a flight, in order (instants). */
+export function checkPoints(dep: number, arr: number | null): number[] {
+  const a = arr ?? dep + 3 * HOUR;
+  const pts = [...BEFORE_DEP.map((m) => dep - m * MIN), dep + AFTER_DEP * MIN, ...AROUND_ARR.map((m) => a + m * MIN)];
+  return [...new Set(pts)].sort((x, y) => x - y);
+}
+
+/**
+ * The next paid check: the next point in checkPoints after now. Null = done. A failed check retries in
+ * 5 minutes (retryAfterFail), still within MAX_CHECKS.
+ */
+export function nextCheckAt(o: { dep: number; arr: number | null; live: FlightLive | null; checks: number; now: number; failed?: boolean }): number | null {
   const { dep, now, live, checks } = o;
   if (checks >= MAX_CHECKS) return null;
   if (live?.state === 'cancelled' || live?.state === 'landed' || live?.state === 'diverted') return null;
-  if (live?.notFound && checks >= 2) return null;
-  // No check yet and it's within a day: now.
-  if (checks === 0 && now >= dep - 24 * HOUR - 10 * MIN) return now;
+  if (live?.notFound && checks >= 3) return null;
   const arr = o.arr ?? dep + 3 * HOUR;
-  const points = [dep - 24 * HOUR, dep - 3 * HOUR, dep - 90 * MIN, dep - 45 * MIN, dep - 15 * MIN, arr + 5 * MIN, arr + 35 * MIN, arr + 90 * MIN];
-  const next = points.find((p) => p > now + MIN);
+  // A failed call: try again soon, unless the flight is long over.
+  if (o.failed) return now < arr + 4 * HOUR ? now + 5 * MIN : null;
+  // No check yet and it's already within a day (added late, or the day-before point passed): now.
+  if (checks === 0 && now >= dep - 24 * HOUR) return now;
+  const next = checkPoints(dep, o.arr).find((p) => p > now + MIN);
   if (next) return next;
   // Running very late with no landing yet: once more in half an hour, for up to 4 hours after the expected landing.
   return now < arr + 4 * HOUR ? now + 30 * MIN : null;
+}
+
+/**
+ * How timely an alert was, for the reliability log. Take-off and landing: minutes after it happened that we
+ * found out (late = over 30). Cancellations: found after the planned take-off = late. Gates and delays: minutes
+ * before take-off that people heard (lead; late = under 10 minutes to go).
+ */
+export function alertTiming(type: FlightEvent['type'], live: FlightLive, dep: number, now: number): { lagMin: number; ok: boolean; measure: 'late' | 'lead' } {
+  const mins = (ms: number) => Math.round(ms / MIN);
+  if (type === 'dep') {
+    const at = Date.parse(live.revDep ?? '') || dep;
+    const lag = mins(now - at);
+    return { lagMin: lag, ok: lag <= 30, measure: 'late' };
+  }
+  if (type === 'land') {
+    const at = Date.parse(live.revArr ?? live.schedArr ?? '');
+    const lag = at ? mins(now - at) : 0;
+    return { lagMin: lag, ok: lag <= 30, measure: 'late' };
+  }
+  const lead = mins((Date.parse(live.revDep ?? '') || dep) - now);
+  if (type === 'cancel' || type === 'divert') return { lagMin: lead, ok: type === 'divert' || lead > 0, measure: 'lead' };
+  return { lagMin: lead, ok: lead >= 10, measure: 'lead' };
 }
 
 /** Departure and arrival instants to plan around: the latest estimate, else the schedule, else the itinerary's. */

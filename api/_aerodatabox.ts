@@ -15,9 +15,10 @@ export const aeroDataBoxReady = () => !!(MARKET_KEY || RAPID_KEY);
 export async function adbFlights(number: string, date: string): Promise<AdbFlight[]> {
   const path = `flights/number/${encodeURIComponent(number)}/${date}?withAircraftImage=false&withLocation=false&dateLocalRole=Departure`;
   const res = MARKET_KEY
-    ? await fetch(`https://prod.api.market/api/v1/aedbx/aerodatabox/${path}`, { headers: { 'x-api-market-key': MARKET_KEY, accept: 'application/json' } })
+    ? await fetch(`https://prod.api.market/api/v1/aedbx/aerodatabox/${path}`, { headers: { 'x-api-market-key': MARKET_KEY, accept: 'application/json' }, signal: AbortSignal.timeout(12_000) })
     : await fetch(`https://aerodatabox.p.rapidapi.com/${path}`, {
         headers: { 'X-RapidAPI-Key': RAPID_KEY, 'X-RapidAPI-Host': 'aerodatabox.p.rapidapi.com', accept: 'application/json' },
+        signal: AbortSignal.timeout(12_000),
       });
   if (res.status === 204 || res.status === 404) return [];
   if (!res.ok) throw new Error(`aerodatabox ${res.status}`);

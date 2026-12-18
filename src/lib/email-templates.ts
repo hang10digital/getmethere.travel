@@ -20,7 +20,7 @@ export type CommCategory = 'trips' | 'friends' | 'messages' | 'flight_day' | 'fa
 export type CommPrefs = Partial<Record<CommCategory, Partial<Record<CommChannel, boolean>>>>;
 
 export const COMM_CATEGORIES: { id: CommCategory; label: string; text: string; channels: CommChannel[] }[] = [
-  { id: 'trips', label: 'Trip activity', text: 'Trip invites, replies to you in trip chat, to-dos given to you and Trip check alerts.', channels: ['email', 'push', 'bell'] },
+  { id: 'trips', label: 'Trip activity', text: 'Trip invites, replies to you in trip chat, to-dos given to you, Trip check alerts and booking emails you forward once they’re read.', channels: ['email', 'push', 'bell'] },
   { id: 'friends', label: 'Travel friends', text: 'Friend requests, and friends who share their flights with you.', channels: ['email', 'push', 'bell'] },
   { id: 'messages', label: 'Messages', text: 'New messages from travel friends. Email only if you haven’t read them after 15 minutes. Mute one chat from its ⋯ menu.', channels: ['email', 'push', 'bell'] },
   { id: 'flight_day', label: 'Flight day', text: 'Check-in reminders, time to leave, gate changes, delays and landings. Pick which ones on Your alerts.', channels: ['email', 'push', 'bell'] },
@@ -44,6 +44,7 @@ export const KIND_CATEGORY: Record<string, CommCategory> = {
   comment_reply: 'trips',
   todo: 'trips',
   trip_check: 'trips',
+  email_import: 'trips',
   points_watch: 'points',
   friend_request: 'friends',
   friend_accepted: 'friends',

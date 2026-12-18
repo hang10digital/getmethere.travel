@@ -17,6 +17,7 @@ import {
   emailItemInput,
   pendingIndexes,
   PLANS_ADDRESS,
+  reportImportProblem,
   skipFromImport,
   tripInboxAddress,
   loadSenderEmails,
@@ -81,6 +82,9 @@ export function EmailImports({
   const theme = useTheme();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The import whose "Something wrong?" box is open, and the ones already reported. */
+  const [reporting, setReporting] = useState<string | null>(null);
+  const [reported, setReported] = useState<string[]>([]);
   const shown = imports.filter((i) => (i.status === 'ready' && pendingIndexes(i).length) || noticeFor(i));
   if (!shown.length) return null;
 
@@ -103,9 +107,23 @@ export function EmailImports({
   return (
     <View style={{ gap: Spacing.two }}>
       {shown.map((imp) => {
+        const report = (
+          <ReportProblem
+            imp={imp}
+            open={reporting === imp.id}
+            done={reported.includes(imp.id)}
+            onOpen={() => setReporting(reporting === imp.id ? null : imp.id)}
+            onSent={() => {
+              setReported([...reported, imp.id]);
+              setReporting(null);
+            }}
+          />
+        );
         if (imp.status !== 'ready') {
+          const canReport = imp.source === 'email' && (imp.status === 'not_travel' || imp.status === 'failed');
           return (
-            <View key={imp.id} style={[styles.notice, { borderColor: theme.backgroundSelected }]}>
+            <View key={imp.id} style={{ gap: Spacing.one }}>
+            <View style={[styles.notice, { borderColor: theme.backgroundSelected }]}>
               <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
                 <ThemedText type="smallBold">{sourceName(imp)}</ThemedText> · {noticeFor(imp)!(imp)}
                 {imp.files.some((f) => f.idDocument) ? (
@@ -117,6 +135,13 @@ export function EmailImports({
                   </>
                 ) : null}
               </ThemedText>
+              {canReport && !reported.includes(imp.id) ? (
+                <Pressable onPress={() => setReporting(reporting === imp.id ? null : imp.id)} hitSlop={8} accessibilityRole="button">
+                  <ThemedText type="small" themeColor="textSecondary">
+                    It was a booking?
+                  </ThemedText>
+                </Pressable>
+              ) : null}
               {imp.status === 'processing' ? (
                 <ActivityIndicator size="small" color={Accent} />
               ) : (
@@ -126,6 +151,8 @@ export function EmailImports({
                   </ThemedText>
                 </Pressable>
               )}
+            </View>
+            {canReport ? report : null}
             </View>
           );
         }
@@ -155,12 +182,20 @@ export function EmailImports({
                   {imp.files[0]?.renamedFrom ? ` Renamed from “${imp.files[0].renamedFrom}”.` : ''}
                 </ThemedText>
               </View>
+              {imp.source === 'email' && !reported.includes(imp.id) ? (
+                <Pressable onPress={() => setReporting(reporting === imp.id ? null : imp.id)} hitSlop={8} accessibilityRole="button">
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Something wrong?
+                  </ThemedText>
+                </Pressable>
+              ) : null}
               <Pressable onPress={() => dismiss(imp)} hitSlop={8} accessibilityRole="button">
                 <ThemedText type="small" themeColor="textSecondary">
                   {busy === `${imp.id}:x` ? 'Dismissing…' : 'Dismiss'}
                 </ThemedText>
               </Pressable>
             </View>
+            {imp.source === 'email' ? report : null}
             {pending.map((n) => {
               const e = imp.items[n];
               const input = emailItemInput(e);
@@ -509,6 +544,61 @@ export function SenderEmails({ user }: { user: User }) {
           {note}
         </ThemedText>
       ) : null}
+      <ErrorText message={error} />
+    </View>
+  );
+}
+
+/**
+ * "Something wrong?" under a forwarded email's card: a line about what the AI missed or got wrong. It goes to
+ * Admin → Reliability with the email's subject and status, so misreads can be fixed in the reading rules.
+ */
+function ReportProblem({ imp, open, done, onOpen, onSent }: { imp: EmailImport; open: boolean; done: boolean; onOpen: () => void; onSent: () => void }) {
+  const theme = useTheme();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (done) {
+    return (
+      <ThemedText type="small" themeColor="textSecondary" style={{ paddingHorizontal: Spacing.one }}>
+        Thanks. We’ll look at what went wrong with this email.
+      </ThemedText>
+    );
+  }
+  if (!open) return null;
+  const send = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await reportImportProblem(imp.id, text);
+      setText('');
+      onSent();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'That didn’t send.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <Row style={{ flexWrap: 'wrap' }}>
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          placeholder={imp.status === 'ready' ? 'What did we get wrong? (wrong date, missing hotel…)' : 'What was in it? (a flight, a hotel…)'}
+          placeholderTextColor={theme.textSecondary}
+          maxLength={500}
+          accessibilityLabel="What went wrong"
+          onSubmitEditing={send}
+          style={[styles.input, { flex: 1, minWidth: 200, color: theme.text, borderColor: theme.backgroundSelected }]}
+        />
+        <Button label={busy ? 'Sending…' : 'Send'} variant="secondary" onPress={send} disabled={busy} />
+        <Pressable onPress={onOpen} hitSlop={8} accessibilityRole="button">
+          <ThemedText type="small" themeColor="textSecondary">
+            Cancel
+          </ThemedText>
+        </Pressable>
+      </Row>
       <ErrorText message={error} />
     </View>
   );
