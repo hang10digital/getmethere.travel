@@ -59,6 +59,7 @@ export default function AirlineScreen() {
 }
 
 /** "2026-12-17" → "December 2026". */
+const readDayOf = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const checkedMonth = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 /** "Southwest Airlines'", "Delta's". */
@@ -73,7 +74,7 @@ function AirlinePage({ a }: { a: AirlineInfo }) {
   const photo = airlinePhoto(a.code);
   const narrow = useWindowDimensions().width < 600;
   const site = full?.site ?? (light?.site || undefined);
-  const checked = full?.checked ?? (a.basic ? checkedMonth(AIRLINE_LIST_CHECKED) : a.inGuide ? 'December 2026' : undefined);
+  const checked = (full?.read && readDayOf(full.read)) || full?.checked || (a.basic ? checkedMonth(AIRLINE_LIST_CHECKED) : a.inGuide ? 'December 2026' : undefined);
   usePageMeta({
     title: `${a.name} guide: fares, bags, seats and lounges`,
     description: a.summary ?? `Fares, cabins, lounges and loyalty on ${a.name}.`,
@@ -142,13 +143,29 @@ function AirlinePage({ a }: { a: AirlineInfo }) {
         glance={glance}
         sections={sections}
         end={
+          <View style={{ gap: Spacing.three }}>
+            {full?.sources?.length ? (
+              <View style={{ gap: 4 }}>
+                <ThemedText type="smallBold">Sources{full.read ? ` (read ${readDayOf(full.read)})` : ''}</ThemedText>
+                {full.sources.map((s) => (
+                  <Link key={s.url} href={s.url as Href} target="_blank">
+                    <ThemedText type="small" style={{ color: Accent }}>
+                      {s.label} ↗
+                    </ThemedText>
+                  </Link>
+                ))}
+              </View>
+            ) : null}
           <ThemedText type="small" themeColor="textSecondary">
-            {full
+            {full?.read
+              ? `Every fact here was read on the pages listed above on ${readDayOf(full.read)}, ${possessive(a.name)} own first. Airlines change fares, fees and cabins often, so check with ${a.name} before you book.`
+              : full
               ? `Checked ${full.checked} against ${possessive(a.name)} own fare, bag and on-board pages. Airlines change fares, fees and cabins often, so check with ${a.name} before you book.`
               : a.basic
                 ? `Basic facts on ${a.name} from Wikidata, checked ${checkedMonth(AIRLINE_LIST_CHECKED)}; alliance from the alliance's own member list. A full guide is on the way. Fares, bags and alliances change, so check with ${a.name} before you book.`
                 : `A short guide to ${a.name}, last reviewed December 2026. Fares, bags and alliances change, so check with ${a.name} before you book.`}
           </ThemedText>
+          </View>
         }
       />
 
@@ -199,7 +216,7 @@ function glanceFor(a: AirlineInfo, full?: AirlineFull, light?: AirlineLight): Gl
     facts.push({ icon: 'plane', label: 'Codes', value: [`IATA ${a.code}`, a.icao ? `ICAO ${a.icao}` : ''].filter(Boolean).join(' · ') });
     if (a.founded) facts.push({ icon: 'calendar', label: 'Founded', value: a.founded });
   }
-  if (a.inGuide && !a.basic) facts.push({ icon: 'check', label: 'Checked', value: full?.checked ?? 'December 2026' });
+  if (a.inGuide && !a.basic) facts.push({ icon: 'check', label: 'Checked', value: (full?.read && readDayOf(full.read)) || full?.checked || 'December 2026' });
   if (a.basic) facts.push({ icon: 'check', label: 'Checked', value: checkedMonth(AIRLINE_LIST_CHECKED) });
   return facts;
 }

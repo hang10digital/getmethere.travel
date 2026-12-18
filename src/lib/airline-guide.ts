@@ -11,7 +11,7 @@ import { AIRLINE_PHOTOS } from './airline-photos-data';
 import { commonsThumb } from './commons';
 import { LOUNGES, type Lounge } from './lounges';
 import { airlineFull } from './airline-guide-full';
-import { isShown, withAddedSource } from './data-trust';
+import { isShown, readConfidence, withAddedSource } from './data-trust';
 import type { Confidence } from './source-tiers';
 import { ALLIANCE_NAMES, PROGRAMS, type Alliance, type Program } from './wallet';
 
@@ -75,8 +75,11 @@ export const airlineListCodes = (): string[] => [...airlineGuideCodes(), ...list
  * short summaries were written without links: unverified, so the summary hides until the weekly re-check sources it. Alliance, hubs and program stay: other pages rely on them,
  * and they're first in the re-check queue.
  */
-export const airlineConfidence = (code: string): Confidence =>
-  withAddedSource('airline', code, airlineFull(code)?.site || listedAirline(code) ? 'sourced' : 'unverified');
+export const airlineConfidence = (code: string): Confidence => {
+  const f = airlineFull(code);
+  if (f?.read) return withAddedSource('airline', code, readConfidence(f.sources, f.read));
+  return withAddedSource('airline', code, f?.site || listedAirline(code) ? 'sourced' : 'unverified');
+};
 
 const memo = new Map<string, AirlineInfo | null>();
 
