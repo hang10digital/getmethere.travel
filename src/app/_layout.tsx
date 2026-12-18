@@ -1,6 +1,8 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import { useEffect } from 'react';
 
+import { useDragScroll } from '@/hooks/use-drag-scroll';
+
 import { JumpButton } from '@/components/jump-menu';
 import { AskBubbleHost } from '@/components/ask-bubble';
 import { JoinSheetHost } from '@/components/join-sheet';
@@ -24,6 +26,7 @@ export default function RootLayout() {
   const pathname = usePathname();
   useEffect(() => recordPath(pathname), [pathname]);
   useEffect(() => startSession(), []);
+  useDragScroll();
   // These three are background top-ups (admin edits, re-check records, ticket matches; all cached in the
   // browser). They wait until the page itself has loaded, so they don't compete with it for the phone's
   // connection (Mark, 2026-12-17: 3-4 s loads).
