@@ -57,11 +57,11 @@ async function limited<T>(job: () => Promise<T>): Promise<T> {
 const found = new Map<string, Promise<FoundPhoto | null>>();
 
 /**
- * Lookups of one admin check that got no proper answer (timed out, network error, an error page, Openverse's
- * daily limit). Counted per check, not page-wide: the tools run three places at once, and one place's failed
- * search used to leave the other two unmarked as well.
+ * Lookups of one admin check: how many got no proper answer (timed out, network error, an error page,
+ * Openverse's daily limit) and how many did. Counted per check, not page-wide: the tools run three places at
+ * once, and one place's failed search used to leave the other two unmarked as well.
  */
-type Track = { failed: number };
+type Track = { failed: number; answered: number };
 
 /** fetch with a time limit, so one slow lookup can't hold up the queue. */
 async function getJson<T>(url: string, track?: Track): Promise<T | null> {
@@ -69,7 +69,7 @@ async function getJson<T>(url: string, track?: Track): Promise<T | null> {
   const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
     const res = await fetch(url, { signal: ctrl.signal });
-    if (!res.ok && track) track.failed++;
+    if (track) track[res.ok ? 'answered' : 'failed']++;
     return res.ok ? ((await res.json()) as T) : null;
   } catch (e) {
     if (track) track.failed++;
@@ -271,7 +271,7 @@ let openverseResting = false;
  */
 async function openverseHits(query: string, track?: Track): Promise<Hit[]> {
   if (openverseResting) {
-    if (track) track.failed++; // Not asked, so not a full check.
+    if (track) track.failed++; // Not asked.
     return [];
   }
   const url =
@@ -286,7 +286,7 @@ async function openverseHits(query: string, track?: Track): Promise<Hit[]> {
   try {
     const res = await fetch(url, { signal: ctrl.signal });
     if (res.status === 429) openverseResting = true;
-    if (!res.ok && track) track.failed++;
+    if (track) track[res.ok ? 'answered' : 'failed']++;
     data = res.ok ? ((await res.json()) as Res) : null;
   } catch (e) {
     if (track) track.failed++;
@@ -471,17 +471,26 @@ function ownWikiPhotoNow(title: string, town?: string, category?: Category, whol
 }
 
 /**
- * Admin photo tool (Use Wikipedia photos): a fresh look for the place's own article's lead photo, whole title
- * only, saying whether it was a full check (Wikipedia answered every search), so the place can be marked checked.
+ * What an admin photo check came to: the photo found, if any, and whether the place was looked up at all
+ * (at least one search got an answer). A place that was looked up leaves "new" for good, even when a site
+ * didn't answer or Openverse had hit its daily limit: re-checks try it again later, oldest first. Only a
+ * check where nothing answered (offline, every site down) leaves it new.
  */
-export async function checkOwnWikiPhoto(title: string, town?: string, category?: Category): Promise<{ photo: FoundPhoto | null; full: boolean }> {
-  const track: Track = { failed: 0 };
+export type PhotoCheck = { photo: FoundPhoto | null; looked: boolean };
+
+async function check(job: (track: Track) => Promise<FoundPhoto | null>): Promise<PhotoCheck> {
+  const track: Track = { failed: 0, answered: 0 };
   try {
-    const photo = await limited(() => ownWikiLookup(title, town, category, true, track));
-    return { photo, full: !!photo || track.failed === 0 };
+    const photo = await limited(() => job(track));
+    return { photo, looked: !!photo || track.answered > 0 };
   } catch {
-    return { photo: null, full: false };
+    return { photo: null, looked: track.answered > 0 };
   }
+}
+
+/** Admin photo tool (Use Wikipedia photos): a fresh look for the place's own article's lead photo, whole title only. */
+export function checkOwnWikiPhoto(title: string, town?: string, category?: Category): Promise<PhotoCheck> {
+  return check((track) => ownWikiLookup(title, town, category, true, track));
 }
 
 async function ownWikiLookup(title: string, town: string | undefined, category: Category | undefined, whole: boolean, track?: Track): Promise<FoundPhoto | null> {
@@ -617,18 +626,9 @@ export function findPlacePhoto(name: string, town?: string, category?: Category)
 /** Whether Openverse has said "enough for today" in this visit (admin photo tool shows it). */
 export const openverseLimitReached = () => openverseResting;
 
-/**
- * Admin photo tool: a fresh lookup that also says whether it was a full check. Not full when a lookup failed
- * (network, a site down) or Openverse had hit its daily limit, so the place can be counted as still unchecked.
- */
-export async function checkPlacePhoto(name: string, town?: string, category?: Category): Promise<{ photo: FoundPhoto | null; full: boolean }> {
-  const track: Track = { failed: 0 };
-  try {
-    const photo = await limited(() => lookUp(name, town, category, track));
-    return { photo, full: !!photo || track.failed === 0 };
-  } catch {
-    return { photo: null, full: false };
-  }
+/** Admin photo tool (Find photos): a fresh lookup on Wikipedia, Commons, then Openverse. */
+export function checkPlacePhoto(name: string, town?: string, category?: Category): Promise<PhotoCheck> {
+  return check((track) => lookUp(name, town, category, track));
 }
 
 let loadedAll: Promise<void> | null = null;
