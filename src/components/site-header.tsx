@@ -13,6 +13,7 @@ import { AccountMenu } from './account-menu';
 import { LineIcon } from './line-icon';
 import { CountBadge, navHidden, SECTIONS, useNavMode, useNavPlace, useNewTripHref, useTripsWaiting } from './main-nav';
 import { MessagesButton } from './messages-dropdown';
+import { NavHoverMenu } from './nav-hover-menu';
 import { NotificationBell } from './notifications-ui';
 import { SiteSearchButton } from './site-search';
 import { ThemedText } from './themed-text';
@@ -22,7 +23,7 @@ import { ThemedView } from './themed-view';
  * The site header. Wide screens: logo, then Travel (first and bold) and Explore · Flights · Hotels · Rewards ·
  * Resources as words with an accent line under where you are, then ✨ AI, + New trip, search, the bell and
  * the account menu. Phones and tablets: just the logo and search; the bottom tabs (main-nav.tsx) carry the rest.
- * No Home link: the logo goes home. Dark mode and Travel credits live in the account menu.
+ * Resting the mouse on a word drops down its section's tabs (nav-hover-menu.tsx). No Home link: the logo goes home. Dark mode and Travel credits live in the account menu.
  */
 export function SiteHeader() {
   const pathname = usePathname();
@@ -79,16 +80,18 @@ export function SiteHeader() {
             const on = x.key === 'trips' ? trips : x.key === section;
             const first = i === 0;
             return (
-              <Link key={x.key} href={x.href} asChild>
-                <Pressable accessibilityRole="link" accessibilityState={{ selected: on }} style={StyleSheet.flatten([styles.word, on && styles.wordOn])}>
-                  <ThemedText
-                    themeColor={on || first ? 'text' : 'textSecondary'}
-                    style={[styles.wordText, first && styles.wordFirst, on && { fontWeight: '700' }]}>
-                    {x.label}
-                  </ThemedText>
-                  {first ? <CountBadge n={waiting} /> : null}
-                </Pressable>
-              </Link>
+              <NavHoverMenu key={x.key} sectionKey={x.key}>
+                <Link href={x.href} asChild>
+                  <Pressable accessibilityRole="link" accessibilityState={{ selected: on }} style={StyleSheet.flatten([styles.word, on && styles.wordOn])}>
+                    <ThemedText
+                      themeColor={on || first ? 'text' : 'textSecondary'}
+                      style={[styles.wordText, first && styles.wordFirst, on && { fontWeight: '700' }]}>
+                      {x.label}
+                    </ThemedText>
+                    {first ? <CountBadge n={waiting} /> : null}
+                  </Pressable>
+                </Link>
+              </NavHoverMenu>
             );
           })}
         </View>
