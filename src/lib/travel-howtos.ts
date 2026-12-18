@@ -1250,60 +1250,7 @@ const FIRST_HOWTOS: TravelHowto[] = [
   rewritten('legroom-by-airline'),
   rewritten('basic-economy-compared'),
   rewritten('carry-on-sizes'),
-  {
-    id: 'wifi-by-airline',
-    group: 'compare',
-    title: 'Free Wi-Fi by airline',
-    blurb: 'Which airlines have free Wi-Fi now, who gets it, and where there’s none.',
-    cover: { file: 'Helvetic_Airways_E90-E2_economy_class_seat.jpg', path: 'c/c4', credit: 'Stimpy, CC BY-SA' },
-    keywords: ['wifi', 'wi-fi', 'free wifi', 'free wi-fi', 'internet on plane', 'starlink', 'inflight wifi', 'in-flight wifi', 'wifi on plane', 'stream on plane', 'work on the plane'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'wifi', label: 'Free for all', value: 'JetBlue, Hawaiian' },
-      { icon: 'check', label: 'Free for members', value: 'Delta, United, American…' },
-      { icon: 'x', label: 'None', value: 'Frontier, Allegiant' },
-      { icon: 'lightbulb', label: 'Tip', value: 'Join the free program' },
-    ],
-    sections: [
-      {
-        heading: 'Who has free Wi-Fi',
-        blocks: [
-          { kind: 'p', text: 'Most big US airlines now give free Wi-Fi to members of their loyalty program, which costs nothing to join. Sign up before you fly and log in on board.' },
-          {
-            kind: 'table',
-            head: ['Airline', 'Free Wi-Fi?', 'Good to know'],
-            rows: [
-              ['[JetBlue](/airlines/B6)', 'Free for everyone', 'Fast enough to stream on most flights'],
-              ['[Hawaiian](/airlines/HA)', 'Free for everyone (Starlink)', 'Not on flights between the islands'],
-              ['[Delta](/airlines/DL)', 'Free for SkyMiles members', 'Most mainline and many regional jets'],
-              ['[United](/airlines/UA)', 'Free for MileagePlus members', 'Starlink on a growing share of planes'],
-              ['[American](/airlines/AA)', 'Free for AAdvantage members since January 2026', 'Sponsored by AT&T; most of the fleet'],
-              ['[Alaska](/airlines/AS)', 'Free for Atmos Rewards members on Starlink planes', 'Starlink still being fitted across the mainline fleet'],
-              ['[Southwest](/airlines/WN)', 'Free for Rapid Rewards members', 'Others pay per flight'],
-              ['[Frontier](/airlines/F9), Allegiant', 'None', 'Download what you need first'],
-            ],
-            note: 'Checked December 2026. Coverage depends on the plane; a few older or regional jets still charge or have none.',
-          },
-        ],
-      },
-      {
-        heading: 'Making it work',
-        blocks: [
-          {
-            kind: 'checklist',
-            items: [
-              'Join the airline’s free loyalty program before the flight and have your number handy.',
-              'Download films, maps and work files anyway: Wi-Fi drops over oceans and remote areas.',
-              'Bring a charging cable: most new planes have USB or power at the seat, older ones may not.',
-              'Phones on airplane mode with Wi-Fi on avoid roaming charges on international flights.',
-            ],
-          },
-        ],
-      },
-    ],
-    tools: [{ href: '/how-to/phones-and-esims', icon: 'wifi', title: 'Phones abroad', note: 'Data when you land.' }, T.flights, T.lounges],
-  },
+  rewritten('wifi-by-airline'),
   {
     id: 'sports-gear-by-airline',
     group: 'compare',

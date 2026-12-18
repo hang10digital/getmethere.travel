@@ -581,4 +581,107 @@ const legroom: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom];
+const wifi: TravelHowto = {
+  id: 'wifi-by-airline',
+  group: 'compare',
+  title: 'Free Wi-Fi by airline',
+  blurb: 'Which US airlines give free Wi-Fi now, who gets it, which planes have fast Starlink, and where there’s still none.',
+  cover: { file: 'Helvetic_Airways_E90-E2_economy_class_seat.jpg', path: 'c/c4', credit: 'Stimpy, CC BY-SA' },
+  keywords: ['wifi', 'wi-fi', 'free wifi', 'free wi-fi', 'internet on plane', 'starlink', 'inflight wifi', 'in-flight wifi', 'wifi on plane', 'stream on plane', 'work on the plane', 'delta sync', 'fly-fi', 't-mobile wifi', 'at&t wifi', 'which airlines have free wifi'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: '2026-12-18',
+  glance: [
+    { icon: 'wifi', label: 'Free for everyone', value: 'JetBlue' },
+    { icon: 'check', label: 'Free for members', value: 'Delta, United, American, Alaska, Hawaiian, Southwest' },
+    { icon: 'clock', label: 'Coming 2027', value: 'Frontier (Starlink)' },
+    { icon: 'lightbulb', label: 'Tip', value: 'Join the free program first' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Seven of the biggest US airlines now give free Wi-Fi, and on six of them you only need to be a member of the airline’s loyalty program. **JetBlue** is the one that asks for nothing at all: its Fly-Fi is free at every seat on every plane.' },
+        { kind: 'p', text: '2026 was the year it changed. American made Wi-Fi free for AAdvantage members in January, Alaska and Hawaiian switched on free Starlink for Atmos Rewards members by mid-July, and United, Southwest and Alaska spent the year fitting Starlink, which is fast enough to stream. Sign up before you fly and keep your member number handy.' },
+      ],
+    },
+    {
+      heading: 'Who has free Wi-Fi',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Free for', 'Where it works', 'Sponsor'],
+          rows: [
+            [link('B6', 'JetBlue'), 'Everyone', 'Every seat, every plane', '—'],
+            [link('DL', 'Delta'), 'SkyMiles members', 'Nearly all mainline flights; some regional jets still charge', 'T-Mobile'],
+            [link('UA', 'United'), 'MileagePlus members, on Starlink planes', 'Over 400 Starlink planes in June 2026, close to 1,000 expected by the end of 2026', '—'],
+            [link('AA', 'American'), 'AAdvantage members', 'Narrow-body and two-class regional jets from January 2026; nearly every flight by spring', 'AT&T'],
+            [link('AS', 'Alaska'), 'Atmos Rewards members', 'All regional jets; mainline being fitted, done in 2027', 'T-Mobile'],
+            [link('HA', 'Hawaiian'), 'Atmos Rewards members', 'Flights to North America and abroad; none between the islands', 'T-Mobile'],
+            [link('WN', 'Southwest'), 'Rapid Rewards members', 'Fleetwide; Starlink on 300+ planes by the end of 2026', 'T-Mobile'],
+            [link('F9', 'Frontier'), '—', 'Starlink from early 2027', '—'],
+          ],
+          note: 'Read on each airline’s Wi-Fi page or newsroom on 18 December 2026. Coverage depends on the plane: your booking or the app tells you before you fly.',
+        },
+        { kind: 'airlines', codes: ['B6', 'DL', 'UA', 'AA', 'AS', 'WN'] },
+      ],
+    },
+    {
+      heading: 'Starlink and streaming',
+      blocks: [
+        { kind: 'p', text: 'Starlink is SpaceX’s satellite internet, and Alaska says it is at least **7 times faster** than older airline Wi-Fi. United, Alaska, Hawaiian and Southwest are fitting it, and Frontier will start in early 2027. On Delta, streaming video and music works on planes with Delta Sync Wi-Fi, but voice and video calls are not allowed.' },
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'wifi', title: 'United', tag: 'Starlink', text: 'Free for MileagePlus members on Starlink planes. You get a notice before the flight if yours has it.' },
+            { icon: 'wifi', title: 'Alaska and Hawaiian', tag: 'Starlink', text: 'Free for Atmos Rewards members. Under-18s can log in with their booking details instead.' },
+            { icon: 'wifi', title: 'Southwest', tag: 'Starlink', text: 'Free for Rapid Rewards members on every plane, with Starlink on more than 300 by the end of 2026.' },
+            { icon: 'wifi', title: 'Frontier', tag: 'From 2027', text: 'Starlink starts on the first planes in early 2027, and USB-C power at the seat is planned across the fleet the same year.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Where Wi-Fi drops out',
+      blocks: [
+        {
+          kind: 'checklist',
+          items: [
+            'Hawaiian’s flights between the islands have no Wi-Fi.',
+            'Delta has no Wi-Fi over China or Morocco, and it can drop briefly over Alaska.',
+            'On flights to or from Argentina, Guatemala, Hong Kong, Saudi Arabia and South Korea, Delta switches it off below 10,000 feet.',
+            'Regional jets that haven’t been fitted may still charge, or have none.',
+          ],
+        },
+        { kind: 'tip', title: 'Download first anyway', text: 'Save films, maps and work files before you board. Free Wi-Fi is great when it works, but the plane you get decides whether it’s there.' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Which US airlines have free Wi-Fi?', a: 'JetBlue for everyone; Delta, United (on Starlink planes), American, Alaska, Hawaiian and Southwest for members of their loyalty programs.' },
+            { q: 'Do I have to pay to join the loyalty program?', a: 'No. Delta and Alaska both say joining is free, and Delta lets you join on board.' },
+            { q: 'Can I stream Netflix on the plane?', a: 'On Starlink planes and on Delta Sync Wi-Fi, yes. Video and voice calls aren’t allowed on Delta.' },
+            { q: 'Does Frontier have Wi-Fi?', a: 'Frontier plans Starlink from early 2027.' },
+            { q: 'Does Hawaiian have Wi-Fi between the islands?', a: 'No. Wi-Fi is on Hawaiian’s flights to North America and international routes only.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [{ href: '/how-to/phones-and-esims', icon: 'wifi', title: 'Phones abroad', note: 'Data when you land.' }, { href: '/how-to/legroom-by-airline', icon: 'up', title: 'Legroom by airline', note: 'Economy and extra-legroom seats.' }, TOOLS.cards],
+  sources: [
+    { label: 'JetBlue: flying with us (Fly-Fi)', url: 'https://www.jetblue.com/flying-with-us' },
+    { label: 'Delta: onboard Wi-Fi', url: 'https://www.delta.com/us/en/onboard/inflight-entertainment/onboard-wifi' },
+    { label: 'United: Starlink rollout (Jun 2026)', url: 'https://united.mediaroom.com/2026-06-22-United-Accelerates-Starlink-Wi-Fi-Rollout-with-First-Widebody-Transatlantic-Flight' },
+    { label: 'American Airlines: free Wi-Fi sponsored by AT&T (Jan 2026)', url: 'https://news.aa.com/news/news-details/2026/American-Airlines-launches-FREE-high-speed-Wi-Fi-sponsored-by-ATT-available-on-more-aircraft-than-any-other-carrier-in-the-world/default.aspx' },
+    { label: 'Alaska Airlines: free Wi-Fi on Alaska and Hawaiian (Jun 2026)', url: 'https://news.alaskaair.com/guest-experience/atmos-rewards-members-unlock-free-inflight-wi-fi-on-alaska-hawaiian-airlines-thanks-to-t-mobile/' },
+    { label: 'Southwest: Starlink Wi-Fi (Feb 2026)', url: 'https://investors.southwest.com/news-events/press-releases/detail/1917/southwest-airlines-brings-starlink-ultra-fast-wifi-onboard' },
+    { label: 'Frontier: inflight experience', url: 'https://www.flyfrontier.com/inflight-experience/' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi];
