@@ -8,7 +8,7 @@ import { HoverHint } from '@/components/hover-hint';
 import { LineIcon } from '@/components/line-icon';
 import { CompareShelf } from '@/components/compare-shelf';
 import { LookGroup, useLookPress } from '@/components/look-group';
-import { SelectField } from '@/components/select-field';
+import { FilterBar, SingleSelect } from '@/components/explore-ui';
 import { BankPrograms } from '@/components/rewards-hub';
 import { RewardsTabs } from '@/components/rewards-tabs';
 import { ThemedText } from '@/components/themed-text';
@@ -28,6 +28,14 @@ import { CARDS, type CardProduct } from '@/lib/wallet';
 type Kind = 'all' | CardKind;
 type Fee = 'any' | 'none' | 'low' | 'mid' | 'premium';
 type Sort = 'offer' | 'earning' | 'fee' | 'popular' | 'votes';
+
+const SORTS: { value: Sort; label: string }[] = [
+  { value: 'offer', label: 'Best offer' },
+  { value: 'earning', label: 'Most earning' },
+  { value: 'fee', label: 'Lowest fee' },
+  { value: 'popular', label: 'In most wallets' },
+  { value: 'votes', label: 'Top voted' },
+];
 
 const KINDS: { value: Kind; label: string }[] = [
   { value: 'all', label: 'All cards' },
@@ -96,7 +104,14 @@ export default function CompareCardsScreen() {
     };
   }, []);
   const theme = useTheme();
-  const sel = (w: number, full?: boolean) => (width < 640 ? (full ? width - 64 : Math.floor((width - 64 - Spacing.two) / 2)) : w);
+  const filtered = bestFor !== 'any' || kind !== 'all' || issuer !== 'all' || fee !== 'any' || lounges;
+  const clearFilters = () => {
+    setBestFor('any');
+    setKind('all');
+    setIssuer('all');
+    setFee('any');
+    setLounges(false);
+  };
   const togglePick = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MAX_COMPARE ? p : [...p, id]));
 
   const rows = useMemo<Row[]>(
@@ -177,34 +192,19 @@ export default function CompareCardsScreen() {
 
       <View style={{ gap: Spacing.three }}>
         <ThemedText type="subtitle">Every card</ThemedText>
-        <View style={[styles.toolbar, { backgroundColor: theme.backgroundElement }, width < 640 && { gap: Spacing.two, padding: Spacing.two + 4 }]}>
-          <SelectField<BestFor> label="Best for" value={bestFor} onChange={setBestFor} options={BEST_FOR.map(({ value, label }) => ({ value, label }))} width={sel(180, true)} />
-          <SelectField<Kind> label="Card type" value={kind} onChange={setKind} options={KINDS} width={sel(130)} />
-          <SelectField<string> label="Issuer" value={issuer} onChange={setIssuer} options={issuers} width={sel(170)} />
-          <SelectField<Fee> label="Yearly fee" value={fee} onChange={setFee} options={FEES.map(({ value, label }) => ({ value, label }))} width={sel(120)} />
-          <SelectField<Sort>
-            label="Sort by"
-            value={sort}
-            onChange={setSort}
-            options={[
-              { value: 'offer', label: 'Best offer' },
-              { value: 'earning', label: 'Most earning' },
-              { value: 'fee', label: 'Lowest fee' },
-              { value: 'popular', label: 'In most wallets' },
-              { value: 'votes', label: 'Top voted' },
-            ]}
-            width={sel(150)}
-          />
-          <Pressable onPress={() => setLounges((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: lounges }} style={styles.check}>
-            <View style={[styles.box, { borderColor: lounges ? Accent : theme.textSecondary, backgroundColor: lounges ? Accent : 'transparent' }]}>
-              {lounges ? <ThemedText style={styles.tick}>✓</ThemedText> : null}
-            </View>
-            <ThemedText type="small">Lounge access</ThemedText>
-          </Pressable>
-          <ThemedText type="small" themeColor="textSecondary" style={styles.count}>
-            {shown.length} card{shown.length === 1 ? '' : 's'}
-          </ThemedText>
-        </View>
+        <FilterBar
+          count={shown.length}
+          noun={['card', 'cards']}
+          onClear={filtered ? clearFilters : undefined}
+          sorts={SORTS}
+          sort={sort}
+          onSort={setSort}>
+          <SingleSelect label="Best for" value={bestFor} options={BEST_FOR.map(({ value, label }) => ({ value, label }))} onChange={setBestFor} />
+          <SingleSelect label="Card type" value={kind} options={KINDS} onChange={setKind} />
+          <SingleSelect label="Issuer" value={issuer} options={issuers} onChange={setIssuer} />
+          <SingleSelect label="Yearly fee" value={fee} options={FEES.map(({ value, label }) => ({ value, label }))} onChange={setFee} />
+          <SingleSelect label="Lounges" value={lounges ? 'yes' : 'any'} options={[{ value: 'any', label: 'Any' }, { value: 'yes', label: 'Lounge access' }]} onChange={(v) => setLounges(v === 'yes')} />
+        </FilterBar>
       </View>
 
       <LookGroup>
