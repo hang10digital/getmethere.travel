@@ -15,12 +15,13 @@ import { citySlug } from './discover';
 import { norm } from './geo';
 import { hotelBrandHref, hotelBrands, subBrandHref, subBrandsOf } from './hotel-brands';
 import { rewardsHref, rewardsPrograms } from './rewards';
+import { AIRPORTS, LOUNGES } from './lounges';
 import { LEARN } from './rewards-learn';
 import { cleanQuery, closeTypo, makeDoc, namedIn, queryTerms, relevance, termWeights, type Doc } from './search-relevance';
 import { TRAVEL_HOWTOS, howtoPath, howtoText } from './travel-howtos';
 import { ALL_TOOLS } from './travel-tools';
 
-export type SearchKind = 'city' | 'country' | 'place' | 'airport' | 'airline' | 'hotel' | 'rewards' | 'article' | 'tool' | 'shortcut';
+export type SearchKind = 'city' | 'country' | 'place' | 'airport' | 'lounge' | 'airline' | 'hotel' | 'rewards' | 'article' | 'tool' | 'shortcut';
 export type SearchHit = { kind: SearchKind; title: string; note?: string; href: Href; icon?: string; score: number };
 export type SearchGroup = { kind: SearchKind; title: string; hits: SearchHit[] };
 
@@ -30,6 +31,7 @@ const GROUP_TITLES: Record<SearchKind, string> = {
   country: 'Countries',
   place: 'Places',
   airport: 'Airports',
+  lounge: 'Lounges',
   airline: 'Airlines',
   hotel: 'Hotel groups and brands',
   rewards: 'Rewards programs',
@@ -37,8 +39,8 @@ const GROUP_TITLES: Record<SearchKind, string> = {
   tool: 'Tools',
 };
 /** Group order on screen. */
-export const GROUP_ORDER: SearchKind[] = ['city', 'country', 'place', 'shortcut', 'airport', 'airline', 'hotel', 'rewards', 'article', 'tool'];
-const CAPS: Record<SearchKind, number> = { city: 5, country: 3, place: 6, shortcut: 3, airport: 4, airline: 3, hotel: 4, rewards: 3, article: 5, tool: 3 };
+export const GROUP_ORDER: SearchKind[] = ['city', 'country', 'place', 'shortcut', 'airport', 'lounge', 'airline', 'hotel', 'rewards', 'article', 'tool'];
+const CAPS: Record<SearchKind, number> = { city: 5, country: 3, place: 6, shortcut: 3, airport: 4, lounge: 4, airline: 3, hotel: 4, rewards: 3, article: 5, tool: 3 };
 
 /**
  * How well `text` fits the typed words: every word has to appear. 4 for the whole text, 3 when the text
@@ -162,6 +164,27 @@ function entries(): Entry[] {
   return (corpus = out);
 }
 
+/**
+ * Lounges, kept apart from the cached catalog because the list arrives with admin edits a moment after load
+ * (rebuilt when it changes). "Centurion SFO", "Polaris Chicago", "lounge with showers sfo".
+ */
+let loungeCache: { from: typeof LOUNGES; n: number; out: Entry[] } | null = null;
+function loungeEntries(): Entry[] {
+  if (loungeCache && loungeCache.from === LOUNGES && loungeCache.n === LOUNGES.length) return loungeCache.out;
+  const out = LOUNGES.map((l): Entry => {
+    const ap = AIRPORTS.find((x) => x.code === l.airport);
+    return {
+      hit: { kind: 'lounge', title: `${l.name} · ${l.airport}`, note: l.where ?? l.terminal, href: `/lounges/${l.id}` as Href },
+      code: l.airport,
+      codeScore: 2,
+      names: [l.name, `${l.name} ${l.airport}`, `${l.name} ${ap?.city ?? ''}`],
+      doc: makeDoc({ title: `${l.name} ${l.airport}`, keys: [ap?.city, ap?.name, l.terminal, l.where, 'lounge', 'club'] }),
+    };
+  });
+  loungeCache = { from: LOUNGES, n: LOUNGES.length, out };
+  return out;
+}
+
 /** Builds the search catalog ahead of the first keystroke (call when the search box opens). */
 export const warmSearch = () => void entries();
 
@@ -186,7 +209,7 @@ export function searchLocal(query: string): SearchHit[] {
     only ? [q.toUpperCase()] : q.split(/[^A-Za-z0-9]+/).filter((w) => (/^[a-z]{3}$/i.test(w) && !STOP_CODES.has(w.toLowerCase())) || /^[A-Z0-9]{2}$/.test(w)).map((w) => w.toUpperCase()),
   );
   const hits: SearchHit[] = [];
-  for (const e of entries()) {
+  for (const e of [...entries(), ...loungeEntries()]) {
     const exact = matchScore(q, ...e.names);
     let score = Math.max(exact, relevance(terms, weights, e.doc));
     if (e.named && score < 3 && namedIn(terms, ...e.named)) score = 3;

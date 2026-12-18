@@ -18,6 +18,5 @@ export const SAMPLE_LOUNGE_REVIEWS: { lounge: string; who: string; rating: numbe
   { lounge: 'lhr-cathay-pacific-lounge-terminal-3', who: 'LHR', rating: 5, note: 'The noodle bar is the reason to fly from Terminal 3.', daysAgo: 30 },
   { lounge: 'hnd-ana-lounge-terminal-3', who: 'KIX', rating: 5, note: 'Fresh noodles, great beer machine and very quiet. Classic Japan.', daysAgo: 22 },
   { lounge: 'syd-qantas-international-business-lounge-terminal-1-international', who: 'SYD', rating: 4, note: 'Good coffee and a view of the planes. Busy before the evening US departures.', daysAgo: 8 },
-  { lounge: 'lis-ana-lounge-terminal-1', who: 'LIS', rating: 3, note: 'Basic but handy before a long flight. Pastéis de nata in the morning.', daysAgo: 11 },
   { lounge: 'lis-tap-premium-lounge-terminal-1', who: 'LIS', rating: 4, note: 'Nice Portuguese wines and snacks. Can be busy at lunchtime.', daysAgo: 25 },
 ];
