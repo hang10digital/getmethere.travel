@@ -26,30 +26,35 @@ const POWER = (code: string): Pick<Essentials, 'plugs' | 'power'> | undefined =>
 
 const LEFT = new Set('GB IE MT CY AU NZ JP IN TH ID MY SG HK LK NP KE TZ UG ZA MZ BS JM MV'.split(' '));
 
+/**
+ * Tipping lines. US, CA, MX, GB, IE, FR, DE, AT, IT, ES, SE, NO, DK, IS, TR, JP, KR, CN, IN, AU, NZ and AE were
+ * re-read on December 18, 2026 against Wikipedia's list of tipping customs by country (JP: japan.travel; GB:
+ * gov.uk). The rest are older hand-written lines.
+ */
 const TIPS: Record<string, string> = {
-  US: 'Tip 18–22% in restaurants, $1–2 a drink at bars, a few dollars a night for housekeeping and 15–20% for taxis.',
-  CA: 'Tip 15–20% in restaurants and for taxis; a dollar or two a drink at bars.',
-  MX: '10–15% in restaurants (check for a service charge); small cash tips for bag handlers and housekeeping.',
-  GB: '10–12.5% in restaurants, unless a service charge is already on the bill. Not expected in pubs; round up for taxis.',
-  IE: '10–15% in restaurants for good service. Not expected in pubs.',
-  FR: 'Service is included by law. Leave a few euros for great service.',
-  DE: 'Round up or add 5–10%, and tell the server the total you want to pay.',
-  AT: 'Round up or add 5–10%.',
+  US: 'Tip 15–20% of the bill before tax at sit-down restaurants (10–15% at buffets). Tips are also usual for taxis, hotel staff, spas and salons. Check large-party bills for a service charge.',
+  CA: '15–18% is usual when food is served. Tipping is less widespread than in the US beyond restaurants.',
+  MX: '10–15% at mid-range and upscale restaurants; small cafés don’t expect it. A tip added to the bill without your OK is illegal. Taxi drivers aren’t usually tipped.',
+  GB: 'Optional. Many restaurants, especially in London, add a service charge (often 12.5%); it only counts if shown before you order. All tips and service charges must go to staff.',
+  IE: 'Optional: some people tip in restaurants. Card tips must reach staff in full.',
+  FR: 'Service is included in menu prices by law. Round up small bills, up to 5% for great service.',
+  DE: 'Round up, and tell the server the total you want to pay (“stimmt so”).',
+  AT: 'Round up, or 5–10% in restaurants. Round up taxi fares.',
   NL: 'Round up or add 5–10%.',
-  IT: 'A cover charge (coperto) may be on the bill. Extra is optional: a few euros for good service.',
-  ES: 'Not expected. Round up or leave a few euros for great service.',
+  IT: 'Tips are uncommon. Most restaurants list a cover or service charge (coperto, servizio) on the menu.',
+  ES: 'Not required. Leave small change at bars; more is expected at upscale restaurants.',
   PT: '5–10% for good service.',
   GR: 'Round up or leave about 10%.',
   CH: 'Service is included. Rounding up is polite.',
-  SE: 'Service is included. Rounding up is plenty.',
-  NO: 'Service is included. Rounding up is plenty.',
-  DK: 'Service is included. Rounding up is plenty.',
+  SE: 'Not expected. Small change or rounding up rewards great service.',
+  NO: 'Not expected. Small change or rounding up (5–15%) for great service.',
+  DK: 'Service is included by law. Tipping isn’t expected.',
   FI: 'Service is included. Rounding up is plenty.',
-  IS: 'Service is included. Tipping isn’t expected.',
-  TR: '5–10% in restaurants; round up for taxis.',
-  JP: 'Not expected, and it can cause confusion. Service is excellent without it.',
-  KR: 'Not expected.',
-  CN: 'Not expected in most places. Tour guides and drivers appreciate a tip.',
+  IS: 'Not customary and never expected.',
+  TR: 'Optional: 5–10% in restaurants, usually by leaving the change. Taxi passengers may round up.',
+  JP: 'Not customary in restaurants, bars, taxis or hotels. A private guide may accept a tip, discreetly in an envelope.',
+  KR: 'Not customary. High-end hotels and restaurants include a 10–15% service charge.',
+  CN: 'Traditionally no tipping. Hotels used to tourists, tour guides and their drivers accept tips.',
   TW: 'Not expected; a 10% service charge is often added.',
   HK: 'A 10% service charge is usually on the bill. Round up for taxis.',
   SG: 'Not expected. A 10% service charge is usually already on the bill.',
@@ -57,10 +62,10 @@ const TIPS: Record<string, string> = {
   VN: 'Not required but appreciated: 5–10% in restaurants for good service.',
   ID: 'Often 5–10% service is already added. Otherwise leave small change.',
   PH: '10% if no service charge was added.',
-  IN: '10% in restaurants if no service charge was added. Round up for taxis.',
-  AU: 'Not expected. 10% for great service at a nice restaurant.',
-  NZ: 'Not expected.',
-  AE: '10–15% unless service is already added.',
+  IN: 'Not the norm, but appreciated: round up or 5–10%.',
+  AU: 'Not expected or required. Rounding up is common.',
+  NZ: 'Not a tradition; tips are for service well beyond what you expected.',
+  AE: 'Optional but common in restaurants and hotels. Higher-end places often add a service charge.',
   EG: '10–15% in restaurants, plus small tips (baksheesh) for small services.',
   MA: '10% in restaurants; small change for small services.',
   ZA: '10–15% in restaurants.',
@@ -82,7 +87,7 @@ export const TIPPING_CODES = Object.keys(TIPS);
  * The usual extra restaurant tip in %, on top of the bill as printed (0 where service is included, already added
  * or not expected). Matches the tipping lines above; countries not listed count as 0.
  */
-const USUAL_TIP: Record<string, number> = { US: 18, CA: 15, MX: 10, GB: 10, IE: 10, DE: 5, AT: 5, NL: 5, PT: 5, GR: 10, TR: 5, VN: 5, PH: 10, IN: 10, AE: 10, EG: 10, MA: 10, ZA: 10, KE: 10, TZ: 10, AR: 10, CL: 10, PE: 10, IL: 10 };
+const USUAL_TIP: Record<string, number> = { US: 18, CA: 15, MX: 10, DE: 5, AT: 5, NL: 5, PT: 5, GR: 10, TR: 5, VN: 5, PH: 10, IN: 5, EG: 10, MA: 10, ZA: 10, KE: 10, TZ: 10, AR: 10, CL: 10, PE: 10, IL: 10 };
 export const usualTip = (code: string) => USUAL_TIP[code.toUpperCase()] ?? 0;
 
 const FALLBACK_TIP = 'Customs vary. Check whether a service charge is already on the bill, and ask at your hotel.';
