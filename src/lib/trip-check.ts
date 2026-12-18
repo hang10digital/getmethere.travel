@@ -18,7 +18,11 @@ import './geo-now';
  * - a plan that starts before you land, or plans that overlap
  * - a tight connection between flights
  * - a stay that runs past the day you fly home
- * - a stay booked for nights you're still on a long flight or overnight journey
+ * - a stay or plan booked for while you're still on a long flight or overnight journey
+ * - two stays on the same night
+ * - changing airports on a connection
+ * - landing in the small hours (or early morning) when the stay only starts that day
+ * - a trip that ends far from where it started with no way home
  * - a hire car with no drop-off
  *
  * Each issue says what's wrong in plain words and carries `ask`, a message the AI can act on to fix it.
@@ -26,7 +30,7 @@ import './geo-now';
 export type TripIssue = {
   /** Stable for the same problem, so a dismissed one stays dismissed. */
   id: string;
-  kind: 'stay' | 'gap' | 'clash' | 'connection' | 'overstay' | 'transit' | 'car' | 'todo' | 'entry' | 'drive' | 'health';
+  kind: 'stay' | 'gap' | 'clash' | 'connection' | 'overstay' | 'transit' | 'double' | 'airport' | 'arrival' | 'home' | 'car' | 'todo' | 'entry' | 'drive' | 'health';
   /** problem: something will go wrong on the trip. tip: worth a look. */
   level: 'problem' | 'tip';
   title: string;
@@ -60,6 +64,12 @@ const shortPlace = (s?: string) => {
 };
 const nextDay = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
 const nightsLabel = (n: number) => `${n} ${n === 1 ? 'night' : 'nights'}`;
+/** Group trips: two plans for different people (split plans) never clash. Missing or empty = everyone. */
+const together = (a: Item, b: Item) => {
+  const x = a.details.who ?? [];
+  const y = b.details.who ?? [];
+  return !x.length || !y.length || x.some((w) => y.includes(w));
+};
 
 /** Coordinates looked up on the map for places our bundled list doesn't know (towns with no airport). */
 export type ExtraCoords = Record<string, [number, number] | null>;
@@ -302,10 +312,10 @@ export function checkTrip(all: Item[], extra: ExtraCoords = {}): TripIssue[] {
     }
   }
 
-  // 5b. A stay booked for nights you're still on a long journey (a 2-day flight to Lisbon with the hotel
-  // starting the day you leave). Every night from the day you set off to the day you get in is spent
-  // travelling. A stay at a stop along the way (an overnight layover hotel) is fine, and so are drives:
-  // one road-trip plan can run for days with motels along the route.
+  // 5b. Booked for while you're still on a long journey (a 2-day flight to Lisbon with the hotel starting
+  // the day you leave, or a dinner in Lisbon the day before you land). Every night from the day you set
+  // off to the day you get in is spent travelling. Plans and stays at a stop along the way (an overnight
+  // layover hotel) are fine, and so are drives: one road-trip plan can run for days with motels en route.
   for (const t of travel) {
     const arriveDay = t.details.endDay;
     if (!t.day || !arriveDay || arriveDay <= t.day || t.subtype === 'car') continue;
@@ -320,16 +330,16 @@ export function checkTrip(all: Item[], extra: ExtraCoords = {}): TripIssue[] {
         return !!stopPt && km(pt, stopPt) <= 80;
       });
     };
+    const landing = `${t.title} gets ${t.details.to ? `to ${shortPlace(t.details.to) || town(t.details.to)}` : 'in'}${t.details.endTime ? ` at ${formatTime(t.details.endTime)}` : ''} on ${formatDay(arriveDay)}`;
     for (const s of stays) {
       const out = s.details.endDay ?? nextDay(s.day!);
       const from = s.day! > t.day ? s.day! : t.day;
       const to = out < arriveDay ? out : arriveDay;
-      if (from >= to || atStop(s.details.location)) continue;
+      if (from >= to || atStop(s.details.location) || !together(s, t)) continue;
       // Already flagged as running past the trip (same stay, same flight home): that fix covers it.
       if (issues.some((x) => x.id === `overstay:${s.id}` && x.itemIds.includes(t.id))) continue;
       const lost = daysBetween(from, to).length - 1;
       const all = s.day! >= t.day && out <= arriveDay;
-      const landing = `${t.title} gets ${t.details.to ? `to ${shortPlace(t.details.to) || town(t.details.to)}` : 'in'}${t.details.endTime ? ` at ${formatTime(t.details.endTime)}` : ''} on ${formatDay(arriveDay)}`;
       issues.push({
         id: `transit:${t.id}:${s.id}`,
         kind: 'transit',
@@ -343,8 +353,161 @@ export function checkTrip(all: Item[], extra: ExtraCoords = {}): TripIssue[] {
         ask: `"${s.title}" checks in on ${s.day} and out on ${out}, but "${t.title}" only arrives on ${arriveDay}${t.details.endTime ? ` at ${t.details.endTime}` : ''}, so they're still travelling for ${nightsLabel(lost)} of it. ${s.day! < arriveDay && out > arriveDay ? `Move the check-in to ${arriveDay} and keep the check-out` : `Move the stay to after they arrive`}, unless the stay should be somewhere along the way.`,
       });
     }
+    // Plans in between: any day strictly inside the journey, or later the same day it sets off.
+    // (The arrival day itself is the clash check above.)
+    const leave = mins(t.time);
+    for (const i of dated) {
+      if (i.category !== 'activity' || !together(i, t) || atStop(i.details.location)) continue;
+      const during = (i.day! > t.day && i.day! < arriveDay) || (i.day === t.day && leave !== null && (mins(i.time) ?? -1) > leave);
+      if (!during) continue;
+      issues.push({
+        id: `transit:${t.id}:${i.id}`,
+        kind: 'transit',
+        level: 'problem',
+        title: `${i.title} is while you're still travelling`,
+        detail: `It's ${i.time ? `at ${formatTime(i.time)} ` : ''}on ${formatDay(i.day!)}, but ${landing}.`,
+        day: i.day!,
+        itemIds: [t.id, i.id],
+        ask: `"${i.title}" is on ${i.day}${i.time ? ` at ${i.time}` : ''}, but they're still on "${t.title}" until ${arriveDay}${t.details.endTime ? ` ${t.details.endTime}` : ''}. Move it to a day after they arrive.`,
+      });
+    }
   }
 
+  // 5c. Two stays on the same night (a double booking, or an old booking never cancelled). On group trips,
+  // stays for different people (split plans) are fine.
+  for (let a = 0; a < stays.length; a++) {
+    for (let b = a + 1; b < stays.length; b++) {
+      const x = stays[a];
+      const y = stays[b];
+      const xOut = x.details.endDay ?? nextDay(x.day!);
+      const yOut = y.details.endDay ?? nextDay(y.day!);
+      const from = x.day! > y.day! ? x.day! : y.day!;
+      const to = xOut < yOut ? xOut : yOut;
+      if (from >= to || !together(x, y)) continue;
+      const n = daysBetween(from, to).length - 1;
+      const span = n === 1 ? `the night of ${formatDay(from)}` : `${nightsLabel(n)} from ${formatDay(from)}`;
+      issues.push({
+        id: `double:${x.id}:${y.id}`,
+        kind: 'double',
+        level: 'problem',
+        title: n === 1 ? `Two places to stay on ${formatDay(from)}` : `Two places to stay for ${nightsLabel(n)}`,
+        detail: `${x.title} and ${y.title} both cover ${span}. If one is an old booking, cancel it.`,
+        day: from,
+        itemIds: [x.id, y.id],
+        ask: `"${x.title}" (${x.day} to ${xOut}) and "${y.title}" (${y.day} to ${yOut}) both cover ${span}. Change the dates so each night has one stay, or remove the one that doesn't fit the route.`,
+      });
+    }
+  }
+
+  // 5d. Changing airports on a connection: one flight lands at JFK and the next leaves from LaGuardia
+  // (within one ticket, or two flights within a day and a half). Only explicit airport codes count.
+  type Hop = { item: Item; land?: string; landDay: string; landAt: number | null; next?: string; nextDay: string; nextAt: number | null; nextItem: Item };
+  const hops: Hop[] = [];
+  for (const f of flights) {
+    const legs = f.details.legs ?? [];
+    for (let k = 1; k < legs.length; k++) {
+      const p = legs[k - 1];
+      const q = legs[k];
+      hops.push({ item: f, land: p.toCode, landDay: p.endDay || p.day || f.day!, landAt: mins(p.endTime), next: q.fromCode, nextDay: q.day || p.endDay || f.day!, nextAt: mins(q.time), nextItem: f });
+    }
+  }
+  for (let n = 1; n < flights.length; n++) {
+    const a = flights[n - 1];
+    const b = flights[n];
+    const aLegs = a.details.legs ?? [];
+    const bLegs = b.details.legs ?? [];
+    const landDay = a.details.endDay || a.day!;
+    if (daysBetween(landDay, b.day!).length > 2) continue;
+    hops.push({ item: a, land: aLegs.length > 1 ? aLegs[aLegs.length - 1].toCode : a.details.toCode, landDay, landAt: mins(a.details.endTime), next: bLegs.length > 1 ? bLegs[0].fromCode : b.details.fromCode, nextDay: b.day!, nextAt: mins(b.time), nextItem: b });
+  }
+  for (const h of hops) {
+    if (!h.land || !h.next || h.land.toUpperCase() === h.next.toUpperCase() || !together(h.item, h.nextItem)) continue;
+    const gap = h.landAt !== null && h.nextAt !== null ? (daysBetween(h.landDay, h.nextDay).length - 1) * 1440 + h.nextAt - h.landAt : null;
+    const p = airportCoords(h.land);
+    const q = airportCoords(h.next);
+    const apart = p && q ? Math.round(km(p, q)) : null;
+    // Different cities altogether (land in Lisbon, next flight from Porto) is a missing journey.
+    const far = apart !== null && apart > FAR_KM;
+    issues.push({
+      id: `airport:${h.item.id}:${h.nextItem.id}:${h.land}:${h.next}`,
+      kind: 'airport',
+      level: far || (gap !== null && gap < 240) ? 'problem' : 'tip',
+      title: far ? `No way to get from ${h.land} to ${h.next}` : `You change airports, ${h.land} to ${h.next}`,
+      detail: `${h.item === h.nextItem ? 'One flight' : h.item.title} lands at ${h.land}, then ${h.item === h.nextItem ? 'the next' : h.nextItem.title} leaves from ${h.next}${apart !== null ? ` (about ${apart} km away)` : ''}${gap !== null ? ` ${gap < 120 ? `${gap} min` : `${Math.round(gap / 6) / 10} hours`} later` : ''}.${far ? '' : ' Allow time to cross town and check in again.'}`,
+      day: h.nextDay,
+      itemIds: h.item === h.nextItem ? [h.item.id] : [h.item.id, h.nextItem.id],
+      ask: far
+        ? `"${h.item.title}" lands at ${h.land} but "${h.nextItem.title}" leaves from ${h.next}, about ${apart} km away, with nothing in between. Add the journey between them or change a flight.`
+        : `The connection from ${h.land} to ${h.next} means changing airports${gap !== null ? ` with ${gap} minutes` : ''}. Suggest a connection through one airport, or allow at least 4 hours and add the transfer between airports.`,
+    });
+  }
+
+  // 5e. Landing in the small hours or early morning after an overnight journey, when the stay only starts
+  // that day: land at 1 AM and the room isn't yours until the afternoon (book the night before), land at
+  // 7 AM and it probably isn't ready yet (bag drop, early check-in).
+  for (const t of travel) {
+    const arriveDay = t.details.endDay;
+    const land = mins(t.details.endTime);
+    if (!arriveDay || land === null || land >= 11 * 60 || t.subtype === 'car') continue;
+    const overnight = arriveDay > t.day!;
+    const prev = new Date(Date.parse(`${arriveDay}T00:00:00Z`) - 864e5).toISOString().slice(0, 10);
+    const dest = t.details.to;
+    const there = (s: Item) => {
+      if (samePlace(s.details.location, dest)) return true;
+      const p = where(s.details.location);
+      const q = where(dest) ?? airportCoords(t.details.toCode);
+      return !!p && !!q && km(p, q) <= 80;
+    };
+    const s = stays.find((x) => x.day === arriveDay && there(x) && together(x, t));
+    if (!s) continue;
+    if (stays.some((x) => x !== s && x.day! <= prev && prev < (x.details.endDay ?? arriveDay) && there(x))) continue;
+    const late = land < 6 * 60;
+    if (!late && !overnight) continue;
+    issues.push({
+      id: `arrival:${t.id}:${s.id}`,
+      kind: 'arrival',
+      level: 'tip',
+      title: late ? `You land at ${formatTime(t.details.endTime)}, but ${s.title} starts that night` : `Your room may not be ready when you land`,
+      detail: late
+        ? `${t.title} gets in at ${formatTime(t.details.endTime)} on ${formatDay(arriveDay)}. To have a bed when you arrive, the stay needs to start ${formatDay(prev)}.`
+        : `${t.title} gets in at ${formatTime(t.details.endTime)} and check-in is usually mid-afternoon. Ask ${s.title} about early check-in or leaving your bags.`,
+      day: arriveDay,
+      itemIds: [t.id, s.id],
+      ask: late
+        ? `"${t.title}" lands at ${t.details.endTime} on ${arriveDay}, but "${s.title}" only starts on ${arriveDay}. Move the check-in to ${prev} so there's a room when they arrive, keeping the check-out.`
+        : `"${t.title}" lands at ${t.details.endTime} on ${arriveDay} after an overnight journey, and "${s.title}" check-in is usually mid-afternoon. Suggest an easy first morning near the hotel (bag drop, breakfast, a walk) or starting the stay the night before.`,
+    });
+  }
+
+  // 5f. No way home: the trip sets off from somewhere with a journey, but ends far from there with
+  // nothing taking you back.
+  const out0 = dated[0];
+  const origin = out0.category === 'travel' ? out0.details.from : undefined;
+  const homePt = where(origin) ?? airportCoords(out0.details.fromCode);
+  const lastWhere = [...placed].reverse().find((i) => where(ends(i)[1]) || (i.category === 'travel' && airportCoords(i.details.toCode)));
+  const backHome = travel.some((t) => t !== out0 && (samePlace(t.details.to, origin) || (() => {
+    const p = where(t.details.to) ?? airportCoords(t.details.toCode);
+    return !!p && !!homePt && km(p, homePt) <= FAR_KM;
+  })()));
+  if (origin && homePt && lastWhere && lastWhere !== out0 && !backHome && (stays.length || first < last)) {
+    const endAt = ends(lastWhere)[1];
+    const endPt = where(endAt) ?? airportCoords(lastWhere.details.toCode)!;
+    if (!samePlace(endAt, origin) && km(endPt, homePt) > FAR_KM) {
+      const home = shortPlace(origin) || town(origin);
+      const away = shortPlace(endAt) || town(endAt);
+      issues.push({
+        id: `home:${lastWhere.id}`,
+        kind: 'home',
+        level: 'tip',
+        title: `No way back to ${home}`,
+        detail: `The trip starts with ${out0.title} from ${home}, but ends in ${away} with nothing getting you home.`,
+        day: last,
+        place: away,
+        itemIds: [out0.id, lastWhere.id],
+        ask: `The trip starts from ${home} but ends in ${away} with no journey back. Add the trip home from ${away} to ${home} on the last day (${last}), with realistic times.`,
+      });
+    }
+  }
   // 6. A hire car with no drop-off day.
   for (const c of dated) {
     const hire = isCarRental(c);
