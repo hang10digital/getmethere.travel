@@ -3,19 +3,19 @@
  * payments and refunds, and community rules. Written for what the app does today; when a feature changes
  * what we collect, who we send it to or what people pay for, fix the matching section here.
  *
- * DRAFTS: none of this has been reviewed by a lawyer yet. `LEGAL_DRAFT` shows a banner on every page;
- * set it to false only once a lawyer has signed off. `OPEN_QUESTIONS` lists what they need to decide.
+ * Not reviewed by a lawyer (Mark chose to publish as is, 2026-12-18). `LEGAL_DRAFT` shows a draft banner on every page;
+ * `OPEN_QUESTIONS` lists what a lawyer would want to check, if one reviews them later.
  *
  * Pure data (no app imports).
  */
 
-export const LEGAL_DRAFT = true;
+export const LEGAL_DRAFT = false;
 
 /** The date shown as "Last updated" on every page. Change it when the words change. */
 export const LEGAL_UPDATED = '2026-12-18';
 
-/** Who runs the site, as named in the documents. Replace with the registered business name and address. */
-export const OPERATOR = '[Company legal name], San Diego, California, USA';
+/** Who runs the site, as named in the documents. */
+export const OPERATOR = 'Hang 10 Digital LLC, San Diego, California, USA';
 
 export const LEGAL_EMAIL = 'hello@getmethere.travel';
 
@@ -572,7 +572,7 @@ export function legalDoc(id: string | undefined): LegalDoc | undefined {
 
 /** For the lawyer: decisions these drafts make that a professional should check. Shown on /legal while in draft. */
 export const OPEN_QUESTIONS: string[] = [
-  'Fill in the registered business name and address (OPERATOR in src/lib/legal-docs.ts) and a dedicated privacy contact email.',
+  'A dedicated privacy contact email (hello@ used).',
   'Minimum age (13 used) and parental consent wording.',
   'Whether to add an arbitration clause or class-action waiver (none included), and the governing law and courts (California, San Diego County used).',
   'Liability cap (greater of 12 months’ fees or US$50).',
