@@ -1,5 +1,5 @@
 import { Image } from '@/components/image';
-import { PRO_VISIBLE } from '@/lib/pro-flag';
+import { useProVisible } from '@/lib/site-settings';
 import { LinearGradient } from 'expo-linear-gradient';
 import { type Href, Redirect, router } from 'expo-router';
 import type { ReactNode } from 'react';
@@ -151,8 +151,9 @@ const styles = StyleSheet.create({
  * person plan it?") at the foot of Trips, and a one-line link on the AI planner.
  */
 export function FindPlannerLink({ compact }: { compact?: boolean }) {
+  const proOn = useProVisible();
   const theme = useTheme();
-  if (!PRO_VISIBLE) return null;
+  if (!proOn) return null;
   if (compact)
     return (
       <Pressable onPress={() => router.push('/planners')} accessibilityRole="link" hitSlop={6} style={{ alignSelf: 'flex-start' }}>
@@ -185,9 +186,10 @@ export function FindPlannerLink({ compact }: { compact?: boolean }) {
  * people already on the plan see the page as before, everyone else is sent to `elsewhere`.
  */
 export function HiddenUnlessPro({ elsewhere, children }: { elsewhere: Href; children: ReactNode }) {
+  const proOn = useProVisible();
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
-  if (PRO_VISIBLE) return <>{children}</>;
+  if (proOn) return <>{children}</>;
   if (!authReady) return null;
   if (!user || !isPro(user.plan)) return <Redirect href={elsewhere} />;
   return <>{children}</>;

@@ -1,5 +1,5 @@
 import { Image } from '@/components/image';
-import { PRO_VISIBLE } from '@/lib/pro-flag';
+import { useProVisible } from '@/lib/site-settings';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
@@ -1012,6 +1012,7 @@ export function DraftingDays({ label = 'Day' }: { /** "Stop" for Build a route. 
 
 /** Quiet links at the bottom: a blank trip, or a person to plan it. */
 export function QuietLinks() {
+  const proOn = useProVisible();
   const theme = useTheme();
   const link = { color: theme.textSecondary, textDecorationLine: 'underline' as const };
   return (
@@ -1022,7 +1023,7 @@ export function QuietLinks() {
           Make a blank trip
         </ThemedText>
       </ThemedText>
-      {PRO_VISIBLE ? <ThemedText type="small" themeColor="textSecondary">
+      {proOn ? <ThemedText type="small" themeColor="textSecondary">
         Rather have a person plan it?{' '}
         <ThemedText type="small" style={link} onPress={() => router.push('/planners')} accessibilityRole="link">
           Find a travel planner

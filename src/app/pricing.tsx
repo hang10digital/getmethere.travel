@@ -1,5 +1,5 @@
 import { Link, router, useLocalSearchParams } from 'expo-router';
-import { PRO_VISIBLE } from '@/lib/pro-flag';
+import { useProVisible } from '@/lib/site-settings';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -22,6 +22,7 @@ import { usePageMeta } from '@/lib/page-meta';
 const RECOMMENDED: PlanId = 'explorer';
 
 export default function PricingScreen() {
+  const proOn = useProVisible();
   usePageMeta({ title: 'Plans and pricing', description: 'getmethere.travel is free to start. See what the Traveller, Explorer and Jetsetter plans add.' });
   const user = useStore(selectCurrentUser);
   const ai = useAiSettings();
@@ -146,7 +147,7 @@ export default function PricingScreen() {
             q="Can I upgrade part way through a year?"
             a="Yes. When online payments open, upgrading charges only the difference for the rest of your year, and a downgrade starts when your year renews."
           />
-          {PRO_VISIBLE ? <Faq q="I plan trips for clients. Which plan is mine?" a={`The Professional plan, $${planById('planner').pricePerYear} a year, has client links, your branding and a planner profile. See For travel planners.`} /> : null}
+          {proOn ? <Faq q="I plan trips for clients. Which plan is mine?" a={`The Professional plan, $${planById('planner').pricePerYear} a year, has client links, your branding and a planner profile. See For travel planners.`} /> : null}
           <Faq
             q="What are Travel credits for?"
             a={`Anything that costs us money each time you use it: the AI planner and assistant, reading booking emails and tickets, and live flight searches and flight number lookups past your plan's free ones each month (${MONTHLY_ALLOWANCE.flight_search.free} searches and ${MONTHLY_ALLOWANCE.flight_lookup.free} lookups on Free, up to ${formatCredits(MONTHLY_ALLOWANCE.flight_search.jetsetter)} and ${MONTHLY_ALLOWANCE.flight_lookup.jetsetter} on Jetsetter). Past that a live search uses ${USE_CREDITS.flight_search} credits and a lookup ${USE_CREDITS.flight_lookup}. With none left you still see recent prices and can type flights in yourself.`}
@@ -166,7 +167,7 @@ export default function PricingScreen() {
         </View>
       </View>
 
-      {PRO_VISIBLE ? <View style={[styles.business, { borderColor: tint('40'), backgroundColor: tint('0A') }]}>
+      {proOn ? <View style={[styles.business, { borderColor: tint('40'), backgroundColor: tint('0A') }]}>
         <ThemedText type="smallBold" style={{ fontSize: 16 }}>
           Plan trips for clients?
         </ThemedText>

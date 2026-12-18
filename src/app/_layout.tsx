@@ -19,7 +19,9 @@ import { usePrefsVersion } from '@/lib/prefs';
 import { recordPath } from '@/lib/nav-trail';
 import { loadDataStatus } from '@/lib/data-status';
 import { loadSiteContent, usePageContentVersion } from '@/lib/site-content';
+import { loadSiteSettings } from '@/lib/site-settings';
 import { loadTicketLinks } from '@/lib/ticket-links';
+import { SiteBannerBar } from '@/components/site-banner';
 
 export default function RootLayout() {
   const scheme = useScheme();
@@ -36,6 +38,8 @@ export default function RootLayout() {
       // Records the weekly re-check took down, and travellers' fixes a source confirmed (data-health.sql).
       void loadDataStatus().catch(() => undefined);
       void loadTicketLinks().catch(() => undefined);
+      // Admin switches (Professional plan, Clients tab, site banner); last values are cached in the browser.
+      void loadSiteSettings().catch(() => undefined);
     };
     const w = globalThis as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
     if (w.requestIdleCallback) {
@@ -56,6 +60,8 @@ export default function RootLayout() {
     <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
       <ThemedView style={{ flex: 1 }}>
         <SiteHeader />
+        {/* The admin's site-wide banner (Admin → Messages), when there is one. */}
+        <SiteBannerBar />
         {/* Detail pages (an airline, a city...) keep their section's second row of tabs, outside the page scroll. */}
         <SectionSubTabs />
         {/* Each page has its own error boundary inside the Stack, so a crash on one page shows "Something

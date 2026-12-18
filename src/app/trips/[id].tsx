@@ -61,7 +61,8 @@ import { flightDealItems } from '@/lib/deals';
 import { DayPicker } from '@/components/day-picker';
 import { ResourceSheet } from '@/components/resource-sheet';
 import { TripResources } from '@/components/trip-resources-ui';
-import { CLIENTS_ON_TRIPS, isPro } from '@/lib/pro';
+import { isPro } from '@/lib/pro';
+import { useClientsOnTrips } from '@/lib/site-settings';
 import { removeTripResource, sampleDaySource, useTripResources, type TripResource } from '@/lib/trip-resources';
 import { NotFoundView } from '@/components/not-found-view';
 import { MakeItYours } from '@/components/join-sheet';
@@ -139,6 +140,7 @@ type Tab = 'itinerary' | 'recap' | 'ideas' | 'resources' | 'chat' | 'files' | 'b
 type Filter = TypeFilterValue;
 
 export default function TripScreen() {
+  const clientsOn = useClientsOnTrips();
   const { id, tab: tabParam, item: itemParam } = useLocalSearchParams<{ id: string; tab?: string; item?: string }>();
   const trip = useStore(selectTrip(id), id);
   // The plan the trip assistant (Ask AI panel) last added or changed: ringed and scrolled into view.
@@ -1294,7 +1296,7 @@ export default function TripScreen() {
           { value: 'budget' as Tab, label: 'Budget' },
           ...(wide ? [] : [toolsTab]),
           // Pro planners share trips with clients; other owners see what the Planner plan adds. Hidden for now (CLIENTS_ON_TRIPS).
-          ...(CLIENTS_ON_TRIPS && isOwner && user ? [{ value: 'clients' as Tab, label: 'Clients' }] : []),
+          ...(clientsOn && isOwner && user ? [{ value: 'clients' as Tab, label: 'Clients' }] : []),
           { value: 'settings' as Tab, label: 'Trip settings' },
         ]
       : wide
@@ -2021,7 +2023,7 @@ export default function TripScreen() {
 
       {tab === 'tools' && !wide ? overview(true) : null}
 
-      {tab === 'clients' && CLIENTS_ON_TRIPS && isOwner && user ? <ClientPanel trip={trip} items={items} user={user} /> : null}
+      {tab === 'clients' && clientsOn && isOwner && user ? <ClientPanel trip={trip} items={items} user={user} /> : null}
 
       {tab === 'settings' && editable && (
         <>

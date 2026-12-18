@@ -16,14 +16,7 @@ import type { Category, ItemDetails, ItineraryItem, PlanId } from './types';
 export const PRO_PLAN: PlanId = 'planner';
 export const isPro = (plan: PlanId | undefined | null) => plan === PRO_PLAN;
 
-/**
- * The Clients tab on trip pages. Off for now (Mark, 2026-12-14) so trips look the way an ordinary
- * traveller sees them. The clients feature itself (/clients, client links) is untouched: set this
- * back to true to bring the tab back.
- */
-export const CLIENTS_ON_TRIPS = false;
-
-export { PRO_VISIBLE } from './pro-flag';
+export { CLIENTS_ON_TRIPS, PRO_VISIBLE } from './pro-flag';
 
 const NEEDS_SQL = 'This needs a database update first: run pro-planners.sql.';
 const missing = (e: { message: string } | null) => !!e && /planner_profiles|client_links|client_feedback|client_trip|planner_page|make_client_link|schema cache|does not exist/.test(e.message);

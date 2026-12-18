@@ -7,7 +7,8 @@ import { ThemedText } from '@/components/themed-text';
 import { Button, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { APP_HELP, helpTopicPath, planGateLabel, planLine } from '@/lib/app-help';
+import { APP_HELP, syncProHelp, helpTopicPath, planGateLabel, planLine } from '@/lib/app-help';
+import { useProVisible } from '@/lib/site-settings';
 import { usePageMeta } from '@/lib/page-meta';
 import { selectCurrentUser, useStore } from '@/lib/store';
 
@@ -17,9 +18,11 @@ import { selectCurrentUser, useStore } from '@/lib/store';
  */
 export default function HelpArticleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const proOn = useProVisible();
   const theme = useTheme();
   const user = useStore(selectCurrentUser);
   const wide = useWindowDimensions().width >= 900;
+  syncProHelp(proOn);
   const help = APP_HELP.find((h) => h.id === id);
   usePageMeta(help ? { title: `${help.ask} · Help & support`, description: help.how } : null);
   if (!help) return <Redirect href="/support" />;

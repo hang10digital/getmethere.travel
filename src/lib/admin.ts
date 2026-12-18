@@ -368,6 +368,24 @@ export async function runPlaceJob(): Promise<{ checked: number; added: number; r
   return body;
 }
 
+// ---------- Making accounts (api/admin-users.ts) ----------
+
+export type NewUser = { email: string; name?: string; plan: PlanId; password?: string };
+export type NewUserResult = { id: string; emailed: boolean; link?: string; notes: string[] };
+
+/** Makes an account: with a password (no email goes out), or by emailing them an invite to pick their own. */
+export async function createUser(u: NewUser): Promise<NewUserResult> {
+  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  const res = await fetch('/api/admin-users', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(session ? { authorization: `Bearer ${session.access_token}` } : {}) },
+    body: JSON.stringify(u),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error ?? 'The account wasn’t made. Try again.');
+  return body;
+}
+
 // ---------- Safety: fake accounts and vote bursts (account-trust.sql) ----------
 
 export type FlagReason = 'burst' | 'fast' | 'network' | 'held';

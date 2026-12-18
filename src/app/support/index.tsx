@@ -6,7 +6,8 @@ import { ArticleList, ContactBand, HelpSearch, TopicCards, YourRequests } from '
 import { ThemedText } from '@/components/themed-text';
 import { Button, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
-import { APP_HELP, POPULAR_HELP, type AppHelp } from '@/lib/app-help';
+import { APP_HELP, syncProHelp, POPULAR_HELP, type AppHelp } from '@/lib/app-help';
+import { useProVisible } from '@/lib/site-settings';
 import { usePageMeta } from '@/lib/page-meta';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 
@@ -17,11 +18,13 @@ import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 export default function HelpCentreScreen() {
   usePageMeta({ title: 'Help & support', description: 'How getmethere works: help articles on planning trips, travelling together, AI, points, alerts and your account, or contact a real person.' });
   const user = useStore(selectCurrentUser);
+  const proOn = useProVisible();
   const authReady = useStore(selectAuthReady);
   const wide = useWindowDimensions().width >= 760;
   const [requests, setRequests] = useState(0);
   if (!authReady) return null;
 
+  syncProHelp(proOn);
   const popular = POPULAR_HELP.map((id) => APP_HELP.find((h) => h.id === id)).filter((h): h is AppHelp => !!h);
   const half = Math.ceil(popular.length / 2);
 

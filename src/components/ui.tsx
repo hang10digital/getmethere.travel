@@ -1,5 +1,5 @@
 import { Link, type Href } from 'expo-router';
-import { PRO_VISIBLE } from '@/lib/pro-flag';
+import { useProVisible } from '@/lib/site-settings';
 import { Children, useState, type ReactNode } from 'react';
 import {
   Pressable,
@@ -48,10 +48,11 @@ export function Screen({ children, overlay, onScroll }: { children: ReactNode; o
 
 /** A quiet line at the bottom of every page: where businesses and the curious find their way in. */
 function SiteFooter() {
+  const proOn = useProVisible();
   const theme = useTheme();
   const links: { label: string; href: Href }[] = [
     { label: 'Plans & pricing', href: '/pricing' },
-    ...(PRO_VISIBLE ? [{ label: 'For travel planners', href: '/pro' as Href }] : []),
+    ...(proOn ? [{ label: 'For travel planners', href: '/pro' as Href }] : []),
     { label: 'For businesses', href: '/business' },
     { label: 'Help & support', href: '/support' },
     { label: 'Privacy', href: '/legal/privacy' },

@@ -20,8 +20,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 import { categoryLabel, COMM_CATEGORIES, commWants, escapeHtml, KIND_CATEGORY, sampleVars, templateDef, type CommCategory, type CommPrefs } from '../src/lib/email-templates';
+import { ghlContactId, ghlReady, ghlSendEmail, syncContacts } from './_ghl';
 import { reply, rpc, serviceMe, signedInUser, type Me } from './_ai';
-import { accountOf, emailReady, prefsFor, sdb, sendTemplate, SITE } from './_email';
+import { accountOf, emailReady, prefsFor, sdb, sendTemplate, SITE, type Transport } from './_email';
 import { pushTo } from './_push';
 
 const MIN = 60_000;
@@ -212,6 +213,74 @@ async function deliverNotifications(svc: Me) {
   return { pushed, emailed };
 }
 
+/**
+ * POST /api/email?op=ghl_unsub  (header x-ghl-secret: GHL_WEBHOOK_SECRET, body with the contact's email)
+ * A GoHighLevel workflow ("Contact DND changed" or "Unsubscribed" → Webhook) calls this so their
+ * News and tips emails stop here too.
+ */
+async function ghlUnsubscribe(request: Request, svc: Me): Promise<Response> {
+  const secret = process.env.GHL_WEBHOOK_SECRET?.trim();
+  if (!secret || request.headers.get('x-ghl-secret') !== secret) return reply({ error: 'Not allowed.' }, 401);
+  const body = (await request.json().catch(() => ({}))) as { email?: string; contact?: { email?: string } };
+  const email = String(body.email ?? body.contact?.email ?? '').trim();
+  if (!email) return reply({ error: 'No email.' }, 400);
+  const done = await rpc<boolean>(svc, 'news_email_off', { p_email: email });
+  return reply({ ok: done === true });
+}
+
+// ── Message everyone (admin_broadcast in admin-tools.sql) ───────────────────────────────────────────────
+
+type BroadcastRow = { id: string; user_id: string; title: string; body: string | null; href: string | null; data: Record<string, unknown> };
+
+/**
+ * Emails "Message everyone" to the people who opted in to News and tips by email. Rows wait (emailed_at null)
+ * until handled; when the daily cap is reached the rest wait for tomorrow's runs (up to 7 days).
+ */
+async function deliverBroadcasts(svc: Me) {
+  const since = new Date(Date.now() - 7 * 24 * 60 * MIN).toISOString();
+  const rows =
+    (await sdb<BroadcastRow[]>(
+      svc,
+      `notifications?select=id,user_id,title,body,href,data&kind=eq.news&emailed_at=is.null&data->>email=eq.true&created_at=gte.${since}&order=created_at.asc&limit=60`,
+    )) ?? [];
+  if (!rows.length) return { emailed: 0 };
+  const prefs = await prefsFor(svc, [...new Set(rows.map((r) => r.user_id))]);
+  let emailed = 0;
+  for (const n of rows) {
+    const test = n.data.test === true;
+    const p = prefs.get(n.user_id);
+    let sent = false;
+    if (test || commWants(p, 'news', 'email')) {
+      const acct = await accountOf(svc, n.user_id);
+      if (acct?.email && (test || !/@(.+\.)?getmethere\.travel$/i.test(acct.email))) {
+        // Through GoHighLevel when it's connected (once their contact has synced), else Resend.
+        let transport: Transport | undefined;
+        if (ghlReady()) {
+          const contact = await ghlContactId(svc, n.user_id);
+          if (!contact) continue; // not synced yet: try again next run
+          transport = (m) => ghlSendEmail(contact, m);
+        }
+        const r = await sendTemplate(
+          svc,
+          'news',
+          acct.email,
+          { first_name: acct.firstName || 'there', headline: n.title, detail: n.body ?? '', link: n.href?.startsWith('https://') ? n.href : `${SITE}${n.href ?? '/'}` },
+          { userId: n.user_id, prefs: p, test, transport },
+        );
+        if (r.status === 'cap') break; // the rest wait for tomorrow
+        sent = r.ok;
+      }
+    }
+    if (sent) emailed++;
+    await sdb(svc, `notifications?id=eq.${n.id}`, {
+      method: 'PATCH',
+      body: { emailed_at: new Date().toISOString(), data: sent ? { ...n.data, emailed: true } : n.data },
+      prefer: 'return=minimal',
+    });
+  }
+  return { emailed };
+}
+
 type OutboxRow = { message_id: string; ticket_id: string; number: number; subject: string; topic: string | null; send_to: 'requester' | 'support'; name: string | null; email: string; access_key: string; body: string };
 
 async function supportInbox(svc: Me): Promise<string[]> {
@@ -265,8 +334,12 @@ async function deliverSupport(svc: Me) {
 async function run(svc: Me) {
   const notes = await deliverNotifications(svc);
   const support = emailReady() ? await deliverSupport(svc) : 0;
+  // GoHighLevel contacts first, so new accounts can get "Message everyone" emails through it.
+  const ghl = ghlReady() ? await syncContacts(svc, 60) : { synced: 0 };
+  // Without email switched on, broadcast emails keep waiting (for up to 7 days) rather than being dropped.
+  const broadcast = emailReady() || ghlReady() ? await deliverBroadcasts(svc) : { emailed: 0 };
   if (new Date().getUTCHours() === 3 && new Date().getUTCMinutes() < 10) await rpc(svc, 'prune_email_log', {});
-  return { ...notes, support };
+  return { ...notes, support, broadcastEmails: broadcast.emailed, ghlSynced: ghl.synced, ghlError: 'error' in ghl ? ghl.error : undefined };
 }
 
 // ── Welcome ────────────────────────────────────────────────────────────────────────────────────────────
@@ -387,6 +460,7 @@ export async function POST(request: Request): Promise<Response> {
   const svc = serviceMe();
   if (!svc) return reply({ error: 'Not set up.' }, 503);
   if (op === 'unsubscribe') return unsubscribe(request, svc);
+  if (op === 'ghl_unsub') return ghlUnsubscribe(request, svc);
   if (op === 'test') return testSend(request, svc);
   if (op === 'welcome') {
     const me = await signedInUser((request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, ''));

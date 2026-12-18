@@ -39,6 +39,20 @@ const ADMIN_VERBS: Record<string, string> = {
   support_close: 'closed support request',
   support_reopen: 'reopened support request',
   support_delete: 'deleted support request',
+  create_user: 'made an account for',
+  grant_plan: 'gave a plan until a date to',
+  end_plan_grant: 'ended the given plan of',
+  change_email: 'changed the email of',
+  change_name: 'changed the name of',
+  confirm_email: 'confirmed the email of',
+  send_password_reset: 'sent a password reset to',
+  resend_invite: 'sent an invite again to',
+  refund: 'refunded',
+  cancel_subscription: 'cancelled a subscription:',
+  broadcast: 'sent a message to everyone:',
+  setting_pro_visible: 'switched the Professional plan:',
+  setting_clients_on_trips: 'switched the Clients tab:',
+  setting_banner: 'changed the site banner:',
 };
 
 function group(kind: string): Kind {

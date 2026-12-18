@@ -142,6 +142,9 @@ export async function resendSend(msg: { from: string; to: string[]; subject: str
   }
 }
 
+/** Sends one rendered email some other way than Resend. */
+export type Transport = (msg: { from: string; subject: string; html: string; text: string }) => Promise<{ ok: boolean; error?: string }>;
+
 export type SendResult = { ok: boolean; status: 'sent' | 'failed' | 'off' | 'unsubscribed' | 'cap' | 'test' | 'unknown'; error?: string };
 
 /**
@@ -156,7 +159,15 @@ export async function sendTemplate(
   key: string,
   to: string,
   vars: EmailVars,
-  opts: { userId?: string | null; prefs?: CommPrefs; test?: boolean; draft?: { subject: string; body: string }; replyTo?: string } = {},
+  opts: {
+    userId?: string | null;
+    prefs?: CommPrefs;
+    test?: boolean;
+    draft?: { subject: string; body: string };
+    replyTo?: string;
+    /** Send through something other than Resend (GoHighLevel for "Message everyone"); skips our daily cap. */
+    transport?: Transport;
+  } = {},
 ): Promise<SendResult> {
   const t = await templateFor(svc, key);
   if (!t) return { ok: false, status: 'unknown' };
@@ -174,7 +185,7 @@ export async function sendTemplate(
       }
     }
     // Account emails (sign-in links, codes) always go; the rest stay under the daily cap.
-    if (def.category && !(await underCap(svc))) {
+    if (def.category && !opts.transport && !(await underCap(svc))) {
       await log(svc, key, opts.userId, 'cap');
       return { ok: false, status: 'cap' };
     }
@@ -194,7 +205,9 @@ export async function sendTemplate(
     headers['List-Unsubscribe'] = `<${unsub}>`;
     headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
   }
-  const sent = await resendSend({ from: fromFor(def), to: [to], subject: rendered.subject, html: rendered.html, text: rendered.text, headers, replyTo: opts.replyTo });
+  const sent = opts.transport
+    ? await opts.transport({ from: fromFor(def), subject: rendered.subject, html: rendered.html, text: rendered.text })
+    : await resendSend({ from: fromFor(def), to: [to], subject: rendered.subject, html: rendered.html, text: rendered.text, headers, replyTo: opts.replyTo });
   await log(svc, key, opts.userId, sent.ok ? (opts.test ? 'test' : 'sent') : 'failed', sent.error);
   return sent.ok ? { ok: true, status: opts.test ? 'test' : 'sent' } : { ok: false, status: 'failed', error: sent.error };
 }

@@ -8,7 +8,8 @@ import { formatCredits, getAiCredits, latestAiCredits, onCreditsChange, shortCre
 import { signOut } from '@/lib/api';
 import { setScheme, useScheme } from '@/lib/color-scheme';
 import { useMyBusinesses } from '@/lib/business';
-import { isPro, loadInquiries, PRO_VISIBLE } from '@/lib/pro';
+import { isPro, loadInquiries } from '@/lib/pro';
+import { useProVisible } from '@/lib/site-settings';
 import type { User } from '@/lib/types';
 
 import { Avatar } from './avatar';
@@ -62,6 +63,7 @@ export function AccountMenu({
   tab?: boolean;
   tabOn?: boolean;
 }) {
+  const proOn = useProVisible();
   const router = useRouter();
   const theme = useTheme();
   const { width } = useWindowDimensions();
@@ -80,13 +82,13 @@ export function AccountMenu({
   const biz = useMyBusinesses(user.id).data;
   const owner = !!(biz && (biz.businesses.length || biz.claims.length));
   useEffect(() => {
-    if (!pro || !PRO_VISIBLE) return;
+    if (!pro || !proOn) return;
     let live = true;
     void loadInquiries(user.id).then((list) => live && setNewRequests(list.filter((q) => !q.seen).length));
     return () => {
       live = false;
     };
-  }, [pro, user.id, open]);
+  }, [pro, proOn, user.id, open]);
 
   useEffect(() => {
     if (!open || Platform.OS !== 'web') return;
@@ -115,14 +117,14 @@ export function AccountMenu({
     { label: 'Your questions', href: '/world/questions?show=asked' },
     // Pro planners: their public profile, branding and trip requests.
     // Hidden while the Professional plan is tabled (PRO_VISIBLE), even for accounts on it.
-    ...(pro && PRO_VISIBLE ? [{ label: 'Planner profile', href: '/pro', badge: newRequests } as Entry] : []),
-    ...(pro && PRO_VISIBLE ? [{ label: 'Clients', href: '/clients' } as Entry] : []),
+    ...(pro && proOn ? [{ label: 'Planner profile', href: '/pro', badge: newRequests } as Entry] : []),
+    ...(pro && proOn ? [{ label: 'Clients', href: '/clients' } as Entry] : []),
     ...(owner ? [{ label: 'Your businesses', href: '/business/dashboard' } as Entry] : []),
     { label: 'Settings', href: '/settings/profile', divider: true },
     { label: 'Plan & billing', href: '/settings/account' },
     { label: 'Dark mode', toggle: true, onPress: () => setScheme(scheme === 'dark' ? 'light' : 'dark') },
     { label: 'Plans & pricing', href: '/pricing' },
-    ...(pro || !PRO_VISIBLE ? [] : [{ label: 'For travel planners', href: '/pro' } as Entry]),
+    ...(pro || !proOn ? [] : [{ label: 'For travel planners', href: '/pro' } as Entry]),
     ...(owner ? [] : [{ label: 'For businesses', href: '/business' } as Entry]),
     { label: 'Help & support', href: '/support', badge: supportUnread },
     ...(isAdmin ? [{ label: 'Admin', href: '/admin', divider: true } as Entry] : []),

@@ -11,7 +11,8 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { ago } from '@/lib/admin';
-import { APP_HELP, helpArticlePath, HELP_GROUPS, helpTopicPath, matchAppHelp, type AppHelp, type HelpGroup } from '@/lib/app-help';
+import { APP_HELP, helpArticlePath, HELP_GROUPS, helpTopicPath, matchAppHelp, syncProHelp, type AppHelp, type HelpGroup } from '@/lib/app-help';
+import { siteSettings } from '@/lib/site-settings';
 import { askInBubble } from '@/lib/ask-bubble';
 import { myTickets, unreadForUser, type SupportTicket } from '@/lib/support';
 
@@ -34,7 +35,10 @@ export const HELP_ICONS: Record<HelpGroup, LineIconName> = {
 };
 
 export const helpGroup = (id: HelpGroup) => HELP_GROUPS.find((g) => g.id === id)!;
-export const articlesIn = (id: HelpGroup) => APP_HELP.filter((h) => h.group === id);
+export const articlesIn = (id: HelpGroup) => {
+  syncProHelp(siteSettings().pro_visible);
+  return APP_HELP.filter((h) => h.group === id);
+};
 
 /** A help topic's icon in a soft disc. */
 export function TopicIcon({ group, size = 18 }: { group: HelpGroup; size?: number }) {
@@ -117,6 +121,7 @@ const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').t
  * typed ("passport" finds Travel documents), so a search rarely comes back empty.
  */
 export function searchHelp(q: string, max = 10): AppHelp[] {
+  syncProHelp(siteSettings().pro_visible);
   const out = matchAppHelp(q, max).map((m) => m.help);
   const words = fold(q).split(/[^a-z0-9]+/).filter((w) => w.length > 2);
   if (words.length) {

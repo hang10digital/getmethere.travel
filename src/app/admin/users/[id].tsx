@@ -4,6 +4,7 @@ import { Image, Pressable, TextInput, View } from 'react-native';
 
 import { AiUserCredits } from '@/components/admin-ai-usage';
 import { AdminPayments } from '@/components/admin-payments';
+import { AccountDetailsCard, PlanGrantCard, StripeUserCard } from '@/components/admin-user-tools';
 import { Action, AdminNav, DailyBars, ListRow, Stat, StatGrid, Tag } from '@/components/admin-ui';
 import { Avatar } from '@/components/avatar';
 import { Pill } from '@/components/explore-ui';
@@ -44,6 +45,16 @@ const ACTION_LABELS: Record<string, string> = {
   feature_trip: 'Trip featured',
   unfeature_trip: 'Trip unfeatured',
   delete_trip: 'Trip deleted',
+  create_user: 'Account made by an admin',
+  grant_plan: 'Plan given until a date',
+  end_plan_grant: 'Given plan ended',
+  change_email: 'Email changed',
+  change_name: 'Name changed',
+  confirm_email: 'Email marked confirmed',
+  send_password_reset: 'Password reset sent',
+  resend_invite: 'Invite sent again',
+  trust_account: 'Trusted',
+  hold_account: 'Held',
 };
 
 /** One account: profile facts, plan, suspension, admin rights, their trips and the admin history. */
@@ -159,7 +170,7 @@ export default function AdminUserScreen() {
       <Card>
         <ThemedText type="smallBold">Plan</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          Changes take effect right away. Billing isn&apos;t connected yet, so this doesn&apos;t charge or refund anyone.
+          Changes take effect right away and never charge or refund anyone. Card payments and refunds are in the Stripe box below.
         </ThemedText>
         <Row>
           {PLANS.map((p) => (
@@ -168,9 +179,15 @@ export default function AdminUserScreen() {
         </Row>
       </Card>
 
+      <PlanGrantCard userId={user.id} plan={user.plan} onChanged={() => void reload()} />
+
+      <AccountDetailsCard user={user} onChanged={() => void reload()} />
+
       <AiUserCredits userId={user.id} />
 
       <AdminPayments userId={user.id} />
+
+      <StripeUserCard userId={user.id} />
 
       <Card>
         <ThemedText type="smallBold">Account</ThemedText>
