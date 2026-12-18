@@ -151,6 +151,13 @@ export async function shareAnswer(question: string, answer: AskMessage): Promise
 
 export async function loadSharedAnswer(id: string): Promise<SharedAnswer | null> {
   if (!supabase || !/^[A-Za-z0-9]{10}$/.test(id)) return null;
-  const { data } = await supabase.from('ai_ask_shares').select('id,question,reply,cards,created_at').eq('id', id).maybeSingle<{ id: string; question: string; reply: string; cards: AskCard[] | null; created_at: string }>();
+  type Row = { id: string; question: string; reply: string; cards: AskCard[] | null; created_at: string };
+  // One answer by its link id (ask-share-lockdown.sql): the table itself can't be listed.
+  const { data: rows, error } = await supabase.rpc('shared_answer', { p_id: id });
+  let data: Row | null = ((rows ?? []) as Row[])[0] ?? null;
+  if (error && /shared_answer|schema cache|PGRST202/.test(`${error.code} ${error.message}`)) {
+    // Until the SQL has run, read it the old way.
+    ({ data } = await supabase.from('ai_ask_shares').select('id,question,reply,cards,created_at').eq('id', id).maybeSingle<Row>());
+  }
   return data ? { id: data.id, question: data.question, reply: data.reply, cards: data.cards ?? [], createdAt: data.created_at } : null;
 }
