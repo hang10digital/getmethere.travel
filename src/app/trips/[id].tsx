@@ -23,6 +23,7 @@ import { PlannerAvatars, ShareSheet, VisibilityPicker } from '@/components/share
 import { FamilyFaces } from '@/components/trip-family';
 import { PrintTrip } from '@/components/print-trip';
 import { isTripOngoing, localToday, TodayView } from '@/components/today-view';
+import { openNights } from '@/lib/open-nights';
 import { JumpToToday, TodayCard, useTripNow } from '@/components/today-card';
 import { heading, ThemedText } from '@/components/themed-text';
 import { HeroTop } from '@/components/hero-top';
@@ -351,6 +352,8 @@ export default function TripScreen() {
     preset?: ReturnType<typeof carPlanFrom>;
     /** Opens on "From a link" (ideas from a reel, video, blog or Google Maps list). */
     link?: boolean;
+    /** The general + Add (not a day's own +): a new stay starts on the first nights with nowhere to sleep. */
+    auto?: boolean;
   }>({ day: null, idea: false });
   const [coverBusy, setCoverBusy] = useState(false);
   // Options the group votes on: the plan being compared with another, the upsell when the trip has no
@@ -1220,8 +1223,14 @@ export default function TripScreen() {
   };
   // The one "+ Add": on the Ideas tab it starts as an idea; on the itinerary, on today during the trip.
   const today = new Date().toISOString().slice(0, 10);
+  // Today where the trip is (Mark, 2026-12-18: the Today card said Day 4 while Add started on Day 3).
+  const addToday = isTripOngoing(trip) ? tripNow.day : localToday();
   // Contributors' Add always makes an idea. With the bottom tabs, their + does this instead of a button here.
-  const addNew = () => (tab === 'ideas' || contributor ? openAdd(null, undefined, true) : openAdd(days.includes(today) ? today : null));
+  const addNew = () => {
+    if (tab === 'ideas' || contributor) return openAdd(null, undefined, true);
+    setAddDefaults({ day: days.includes(addToday) ? addToday : null, idea: false, auto: true });
+    setAdding(true);
+  };
   const addButton = canSuggest && !tabsNav ? (
     <Pressable
       onPress={addNew}
@@ -2210,6 +2219,7 @@ export default function TripScreen() {
               defaultCategory={addDefaults.optionOf?.category}
               defaultSubtype={addDefaults.optionOf?.subtype}
               defaultDay={addDefaults.day}
+              openNights={addDefaults.auto ? openNights(items, days, { from: days.includes(addToday) ? addToday : undefined }) : null}
               defaultTime={addDefaults.time}
               defaultCurrency={newPriceCurrency}
               group={people}

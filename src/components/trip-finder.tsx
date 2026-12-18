@@ -18,6 +18,9 @@ import { guideFor, guideKey } from '@/lib/guides';
 import { useHotelSearch, type HotelResult } from '@/lib/hotel-search';
 import { subtypeOf } from '@/lib/item-types';
 import { suggestDay } from '@/lib/suggest-day';
+import { localToday } from '@/lib/local-today';
+import { openNights } from '@/lib/open-nights';
+import { addDays, dayDiff } from '@/lib/idea-date';
 import { loadCityLists, type TravelList } from '@/lib/lists';
 import { formatTime } from '@/lib/prefs';
 import { cityStays } from '@/lib/stays';
@@ -229,24 +232,40 @@ export function TripFinder({
     return items.find((i) => i.title.trim().toLowerCase() === n || i.details.placeName?.trim().toLowerCase() === n);
   };
   const dayName = (day: string) => (days.includes(day) ? `Day ${days.indexOf(day) + 1}` : formatDay(day));
+  // "Day 7", or a stay's nights "Apr 3–7".
+  const addedWhen = (d: { day: string | null; plans: NewItem[] }) => {
+    const end = d.plans[0]?.category === 'stay' ? d.plans[0].details.endDay : undefined;
+    return end && d.day && end > d.day ? shortRange(d.day, end) : dayName(d.day!);
+  };
 
   // Which day "+ Day N" puts a thing on (Mark, 2026-12-18: it said Day 11 on every town). The day picked in
   // the "Add to" row wins; otherwise a day the trip spends in that thing's town (or the picked tab's town),
   // the lightest free one still ahead, and the day the sheet was opened on only when it's one of those.
   const [rowPicked, setRowPicked] = useState(false);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localToday();
   // The trip's days in one town (empty when the trip has no days there, or the "town" is the whole trip).
   const stopOf = (c: TripCity | undefined) => {
     if (!c?.from) return [];
     const stop = days.filter((d) => d >= c.from! && d <= (c.to ?? c.from!));
     return stop.length < days.length || cities.length === 1 ? stop : [];
   };
+  const townStop = (e: Entry) => {
+    const town = cityKeyOf(e.plans?.[0]?.details.location ?? undefined);
+    const own = stopOf(cities.find((c) => c.key === town));
+    return own.length ? own : stopOf(here);
+  };
+  // A stay goes on for its nights: the first nights in that town with nowhere to sleep yet, else the
+  // town's whole stretch (switching hotels). Not a one-night stay on whatever day the sheet opened on.
+  const nightsFor = (e: Entry): { day: string; endDay: string } | null => {
+    if (e.plans?.[0]?.category !== 'stay' || rowPicked) return null;
+    const stop = townStop(e);
+    if (stop.length < 2) return null;
+    return openNights(items, days, { from: stop[0], to: stop[stop.length - 1] }) ?? { day: stop[0], endDay: stop[stop.length - 1] };
+  };
   const dayFor = (e: Entry): string | null => {
     if (rowPicked) return toDay;
     const plan = e.plans?.[0];
-    const town = cityKeyOf(plan?.details.location ?? undefined);
-    const own = stopOf(cities.find((c) => c.key === town));
-    const stop = own.length ? own : stopOf(here);
+    const stop = townStop(e);
     if (!stop.length) return toDay;
     if (toDay && stop.includes(toDay)) return toDay;
     const ahead = stop.filter((d) => d >= today);
@@ -268,7 +287,14 @@ export function TripFinder({
       const plans: NewItem[] = [];
       for (const [n, p] of (e.plans ?? []).entries()) {
         // Dated things (flights) keep their day; the rest go to the day picked above, or Ideas.
-        const plan = ideasOnly ? { ...p, day: null } : p.day ? p : { ...p, day: day === undefined ? dayFor(e) : day };
+        const nights = n === 0 && day === undefined && !ideasOnly && !p.day ? nightsFor(e) : null;
+        const plan = ideasOnly
+          ? { ...p, day: null }
+          : p.day
+            ? p
+            : nights
+              ? { ...p, day: nights.day, details: { ...p.details, endDay: nights.endDay } }
+              : { ...p, day: day === undefined ? dayFor(e) : day };
         const id = await addItem(trip.id, plan);
         ids.push(id);
         plans.push(plan);
@@ -297,7 +323,10 @@ export function TripFinder({
     const was = added[e.id];
     if (!was?.ids[0]) return;
     try {
-      const plan = { ...was.plans[0], day };
+      const first = was.plans[0];
+      // A stay keeps its number of nights.
+      const end = first.details.endDay && first.day ? addDays(first.details.endDay, dayDiff(first.day, day)) : first.details.endDay;
+      const plan = { ...first, day, details: { ...first.details, endDay: end } };
       await updateItem(trip.id, was.ids[0], plan);
       setAdded((a) => ({ ...a, [e.id]: { ...was, plans: [plan, ...was.plans.slice(1)], day } }));
     } catch (err) {
@@ -348,7 +377,7 @@ export function TripFinder({
       ? done.saved
         ? 'Saved to Resources'
         : done.day
-          ? `Added to ${dayName(done.day)}`
+          ? `Added to ${addedWhen(done)}`
           : 'Added to Ideas'
       : already
         ? already.day
@@ -420,7 +449,7 @@ export function TripFinder({
       return (
         <View style={styles.doneRow}>
           <ThemedText type="small" style={{ color: Accent, fontWeight: '600', flexShrink: 1 }} numberOfLines={1}>
-            ✓ {done.saved ? 'Saved to Resources' : done.day ? `Added to ${dayName(done.day)}` : 'Added to Ideas'}
+            ✓ {done.saved ? 'Saved to Resources' : done.day ? `Added to ${addedWhen(done)}` : 'Added to Ideas'}
           </ThemedText>
           {!done.saved && !ideasOnly && done.ids.length === 1 && !e.plans?.[0]?.day ? (
             <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }} onPress={() => setPicking(e)}>
@@ -443,14 +472,15 @@ export function TripFinder({
       );
     if (e.resource) return <Button label="Save to this trip" size={size} variant="secondary" onPress={() => void add(e)} />;
     const dated = e.plans?.[0]?.day;
-    const best = dated || ideasOnly ? null : dayFor(e);
+    const nights = dated || ideasOnly ? null : nightsFor(e);
+    const best = dated || ideasOnly ? null : (nights?.day ?? dayFor(e));
     return (
       <View style={styles.actRow}>
         {ideasOnly ? null : (
           <Button
-            label={dated ? 'Add to itinerary' : best ? `+ ${dayName(best)}` : '+ Itinerary'}
+            label={dated ? 'Add to itinerary' : nights ? `+ ${shortRange(nights.day, nights.endDay)}` : best ? `+ ${dayName(best)}` : '+ Itinerary'}
             size={size}
-            onPress={() => (dated || best ? void add(e, dated ? undefined : best) : days.length ? setPlacing(e) : void add(e, null))}
+            onPress={() => (dated || nights ? void add(e) : best ? void add(e, best) : days.length ? setPlacing(e) : void add(e, null))}
           />
         )}
         {dated ? null : <Button label="💡 Ideas" size={size} variant="secondary" onPress={() => void add(e, null)} />}
