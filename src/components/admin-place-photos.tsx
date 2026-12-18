@@ -27,8 +27,8 @@ type Run = {
   running: boolean;
   rejected?: number;
   lastRejected?: string;
-  /** Looked up, but not fully (a site didn't answer, or Openverse's daily limit): left as they were. */
-  partial?: number;
+  /** No site answered at all (offline, every site down): left as they were. */
+  unanswered?: number;
   /** How many places had been checked when Openverse said "enough for today". */
   openverseAt?: number;
 };
@@ -89,7 +89,7 @@ export function PlacePhotosTool() {
     const setKnown = upgrade ? setWikiChecks : setChecks;
     const state: Run = { mode, done: 0, total: todo.length, found: 0, saved: [], failed: [], error: null, running: true };
     setRun({ ...state });
-    // Places fully looked up this run, written to the database in batches.
+    // Places looked up this run, found or not, written to the database in batches.
     let toNote: string[] = [];
     // Find photos tries each place's own Wikipedia article first, so a place it saved a photo for has had
     // its Wikipedia check too: noted as such, it doesn't come back under "Use Wikipedia photos for new places".
@@ -126,12 +126,13 @@ export function PlacePhotosTool() {
         const was = stored?.[key]?.url;
         const looked = upgrade ? await checkOwnWikiPhoto(place.title, town, place.category) : await checkPlacePhoto(place.title, town, place.category);
         const photo = looked.photo;
-        if (looked.full && !stop.current) toNote.push(key);
-        else if (!looked.full) state.partial = (state.partial ?? 0) + 1;
+        // Any lookup that got an answer moves the place out of "new", found or not; re-checks try it again later.
+        if (looked.looked && !stop.current) toNote.push(key);
+        else if (!looked.looked) state.unanswered = (state.unanswered ?? 0) + 1;
         if (photo && !stop.current && (!upgrade || photo.url !== was)) {
           try {
             await savePlacePhoto({ placeKey: key, name: place.title, category: place.category, subtype: place.subtype, location: town }, photo, { upgrade });
-            if (!upgrade && looked.full) toNoteWiki.push(key);
+            if (!upgrade) toNoteWiki.push(key);
             state.found++;
             state.saved.push({ key, title: place.title, location: place.location, url: photo.url, credit: photo.credit, was: upgrade ? was : undefined });
           } catch (e) {
@@ -180,9 +181,9 @@ export function PlacePhotosTool() {
         Check the photos it saved below; for a wrong one, or anything it can&apos;t find, open the place and use ✎ Edit photo.
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        Find photos for new places only looks up places that have never been looked up. Re-check places with no photo tries the ones
-        that came back empty before, oldest check first; run it now and then, as Wikipedia and Flickr gain photos. A place only counts as
-        looked up when every source answered, so places skipped after Openverse&apos;s daily limit stay new for the next run.
+        Find photos for new places only looks up places that have never been looked up. Once a place has been looked up and nothing
+        was found, it moves to Re-check places with no photo, which tries them again oldest check first; run it now and then, as
+        Wikipedia and Flickr gain photos (and after Openverse&apos;s daily limit, so Flickr gets asked too).
       </ThemedText>
       {!loading && rows.length && !checks ? (
         <ThemedText type="small">Run place-photo-checks.sql in Supabase to split new places from ones already looked up. Until then Find photos goes through every place without a photo.</ThemedText>
@@ -208,13 +209,13 @@ export function PlacePhotosTool() {
           </ThemedText>
           {run.openverseAt != null ? (
             <ThemedText type="small">
-              Openverse&apos;s daily limit was reached after {run.openverseAt} places. From there only Wikipedia and Commons were asked: places
-              they found a photo for are done, the rest stay {run.mode === 'new' ? 'new' : 'where they were'} so Flickr can be tried tomorrow.
+              Openverse&apos;s daily limit was reached after {run.openverseAt} places. From there only Wikipedia and Commons were asked; places
+              with nothing found moved to Re-check, so run that tomorrow to try Flickr for them.
             </ThemedText>
           ) : null}
-          {run.partial ? (
+          {run.unanswered ? (
             <ThemedText type="small" themeColor="textSecondary">
-              {run.partial} not fully looked up (a site didn&apos;t answer or Openverse&apos;s daily limit was reached), so they stay{' '}
+              {run.unanswered} couldn&apos;t be looked up at all (no site answered), so they stay{' '}
               {run.mode === 'new' || run.mode === 'upgrade' ? 'new' : 'where they were'} for next time.
             </ThemedText>
           ) : null}
