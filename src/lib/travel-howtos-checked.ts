@@ -4,6 +4,7 @@ import { BASIC_FARES, BASIC_FARES_READ } from './basic-fares';
 import { DAY_PASSES, LOUNGE_PASSES_READ, PP_TIERS, PP_VISIT, PP_VISIT_NOW } from './lounge-passes';
 import { cheapestPlan, ESIM_READ, ESIM_SELLERS } from './esim-prices';
 import { FX_READ } from './fx-fees';
+import { BY_GENERATION, INSURANCE_READ } from './insurance-costs';
 import { cardGuide, cardGuideHref, feeDollars, type CardGuide } from './card-guides';
 import { CARD_PERKS_READ, cardLinkMd, cardsWith, cardTitle, perkText } from './card-perks';
 import { TTP_PROGRAMS, TTP_READ } from './trusted-travel';
@@ -2946,4 +2947,156 @@ const cardPerks: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks];
+
+const insuranceTypes: TravelHowto = {
+  id: 'travel-insurance-types',
+  group: 'services',
+  title: 'Types of travel insurance compared: what each covers and costs',
+  blurb: 'Trip cancellation, travel medical, evacuation, cancel for any reason, baggage, annual plans and card cover: what each pays for, what it costs, what it leaves out, and a cost estimator for your trip.',
+  cover: { file: 'Flughafenfest Innsbruck 2018 (45862061822).jpg', path: '4/49', credit: 'Neuwieser, CC BY-SA' },
+  keywords: ['types of travel insurance', 'kinds of travel insurance', 'cancel for any reason', 'cfar', 'travel medical insurance', 'medical evacuation insurance', 'evacuation cover', 'annual travel insurance', 'multi trip insurance', 'trip cancellation insurance', 'trip interruption', 'does medicare cover abroad', 'medicare abroad', 'health insurance abroad', 'what travel insurance do i need', 'how much is travel insurance', 'travel insurance cost', 'is travel insurance worth it', 'what does travel insurance not cover', 'pre-existing conditions travel insurance'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: INSURANCE_READ,
+  glance: [
+    { icon: 'shield', label: 'Most bought', value: 'Trip cancellation (95%)' },
+    { icon: 'wallet', label: 'Typical price', value: '4–10% of the trip' },
+    { icon: 'refresh', label: 'Cancel for any reason', value: '50–75% back' },
+    { icon: 'plane', label: 'Medicare abroad', value: 'Almost never pays' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Travel insurance is a bundle of separate covers. **Trip cancellation and interruption** pays back prepaid, non-refundable costs when a reason listed in the policy, such as a serious illness, stops or cuts short your trip. It’s what 94.7% of buyers get, according to the US Travel Insurance Association figures the NAIC quotes. **Travel medical** pays doctors and hospitals abroad, and **medical evacuation** gets you to a hospital that can treat you, a bill the CDC says can pass $100,000.' },
+        { kind: 'p', text: 'A comprehensive plan that bundles them typically costs **4% to 10%** of what you’ve prepaid, about 6% on average (Squaremouth, 2026). Medical-only plans average about **$5 a day**. **Cancel for any reason** is an add-on that pays back 50% to 75% whatever the reason, for about 40% to 50% more.' },
+        { kind: 'p', text: 'If you’re leaving the US, medical cover matters most: the State Department says Medicare and Medicaid don’t pay for care abroad, and the US government doesn’t pay Americans’ medical bills overseas.' },
+      ],
+    },
+    {
+      heading: 'What each kind pays for',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Kind', 'Pays for', 'Who needs it'],
+          rows: [
+            ['**Trip cancellation and interruption**', 'Prepaid, non-refundable costs when a reason listed in the policy stops or cuts short the trip; often delays that need an overnight stay', 'Anyone with big non-refundable bookings'],
+            ['**Cancel for any reason (CFAR)**', 'An add-on: 50–75% back whatever the reason, if you cancel 48+ hours before leaving', 'Trips you might call off for reasons a normal policy won’t take'],
+            ['**Travel medical**', 'Doctors and hospitals abroad, usually after any health plan you have', 'Anyone leaving the US'],
+            ['**Medical evacuation**', 'Emergency transport to a hospital that can treat you, or home', 'Remote trips, cruises, places with limited care'],
+            ['**Baggage loss and delay**', 'Lost, stolen, damaged or late bags, after the airline pays its part', 'Nice to have: home and card cover may already pay'],
+            ['**Annual (multi-trip)**', 'Mainly medical and evacuation for every trip in a year, each trip up to 30–70 days (45 is most common); cancellation limits are low and CFAR isn’t offered', 'Three or more trips a year'],
+          ],
+          note: 'From the NAIC’s travel insurance guide (updated April 2026), InsureMyTrip’s CFAR guide (June 2026) and Squaremouth’s annual plan guide (December 2026). Every policy lists its own covered reasons and limits: read yours.',
+        },
+      ],
+    },
+    {
+      heading: 'What it costs',
+      blocks: [
+        { kind: 'widget', id: 'insurance-cost' },
+        {
+          kind: 'bars',
+          unit: '$',
+          items: BY_GENERATION.map((g) => ({ label: g.label, value: g.premium })),
+          note: 'Average policy price by age group in 2026, from Squaremouth. Trips averaged 13–16 days and $6,600–8,500. Older travellers pay more because medical cover costs more.',
+        },
+        {
+          kind: 'table',
+          head: ['Plan', 'Average price', 'Average trip', 'Per day'],
+          rows: [
+            ['**Medical only**', '$87', '16 days', '$5'],
+            ['**Comprehensive**', '$456', '13 days', '$35'],
+            ['**All plans**', '$314', '15 days', '$21'],
+          ],
+          note: 'Squaremouth’s 2026 averages across policies sold on its site.',
+        },
+      ],
+    },
+    {
+      heading: 'Cancel for any reason: the fine print',
+      blocks: [
+        {
+          kind: 'checklist',
+          items: [
+            'Buy it within **14 to 21 days** of your first trip payment, depending on the plan.',
+            'Insure **100%** of your prepaid, non-refundable costs.',
+            'Cancel at least **48 hours** before you leave (some plans say 72).',
+            'Expect **50% to 75%** back, not all of it.',
+            'It adds about **40% to 50%** to the premium: a $300 plan becomes about $420.',
+          ],
+        },
+        { kind: 'tip', title: 'When it’s worth it', text: 'Big prepaid trips where the likely reason to cancel isn’t on a normal policy’s list: a work clash, a change of heart, worry about where you’re going.' },
+      ],
+    },
+    {
+      heading: 'What most policies leave out',
+      blocks: [
+        {
+          kind: 'compare',
+          good: { title: 'What policies pay for', items: ['Prepaid costs when a reason on the policy’s list stops the trip', 'Delays that need an overnight stay', 'Emergency medical care abroad', 'Emergency transport to a hospital (evacuation cover)', 'Lost, stolen or damaged bags (after the airline)'] },
+          poor: { title: 'Common exclusions', items: ['Pre-existing conditions (unless you get a waiver)', 'Pandemics', 'Civil and political unrest where you’re going', 'Pregnancy and childbirth', 'Risky sports: bungee, backcountry skiing, snowboarding'] },
+        },
+        { kind: 'warn', title: 'Pre-existing conditions', text: 'Plans that waive this exclusion usually want you to buy within 14 to 21 days of your first trip payment, insure the full trip cost and be medically stable when you buy. They look back 60 to 180 days for changes in your condition. On Squaremouth, plans with the waiver averaged $662 against $448 without it.' },
+        { kind: 'note', title: 'Not everything sold with it is insurance', text: 'Plans are often bundled with cancellation fee waivers and assistance services (translation, medical referrals, help with lost documents). The NAIC notes those aren’t overseen by state insurance departments.' },
+      ],
+    },
+    {
+      heading: 'Medicare, health plans and card cover',
+      blocks: [
+        { kind: 'p', text: '**Medicare** usually doesn’t pay for care outside the US. The exceptions are narrow: a foreign hospital closer than the nearest US one during an emergency in the US, driving through Canada between Alaska and another state, or a cruise ship within six hours of a US port. Medigap policies may cover emergency care abroad. Check your plan before you go.' },
+        { kind: 'p', text: '**Your own health plan** may or may not cover you abroad. The CDC suggests checking what it covers and excludes (pre-existing conditions, adventure sports), and buying a short-term policy that pays hospitals directly if it falls short.' },
+        { kind: 'p', text: '**Credit cards** you pay with often cover delays, lost bags and rental cars, and some premium cards add trip cancellation and emergency medical. See what yours includes in [trip cover from your card](/how-to/card-trip-protection) before you buy a policy that pays twice for the same thing.' },
+      ],
+    },
+    {
+      heading: 'Picking what you need',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Check what you already have', text: 'Your card, your health plan (or Medigap) and your home insurance can each cover part of it.' },
+            { title: 'Leaving the US? Get medical cover', text: 'It’s the gap US health plans and Medicare leave, and it’s cheap: about $5 a day for medical-only plans.' },
+            { title: 'Remote place or a cruise? Add evacuation', text: 'The State Department strongly recommends it where care is limited. It can be bought alone or with a medical policy.' },
+            { title: 'Big prepaid trip? Add cancellation', text: 'Insure the non-refundable part, and buy within 14 to 21 days of your first payment if you want a pre-existing condition waiver or CFAR.' },
+            { title: 'Three or more trips a year? Price an annual plan', text: 'Squaremouth found annual plans the best value from three trips a year, averaging $433. They suit medical cover more than expensive trips you’d need to cancel.' },
+            { title: 'Look for a 24-hour help line', text: 'Both the State Department and the CDC say to check for one before you buy.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'How much does travel insurance cost?', a: 'A comprehensive plan typically costs 4% to 10% of your prepaid, non-refundable trip cost, about 6% on average. Medical-only plans average about $5 a day. Squaremouth’s 2026 average across all plans was $314 for a 15-day trip.' },
+            { q: 'Does Medicare cover me abroad?', a: 'Almost never. Medicare usually doesn’t pay for care outside the US, with narrow exceptions (a closer foreign hospital in an emergency in the US, travel through Canada to Alaska, cruise ships within six hours of a US port). Some Medigap policies cover emergency care abroad.' },
+            { q: 'Is cancel for any reason worth it?', a: 'For big prepaid trips you might call off for a reason a normal policy won’t cover. It costs about 40% to 50% more and pays back 50% to 75%, and you must buy it within 14 to 21 days of your first payment.' },
+            { q: 'What does travel insurance not cover?', a: 'Common exclusions are pre-existing conditions (unless waived), pandemics, unrest where you’re going, pregnancy and childbirth, and risky sports like bungee jumping or backcountry skiing.' },
+            { q: 'Do I need evacuation insurance?', a: 'For remote trips or places where care may not meet US standards, yes: the CDC says an evacuation could otherwise cost more than $100,000.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/travel-insurance-cost', icon: 'shield', title: 'Travel insurance cost estimator', note: 'The estimator on its own page.' },
+    { href: '/how-to/travel-insurance', icon: 'shield', title: 'Travel insurance, step by step', note: 'When to buy and how to claim.' },
+    { href: '/how-to/travel-insurance-providers', icon: 'search', title: 'Travel insurance companies compared', note: 'Who sells which kind of plan.' },
+    { href: '/how-to/card-trip-protection', icon: 'wallet', title: 'Trip cover from your card', note: 'What your card already pays for.' },
+  ],
+  sources: [
+    { label: 'NAIC: travel insurance (Apr 2026)', url: 'https://content.naic.org/insurance-topics/travel-insurance' },
+    { label: 'Medicare: travel outside the US', url: 'https://www.medicare.gov/coverage/travel-outside-the-u.s.' },
+    { label: 'State Department: insurance for travel abroad', url: 'https://travel.state.gov/en/international-travel/planning/guidance/insurance.html' },
+    { label: 'CDC: travel insurance', url: 'https://wwwnc.cdc.gov/travel/page/insurance' },
+    { label: 'Squaremouth: how much travel insurance costs (Dec 2026)', url: 'https://www.squaremouth.com/travel-advice/how-much-should-you-pay-for-travel-insurance' },
+    { label: 'InsureMyTrip: cancel for any reason (Jun 2026)', url: 'https://www.insuremytrip.com/learn/coverages/cancel-for-any-reason.html' },
+    { label: 'Squaremouth: pre-existing condition waiver (Nov 2026)', url: 'https://www.squaremouth.com/travel-advice/what-is-a-pre-existing-conditions-exclusion-waiver' },
+    { label: 'Squaremouth: annual travel insurance (Dec 2026)', url: 'https://www.squaremouth.com/plans/annual' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes];

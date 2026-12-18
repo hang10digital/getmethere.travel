@@ -45,6 +45,7 @@ export const TOOL_GROUPS: { title: string; note: string; items: ToolLink[] }[] =
     note: 'Prices abroad and documents.',
     items: [
       { href: '/resources/tools/trip-cost', icon: 'wallet', title: 'Trip cost estimator', note: 'A rough budget for any city or country.' },
+      { href: '/resources/tools/travel-insurance-cost', icon: 'shield', title: 'Travel insurance cost', note: 'What medical-only, comprehensive and cancel-for-any-reason plans cost.' },
       { href: '/resources/tools/phrases', icon: 'chat', title: 'Phrases to learn', note: 'Hello, thank you and the bill in 18 languages, with how to say them.' },
       { href: '/resources/tools/tipping', icon: 'banknote', title: 'Tipping by country', note: 'What to leave, with a bill splitter.' },
       { href: '/resources/tools/bag-fees', icon: 'luggage', title: 'Bag fee calculator', note: 'Checked bags for the whole group, both ways.' },

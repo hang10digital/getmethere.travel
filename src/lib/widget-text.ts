@@ -4,6 +4,7 @@ import { DAY_PASSES, PP_TIERS, PP_VISIT } from './lounge-passes';
 import { ESIM_SELLERS, planLabel } from './esim-prices';
 import { FX_ROWS } from './fx-fees';
 import { TTP_PROGRAMS } from './trusted-travel';
+import { BY_GENERATION, CFAR, COMPREHENSIVE, MEDICAL_PER_DAY } from './insurance-costs';
 import { feeDollars } from './card-guides';
 import { cardsWith, cardTitle, PERK_KINDS, perkText } from './card-perks';
 import { PET_RULES, PET_TRIPS } from './pet-rules';
@@ -61,6 +62,12 @@ export function widgetText(id: string): string {
       ].join('\n');
     case 'card-perks':
       return PERK_KINDS.map((k) => `${k.label}: ${cardsWith(k.id).map((g) => `${cardTitle(g)} ($${feeDollars(g)}/yr): ${perkText(g, k.id)}`).join('; ')}`).join('\n');
+    case 'insurance-cost':
+      return [
+        `Travel insurance cost estimator (Squaremouth 2026): comprehensive plans cost ${Math.round(COMPREHENSIVE.low * 100)}% to ${Math.round(COMPREHENSIVE.high * 100)}% of prepaid, non-refundable trip cost, about ${Math.round(COMPREHENSIVE.typical * 100)}% on average ($300 on a $5,000 trip). Medical-only plans average about $${MEDICAL_PER_DAY} a day.`,
+        `Cancel for any reason adds ${Math.round(CFAR.addLow * 100)}% to ${Math.round(CFAR.addHigh * 100)}% to the premium and pays back ${Math.round(CFAR.backLow * 100)}% to ${Math.round(CFAR.backHigh * 100)}%.`,
+        `Average policy price by age group: ${BY_GENERATION.map((g) => `${g.label} $${g.premium}`).join(', ')}.`,
+      ].join('\n');
     default:
       return '';
   }
