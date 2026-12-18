@@ -1605,4 +1605,133 @@ const loungePasses: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses];
+/** Bank lounges by airport, read 18 December 2026 (Chase and Capital One lounge pages, NerdWallet's Centurion guide). */
+const BANK_LOUNGES: { code: string; city: string; centurion?: string; sapphire?: string; capitalOne?: string }[] = [
+  { code: 'ATL', city: 'Atlanta', centurion: 'Yes' },
+  { code: 'BOS', city: 'Boston', sapphire: 'Terminal B', centurion: 'Coming 2029' },
+  { code: 'CLT', city: 'Charlotte', centurion: 'Yes' },
+  { code: 'DCA', city: 'Washington National', centurion: 'Yes', capitalOne: 'Landing' },
+  { code: 'DEN', city: 'Denver', centurion: 'Yes', capitalOne: 'Lounge' },
+  { code: 'DFW', city: 'Dallas Fort Worth', centurion: 'Yes', sapphire: 'Terminal D', capitalOne: 'Lounge' },
+  { code: 'IAD', city: 'Washington Dulles', capitalOne: 'Lounge' },
+  { code: 'IAH', city: 'Houston', centurion: 'Yes' },
+  { code: 'JFK', city: 'New York JFK', centurion: 'Yes', sapphire: 'Terminal 4', capitalOne: 'Lounge' },
+  { code: 'LAS', city: 'Las Vegas', centurion: 'Yes, plus a Sidecar', sapphire: 'Terminal 1', capitalOne: 'Lounge' },
+  { code: 'LAX', city: 'Los Angeles', centurion: 'Yes', sapphire: 'Coming soon' },
+  { code: 'LGA', city: 'New York LaGuardia', centurion: 'Yes', sapphire: 'Terminal B', capitalOne: 'Landing' },
+  { code: 'MIA', city: 'Miami', centurion: 'Yes' },
+  { code: 'PHL', city: 'Philadelphia', centurion: 'Yes', sapphire: 'D/E connector' },
+  { code: 'PHX', city: 'Phoenix', centurion: 'Yes', sapphire: 'Terminal 4' },
+  { code: 'SAN', city: 'San Diego', sapphire: 'Terminal 2' },
+  { code: 'SEA', city: 'Seattle', centurion: 'Yes' },
+  { code: 'SFO', city: 'San Francisco', centurion: 'Yes' },
+  { code: 'SLC', city: 'Salt Lake City', centurion: 'Yes' },
+];
+
+const loungeAccess: TravelHowto = {
+  id: 'lounge-access-compared',
+  group: 'services',
+  title: 'Lounge access compared: Priority Pass, Centurion, airline clubs and bank lounges',
+  blurb: 'The lounge networks side by side: which card gets you into Centurion, Chase Sapphire and Capital One lounges, which airports have them, what guests cost, and the time limits that catch people out.',
+  cover: { file: 'American Express Centurion Lounge - JFK Terminal 4 (54984753321).jpg', path: '5/55', credit: 'Ajay Suresh, CC BY' },
+  keywords: ['priority pass vs centurion', 'centurion lounge', 'centurion vs priority pass', 'chase sapphire lounge', 'sapphire lounge', 'capital one lounge', 'capital one landing', 'sky club access', 'lounge guest policy', 'lounge guests', 'which lounge network', 'best lounge card', 'lounge networks', 'how to get lounge access', 'centurion lounge locations', 'centurion guest fee'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: '2026-12-18',
+  glance: [
+    { icon: 'globe', label: 'Most lounges', value: 'Priority Pass (1,300+)' },
+    { icon: 'luggage', label: 'Best US lounges', value: 'Centurion, Sapphire, Capital One' },
+    { icon: 'users', label: 'Free guests', value: 'Sapphire Reserve: 2' },
+    { icon: 'clock', label: 'Time limit', value: 'Within 3 hours of departure' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: '**Priority Pass** has by far the most lounges, more than 1,300 worldwide, and comes with most premium travel cards. The **bank lounges** are nicer but only at big US hubs: **Amex Centurion** (Platinum card) at 17 US airports and a dozen abroad, **Chase Sapphire Lounges** (Sapphire Reserve) at 8 airports, and **Capital One Lounges and Landings** (Venture X) at 7. All of them let you in only within about **3 hours** of your flight.' },
+        { kind: 'p', text: 'Guests are where they differ most: **Sapphire Reserve** brings 2 guests free; **Amex Platinum** charges **$50** an adult and **Venture X $45**, unless you spend **$75,000** on the card in a year.' },
+      ],
+    },
+    {
+      heading: 'The networks side by side',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Network', 'How you get in', 'Guests', 'Time limit'],
+          rows: [
+            ['**Amex Centurion**', 'Amex Platinum, Business Platinum, Centurion; Delta Reserve cards when flying Delta (US, Hong Kong, Tokyo, London)', '$50 an adult, $30 a child 2–17; 2 free after $75,000 a year on Platinum', '3 hours before departure, 5 when connecting; Sidecars 90 minutes'],
+            ['**Chase Sapphire Lounge**', 'Sapphire Reserve (and Reserve for Business, J.P. Morgan Reserve, Ritz-Carlton); not Sapphire Preferred', '2 free, then $27 each', 'Same-day boarding pass'],
+            ['**Capital One Lounge / Landing**', 'Venture X primary cardholders; authorised users for $125 a year', '$45 an adult, $25 under 18; 2 free in Lounges (1 in Landings) after $75,000 a year', '3 hours before departure'],
+            ['**Priority Pass**', 'Most premium travel cards, or a paid membership', 'Depends on the card (2 free on Sapphire Reserve; $35 each on Venture X)', '3 hours before departure on Chase cards'],
+            ['**Delta Sky Club**', 'Membership, Delta Reserve, status on international trips, Delta One; Amex Platinum when flying Delta', 'Amex Platinum: 10 visits a year, then $50; guests $50', '3 hours before departure, any time when connecting'],
+          ],
+          note: 'Read 18 December 2026 on Chase’s, Capital One’s and Delta’s lounge pages; Centurion from NerdWallet (October 2026); Venture X’s Priority Pass guest fee from The Points Guy (2026). Children under 2 get in free everywhere.',
+        },
+      ],
+    },
+    {
+      heading: 'Which airports have bank lounges',
+      blocks: [
+        { kind: 'p', text: 'A bank lounge only matters if it’s at your airport. These are the US airports with a Centurion, Chase Sapphire or Capital One lounge, open or announced.' },
+        {
+          kind: 'table',
+          head: ['Airport', 'Centurion', 'Sapphire', 'Capital One'],
+          rows: BANK_LOUNGES.map((a) => [`[${a.city} (${a.code})](/airports/${a.code})`, a.centurion ?? '—', a.sapphire ?? '—', a.capitalOne ?? '—']),
+          note: 'Centurion also has lounges in London, Hong Kong, Tokyo, Sydney, Melbourne, Delhi, Mumbai, Mexico City, Monterrey, Buenos Aires and Stockholm, with Newark and Amsterdam due in 2026. Chase also runs the Etihad Lounge at Washington Dulles for Reserve cardholders.',
+        },
+        {
+          kind: 'bars',
+          items: [
+            { label: 'Centurion (US)', value: BANK_LOUNGES.filter((a) => a.centurion && !a.centurion.startsWith('Coming')).length },
+            { label: 'Chase Sapphire', value: BANK_LOUNGES.filter((a) => a.sapphire && !a.sapphire.startsWith('Coming')).length },
+            { label: 'Capital One', value: BANK_LOUNGES.filter((a) => a.capitalOne).length },
+          ],
+          note: 'US airports with an open lounge from each bank, from the table above.',
+        },
+      ],
+    },
+    {
+      heading: 'Which suits you',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'globe', title: 'You fly all over', tag: 'Priority Pass', text: 'Nothing else comes close abroad, and most premium cards include it.' },
+            { icon: 'users', title: 'You travel with others', tag: 'Sapphire Reserve', text: 'Two free guests at Sapphire Lounges and Priority Pass, with no spending target.' },
+            { icon: 'luggage', title: 'You use one big US hub', tag: 'Bank lounge', text: 'If your airport has a Centurion, Sapphire or Capital One lounge, that card’s lounge will usually beat the Priority Pass options there.' },
+            { icon: 'plane', title: 'You fly one airline', tag: 'Airline club', text: 'An airline card with club access covers you at every hub, but usually only when you fly that airline.' },
+          ],
+        },
+        { kind: 'tip', title: 'Check before you go', text: 'Add your cards to the [Wallet](/settings/wallet) and every lounge page shows whether you get in. No premium card? See [lounge passes compared](/how-to/lounge-day-passes).' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Is the Centurion Lounge better than Priority Pass?', a: 'Usually, where there is one: Centurion Lounges are bigger and serve full meals. But there are 17 US airports with one against more than 1,300 Priority Pass lounges worldwide, and the Amex Platinum includes both.' },
+            { q: 'How much does a guest cost at a Centurion Lounge?', a: '$50 an adult and $30 a child aged 2–17, unless you spend $75,000 a year on a Platinum card, which unlocks 2 free guests.' },
+            { q: 'Does the Chase Sapphire Preferred get lounge access?', a: 'No. Only the Sapphire Reserve (and Chase’s Reserve for Business, J.P. Morgan Reserve and Ritz-Carlton cards).' },
+            { q: 'How early can I get into a lounge?', a: 'Within 3 hours of departure at Centurion, Capital One and Sky Clubs (Centurion allows 5 hours when connecting), and only 90 minutes at Centurion Sidecars.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/flights/lounges', icon: 'luggage', title: 'Lounges', note: 'Find lounges at your airport.' },
+    { href: '/how-to/lounge-day-passes', icon: 'tag', title: 'Lounge passes', note: 'Paying your way in.' },
+    { href: '/settings/wallet', icon: 'wallet', title: 'Your wallet', note: 'Which of your cards open lounges.' },
+  ],
+  sources: [
+    { label: 'Chase: Sapphire Lounges', url: 'https://www.chase.com/sapphire-cards/lounges' },
+    { label: 'Capital One: lounges', url: 'https://www.capitalone.com/credit-cards/lounges/' },
+    { label: 'Delta: Sky Club access', url: 'https://www.delta.com/skyclubaccess' },
+    { label: 'NerdWallet: Centurion Lounges (Oct 2026)', url: 'https://www.nerdwallet.com/travel/learn/everything-you-need-to-know-about-amex-centurion-lounges' },
+    { label: 'The Points Guy: card guest policies for lounges (2026)', url: 'https://thepointsguy.com/guide/credit-card-guest-policies-for-airport-lounges' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess];

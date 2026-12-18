@@ -999,6 +999,9 @@ function appHelp(ctx: Ctx, input: Record<string, unknown>): string {
   return found.map((h) => `${appHelpRef(ctx, h)} · ${appHelpText(h, ctx.me.plan)}`).join('\n');
 }
 
+/** How much of the best-matching article Ask AI reads: the rewritten articles run to ~10k characters, FAQ last. */
+const FULL_ARTICLE = 12000;
+
 /** travel_howtos: the best match in full, then a line for each other close one. */
 function travelHowtos(ctx: Ctx, input: Record<string, unknown>): string {
   const query = str(input.query, 80);
@@ -1008,7 +1011,7 @@ function travelHowtos(ctx: Ctx, input: Record<string, unknown>): string {
     found = TRAVEL_HOWTOS.filter((h) => words.some((w) => norm(`${h.title} ${h.blurb} ${h.keywords.join(' ')}`).includes(w))).slice(0, 3);
   }
   if (!found.length) return `No how-to on that. We have: ${TRAVEL_HOWTOS.map((h) => h.title).join('; ')}.`;
-  return found.map((h, i) => `${travelHowtoRef(ctx, h)} · ${i === 0 ? howtoText(h) : `${h.title}. ${h.blurb}`}`).join('\n\n');
+  return found.map((h, i) => `${travelHowtoRef(ctx, h)} · ${i === 0 ? howtoText(h, FULL_ARTICLE) : `${h.title}. ${h.blurb}`}`).join('\n\n');
 }
 
 /** country_info: entry rules (US passport), essentials and the live advisory level, with a card to our country page. */
@@ -2020,7 +2023,7 @@ export async function POST(request: Request): Promise<Response> {
   const articles = matchHowtos(message, 2).map(({ howto, score }, i) => {
     const ref = travelHowtoRef(ctx, howto);
     articleScore.set(ref, score);
-    return `${ref} · ${i === 0 ? howtoText(howto) : `${howto.title}. ${howto.blurb}`}`;
+    return `${ref} · ${i === 0 ? howtoText(howto, FULL_ARTICLE) : `${howto.title}. ${howto.blurb}`}`;
   });
   const ourArticles = articles.length ? `<our_articles>\n${articles.join('\n\n')}\n</our_articles>\n\n` : '';
   // Help lines for a question that is partly about the app ("how do I share my Lisbon trip, and what should we
