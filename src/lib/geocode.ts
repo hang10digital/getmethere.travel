@@ -1,5 +1,7 @@
 import { Platform } from 'react-native';
 
+import { openMeteoHits, wikidataHits, type CityHit } from './city-pick';
+
 /**
  * Turns place names from itinerary items ("Tokyo", "LAX", "Shibuya, Tokyo") into map coordinates.
  *
@@ -93,6 +95,50 @@ export async function geocodeCity(name: string, country?: string): Promise<LatLn
     // network trouble: don't cache, try again next time
   }
   return null;
+}
+
+const HITS_KEY = 'getmethere-city-hits-v1';
+const hitsCache: Record<string, CityHit[]> = (() => {
+  if (Platform.OS !== 'web' || typeof localStorage === 'undefined') return {};
+  try {
+    return JSON.parse(localStorage.getItem(HITS_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
+})();
+const hitsLive = new Map<string, Promise<CityHit[]>>();
+
+/**
+ * Every town by that name (in that country, when given), best known first, for picking the one that fits a route
+ * (city-pick.ts). Open-Meteo, or with `wiki` Wikidata's search, which knows short names ("Carmel"). Cached in
+ * the browser; network trouble isn't cached.
+ */
+export function cityHits(name: string, country?: string, wiki = false): Promise<CityHit[]> {
+  const n = name.trim();
+  if (!n) return Promise.resolve([]);
+  const key = `${wiki ? 'wd' : 'om'}:${n.toLowerCase()}|${(country ?? '').trim().toLowerCase()}`;
+  if (key in hitsCache) return Promise.resolve(hitsCache[key]);
+  const live = hitsLive.get(key);
+  if (live) return live;
+  const run = (async () => {
+    const names = wiki ? [n] : [...new Set([n, n.replace(GENERIC, '')])].filter(Boolean);
+    let out: CityHit[] = [];
+    for (const q of names) {
+      out = wiki ? await wikidataHits(q, country) : await openMeteoHits(q, country);
+      if (out.length) break;
+    }
+    hitsCache[key] = out.map(({ lat, lng, country, population, label }) => ({ lat, lng, country, population, label }));
+    if (Platform.OS === 'web' && typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem(HITS_KEY, JSON.stringify(hitsCache));
+      } catch {
+        // storage full: keep it in memory
+      }
+    }
+    return hitsCache[key];
+  })().finally(() => hitsLive.delete(key));
+  hitsLive.set(key, run);
+  return run;
 }
 
 /** Coordinates for a place name, or null if it can't be found. */

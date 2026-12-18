@@ -9,15 +9,22 @@ import { useScheme } from '@/lib/color-scheme';
 import type { LatLng } from '@/lib/geocode';
 import { addHomePin, arc, HOME_LEG, homeInView, homeLegShape, legShape, nearLng, type LegShape } from '@/lib/map-legs';
 import { roadLine } from '@/lib/roads';
-import { cityPoint } from '@/lib/route-points';
+import { cityPoint, pointNear, routePoints } from '@/lib/route-points';
 
 import type { RouteMapEnd, RouteMapProps, RouteMapStop } from './route-map-types';
 import { ThemedText } from './themed-text';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-async function place(list: RouteMapStop[]) {
-  return Promise.all(list.map(async (s) => ({ s, at: await cityPoint(s.name, s.country) })));
+/** The route's stops, placed together so an ambiguous town lands between its neighbours (route-points.ts). */
+async function place(list: RouteMapStop[], routeKey?: string, modes: string[] = []) {
+  const at = await routePoints(list, routeKey, modes).catch(() => list.map(() => null));
+  return list.map((s, i) => ({ s, at: at[i] ?? null }));
+}
+
+/** Suggested cities: the town by that name nearest the route. */
+async function placeIdeas(list: RouteMapStop[], anchors: LatLng[]) {
+  return Promise.all(list.map(async (s) => ({ s, at: await pointNear(s, anchors).catch(() => null) })));
 }
 
 const endPoint = (e: RouteMapEnd | null | undefined) => (e?.name ? cityPoint(e.name, e.country) : Promise.resolve(null));
@@ -28,7 +35,7 @@ const sameName = (a: string, b: string | undefined) => !!b && a.trim().toLowerCa
  * faint "+" pins for suggested cities that add themselves when tapped. When the trip starts from (or ends at)
  * home, home is a small house pin joined by a quiet dotted leg. OpenStreetMap tiles through Leaflet.
  */
-export function RouteMap({ stops, modes = [], ideas = [], onIdea, onStop, from, back, height = 300 }: RouteMapProps) {
+export function RouteMap({ stops, modes = [], ideas = [], onIdea, onStop, from, back, height = 300, routeKey }: RouteMapProps) {
   const scheme = useScheme();
   const holder = useRef<HTMLDivElement | null>(null);
   const key = stops.map((s) => s.key).join('|');
@@ -48,9 +55,13 @@ export function RouteMap({ stops, modes = [], ideas = [], onIdea, onStop, from, 
 
   useEffect(() => {
     let live = true;
-    void Promise.all([place(stops), place(ideas), endPoint(from), endPoint(back)]).then(
-      ([a, b, f, h]) => live && setPlaced({ key: `${key}#${ideaKey}#${endKey}`, stops: a, ideas: b, from: f, back: h }),
-    );
+    void (async () => {
+      // Explore routes pass their modes (a flown-to stop is never second-guessed); the builder's change as you edit.
+      const a = await place(stops, routeKey, routeKey ? modes : []);
+      const anchors = a.map((x) => x.at).filter((p): p is LatLng => !!p);
+      const [b, f, h] = await Promise.all([placeIdeas(ideas, anchors), endPoint(from), endPoint(back)]);
+      if (live) setPlaced({ key: `${key}#${ideaKey}#${endKey}`, stops: a, ideas: b, from: f, back: h });
+    })();
     return () => {
       live = false;
     };
