@@ -77,7 +77,7 @@ export default function HowtoScreen() {
             <ToolsEnd items={g.tools} />
             <ThemedText type="small" themeColor="textSecondary">
               We check these against official sources (governments, regulators, airlines), but rules change. This is general information, not legal or medical advice. Spotted something out of date?{' '}
-              <Link href="/support">
+              <Link href="/support/contact">
                 <ThemedText type="small" style={{ color: Accent }}>
                   Tell us
                 </ThemedText>

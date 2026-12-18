@@ -30,7 +30,7 @@ export function ProSales({ user }: { user: User | null }) {
       setPlan(PRO_PLAN);
       return;
     }
-    router.push('/support');
+    router.push('/support/contact');
   };
   const ctaLabel = !user ? 'Sign in to get started' : canSwitchPlanInApp ? `Choose ${plan.name}` : 'Ask us to upgrade you';
 

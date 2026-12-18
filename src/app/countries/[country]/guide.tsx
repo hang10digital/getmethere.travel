@@ -146,7 +146,7 @@ function CountryGuide({ code }: { code: string }) {
                   </ThemedText>
                 </Link>
                 . Spotted something out of date?{' '}
-                <Link href="/support">
+                <Link href="/support/contact">
                   <ThemedText type="small" style={{ color: Accent }}>
                     Tell us
                   </ThemedText>
