@@ -1,8 +1,8 @@
-import { Link, usePathname, type Href } from 'expo-router';
+import { usePathname, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { Accent, Spacing, WideContentWidth } from '@/constants/theme';
+import { Spacing, WideContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ALL_HOWTOS, howtoTab } from '@/lib/travel-howtos';
 
@@ -10,7 +10,7 @@ import { FLIGHT_TABS } from './flight-tabs';
 import { HOTEL_TABS } from './hotel-tabs';
 import { RESOURCES_TABS } from './resources-tabs';
 import { REWARDS_TABS } from './rewards-tabs';
-import { ThemedText } from './themed-text';
+import { SubTab } from './sub-tab';
 import { WORLD_TABS } from './world-tabs';
 
 type Tab = { value: string; label: string; href: Href };
@@ -140,13 +140,7 @@ export function SubTabRow({ tabs, active }: { tabs: Tab[]; active: string }) {
         const on = t.value === active;
         return (
           <View key={t.value} onLayout={on ? (e) => scroller.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 48), animated: false }) : undefined}>
-            <Link href={t.href} asChild>
-              <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} style={StyleSheet.flatten([styles.tab, on ? styles.on : undefined])}>
-                <ThemedText type={on ? 'smallBold' : 'small'} themeColor={on ? 'text' : 'textSecondary'}>
-                  {t.label}
-                </ThemedText>
-              </Pressable>
-            </Link>
+            <SubTab tab={t} on={on} />
           </View>
         );
       })}
@@ -159,6 +153,4 @@ const styles = StyleSheet.create({
   inner: { width: '100%', maxWidth: WideContentWidth, paddingHorizontal: Spacing.four, paddingTop: Spacing.two },
   scroll: { flexGrow: 0, borderBottomWidth: 1 },
   row: { flexDirection: 'row', gap: Spacing.four },
-  tab: { paddingTop: Spacing.one, paddingBottom: Spacing.two, marginBottom: -1, borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  on: { borderBottomColor: Accent },
 });
