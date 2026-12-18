@@ -225,7 +225,7 @@ function Editor({ user }: { user: User }) {
       <Section title="You">
         <View style={styles.photoRow}>
           <Avatar user={{ id: user.id, name: draft.name, avatarUrl }} size={88} />
-          <View style={{ gap: Spacing.two }}>
+          <View style={{ gap: Spacing.two, flexShrink: 1, minWidth: 0 }}>
             <Pressable onPress={() => upload('avatar')} disabled={!!uploading} hitSlop={8}>
               <ThemedText type="smallBold" style={{ color: Accent }}>
                 {uploading === 'avatar' ? 'Uploading…' : avatarUrl && !isLibraryAvatar(avatarUrl) ? 'Upload a different photo' : 'Upload your own photo'}

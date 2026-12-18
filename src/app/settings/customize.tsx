@@ -89,11 +89,11 @@ function Customize({ user }: { user: User }) {
         </View>
       </SettingsCard>
 
-      <SettingsCard title="Title" hint="One badge you've earned, shown under your name.">
+      <SettingsCard title="Title" hint="One badge you've finished (every level earned), shown under your name.">
         <Titles report={report} value={style.title} onPick={(key) => save({ title: key })} />
       </SettingsCard>
 
-      <SettingsCard title="Badge showcase" hint="Pin up to three badges to the front of your profile's badge row.">
+      <SettingsCard title="Badge showcase" hint="Pin up to three finished badges to the front of your profile's badge row.">
         <Showcase report={report} value={style.showcase ?? []} onChange={(ids) => save({ showcase: ids })} />
       </SettingsCard>
 
@@ -112,7 +112,7 @@ function Customize({ user }: { user: User }) {
       </SettingsCard>
 
       <SettingsCard title="Picture" hint="Travellers and illustrations. Locked ones unlock with badges and ranks.">
-        <AvatarLibrary value={user.avatarUrl ?? ''} onPick={(id) => save({ avatarUrl: id })} report={report} />
+        <AvatarLibrary bare value={user.avatarUrl ?? ''} onPick={(id) => save({ avatarUrl: id })} report={report} />
       </SettingsCard>
 
       <SettingsCard title="Coming next" hint="Colour themes for the whole app, earned with ranks.">
@@ -201,7 +201,7 @@ function Titles({ report, value, onPick }: { report?: BadgeReport; value?: strin
   if (!choices.length) {
     return (
       <ThemedText type="small" themeColor="textSecondary">
-        Earn your first badge to pick a title.
+        Finish a badge's last level to pick it as a title.
       </ThemedText>
     );
   }
@@ -227,11 +227,11 @@ function Showcase({ report, value, onChange }: { report?: BadgeReport; value: st
   const { onLayout, cellWidth } = usePickerColumns(96);
   const [all, setAll] = useState(false);
   if (!report) return null;
-  const tops = report.tracks.filter((t) => t.top).sort((a, b) => b.top!.metal - a.top!.metal);
+  const tops = report.tracks.filter((t) => t.top && !t.next).sort((a, b) => b.top!.metal - a.top!.metal);
   if (!tops.length) {
     return (
       <ThemedText type="small" themeColor="textSecondary">
-        Earn your first badge to pin it here.
+        Finish a badge's last level to pin it here.
       </ThemedText>
     );
   }
