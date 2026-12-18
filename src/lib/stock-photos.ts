@@ -10,7 +10,7 @@ import { kindOf } from './thing-kinds';
  * cost nothing per view. Answers are kept in this browser, so each search runs once.
  */
 
-export type StockPhoto = { url: string; credit: string; link: string; source: 'unsplash' | 'pexels' };
+export type StockPhoto = { url: string; credit: string; link: string; source: 'unsplash' | 'pexels' | 'commons' };
 
 // v4: stand-ins also leave out more named cities and waterfronts (api/stock-photos.ts SOMEWHERE), so old answers are dropped.
 const CACHE = 'gmt-stock-photos-v4';
@@ -159,11 +159,43 @@ export const STAND_IN: Record<string, string[]> = {
   climbing: ['rock climbing', 'climbing wall'],
 };
 
-/** The library photos for a kind (all its searches together, each photo once), in a stable order. */
+/**
+ * Built-in stand-ins for when the stock photo service answers nothing (no key, a wrong key, or Unsplash's
+ * hourly limit): free Wikimedia Commons photos of lounges in general, credited like any stock photo. Without
+ * these every lounge card with no photo of its own went grey whenever Unsplash failed (Dec 2026).
+ */
+export const BUILT_IN: Record<string, StockPhoto[]> = {
+  lounge: [
+    { url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/AM_Premier_AICM_01.jpg/960px-AM_Premier_AICM_01.jpg', credit: 'Vmzp85 · CC BY 4.0', link: 'https://commons.wikimedia.org/wiki/File:AM_Premier_AICM_01.jpg', source: 'commons' },
+    { url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/77/ArlandaSkyTeamlounge02.jpg/960px-ArlandaSkyTeamlounge02.jpg', credit: 'Milliped · CC BY-SA 3.0', link: 'https://commons.wikimedia.org/wiki/File:ArlandaSkyTeamlounge02.jpg', source: 'commons' },
+    { url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/77/HEL_SK_Business_Lounge_general_overview.jpg/960px-HEL_SK_Business_Lounge_general_overview.jpg', credit: 'Dave125 · CC BY-SA 2.5', link: 'https://commons.wikimedia.org/wiki/File:HEL_SK_Business_Lounge_general_overview.jpg', source: 'commons' },
+    { url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b4/Naples_airport_lounge_in_the_early_early_morning_%288751212170%29.jpg/960px-Naples_airport_lounge_in_the_early_early_morning_%288751212170%29.jpg', credit: 'Angelo DeSantis · CC BY 2.0', link: 'https://commons.wikimedia.org/wiki/File:Naples_airport_lounge_in_the_early_early_morning_%288751212170%29.jpg', source: 'commons' },
+    { url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/Philadelphia_Airport_Lounge_%2836335419103%29.jpg/960px-Philadelphia_Airport_Lounge_%2836335419103%29.jpg', credit: 'Nelo Hotsuma · CC BY 2.0', link: 'https://commons.wikimedia.org/wiki/File:Philadelphia_Airport_Lounge_%2836335419103%29.jpg', source: 'commons' },
+    { url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c8/Business_Class_Lounge_at_GLRB_New_Terminal.jpg/960px-Business_Class_Lounge_at_GLRB_New_Terminal.jpg', credit: 'Sm105 · CC BY-SA 4.0', link: 'https://commons.wikimedia.org/wiki/File:Business_Class_Lounge_at_GLRB_New_Terminal.jpg', source: 'commons' },
+    { url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6a/AM_Premier_AICM_02.jpg/960px-AM_Premier_AICM_02.jpg', credit: 'Vmzp85 · CC BY 4.0', link: 'https://commons.wikimedia.org/wiki/File:AM_Premier_AICM_02.jpg', source: 'commons' },
+  ],
+  'lounge-bar': [
+    { url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b3/AM_Premier_AICM_03.jpg/960px-AM_Premier_AICM_03.jpg', credit: 'Vmzp85 · CC BY 4.0', link: 'https://commons.wikimedia.org/wiki/File:AM_Premier_AICM_03.jpg', source: 'commons' },
+    { url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/AM_Premier_AICM_05.jpg/960px-AM_Premier_AICM_05.jpg', credit: 'Vmzp85 · CC BY 4.0', link: 'https://commons.wikimedia.org/wiki/File:AM_Premier_AICM_05.jpg', source: 'commons' },
+    { url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/bf/AM_Premier_AICM_06.jpg/960px-AM_Premier_AICM_06.jpg', credit: 'Vmzp85 · CC BY 4.0', link: 'https://commons.wikimedia.org/wiki/File:AM_Premier_AICM_06.jpg', source: 'commons' },
+    { url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/OTP_BusinessLounge.jpg/960px-OTP_BusinessLounge.jpg', credit: 'Jjm2311 · CC BY-SA 4.0', link: 'https://commons.wikimedia.org/wiki/File:OTP_BusinessLounge.jpg', source: 'commons' },
+    { url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/77/HEL_SK_Business_Lounge_general_overview.jpg/960px-HEL_SK_Business_Lounge_general_overview.jpg', credit: 'Dave125 · CC BY-SA 2.5', link: 'https://commons.wikimedia.org/wiki/File:HEL_SK_Business_Lounge_general_overview.jpg', source: 'commons' },
+  ],
+  'lounge-premium': [
+    { url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6a/AM_Premier_AICM_02.jpg/960px-AM_Premier_AICM_02.jpg', credit: 'Vmzp85 · CC BY 4.0', link: 'https://commons.wikimedia.org/wiki/File:AM_Premier_AICM_02.jpg', source: 'commons' },
+    { url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/bf/AM_Premier_AICM_06.jpg/960px-AM_Premier_AICM_06.jpg', credit: 'Vmzp85 · CC BY 4.0', link: 'https://commons.wikimedia.org/wiki/File:AM_Premier_AICM_06.jpg', source: 'commons' },
+    { url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/60/Caviar_%285793253044%29.jpg/960px-Caviar_%285793253044%29.jpg', credit: 'Matt @ PEK · CC BY-SA 2.0', link: 'https://commons.wikimedia.org/wiki/File:Caviar_%285793253044%29.jpg', source: 'commons' },
+    { url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/18/Tea_%285796500850%29.jpg/960px-Tea_%285796500850%29.jpg', credit: 'Matt @ PEK · CC BY-SA 2.0', link: 'https://commons.wikimedia.org/wiki/File:Tea_%285796500850%29.jpg', source: 'commons' },
+    { url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b4/Naples_airport_lounge_in_the_early_early_morning_%288751212170%29.jpg/960px-Naples_airport_lounge_in_the_early_early_morning_%288751212170%29.jpg', credit: 'Angelo DeSantis · CC BY 2.0', link: 'https://commons.wikimedia.org/wiki/File:Naples_airport_lounge_in_the_early_early_morning_%288751212170%29.jpg', source: 'commons' },
+  ],
+};
+
+/** The library photos for a kind (all its searches together, each photo once), in a stable order; the built-in ones when the service has none. */
 export function standInPool(kind: string): Promise<StockPhoto[]> {
   return Promise.all((STAND_IN[kind] ?? []).map((q) => stockPhotos(q, 30, true))).then((lists) => {
     const seen = new Set<string>();
-    return lists.flat().filter((p) => !seen.has(p.url) && !!seen.add(p.url));
+    const found = lists.flat().filter((p) => !seen.has(p.url) && !!seen.add(p.url));
+    return found.length ? found : (BUILT_IN[kind] ?? []);
   });
 }
 
