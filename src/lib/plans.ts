@@ -32,7 +32,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 19,
     tripLimit: 25,
     audience: 'More trips, with your people',
-    features: ['Up to 25 trips', 'Up to 10 people a trip', '5 fare alerts', '250 MB files per trip', 'Everything in Free', 'Print or save as PDF', 'Live flight prices', 'Group polls', 'Split costs, settle up', 'Travel documents', 'Soon: offline trips'],
+    features: ['Everything in Free', 'Up to 25 trips', 'Up to 10 people a trip', '5 fare alerts', '250 MB files per trip', 'Print or save as PDF', 'Live flight prices', 'Group polls', 'Split costs, settle up', 'Travel documents', 'Soon: offline trips'],
   },
   {
     id: 'explorer',
@@ -40,7 +40,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 39,
     tripLimit: 50,
     audience: 'We watch your trips for you',
-    features: ['Up to 50 trips', 'Up to 20 people a trip', '25 fare alerts', '1 GB files per trip', 'Everything in Traveller', 'Trip check alerts', 'Price watch on bookings', 'Live flight-day updates', 'Email bookings in', 'AI reads your tickets', 'Wallet from statements', 'Points deals and tools'],
+    features: ['Everything in Traveller', 'Up to 50 trips', 'Up to 20 people a trip', '25 fare alerts', '1 GB files per trip', 'Trip check alerts', 'Price watch on bookings', 'Live flight-day updates', 'Email bookings in', 'AI reads your tickets', 'Wallet from statements', 'Points deals and tools'],
   },
   {
     id: 'jetsetter',
@@ -48,7 +48,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 99,
     tripLimit: 150,
     audience: 'For points and miles pros',
-    features: ['Up to 150 trips', 'Up to 50 people a trip', '100 fare alerts', '2 GB files per trip', 'Everything in Explorer', 'Transfer bonus alerts', 'Card offer alerts', 'Points expiry reminders', 'Most flight searches', 'Priority support', 'Soon: points seat alerts'],
+    features: ['Everything in Explorer', 'Up to 150 trips', 'Up to 50 people a trip', '100 fare alerts', '2 GB files per trip', 'Transfer bonus alerts', 'Card offer alerts', 'Points expiry reminders', 'Most flight searches', 'Priority support', 'Soon: points seat alerts'],
   },
   {
     id: 'planner',

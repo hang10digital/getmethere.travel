@@ -63,9 +63,9 @@ export default function PricingScreen() {
       </View>
 
       <View style={styles.highlights}>
-        <Highlight icon="🔔" title="We watch your trips" text="Missing hotel nights, clashes, price drops on what you booked, and live gate and delay updates on travel day." tag="Explorer and up" />
-        <Highlight icon="✉️" title="Forward your bookings" text="Send flight, hotel and ticket emails to your trip, or upload the PDF or a photo. We read them and line them up for you to add." tag="Explorer and up" />
-        <Highlight icon="💳" title="We watch your points" text="Transfer bonuses for the points you earn, better card offers, and reminders before your points expire." tag="Jetsetter" />
+        <Highlight icon="👥" eyebrow="Traveller · $19 a year" title="Plan it together" text="Invite up to 10 people, vote on options, split costs and settle up. Everyone sees the same plan, and joining is free." />
+        <Highlight icon="🔔" eyebrow="Explorer · $39 a year" title="We watch your trips" text="Alerts for missing hotel nights, clashes and price drops on your bookings, live gate and delay updates, and booking emails added for you." />
+        <Highlight icon="💳" eyebrow="Jetsetter · $99 a year" title="We watch your points" text="Alerts when a transfer bonus or better card offer lands, and before your points expire. Room for 150 trips and 50 people a trip." />
       </View>
 
       {show === 'trips' && user?.plan === 'free' ? (
