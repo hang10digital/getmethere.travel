@@ -140,9 +140,12 @@ export const pinStyleOf = (style: ProfileStyle | undefined) => PIN_STYLES.find((
 /** Whether something is unlocked, for a traveller's own badges. */
 export const unlocked = (u: Unlock, report: BadgeReport | undefined) => unlockMet(u, report);
 
-/** Every badge level a traveller has earned, best finish first: the titles they can pick from. */
+/** A finished badge: the last level of its track, earned. Only these can be a title or pinned. */
+export const isFinished = (b: { earned: boolean; level: number; levels: number }) => b.earned && b.level === b.levels;
+
+/** Every badge a traveller has finished (its last level), best finish first: the titles they can pick from. */
 export function titleChoices(report: BadgeReport) {
-  return [...report.earned].sort((a, b) => b.metal - a.metal || a.name.localeCompare(b.name));
+  return report.earned.filter(isFinished).sort((a, b) => b.metal - a.metal || a.name.localeCompare(b.name));
 }
 
 /**
@@ -151,7 +154,7 @@ export function titleChoices(report: BadgeReport) {
  */
 export function shownTitle(style: ProfileStyle | undefined, report: BadgeReport | undefined) {
   if (!style?.title || !report) return undefined;
-  return report.earned.find((b) => b.key === style.title);
+  return report.earned.find((b) => b.key === style.title && isFinished(b));
 }
 
 /** Pinned badges first (still earned ones only), then the rest of `list` in its own order. */

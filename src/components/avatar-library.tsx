@@ -28,10 +28,13 @@ export function AvatarLibrary({
   value,
   onPick,
   report,
+  bare,
 }: {
   value: string;
   onPick: (id: string) => void;
   report?: BadgeReport;
+  /** Already inside a card: no box of its own. */
+  bare?: boolean;
 }) {
   const theme = useTheme();
   const { onLayout, cellWidth } = usePickerColumns(110);
@@ -52,7 +55,7 @@ export function AvatarLibrary({
         ]
       : TRAVEL_PHOTOS;
   return (
-    <View style={[styles.panel, { borderColor: theme.backgroundSelected }]}>
+    <View style={bare ? styles.bare : [styles.panel, { borderColor: theme.backgroundSelected }]}>
       <View style={styles.tabs}>
         <Segmented
           options={[
@@ -144,6 +147,7 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: Spacing.three,
   },
+  bare: { gap: Spacing.three },
   tabs: { flexDirection: "row", gap: Spacing.two },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
   cell: { alignItems: "center", gap: 4 },
