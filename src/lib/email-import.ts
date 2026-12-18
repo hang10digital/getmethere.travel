@@ -298,6 +298,13 @@ export async function skipFromImport(imp: EmailImport, n: number): Promise<Email
   return markHandled(imp, [...new Set([...imp.handled, n])]);
 }
 
+/** "Something wrong?": what the AI got wrong, for Admin → Reliability (reliability.sql). */
+export async function reportImportProblem(id: string, note: string): Promise<void> {
+  if (!supabase) throw new Error('Reporting needs the live site.');
+  const { error } = await supabase.rpc('report_import_problem', { p_import: id, p_note: clip(note.trim(), 500) });
+  if (error) throw new Error(error.message);
+}
+
 /** Hides an import. Its files stay on the trip. */
 export async function dismissImport(imp: EmailImport) {
   if (supabase) await supabase.from('email_imports').update({ status: 'dismissed', updated_at: new Date().toISOString() }).eq('id', imp.id);

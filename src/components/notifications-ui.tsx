@@ -156,6 +156,7 @@ const ICONS: Record<NotificationKind, LineIconName> = {
   qa_hidden: 'flag',
   trip_check: 'clipboardCheck',
   points_watch: 'wallet',
+  email_import: 'mail',
 };
 
 /** One colour per kind of notification: price things teal, points purple, people blue, replies indigo, to-dos amber, flights sky, problems red. */
@@ -190,6 +191,7 @@ const KIND_HUE: Record<NotificationKind, keyof typeof HUES> = {
   qa_hidden: 'alert',
   trip_check: 'todo',
   points_watch: 'points',
+  email_import: 'doc',
 };
 
 /** Places people typed in lower case ("SAN → europe") shown the way they'd write them. */

@@ -36,6 +36,7 @@ export type NotificationKind =
   | 'qa_hidden'
   | 'trip_check'
   | 'points_watch'
+  | 'email_import'
   | 'test';
 
 export type NoteFare = {
@@ -287,7 +288,7 @@ export const groupOf = (k: NotificationKind): NoteGroup =>
       : 'trips';
 
 export const iconOf = (k: NotificationKind): string =>
-  ({ fare_alert: '🏷️', points_alert: '💳', test: '🔔', trip_invite: '✉️', comment_reply: '💬', todo: '✅', friend_request: '👋', friend_accepted: '🤝', message: '💬', flight: '🛫', flight_follow: '🛬', flight_share: '🧳', price_drop: '📉', entry: '🛂', document: '📘', data_fix: '🙌', qa_answer: '💬', qa_hidden: '🚩', trip_check: '🧭', points_watch: '💳' })[k] ?? '🔔';
+  ({ fare_alert: '🏷️', points_alert: '💳', test: '🔔', trip_invite: '✉️', comment_reply: '💬', todo: '✅', friend_request: '👋', friend_accepted: '🤝', message: '💬', flight: '🛫', flight_follow: '🛬', flight_share: '🧳', price_drop: '📉', entry: '🛂', document: '📘', data_fix: '🙌', qa_answer: '💬', qa_hidden: '🚩', trip_check: '🧭', points_watch: '💳', email_import: '📨' })[k] ?? '🔔';
 
 /** "Just now", "12m", "3h", "Yesterday", "Mar 4". */
 export function ago(iso: string, now = Date.now()): string {

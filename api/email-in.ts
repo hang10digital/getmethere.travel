@@ -17,7 +17,10 @@
  * optional EMAIL_IN_DOMAIN (default in.getmethere.travel) and EMAIL_REPLY_FROM (sends a short "Got it" reply).
  * TESTING ONLY: EMAIL_IN_TEST_AS=<an account's sign-in email> reads every email as if that account sent it
  * (skips the sender and DMARC checks). Remove it before launch.
- * SQL: email-import.sql.
+ * Reliability (reliability.sql): every email is logged (read, turned away, failed) for Admin → Reliability; the
+ * person gets a 🔔 + push when plans are waiting on the trip; GET ?op=sweep (every 10 minutes, x-watch-key)
+ * retries, once, an email that got stuck reading or failed.
+ * SQL: email-import.sql, reliability.sql.
  */
 import { recordStayPrices } from './_fair-prices';
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -26,7 +29,10 @@ import Anthropic from '@anthropic-ai/sdk';
 import { waitUntil } from '@vercel/functions';
 
 import { aiModel, creditsFor, fallbackOptions, ITEM_RULES, ITEM_SCHEMA, linkPlaces, minAskCredits, rest, rpc, runClaude, serviceMe, type DraftItem, type Me } from './_ai';
-import { sendTemplate } from './_email';
+import { prefsFor, sendTemplate } from './_email';
+import { pushTo } from './_push';
+import { errText, logReliability } from './_reliability';
+import { commWants } from '../src/lib/email-templates';
 import { supabaseConfig } from './_profile';
 import { BANK_CURRENCIES, PROGRAMS } from '../src/lib/wallet';
 import { EMAIL_OVERDRAFT, GMAIL_CONFIRM_SENDER, looksLikeStatement, senderProgram } from '../src/lib/statement-senders';
@@ -428,6 +434,7 @@ type SavedFile = { attachmentId: string; name: string; mimeType: string; number:
 async function handle(emailId: string, to: string[]): Promise<void> {
   const db = service();
   if (!db) return;
+  const started = Date.now();
 
   // Which of our addresses it was sent to (a forward keeps our address in To or Cc).
   const tokens = to.map(addressToken).filter((t): t is string => !!t);
@@ -445,7 +452,11 @@ async function handle(emailId: string, to: string[]): Promise<void> {
   // Only from an account's verified email, and only if the sender's domain authenticated the message.
   const [sender] = (await rpc<{ user_id: string; plan: string }[]>(db, 'email_import_sender', { p_from: from })) ?? [];
   let tripId = tripToken ? await rpc<string | null>(db, 'email_import_trip', { p_token: tripToken }) : null;
-  if (tripToken && !tripId) return; // An old or made-up address: drop it.
+  if (tripToken && !tripId) {
+    // An old or made-up address: drop it (logged without the sender, in case it was a real traveller's old address).
+    await logReliability(db, { area: 'email', kind: 'old_address', ok: true, ref: emailId, detail: { domain: from.split('@')[1] ?? '' } });
+    return;
+  }
   const allowed =
     !!sender &&
     (!!testAs || senderAuthenticated(email)) &&
@@ -454,6 +465,18 @@ async function handle(emailId: string, to: string[]): Promise<void> {
     // Planners see that something was turned away (so they know to forward from their account email).
     // Unknown senders to plans@ leave no trace.
     if (tripId) await rest(db, 'email_imports', { email_id: emailId, trip_id: tripId, from_email: from, subject, status: 'rejected' });
+    // A known account whose email didn't pass the sender check is most likely a real traveller: a problem to look at.
+    // Strangers writing to plans@ are logged by domain only.
+    const reason = !sender ? 'not an account email' : !senderAuthenticated(email) ? 'sender not authenticated (DMARC/SPF/DKIM)' : 'not a planner on this trip';
+    await logReliability(db, {
+      area: 'email',
+      kind: 'rejected',
+      ok: !sender && !tripId,
+      userId: sender?.user_id,
+      ref: emailId,
+      note: reason,
+      detail: { domain: from.split('@')[1] ?? '', auth: email.authentication ?? null, toTrip: !!tripId },
+    });
     return;
   }
   const userId = sender.user_id;
@@ -462,7 +485,10 @@ async function handle(emailId: string, to: string[]): Promise<void> {
   // Claim the email (a retried webhook stops here).
   const claimed = await rest<ImportRow[]>(db, 'email_imports?select=id', { email_id: emailId, trip_id: tripId, user_id: userId, from_email: from, subject, status: 'processing' });
   const importId = claimed?.[0]?.id;
-  if (!importId) return;
+  if (!importId) {
+    await logReliability(db, { area: 'email', kind: 'duplicate', ok: true, userId, ref: emailId });
+    return;
+  }
 
   try {
     // Attachments: download the PDFs and photos (skip logos and inline images).
@@ -506,6 +532,7 @@ async function handle(emailId: string, to: string[]): Promise<void> {
         credits: read.credits,
         updated_at: new Date().toISOString(),
       });
+      await logReliability(db, { area: 'email', kind: 'read', userId, ref: emailId, detail: { status: notes.length ? 'done' : 'needs_plan', statements: notes.length, secs: Math.round((Date.now() - started) / 1000) } });
       return;
     }
 
@@ -550,6 +577,7 @@ async function handle(emailId: string, to: string[]): Promise<void> {
       if (notes.length) {
         await patch(db, `email_imports?id=eq.${importId}`, { status: 'done', summary: statementSummary(notes), items: notes, credits, updated_at: new Date().toISOString() });
         if (process.env.RESEND_API_KEY) await sendReply(from, subject, 'statement', notes.length, 0).catch(() => undefined);
+        await logReliability(db, { area: 'email', kind: 'read', userId, ref: emailId, detail: { status: 'statement', statements: notes.length, credits } });
         return;
       }
     }
@@ -594,9 +622,10 @@ async function handle(emailId: string, to: string[]): Promise<void> {
       }
     }
 
+    const finalStatus = tripId || status !== 'ready' ? status : 'failed';
     await patch(db, `email_imports?id=eq.${importId}`, {
       trip_id: tripId,
-      status: tripId || status !== 'ready' ? status : 'failed',
+      status: finalStatus,
       summary: (parsed?.summary ?? '').slice(0, 300),
       items,
       files: saved,
@@ -604,10 +633,133 @@ async function handle(emailId: string, to: string[]): Promise<void> {
       updated_at: new Date().toISOString(),
     });
     if (process.env.RESEND_API_KEY) await sendReply(from, subject, status, items.length, saved.length).catch(() => undefined);
+    await notifyRead(db, { userId, importId, tripId, status: finalStatus, plans: items.length, files: saved.length, subject });
+    // "No booking found" in an email that looks like one is worth a look (a misread).
+    const missed = finalStatus === 'not_travel' && (looksLikeBooking(subject) || files.length > 0);
+    await logReliability(db, {
+      area: 'email',
+      kind: finalStatus === 'failed' ? 'failed' : missed ? 'maybe_missed' : 'read',
+      ok: finalStatus !== 'failed' && !missed,
+      userId,
+      ref: emailId,
+      note: finalStatus === 'failed' ? 'No trip to put it on' : null,
+      detail: { status: finalStatus, plans: items.length, files: saved.length, credits, secs: Math.round((Date.now() - started) / 1000), subject: subject.slice(0, 120), importId },
+    });
   } catch (e) {
     console.error('email-in', e);
     await patch(db, `email_imports?id=eq.${importId}`, { status: 'failed', updated_at: new Date().toISOString() });
+    await notifyRead(db, { userId, importId, tripId, status: 'failed', plans: 0, files: 0, subject });
+    await logReliability(db, { area: 'email', kind: 'failed', ok: false, userId, ref: emailId, note: errText(e), detail: { importId, secs: Math.round((Date.now() - started) / 1000) } });
   }
+}
+
+/** Subjects that read like a booking ("Your flight confirmation", "Booking #123", "Itinerary"). */
+export const looksLikeBooking = (subject: string) =>
+  /\b(confirm(ed|ation)?|booking|booked|reservation|itinerary|e-?ticket|receipt|check-?in|boarding pass|your (trip|flight|stay)|PNR)\b/i.test(subject);
+
+/**
+ * Tells the person who forwarded it, by 🔔 and push (their Trip activity settings), that the email was read. The
+ * "Got it" reply already went by email, so this marks the email side as done.
+ */
+async function notifyRead(db: Me, o: { userId: string; importId: string; tripId: string | null; status: string; plans: number; files: number; subject: string }) {
+  if (!o.tripId) return;
+  const what = o.subject ? `“${o.subject.slice(0, 80)}”` : 'your booking email';
+  const n = (k: number, word: string) => `${k} ${word}${k === 1 ? '' : 's'}`;
+  const words =
+    o.status === 'ready' && o.plans
+      ? { title: `${n(o.plans, 'plan')} ready to add from ${what}`, body: `Open the trip to check ${o.plans === 1 ? 'it' : 'them'} and add with one tap.${o.files ? ` ${n(o.files, 'file')} saved too.` : ''}` }
+      : o.status === 'failed'
+        ? { title: `We couldn’t read ${what}`, body: 'Something went wrong on our side. We try once more by ourselves; if nothing shows on the trip in 15 minutes, forward it again.' }
+        : o.status === 'no_credits'
+          ? { title: `${what} wasn’t read: out of Travel credits`, body: o.files ? `Its ${n(o.files, 'file')} ${o.files === 1 ? 'is' : 'are'} saved on the trip. Top up to read it.` : 'Top up your Travel credits, then forward it again.' }
+          : null;
+  if (!words) return;
+  const now = new Date().toISOString();
+  const href = `/trips/${o.tripId}`;
+  try {
+    const res = await fetch(`${db.url}/rest/v1/notifications?on_conflict=user_id,dedupe_key&select=id`, {
+      method: 'POST',
+      headers: { ...db.headers, 'content-type': 'application/json', prefer: 'resolution=ignore-duplicates,return=representation' },
+      body: JSON.stringify({
+        user_id: o.userId,
+        kind: 'email_import',
+        title: words.title.slice(0, 200),
+        body: words.body.slice(0, 600),
+        href,
+        dedupe_key: `email_import:${o.importId}:${o.status}`,
+        data: { tripId: o.tripId, importId: o.importId },
+        emailed_at: now,
+      }),
+    });
+    const made = res.ok ? ((await res.json()) as { id: string }[]) : [];
+    if (!made.length) return;
+    const prefs = await prefsFor(db, [o.userId]);
+    if (commWants(prefs.get(o.userId), 'trips', 'push')) await pushTo(db, [o.userId], { title: words.title, body: words.body, url: href, tag: `email-import-${o.importId}` });
+    await patch(db, `notifications?id=eq.${made[0].id}`, { pushed_at: new Date().toISOString() });
+  } catch {
+    // The card on the trip and the reply email still tell them.
+  }
+}
+
+// ---------- Retries ----------
+
+/**
+ * Emails that got stuck reading (the function was stopped) or failed, and webhook calls that failed before the
+ * email was claimed: each is tried once more. Run every 10 minutes by Supabase (reliability.sql).
+ */
+export async function sweep(db: Me): Promise<{ retried: number; gaveUp: number }> {
+  const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const stuckBefore = new Date(Date.now() - 15 * 60_000).toISOString();
+  const [stuck, failedRows, early, done] = await Promise.all([
+    rest<{ id: string; email_id: string; trip_id: string | null }[]>(db, `email_imports?select=id,email_id,trip_id&status=eq.processing&updated_at=lt.${stuckBefore}&created_at=gte.${since}&limit=10`),
+    rest<{ id: string; email_id: string; trip_id: string | null }[]>(db, `email_imports?select=id,email_id,trip_id&status=eq.failed&credits=eq.0&created_at=gte.${since}&limit=10`),
+    rest<{ ref: string; detail: { to?: string[] } }[]>(db, `reliability_log?select=ref,detail&kind=eq.failed_early&at=gte.${since}&limit=10`),
+    rest<{ ref: string }[]>(db, `reliability_log?select=ref&kind=eq.retried&at=gte.${since}&limit=500`),
+  ]);
+  const tried = new Set((done ?? []).map((r) => r.ref));
+  const isEmail = (id: string) => !/^(file|link|shot):/.test(id);
+  let retried = 0;
+  let gaveUp = 0;
+  const rows = [...(stuck ?? []), ...(failedRows ?? [])].filter((r) => isEmail(r.email_id));
+  for (const r of rows) {
+    if (tried.has(r.email_id)) {
+      // Tried once already: a stuck one is marked failed so the card says so.
+      if (stuck?.includes(r)) {
+        await patch(db, `email_imports?id=eq.${r.id}`, { status: 'failed', updated_at: new Date().toISOString() });
+        await logReliability(db, { area: 'email', kind: 'gave_up', ok: false, ref: r.email_id, note: 'Stuck again after a retry' });
+        gaveUp++;
+      }
+      continue;
+    }
+    tried.add(r.email_id);
+    await logReliability(db, { area: 'email', kind: 'retried', ok: true, ref: r.email_id, note: stuck?.includes(r) ? 'Was stuck reading' : 'Had failed' });
+    // Files it saved before stopping go, so the retry doesn't save them twice.
+    if (r.trip_id) {
+      await fetch(`${db.url}/rest/v1/item_attachments?trip_id=eq.${r.trip_id}&item_id=is.null&path=like.${encodeURIComponent(`${r.trip_id}/inbox/${r.id}/*`)}`, { method: 'DELETE', headers: db.headers }).catch(() => undefined);
+    }
+    await fetch(`${db.url}/rest/v1/email_imports?id=eq.${r.id}`, { method: 'DELETE', headers: db.headers }).catch(() => undefined);
+    try {
+      const email = await resend<Received>(`/emails/receiving/${encodeURIComponent(r.email_id)}`);
+      await handle(r.email_id, [...(email.to ?? [])]);
+      retried++;
+    } catch (e) {
+      await logReliability(db, { area: 'email', kind: 'gave_up', ok: false, ref: r.email_id, note: errText(e) });
+      gaveUp++;
+    }
+  }
+  for (const r of early ?? []) {
+    if (tried.has(r.ref)) continue;
+    tried.add(r.ref);
+    await logReliability(db, { area: 'email', kind: 'retried', ok: true, ref: r.ref, note: 'Failed before it was read' });
+    try {
+      await handle(r.ref, r.detail?.to ?? []);
+      retried++;
+    } catch (e) {
+      await logReliability(db, { area: 'email', kind: 'gave_up', ok: false, ref: r.ref, note: errText(e) });
+      gaveUp++;
+    }
+  }
+  return { retried, gaveUp };
 }
 
 /** A short "Got it" back to the traveller (only to an already verified account email). Words: Admin → Emails (import_*). */
@@ -646,6 +798,30 @@ export async function POST(request: Request): Promise<Response> {
   const emailId = d.email_id as string;
   const to = [...(d.to ?? []), ...(d.cc ?? []), ...(d.bcc ?? []), ...(d.received_for ?? [])];
   // Answer Resend straight away; reading the email (AI, files) carries on in the background.
-  waitUntil(handle(emailId, to).catch((e) => console.error('email-in', e)));
+  waitUntil(
+    handle(emailId, to).catch(async (e) => {
+      console.error('email-in', e);
+      // Failed before the email was claimed (Resend or Supabase didn't answer): the sweep tries it once more.
+      const db = service();
+      if (db) await logReliability(db, { area: 'email', kind: 'failed_early', ok: false, ref: emailId, note: errText(e), detail: { to: to.slice(0, 10) } });
+    }),
+  );
   return new Response('OK', { status: 200 });
+}
+
+/** GET ?op=sweep: the retry sweep, from Supabase's scheduler (x-watch-key) or Vercel cron (CRON_SECRET). */
+export async function GET(request: Request): Promise<Response> {
+  const db = service();
+  if (!db) return new Response('Not set up', { status: 503 });
+  if (new URL(request.url).searchParams.get('op') !== 'sweep') return new Response('Not found', { status: 404 });
+  const secret = process.env.CRON_SECRET;
+  let allowed = !!secret && request.headers.get('authorization') === `Bearer ${secret}`;
+  const given = request.headers.get('x-watch-key') ?? '';
+  if (!allowed && given.length >= 32) {
+    const [row] = (await rest<{ key: string }[]>(db, 'flight_watch_key?select=key&id=eq.1')) ?? [];
+    allowed = !!row && row.key === given;
+  }
+  if (!allowed) return new Response('Not allowed', { status: 401 });
+  const out = await sweep(db);
+  return new Response(JSON.stringify(out), { status: 200, headers: { 'content-type': 'application/json' } });
 }

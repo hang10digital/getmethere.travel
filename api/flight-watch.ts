@@ -2,7 +2,7 @@
 /**
  * Travel-day flight alerts (flight-alerts.sql).
  *
- *   GET  /api/flight-watch                    The check run, every 10 minutes from Supabase's scheduler (header
+ *   GET  /api/flight-watch                    The check run, every 5 minutes from Supabase's scheduler (header
  *                                             x-watch-key = flight_watch_key.key) or Vercel's daily cron (CRON_SECRET).
  *   GET  /api/flight-watch?follow=<token>     A follower's page (/follow/<token>): the traveller's flights for the
  *                                             next two weeks with live status. No sign-in: the token is the key.
@@ -14,18 +14,22 @@
  * A run: finds flights leaving in about the next day (flight_watch_candidates: the owner and everyone going, sample
  * travellers left out), makes one watch per real flight, decides once per person whether they get live updates this
  * month (plan's free flights, then Travel credits: usage_allow 'flight_watch'), checks AeroDataBox only at set points
- * (nextCheckAt in src/lib/flight-status.ts, at most 9 calls a flight, MAX_CALLS a run), then sends:
+ * (nextCheckAt in src/lib/flight-status.ts: a day and 6 hours before, then every 15-30 minutes in the last 3 hours,
+ * then around take-off and landing; MAX_CHECKS a flight, MAX_CALLS a run), then sends:
  *   travellers  check-in reminder (24h before), leave now (from settings), gate, delay / back on time, cancelled,
  *               diverted, landed with bag belt. 🔔 always; push and email by their settings (email only for the
  *               important ones, EMAILS_PER_DAY in all).
  *   followers   took off, landed, cancelled, delayed an hour or more: friends by 🔔 + push, family by email.
  * Check-in and leave-now need no paid call, so they go out even without live updates.
+ * Every alert, failed status check and run that hit a limit goes in the reliability log (Admin → Reliability),
+ * with how late or how early it was.
  *
  * Env: SUPABASE_SERVICE_ROLE_KEY, AERODATABOX_KEY, RESEND_API_KEY, EMAIL_REPLY_FROM, VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY,
  * CRON_SECRET.
  */
 import { airportByCode, journey } from '../src/lib/flight-times';
 import {
+  alertTiming,
   fmtMins,
   liveEvents,
   liveFromAdb,
@@ -46,6 +50,7 @@ import { adbFlights, aeroDataBoxReady } from './_aerodatabox';
 import { prefsFor, sendTemplate } from './_email';
 import { pushReady, pushPublicKey, pushTo } from './_push';
 import { allowUse } from './_usage';
+import { errText, logReliability, type LogRow } from './_reliability';
 import { LIVE_FLIGHT_DAY_PLANS } from '../src/lib/plans';
 
 const SITE = 'https://getmethere.travel';
@@ -250,28 +255,32 @@ async function sendEmail(svc: Me, key: string, to: string, vars: Record<string, 
   return (await sendTemplate(svc, key, to, vars, { userId, prefs })).ok;
 }
 
-type Run = { svc: Me; settings: Map<string, Settings>; emailsLeft: number; sent: number; pushed: number; emailed: number };
+type Run = { svc: Me; settings: Map<string, Settings>; emailsLeft: number; sent: number; pushed: number; emailed: number; emailCapped: number; log: LogRow[] };
 const settingsOf = (run: Run, id: string) => run.settings.get(id) ?? DEFAULTS;
 
-/** 🔔 for each person (once per key), then push and email for the new ones, by their settings. */
-async function deliver(run: Run, userIds: string[], note: Note, data: Record<string, unknown> = {}) {
-  if (!userIds.length) return;
+/** 🔔 for each person (once per key), then push and email for the new ones, by their settings. Returns who got it new. */
+async function deliver(run: Run, userIds: string[], note: Note, data: Record<string, unknown> = {}): Promise<string[]> {
+  if (!userIds.length) return [];
   const rows = userIds.map((u) => ({ user_id: u, kind: note.kind, title: note.title.slice(0, 200), body: note.body.slice(0, 600) || null, href: note.href, dedupe_key: note.key.slice(0, 200), data }));
   const made = await db<{ id: string; user_id: string }[]>(run.svc, 'notifications?on_conflict=user_id,dedupe_key&select=id,user_id', {
     method: 'POST',
     body: rows,
     prefer: 'resolution=ignore-duplicates,return=representation',
   });
-  if (!made?.length) return;
+  if (!made?.length) return [];
   run.sent += made.length;
   // Email and push follow Settings → Notifications (flight_day for your own flights, friends for flights you follow).
   const cat = KIND_CATEGORY[note.kind] ?? 'flight_day';
   const prefs = await prefsFor(run.svc, made.map((m) => m.user_id));
   const pushIds = made.filter((m) => commWants(prefs.get(m.user_id), cat, 'push')).map((m) => m.user_id);
   if (pushIds.length) run.pushed += await pushTo(run.svc, pushIds, { title: note.title, body: note.body, url: note.href, tag: note.tag });
-  if (!note.email) return;
+  if (!note.email) return made.map((m) => m.user_id);
   for (const m of made) {
-    if (run.emailsLeft <= 0 || !commWants(prefs.get(m.user_id), cat, 'email')) continue;
+    if (!commWants(prefs.get(m.user_id), cat, 'email')) continue;
+    if (run.emailsLeft <= 0) {
+      run.emailCapped++;
+      continue;
+    }
     const to = await emailOf(run.svc, m.user_id);
     if (!to) continue;
     const ok = await sendEmail(run.svc, 'flight_day', to, { headline: note.title, detail: note.body, link: `${SITE}${note.href}` }, m.user_id, prefs.get(m.user_id));
@@ -281,6 +290,7 @@ async function deliver(run: Run, userIds: string[], note: Note, data: Record<str
       await db(run.svc, `notifications?id=eq.${m.id}`, { method: 'PATCH', body: { emailed_at: new Date().toISOString() }, prefer: 'return=minimal' });
     }
   }
+  return made.map((m) => m.user_id);
 }
 
 // ── The run ─────────────────────────────────────────────────────────────────────────────────────────
@@ -329,6 +339,7 @@ export async function runWatch(svc: Me) {
     }
   }
   if (!segs.size) {
+    if (new Date().getUTCMinutes() < 5) await rpc(svc, 'prune_reliability_log', {});
     await rpc(svc, 'prune_flight_watches', {});
     return { flights: 0, calls: 0, notes: 0 };
   }
@@ -355,14 +366,21 @@ export async function runWatch(svc: Me) {
   for (const r of [...(settingRows ?? []), ...(followerSettings ?? [])]) settings.set(r.user_id, { ...DEFAULTS, ...r });
   const person = new Map((profiles ?? []).map((p) => [p.id, p]));
   const live = new Map((peopleRows ?? []).map((r) => [`${r.watch_id}|${r.user_id}`, r.live]));
-  const run: Run = { svc, settings, emailsLeft: 0, sent: 0, pushed: 0, emailed: 0 };
+  const run: Run = { svc, settings, emailsLeft: 0, sent: 0, pushed: 0, emailed: 0, emailCapped: 0, log: [] };
   const recentEmails = await db<{ id: string }[]>(svc, `notifications?select=id&kind=in.(flight,flight_follow)&emailed_at=gte.${new Date(now - 24 * HOUR).toISOString()}&limit=${EMAILS_PER_DAY}`);
   run.emailsLeft = Math.max(0, EMAILS_PER_DAY - (recentEmails?.length ?? EMAILS_PER_DAY));
 
   let calls = 0;
+  let failed = 0;
+  let capped = 0;
+  let outOfTime = 0;
+  let noKey = 0;
   const ordered = [...watches].sort((a, b) => (segs.get(a.key)?.dep ?? 0) - (segs.get(b.key)?.dep ?? 0));
   for (const w of ordered) {
-    if (Date.now() - started > TIME_BUDGET_MS) break;
+    if (Date.now() - started > TIME_BUDGET_MS) {
+      outOfTime = ordered.length - ordered.indexOf(w);
+      break;
+    }
     const seg = segs.get(w.key);
     const people = onSeg.get(w.key);
     if (!seg || !people) continue;
@@ -392,7 +410,11 @@ export async function runWatch(svc: Me) {
     const t0 = planTimes(cur, seg.dep, seg.arr);
     const due = w.next_check_at ? Date.parse(w.next_check_at) : nextCheckAt({ ...t0, live: cur, checks, now });
     let checked = false;
-    if (liveUsers.length && aeroDataBoxReady() && calls < MAX_CALLS && due !== null && due <= now) {
+    let callFailed = false;
+    const isDue = liveUsers.length > 0 && due !== null && due <= now;
+    if (isDue && !aeroDataBoxReady()) noKey++;
+    else if (isDue && calls >= MAX_CALLS) capped++;
+    else if (isDue) {
       calls++;
       checks++;
       checked = true;
@@ -402,12 +424,20 @@ export async function runWatch(svc: Me) {
         const r = liveEvents(cur, sent);
         events = r.events;
         sent = r.sent;
-      } catch {
-        // Try again at the next point.
+        // The first look came after take-off: live alerts before it were missed (it was added late, or runs stalled).
+        if (!w.checked_at && now > t0.dep) {
+          run.log.push({ area: 'flight', kind: 'first_check_late', ok: false, ref: w.key, lagMin: (now - t0.dep) / MIN, detail: { people: liveUsers.length } });
+        }
+        if (cur.notFound) run.log.push({ area: 'flight', kind: 'not_found', ok: false, ref: w.key, detail: { checks } });
+      } catch (e) {
+        // Try again in 5 minutes.
+        callFailed = true;
+        failed++;
+        run.log.push({ area: 'flight', kind: 'check_failed', ok: false, ref: w.key, note: errText(e), detail: { checks } });
       }
     }
     const t = planTimes(cur, seg.dep, seg.arr);
-    const next = liveUsers.length ? nextCheckAt({ ...t, live: cur, checks, now: now + (checked ? MIN : 0) }) : null;
+    const next = liveUsers.length ? nextCheckAt({ ...t, live: cur, checks, now: now + (checked ? MIN : 0), failed: callFailed }) : null;
 
     // Live alerts to travellers (by their switches) and followers.
     for (const e of events) {
@@ -416,7 +446,19 @@ export async function runWatch(svc: Me) {
         return e.type === 'gate' ? s.gate : e.type === 'delay' || e.type === 'ontime' ? s.delay : true;
       };
       const note = cur ? travellerNote(e, w, cur, seg) : null;
-      if (note) await deliver(run, liveUsers.filter(kindOn), note, { flight: w.key, tripId: seg.tripId });
+      const got = note ? await deliver(run, liveUsers.filter(kindOn), note, { flight: w.key, tripId: seg.tripId }) : [];
+      if (cur) {
+        const timing = alertTiming(e.type, cur, t.dep, Date.now());
+        run.log.push({
+          area: 'flight',
+          kind: `alert_${e.type}`,
+          ok: timing.ok,
+          ref: w.key,
+          lagMin: timing.lagMin,
+          note: note?.title ?? null,
+          detail: { measure: timing.measure, told: got.length, travellers: liveUsers.length, checks },
+        });
+      }
       for (const u of liveUsers) {
         const who = firstName(person.get(u));
         const fn = cur ? followerNote(e, who, w, cur, seg) : null;
@@ -452,7 +494,7 @@ export async function runWatch(svc: Me) {
       if (now >= dep - 24 * HOUR && now < dep - HOUR) {
         const ids = enabled.filter((u) => settingsOf(run, u).checkin && people.get(u)?.first);
         const n = prettyNumber(w.flight_number);
-        await deliver(run, ids, {
+        const got = await deliver(run, ids, {
           kind: 'flight',
           title: `Check in for ${n} to ${cityOf(seg.to ?? w.to_code)}`,
           body: `Online check-in usually opens 24 hours before. Leaves ${cityOf(w.from_code)} (${w.from_code}) ${localTime(dep, w.from_code)}${cur?.depTerminal ? `, Terminal ${cur.depTerminal}` : ''}.`,
@@ -461,6 +503,7 @@ export async function runWatch(svc: Me) {
           email: true,
           tag: `flight-${w.key}`,
         }, { flight: w.key, tripId: seg.tripId });
+        if (got.length) run.log.push({ area: 'flight', kind: 'checkin', ref: w.key, lagMin: (dep - now) / MIN, detail: { measure: 'lead', told: got.length } });
       }
       for (const u of enabled) {
         const s = settingsOf(run, u);
@@ -471,7 +514,7 @@ export async function runWatch(svc: Me) {
         const leaveAt = by - s.leave_minutes * MIN;
         if (now < leaveAt - 5 * MIN || now > dep - 45 * MIN) continue;
         const n = prettyNumber(w.flight_number);
-        await deliver(run, [u], {
+        const got = await deliver(run, [u], {
           kind: 'flight',
           title: `Time to leave for ${w.from_code}`,
           body: `${n} leaves ${localTime(dep, w.from_code)}${cur?.depGate ? ` from gate ${cur.depGate}` : ''}. Leave by ${localTime(leaveAt, w.from_code)} to be there by ${localTime(by, w.from_code)} (${seg.bufferH}h before, with ${s.leave_minutes} min to get there).`,
@@ -480,6 +523,8 @@ export async function runWatch(svc: Me) {
           email: false,
           tag: `flight-${w.key}`,
         }, { flight: w.key, tripId: seg.tripId });
+        // Late = more than 15 minutes after they should have left.
+        if (got.length) run.log.push({ area: 'flight', kind: 'leave', ok: now <= leaveAt + 15 * MIN, userId: u, ref: w.key, lagMin: (now - leaveAt) / MIN, detail: { measure: 'late' } });
       }
     }
 
@@ -497,8 +542,25 @@ export async function runWatch(svc: Me) {
       prefer: 'return=minimal',
     });
   }
-  if (new Date().getUTCMinutes() < 10) await rpc(svc, 'prune_flight_watches', {});
-  return { flights: watches.length, calls, notes: run.sent, pushed: run.pushed, emailed: run.emailed };
+  // Runs that couldn't do everything: a check waited for the next run (or there's no key to check with).
+  if (capped || outOfTime || noKey || failed) {
+    run.log.push({
+      area: 'run',
+      kind: noKey ? 'no_flight_key' : capped ? 'calls_capped' : outOfTime ? 'out_of_time' : 'checks_failed',
+      ok: false,
+      note: [noKey ? `${noKey} due without AERODATABOX_KEY` : '', capped ? `${capped} due past ${MAX_CALLS} calls` : '', outOfTime ? `${outOfTime} not reached in time` : '', failed ? `${failed} failed` : '']
+        .filter(Boolean)
+        .join(', '),
+      detail: { flights: watches.length, calls, ms: Date.now() - started },
+    });
+  }
+  if (run.emailCapped) run.log.push({ area: 'run', kind: 'email_cap', ok: false, note: `${run.emailCapped} alert emails not sent: flight emails hit ${EMAILS_PER_DAY} in 24 hours` });
+  await logReliability(svc, run.log);
+  if (new Date().getUTCMinutes() < 5) {
+    await rpc(svc, 'prune_flight_watches', {});
+    await rpc(svc, 'prune_reliability_log', {});
+  }
+  return { flights: watches.length, calls, failed, capped, notes: run.sent, pushed: run.pushed, emailed: run.emailed };
 }
 
 // ── A follower's page ───────────────────────────────────────────────────────────────────────────────
