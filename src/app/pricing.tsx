@@ -336,7 +336,7 @@ function CompareTable({ aiCell }: { aiCell: (id: PlanId) => string }) {
         </View>
       )}
       <View style={[styles.table, { borderColor: theme.backgroundSelected }]}>
-        <View style={[styles.row, styles.headRow, { backgroundColor: theme.backgroundElement }]}>
+        <View style={[styles.row, styles.headRow, styles.stickyHead, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
           <View style={styles.label} />
           {shown.map((p) => (
             <View key={p.id} style={styles.col}>
@@ -397,7 +397,9 @@ const styles = StyleSheet.create({
   checkRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
   checkMark: { width: 18, textAlign: 'center' },
   section: { gap: Spacing.three, marginTop: Spacing.five + Spacing.two },
-  table: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
+  // 'clip' (not 'hidden') on web so the plan names row can stay stuck to the top while you scroll the table.
+  table: { borderWidth: 1, borderRadius: 16, overflow: (Platform.OS === 'web' ? 'clip' : 'hidden') as 'hidden' },
+  stickyHead: Platform.OS === 'web' ? ({ position: 'sticky', top: 0, zIndex: 5, borderBottomWidth: 1 } as object) : {},
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: 12, paddingHorizontal: Spacing.three },
   headRow: { paddingVertical: Spacing.three },
   sectionRow: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
