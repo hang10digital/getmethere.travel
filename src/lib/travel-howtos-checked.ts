@@ -17,6 +17,7 @@ import { plugsLabel, POWER_SOURCE, powerFor, powerLabel } from './power-data';
 import { ROAMING_PLANS, ROAMING_READ } from './phone-roaming';
 import { CARRY_ON_ABROAD, CARRY_ON_LIMITS, CARRY_ON_READ, dimsLabel } from './carry-on';
 import { CITY_AIRPORTS, WORLD_WAYS_READ } from './airport-to-city';
+import { RENTAL_COMPANIES, RENTAL_PROGRAMS, RENTAL_READ, TOLL_PLANS } from './rental-fees';
 import { EURAIL_GLOBAL, JR_PASS, JR_RIDES, jrPassCheck, RAIL_READ, SWISS_PASS, yen } from './rail-passes';
 import { CARRY_ON_BAGS, kgFromLb, LUGGAGE_READ, usAirlinesFor, WARRANTIES } from './luggage';
 import { POINT_VALUES } from './points';
@@ -3982,4 +3983,135 @@ const railPasses: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines, luggageCompared, airportToCity, railPasses];
+const rentalCars: TravelHowto = {
+  id: 'rental-car-companies',
+  group: 'services',
+  title: 'Rental car companies compared: who owns what, young driver and toll fees, and loyalty programs',
+  blurb: 'Enterprise, National, Alamo, Hertz, Avis and Budget side by side: who owns which brand, minimum ages and under-25 fees, extra driver rules, what each toll program really costs, and the free programs that let you skip the counter.',
+  cover: { file: 'House_parking_and_car_rental,_Prague_Airport.jpg', path: '0/08', credit: 'Pavel Hrdlička, CC BY-SA' },
+  keywords: ['rental car', 'rent a car', 'car rental', 'car hire', 'hertz', 'avis', 'enterprise', 'national', 'alamo', 'budget', 'sixt', 'europcar', 'thrifty', 'dollar', 'young driver fee', 'young renter fee', 'under 25', 'rent a car at 20', 'additional driver fee', 'spouse driver free', 'toll pass', 'platepass', 'e-toll', 'tollpass', 'emerald club', 'emerald aisle', 'gold plus rewards', 'avis preferred', 'cdw', 'collision damage waiver', 'rental car insurance credit card'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: RENTAL_READ,
+  glance: [
+    { icon: 'car', label: 'Three groups own most brands', value: 'Enterprise, Hertz, Avis Budget' },
+    { icon: 'user', label: 'Under 25 at Enterprise', value: 'About $25 a day' },
+    { icon: 'route', label: 'Toll box fees', value: '$4.95–13.99 a toll day' },
+    { icon: 'clock', label: 'Skip the counter', value: 'Free loyalty programs' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Three groups own most of the big US brands: **Enterprise Mobility** (Enterprise, National and Alamo), **Hertz** (Hertz, Dollar, Thrifty and Firefly) and **Avis Budget Group** (Avis, Budget, Payless and Zipcar). Prices move by the day, so compare them all, then add the fees below.' },
+        { kind: 'p', text: 'Three fees catch people out. Drivers under 25 pay a **young renter fee** of roughly $20–30 a day, up to $52 at some Hertz locations (Hertz waives it for AAA members aged 20–24). A **second driver** costs $15 a day at Enterprise unless it’s your spouse or partner, and is free for Hertz Gold+ and National Emerald Club members. And the **toll box** in the car adds $4.95 to $13.99 for every day you pass a toll, on top of the tolls. Join the free loyalty programs before you rent: they skip the counter and drop the extra driver fee.' },
+      ],
+    },
+    {
+      heading: 'Who owns which brand',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Group', 'Brands'],
+          rows: [
+            ['**Enterprise Mobility**', 'Enterprise, National, Alamo'],
+            ['**Hertz**', 'Hertz, Dollar, Thrifty, Firefly'],
+            ['**Avis Budget Group**', 'Avis, Budget, Payless, Zipcar'],
+            ['**Sixt**', 'Sixt, about 2,000 locations in 100+ countries'],
+            ['**Europcar Mobility Group**', 'Europcar and Goldcar; owned since July 2022 by Green Mobility Holding'],
+          ],
+          note: 'From Wikipedia, December 2026.',
+        },
+      ],
+    },
+    {
+      heading: 'Age, young driver and extra driver fees',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Company', 'Minimum age', 'Under 25 fee', 'Extra driver'],
+          rows: RENTAL_COMPANIES.map((c) => [`**${c.name}**`, c.minAge, c.young, c.extraDriver]),
+          note: 'Enterprise, Hertz and National from their own pages; Alamo, Avis and Budget under-25 fees from NerdWallet (October 2026), as those companies set the fee by location. “—” means we haven’t confirmed it yet.',
+        },
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'user', title: 'Under 25? Join AAA', tag: 'Hertz', text: 'Hertz waives the young renter fee for eligible AAA and USAA members aged 20 to 24.' },
+            { icon: 'shield', title: 'Military students', tag: 'USAA', text: 'USAA waives the fee at Avis, Budget, Enterprise and Hertz for members enrolled in military schooling, at participating US locations (NerdWallet).' },
+            { icon: 'users', title: 'Spouse drives free', tag: 'Enterprise', text: 'A spouse or domestic partner who meets the age and licence rules drives free; other drivers are $15 a day ($5 in New York).' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Toll programs: what the box in the car costs',
+      blocks: [
+        { kind: 'widget', id: 'rental-tolls' },
+        {
+          kind: 'table',
+          head: ['Company', 'Program', 'Fee', 'Unlimited option'],
+          rows: TOLL_PLANS.map((p) => [`**${p.company}**`, p.program, `$${p.perUseDay} a toll day${p.maxFee ? `, up to $${p.maxFee}` : ''}`, p.unlimited ? `$${p.unlimited[0]}–${p.unlimited[1]} a day` : '—']),
+          note: 'From Enterprise’s TollPass sheet (FY2026), Avis’s e-Toll page and PlatePass’s own site, read December 18, 2026. Fees vary by state; tolls are charged on top.',
+        },
+        { kind: 'tip', title: 'Skip the program', text: 'Avis says you avoid e-Toll fees by keeping the transponder box closed and paying cash, using your own compatible toll tag, paying the toll authority directly or avoiding toll roads.' },
+      ],
+    },
+    {
+      heading: 'Free loyalty programs',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Program', 'What you get', 'Higher tiers'],
+          rows: RENTAL_PROGRAMS.map((p) => [`**${p.program}**`, p.perk, p.next]),
+          note: 'From National’s and Hertz’s own pages and NerdWallet’s Avis Preferred guide (October 2026).',
+        },
+        { kind: 'p', text: 'All three are free, so join the one you’ll use before you book: skipping the counter saves time at busy airports. National’s Emerald Aisle is the best-known perk: book a midsize car, then take any car from the aisle at the midsize price.' },
+      ],
+    },
+    {
+      heading: 'Insurance: check your card first',
+      blocks: [
+        { kind: 'p', text: 'The counter will offer a collision damage waiver. Some travel cards cover the rental car themselves when you pay with them and decline it: Chase Sapphire Preferred and Sapphire Reserve give **primary** rental car cover, which pays before your own car insurance. Check your card’s guide to benefits before you go.' },
+        { kind: 'card-guides', ids: ['chase-sapphire-preferred', 'chase-sapphire-reserve'] },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'How old do you have to be to rent a car?', a: '21 at Enterprise and 20 at most Hertz locations. In Michigan and New York both rent from 18, and Hertz from 19 in Alabama and Nebraska. Under-25s pay a young renter fee.' },
+            { q: 'How much is the under 25 fee?', a: 'About $25 a day at Enterprise on average ($33.25 in New York for 21–24), about $20 at Alamo and $27 at Budget. Hertz sets it by location and waives it for AAA and USAA members aged 20 to 24.' },
+            { q: 'Is a spouse free as an additional driver?', a: 'At Enterprise, yes, if they meet the age and licence rules. Hertz Gold+ members and National Emerald Club members don’t pay for additional drivers.' },
+            { q: 'How much do rental car toll passes cost?', a: 'Enterprise TollPass is $4.95 per toll day up to $34.65 a rental; Avis e-Toll $6.95 per toll day up to $34.95; PlatePass (Hertz, Dollar, Thrifty) $9.99–13.99 per toll day. Tolls are extra.' },
+            { q: 'Do Hertz, Dollar and Thrifty belong to the same company?', a: 'Yes, along with Firefly. Enterprise owns National and Alamo, and Avis Budget Group owns Avis, Budget, Payless and Zipcar.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/drive-time', icon: 'car', title: 'Drive time', note: 'How long the drive is between two places.' },
+    { href: '/resources/tools/airport-to-city', icon: 'train', title: 'Airport to city', note: 'Maybe you don’t need the car at all.' },
+    { href: '/trips', icon: 'car', title: 'Need a car? on your trip', note: 'Rental links on trips with a drive.' },
+  ],
+  sources: [
+    { label: 'Enterprise: renting under 25', url: 'https://www.enterprise.com/en/help/faqs/car-rental-under-25.html' },
+    { label: 'Enterprise: additional drivers', url: 'https://www.enterprise.com/en/help/faqs/additional-driver.html' },
+    { label: 'Enterprise: TollPass (FY2026)', url: 'https://www.enterprise.com/content/dam/e-links/TollPass-fy26.pdf' },
+    { label: 'Hertz: young renters', url: 'https://www.hertz.com/us/en/products-and-services/value-added-services/united-states/young-renters' },
+    { label: 'Hertz: Gold+ Rewards', url: 'https://www.hertz.com/us/en/gold-plus-rewards/gold-plus-rewards-explained' },
+    { label: 'PlatePass: toll options', url: 'https://options.platepass.com/' },
+    { label: 'Avis: e-Toll', url: 'https://www.avis.com/en/products-and-services/services/avis-e-toll' },
+    { label: 'National: Emerald Club benefits', url: 'https://www.nationalcar.com/en/emerald-club/benefits.html' },
+    { label: 'NerdWallet: avoiding the under-25 fee (Oct 2026)', url: 'https://www.nerdwallet.com/article/travel/avoided-paying-rental-car-underage-driver-fee' },
+    { label: 'NerdWallet: Avis Preferred guide (Oct 2026)', url: 'https://www.nerdwallet.com/travel/learn/the-guide-to-the-avis-preferred-loyalty-program' },
+    { label: 'Wikipedia: Enterprise Mobility', url: 'https://en.wikipedia.org/wiki/Enterprise_Mobility' },
+    { label: 'Wikipedia: Hertz Global Holdings', url: 'https://en.wikipedia.org/wiki/Hertz_Global_Holdings' },
+    { label: 'Wikipedia: Avis Budget Group', url: 'https://en.wikipedia.org/wiki/Avis_Budget_Group' },
+    { label: 'Wikipedia: Europcar', url: 'https://en.wikipedia.org/wiki/Europcar' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines, luggageCompared, airportToCity, railPasses, rentalCars];

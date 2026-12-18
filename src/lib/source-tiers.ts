@@ -59,6 +59,8 @@ export const TIER_1: string[] = [
   // Rail and transit operators, and the official sites of the passes they sell
   'heathrowexpress.com', 'iledefrance-mobilites.fr', 'trenitalia.com', 'keisei.co.jp', 'tokyo-monorail.co.jp', 'keikyu.co.jp',
   'mtr.com.hk', 'transportnsw.info', 'rta.ae', 'japanrailpass.net', 'jr-central.co.jp', 'smart-ex.jp', 'sbb.ch', 'eurail.com', 'amtrak.com',
+  // Rental car companies and their toll programs
+  'enterprise.com', 'nationalcar.com', 'alamo.com', 'hertz.com', 'avis.com', 'budget.com', 'sixt.com', 'europcar.com', 'platepass.com',
   // Luggage brands (own sizes, prices and warranties)
   'monos.com', 'awaytravel.com', 'travelpro.com', 'briggs-riley.com', 'samsonite.com',
   // Tourism boards and venues (a venue's own site is tier 1 for its own facts; add it here when used)

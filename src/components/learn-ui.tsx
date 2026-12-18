@@ -23,6 +23,7 @@ import { InsuranceCostCheck } from './insurance-cost-check';
 import { StatusCheck } from './status-check';
 import { AirportToCity } from './airport-to-city';
 import { JrPassCheck } from './jr-pass-check';
+import { RentalExtrasCheck } from './rental-extras-check';
 import { BudgetBagCheck } from './budget-bag-check';
 import { PlugCheck } from './plug-check';
 import { RoamingCheck } from './roaming-check';
@@ -79,7 +80,7 @@ export function LearnBlockView({ block }: { block: LearnBlock }) {
     case 'free-bag-cards':
       return <FreeBagCards />;
     case 'widget':
-      return block.id === 'carry-on' ? <CarryOnChecker boxed /> : block.id === 'basic-fare' ? <BasicFareCheck /> : block.id === 'pets' ? <PetCheck /> : block.id === 'lounge-pass' ? <LoungePassCheck /> : block.id === 'roaming' ? <RoamingCheck /> : block.id === 'esim' ? <EsimCheck /> : block.id === 'award-nights' ? <AwardNightCheck /> : block.id === 'fx-fee' ? <FxFeeCheck /> : block.id === 'plugs' ? <PlugCheck /> : block.id === 'trusted-pick' ? <TrustedPick /> : block.id === 'card-perks' ? <CardPerkFinder /> : block.id === 'insurance-cost' ? <InsuranceCostCheck /> : block.id === 'status' ? <StatusCheck /> : block.id === 'budget-bag' ? <BudgetBagCheck /> : block.id === 'airport-to-city' ? <AirportToCity /> : block.id === 'jr-pass' ? <JrPassCheck /> : <BagFeeCalc boxed />;
+      return block.id === 'carry-on' ? <CarryOnChecker boxed /> : block.id === 'basic-fare' ? <BasicFareCheck /> : block.id === 'pets' ? <PetCheck /> : block.id === 'lounge-pass' ? <LoungePassCheck /> : block.id === 'roaming' ? <RoamingCheck /> : block.id === 'esim' ? <EsimCheck /> : block.id === 'award-nights' ? <AwardNightCheck /> : block.id === 'fx-fee' ? <FxFeeCheck /> : block.id === 'plugs' ? <PlugCheck /> : block.id === 'trusted-pick' ? <TrustedPick /> : block.id === 'card-perks' ? <CardPerkFinder /> : block.id === 'insurance-cost' ? <InsuranceCostCheck /> : block.id === 'status' ? <StatusCheck /> : block.id === 'budget-bag' ? <BudgetBagCheck /> : block.id === 'airport-to-city' ? <AirportToCity /> : block.id === 'jr-pass' ? <JrPassCheck /> : block.id === 'rental-tolls' ? <RentalExtrasCheck /> : <BagFeeCalc boxed />;
   }
 }
 

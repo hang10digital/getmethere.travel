@@ -97,61 +97,8 @@ export const MORE_COMPARES: TravelHowto[] = [
     ],
     tools: [L.hotels, L.hotelTips, { href: '/hotel-brands', icon: 'bed', title: 'Hotel groups', note: 'Which brands belong to which program.' }],
   },
-  {
-    id: 'rental-car-companies',
-    group: 'services',
-    title: 'Rental car companies compared',
-    blurb: 'Who owns which brand, the hidden fees, and how to skip the counter.',
-    cover: { file: 'House_parking_and_car_rental,_Prague_Airport.jpg', path: '0/08', credit: 'Pavel Hrdlička, CC BY-SA' },
-    keywords: ['rental car', 'rent a car', 'car rental', 'car hire', 'hertz', 'avis', 'enterprise', 'national', 'alamo', 'budget', 'sixt', 'europcar', 'thrifty', 'dollar', 'young driver fee', 'under 25', 'one way rental', 'cdw', 'collision damage waiver', 'toll pass'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'car', label: 'Big groups', value: 'Enterprise, Hertz, Avis' },
-      { icon: 'tag', label: 'Under 25', value: 'Daily young driver fee' },
-      { icon: 'route', label: 'Tolls', value: 'Daily device fees add up' },
-      { icon: 'clock', label: 'Skip the line', value: 'Join the free program' },
-    ],
-    sections: [
-      {
-        heading: 'Who owns what',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Group', 'Brands', 'Free program perk'],
-            rows: [
-              ['**Enterprise Holdings**', 'Enterprise, National, Alamo', 'National Emerald Club: pick any car in the aisle at many US airports'],
-              ['**Hertz**', 'Hertz, Dollar, Thrifty', 'Gold Plus Rewards: go straight to the car'],
-              ['**Avis Budget**', 'Avis, Budget, Payless, Zipcar', 'Avis Preferred: skip the counter'],
-              ['**Sixt**', 'Sixt', 'Strong in Europe, often newer cars'],
-              ['**Europcar**', 'Europcar, Keddy', 'Common across Europe'],
-            ],
-          },
-        ],
-      },
-      {
-        heading: 'Fees to look for',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Fee', 'What to know'],
-            rows: [
-              ['**Young driver**', 'Drivers under 25 pay a daily fee; some companies don’t rent under 21'],
-              ['**Extra driver**', 'Often free for a spouse or partner in the US; charged daily elsewhere'],
-              ['**One-way**', 'Drop-off in another city can cost a lot; across borders even more'],
-              ['**Toll devices**', 'A daily fee for every rental day, plus tolls. Pay tolls online yourself where you can'],
-              ['**Fuel**', 'Bring it back full. Prepaid fuel only pays off if you return it empty'],
-              ['**Collision damage waiver**', 'Often covered by your credit card: check before you pay at the desk'],
-              ['**Airport fees**', 'Airport pick-ups add taxes; an off-airport branch can be cheaper'],
-            ],
-            note: 'Checked December 2026.',
-          },
-          { kind: 'tip', title: 'Photograph the car', text: 'Take a quick video round the car, the fuel gauge and the mileage before you drive off, and again when you return it.' },
-        ],
-      },
-    ],
-    tools: [L.driving, L.cardCover, { href: '/trips', icon: 'car', title: 'Need a car? on your trip', note: 'Rental links on trips with a drive.' }],
-  },
+  checked('rental-car-companies'),
+
   checked('lounge-day-passes'),
   checked('carry-on-luggage-compared'),
   checked('rail-passes'),
