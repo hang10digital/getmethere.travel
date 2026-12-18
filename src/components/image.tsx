@@ -9,6 +9,9 @@ import { sizedPhotoUrl } from '@/lib/photo-size';
  * web and in the apps), not the 1600px+ original. If that smaller copy fails, the original is shown instead. A page of cards used to pull ~25 full-size photos at once,
  * so many sat blank for seconds (their credit showing over grey). Use this everywhere instead of expo-image.
  *
+ * Give it `alt` (what the photo shows) for search engines and screen readers. Photos load lazily on the web
+ * (expo-image's default), so ones below the fold wait until they're scrolled near.
+ *
  * With a number width in the style the size is known at once; otherwise the photo waits one layout pass to
  * measure its box (a few ms), so it is downloaded once at the right size.
  */

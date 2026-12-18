@@ -6,7 +6,8 @@ import { googleFirst, googlePhotoFor, hasGoogle } from './google-places';
 import { itemPlaceKey, placeKeyOf } from './discover';
 import { itemPlaceName } from './plan-kind';
 import { getState } from './store';
-import { findPlacePhoto, isHandPicked, TYPE_WORDS, placePhotosFor, storedPhotoFor } from './stored-place-photos';
+import { isHandPicked, placePhotosFor, storedPhotoFor } from './stored-place-photos';
+import { knownStoredPhoto, storedPhoto, type StoredPhoto } from './stored-photos';
 import type { ItineraryItem } from './types';
 
 /**
@@ -15,7 +16,7 @@ import type { ItineraryItem } from './types';
  * ("Fushimi Inari"), then for its town ("Kyoto"). Results are cached in memory and in the browser.
  */
 
-export type AutoPhoto = { url: string; credit: string; link: string };
+export type AutoPhoto = { url: string; credit: string; link: string; alt?: string };
 
 // v2: town photos found before they had to be real places ("mammoth" gave the animal) are dropped.
 const CACHE_KEY = 'getmethere-place-photos-v2';
@@ -39,57 +40,6 @@ function persist() {
   } catch {
     // Storage full: the in-memory cache still works.
   }
-}
-
-/**
- * Whether a found article can stand for a search: it must share a name word with it, and a town's article
- * must be pinned on the map (`unpinned` turns it down). Exported for tests.
- */
-export function placeArticleFits(search: string, articleTitle: string, unpinned = false): boolean {
-  if (unpinned) return false;
-  const all = words(search);
-  const got = new Set(words(articleTitle));
-  // "Museum", "palace" and the like are shared by every place of that kind: the match must be on a name word.
-  const want = all.some((w) => !TYPE_WORDS.has(w)) ? all.filter((w) => !TYPE_WORDS.has(w)) : all;
-  return !want.length || want.some((w) => got.has(w));
-}
-
-/** Words too generic to prove a search result is about this item. */
-const GENERIC = new Set(
-  'the a an and of in at on to for with from day trip tour walk hike lunch dinner breakfast drinks bar bars hotel hostel stay night nights visit boat ride cruise class market sunset sunrise beach view apartment flat villa house room camping campsite campground'.split(
-    ' ',
-  ),
-);
-const words = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .split(/[^a-z0-9]+/)
-    .filter((w) => w.length >= 4 && !GENERIC.has(w));
-
-/**
- * The lead photo of the top Wikipedia article for a search. `mustMatch`: the article's title must share a
- * word with it. Without it the search is a town's name, so the article must also be pinned on the map:
- * a bare "mammoth" (typed for Mammoth Lakes) finds the animal, which has no pin, and is turned down.
- */
-async function wikiImage(search: string, mustMatch?: string): Promise<AutoPhoto | null> {
-  const url =
-    'https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=1' +
-    `&gsrsearch=${encodeURIComponent(search)}&prop=pageimages|coordinates&piprop=thumbnail&pithumbsize=900`;
-  const res = await fetch(url);
-  if (!res.ok) return null;
-  const data = (await res.json()) as { query?: { pages?: Record<string, { title: string; thumbnail?: { source: string }; coordinates?: unknown[] }> } };
-  const page = data.query?.pages ? Object.values(data.query.pages)[0] : undefined;
-  if (!page?.thumbnail?.source) return null;
-  if (!placeArticleFits(mustMatch ?? search, page.title, !mustMatch && !page.coordinates?.length)) return null;
-  // Skip maps, flags and logos, which make poor travel photos.
-  if (/\.(svg|png)/i.test(page.thumbnail.source) && /map|flag|logo|locator|coat/i.test(page.thumbnail.source)) return null;
-  return {
-    url: page.thumbnail.source,
-    credit: `Wikipedia: ${page.title}`,
-    link: `https://en.wikipedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g, '_'))}`,
-  };
 }
 
 /**
@@ -133,33 +83,16 @@ function placeOf(item: ItineraryItem): string | undefined {
   return (item.category === 'travel' ? item.details.to : item.details.location)?.trim() || undefined;
 }
 
+/** A stored photo in the shape the item views use (credit and link always strings, plus alt text). */
+const asAuto = (p: StoredPhoto | null): AutoPhoto | null => (p ? { url: p.url, credit: p.credit ?? '', link: p.link ?? '', alt: p.alt } : null);
+
+/** The item's stored photo: its own place's, else its town's (looked up once on the server, api/photos.ts). */
 function lookup(item: ItineraryItem): Promise<AutoPhoto | null> {
   const place = placeOf(item);
-  const key = item.category === 'travel' ? `place:${place}` : `item:${item.title}|${place ?? ''}`;
-  if (memory.has(key)) return Promise.resolve(memory.get(key) ?? null);
-  if (pending.has(key)) return pending.get(key)!;
-  const job = (async () => {
-    try {
-      let photo: AutoPhoto | null = null;
-      if (item.category === 'activity' || item.category === 'stay') {
-        photo = await wikiImage([item.title, place].filter(Boolean).join(' '), item.title);
-      }
-      if (!photo && place) {
-        const placeKey = `place:${place}`;
-        photo = memory.has(placeKey) ? (memory.get(placeKey) ?? null) : await wikiImage(place);
-        memory.set(placeKey, photo);
-      }
-      memory.set(key, photo);
-      persist();
-      return photo;
-    } catch {
-      return null; // Offline or blocked: the item just keeps its icon.
-    } finally {
-      pending.delete(key);
-    }
-  })();
-  pending.set(key, job);
-  return job;
+  if (item.category === 'travel' || !(item.category === 'activity' || item.category === 'stay')) {
+    return place ? storedPhoto({ id: `name:${place.toLowerCase()}`, kind: 'name', title: place }).then(asAuto) : Promise.resolve(null);
+  }
+  return storedPhoto({ id: `item:${item.title.toLowerCase()}|${(place ?? '').toLowerCase()}`, kind: 'item', title: item.title, town: place }).then(asAuto);
 }
 
 /** The item's own photo if it has one, otherwise a found photo of the place (or null while looking / if none). */
@@ -189,34 +122,19 @@ export function useItemPhoto(item: ItineraryItem): { url: string; auto?: AutoPho
 /** A found photo of a place by name ("Patagonia", "Kyoto in spring"), or null while looking / if none. */
 export function usePlacePhoto(place: string): AutoPhoto | null {
   const name = place.trim();
-  const key = `place:${name}`;
-  const [photo, setPhoto] = useState<AutoPhoto | null>(memory.get(key) ?? null);
+  const id = `name:${name.toLowerCase()}`;
+  const [photo, setPhoto] = useState<{ id: string; p: AutoPhoto | null } | null>(null);
   useEffect(() => {
     if (!name) return;
     let live = true;
-    const job =
-      memory.has(key)
-        ? Promise.resolve(memory.get(key) ?? null)
-        : (pending.get(key) ??
-          (async () => {
-            try {
-              const found = await wikiImage(name);
-              memory.set(key, found);
-              persist();
-              return found;
-            } catch {
-              return null;
-            } finally {
-              pending.delete(key);
-            }
-          })());
-    if (!pending.has(key) && !memory.has(key)) pending.set(key, job);
-    void job.then((p) => live && setPhoto(p));
+    void storedPhoto({ id, kind: 'name', title: name }).then((p) => live && setPhoto({ id, p: asAuto(p) }));
     return () => {
       live = false;
     };
-  }, [key, name]);
-  return photo;
+  }, [id, name]);
+  if (!name) return null;
+  if (photo?.id === id) return photo.p;
+  return asAuto(knownStoredPhoto(id) ?? null);
 }
 
 // ---------- One photo per item across a whole trip ----------
@@ -308,8 +226,8 @@ const ownPhoto = (item: ItineraryItem) => {
     await placePhotosFor([placeKeyOf(title, item.details.location)]);
     const stored = storedPhotoFor(title, item.details.location, getState());
     if (stored) return { url: stored.url, credit: stored.credit ?? '', link: stored.link ?? '' };
-    // Tries the likely names on Wikipedia, then Wikimedia Commons, checking the photo is near the town.
-    const photo = await findPlacePhoto(title, town, item.category);
+    // Looked up once on the server (Wikipedia, then Wikimedia Commons, checking the photo is near the town).
+    const photo = await storedPhoto({ id: `place:${placeKeyOf(title, item.details.location)}`, kind: 'place', title, town, category: item.category });
     if (!photo) return null;
     const placeKey = itemPlaceKey(item);
     if (placeKey && (item.category === 'stay' || item.category === 'activity')) {
@@ -318,7 +236,7 @@ const ownPhoto = (item: ItineraryItem) => {
         photo,
       ).catch(() => undefined);
     }
-    return { url: photo.url, credit: photo.credit ?? '', link: photo.link ?? '' };
+    return asAuto(photo);
   });
 };
 const ownKey = (item: ItineraryItem) => `own2:${item.title}|${placeOf(item) ?? ''}`;

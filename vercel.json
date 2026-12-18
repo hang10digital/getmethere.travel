@@ -251,6 +251,13 @@
     },
     "api/site-verify.ts": {
       "includeFiles": ".env"
+    },
+    "api/photos.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 30
+    },
+    "api/stock-photos.ts": {
+      "includeFiles": ".env"
     }
   },
   "crons": [
