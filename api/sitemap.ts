@@ -31,6 +31,7 @@ import { NEWS } from '../src/lib/news-data';
 import { siteFlag } from './_site';
 import { HELP_GROUPS, helpTopicPath } from '../src/lib/app-help';
 import { supabaseConfig } from './_profile';
+import { hiddenPlaceKeys } from './_hidden-places';
 
 const SITE = 'https://getmethere.travel';
 const PER_FILE = 40_000;
@@ -217,8 +218,8 @@ async function pagesPart(): Promise<string[]> {
 }
 
 async function placesPart(page: number): Promise<string[]> {
-  const list = await rows('places', 'city_key,slug', '', PER_FILE, page * PER_FILE);
-  return list.filter((r) => r.city_key && r.slug && r.city_key !== 'anywhere').map((r) => `/places/${citySlug(r.city_key!)}/${r.slug}`);
+  const [list, hidden] = await Promise.all([rows('places', 'city_key,slug', '', PER_FILE, page * PER_FILE), hiddenPlaceKeys()]);
+  return list.filter((r) => r.city_key && r.slug && r.city_key !== 'anywhere' && !hidden.has(`${r.city_key}/${r.slug}`)).map((r) => `/places/${citySlug(r.city_key!)}/${r.slug}`);
 }
 
 const urlset = (paths: string[]) =>

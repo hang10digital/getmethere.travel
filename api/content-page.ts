@@ -32,6 +32,7 @@ import { widgetText } from '../src/lib/widget-text';
 import { AREA_SEEDS } from '../src/lib/areas-data';
 import { autoLink, type LinkClaims } from '../src/lib/auto-links';
 import { supabaseConfig } from './_profile';
+import { hiddenPlaceKeys } from './_hidden-places';
 
 type Json = Record<string, unknown>;
 
@@ -372,7 +373,8 @@ const ldType = (p: PlaceRow) => (p.category === 'stay' ? (p.subtype === 'hotel' 
 async function cityPage(citySlug: string): Promise<Page | null> {
   const key = await cityKeyFor(citySlug);
   if (!key) return null;
-  const places = (await rest<PlaceRow[]>(`places?select=${PLACE_COLS}&city_key=eq.${encodeURIComponent(key)}&order=fame.desc.nullslast,name&limit=120`)) ?? [];
+  const hidden = await hiddenPlaceKeys();
+  const places = ((await rest<PlaceRow[]>(`places?select=${PLACE_COLS}&city_key=eq.${encodeURIComponent(key)}&order=fame.desc.nullslast,name&limit=120`)) ?? []).filter((p) => !hidden.has(`${p.city_key}/${p.slug}`));
   if (!places.length) return null;
   const name = titleCase(key);
   const base = `/places/${citySlug}`;
@@ -412,9 +414,11 @@ async function placePage(citySlug: string, placeSlug: string): Promise<Page | nu
   if (!key) return null;
   const rows = await rest<PlaceRow[]>(`places?select=${PLACE_COLS}&city_key=eq.${encodeURIComponent(key)}&slug=eq.${placeSlug}&limit=1`);
   const p = rows?.[0];
-  if (!p) return null;
+  const hidden = await hiddenPlaceKeys();
+  // A hidden place (closed, no longer a hotel…) has no public page: crawlers get the not-found answer.
+  if (!p || hidden.has(`${p.city_key}/${p.slug}`)) return null;
   const town = (p.location || titleCase(key)).split(',')[0].trim();
-  const nearby = ((await rest<PlaceRow[]>(`places?select=${PLACE_COLS}&city_key=eq.${encodeURIComponent(key)}&category=eq.${p.category}&slug=neq.${placeSlug}&order=fame.desc.nullslast&limit=8`)) ?? []);
+  const nearby = ((await rest<PlaceRow[]>(`places?select=${PLACE_COLS}&city_key=eq.${encodeURIComponent(key)}&category=eq.${p.category}&slug=neq.${placeSlug}&order=fame.desc.nullslast&limit=12`)) ?? []).filter((n) => !hidden.has(`${n.city_key}/${n.slug}`)).slice(0, 8);
   const description = p.description ?? `${p.name} in ${town}: what travellers say, photos, when to go and how to book. Add it to your trip on getmethere.travel.`;
   const body = [
     `<p>${esc(p.category === 'stay' ? 'Place to stay' : isEat(p) ? 'Place to eat and drink' : 'Place to see')} · ${esc(town)}</p>`,

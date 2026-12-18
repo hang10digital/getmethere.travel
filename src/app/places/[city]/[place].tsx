@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PhotoCredit } from '@/components/photo-credit';
 import { DateField } from '@/components/date-field';
-import { AdminEditButton, isChosenPhoto, PlaceBookingEditor, PlacePhotoEditor, PlaceVisibility, useAdmin } from '@/components/admin-edit';
+import { AdminEditButton, isChosenPhoto, PlaceBookingEditor, PlacePhotoEditor, AdminPlaceBar, useAdmin } from '@/components/admin-edit';
 import { staysHref, ThingCard, useCanonicalCity } from '@/components/city-ui';
 import { DayTimeline } from '@/components/day-timeline';
 import { areaHref } from '@/lib/page-links';
@@ -38,7 +38,7 @@ import { cityStays, PRICE_LEVELS, priceLabel, priceLevel, stayStyle, type StaySt
 import { hotelProgramOf } from '@/lib/wallet';
 import { hotelBrandHref, hotelBrandOf, subBrandHref, subBrandOf } from '@/lib/hotel-brands';
 import { rewardsById, rewardsHref } from '@/lib/rewards';
-import { isListedPlace } from '@/lib/travel-place';
+import { hiddenReason, isListedPlace } from '@/lib/travel-place';
 import { deletePlaceRating, loadPlace, loadThingCosts, rememberPlace, savePlaceInfo, savePlacePhoto, votePlace, type PlaceToRemember } from '@/lib/api';
 import { cityKeyFromParam, cityKeyOf, itemPlaceId, movedPlaceKey, placeFromTrips, placeKeyOf, timeLabel, type City, type Place, type SampleDay } from '@/lib/discover';
 import { categoryOf, subtypeOf } from '@/lib/item-types';
@@ -255,12 +255,15 @@ export default function PlaceScreen() {
   // Everyday stops (a barber, a friend's house) and places an admin hid have no public page; admins still
   // see it, to show it again.
   if (!name || (!admin && !isListedPlace(placeKey, name))) {
+    // An admin said why: tell visitors it has closed rather than a bare "couldn't find".
+    const why = name ? hiddenReason(placeKey).why : null;
+    const gone = why === 'closed' ? 'has closed' : why === 'changed' ? 'is no longer open to travellers' : null;
     return (
       <Screen>
         <ErrorText message={error} />
         {!loading && !rowLoad.loading && (
           <ThemedText themeColor="textSecondary">
-            We couldn&apos;t find that place.{' '}
+            {gone ? `${name} ${gone}. ` : 'We couldn\u2019t find that place. '}
             <Link href="/world">
               <ThemedText style={{ color: Accent }}>Explore cities</ThemedText>
             </Link>
@@ -315,15 +318,9 @@ export default function PlaceScreen() {
       ) : null}
 
       <View style={heroUp}>
-        <HeroTop links={[city ? { label: `← ${city.name}`, href: cityHref(city) } : { label: '← Explore cities', href: '/world' }]}>
-        {admin ? (
-          <>
-            <PlaceVisibility placeKey={placeKey} name={name} />
-            {toRemember ? <AdminEditButton label="Edit photo" onPress={() => setEditingPhoto(true)} /> : null}
-          </>
-        ) : null}
-        </HeroTop>
         <Photo id={placeKey} url={hero?.url} icon={type.icon} height={360} alt={name} standIn={category ? standInFor(category, subtype, name) : undefined} hero />
+        {/* After the photo, so the back link draws on top of it (before it, the photo covered it). */}
+        <HeroTop links={[city ? { label: `← ${city.name}`, href: cityHref(city) } : { label: '← Explore cities', href: '/world' }]} />
         <View style={styles.heroText}>
           <ThemedText {...heading(1)} style={styles.heroTitle} numberOfLines={2}>
             {name}
@@ -341,6 +338,16 @@ export default function PlaceScreen() {
         {/* In the facts row, so it takes no line (and no white space) of its own. */}
         {toRemember ? <AddPlacePhoto place={toRemember} hasPhoto={!!hero} /> : null}
       </HeroFacts>
+
+      {admin ? (
+        <AdminPlaceBar
+          placeKey={placeKey}
+          name={name}
+          town={town}
+          booking={category === 'stay' ? 'stay' : category === 'activity' ? 'tickets' : undefined}
+          onEditPhoto={toRemember ? () => setEditingPhoto(true) : undefined}
+        />
+      ) : null}
 
       {more.length > 0 ? (
         <HScroll contentContainerStyle={{ gap: Spacing.two }}>
