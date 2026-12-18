@@ -32,7 +32,7 @@ export function AskBox({ place }: { place?: string }) {
   const locked = useStore(selectAuthReady) && !signedIn;
   // One line that grows with a long question (about seven lines), then scrolls.
   const input = useRef<ComponentRef<typeof TextInput>>(null);
-  const box = useGrowingInput(input, 38, 170);
+  const box = useGrowingInput(input, 38, 170, text);
   const write = (t: string) => {
     setText(t);
     box.grow();

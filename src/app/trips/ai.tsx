@@ -1,5 +1,5 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { FindPlannerLink } from '@/components/planner-ui';
@@ -14,6 +14,7 @@ import { useMic } from '@/components/mic-button';
 import { Button, ErrorText, Screen, Segmented } from '@/components/ui';
 import type { LineIconName } from '@/components/line-icon';
 import { Accent, Spacing } from '@/constants/theme';
+import { useGrowingInput } from '@/hooks/use-growing-input';
 import { useTheme } from '@/hooks/use-theme';
 import {
   formatCredits,
@@ -892,6 +893,9 @@ function DraftChat({
   const followups = draft.followups?.length ? draft.followups : busy ? [] : ['Make it more relaxed', 'Cheaper places to stay', 'Add a special dinner'];
   const canSend = !busy && !!text.trim();
   const { mic, listening, error: micError, stop: stopMic } = useMic(text, (t) => onText(t.slice(0, 1000)), { disabled: busy, size: 34 });
+  // Grows with a long change request (typed or spoken), then scrolls.
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const inputBox = useGrowingInput(inputRef, 72, 200, text);
   // The panel stays within the screen: the chat scrolls inside it (newest at the bottom) and the box stays in view.
   const scroller = useRef<ScrollViewInstance>(null);
   const screenH = useWindowDimensions().height;
@@ -996,6 +1000,7 @@ function DraftChat({
       <View style={styles.composerWrap}>
         <View style={[styles.composer, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
           <TextInput
+            ref={inputRef}
             value={text}
             onChangeText={onText}
             multiline
@@ -1012,7 +1017,8 @@ function DraftChat({
                 onSend();
               }
             }}
-            style={[styles.chatInput, { color: theme.text }]}
+            style={[styles.chatInput, { color: theme.text }, Platform.OS === 'web' && { height: inputBox.height }]}
+            onContentSizeChange={inputBox.onContentSizeChange}
           />
           <ErrorText message={micError} />
           <View style={[styles.composerBar, { justifyContent: 'flex-end' }]}>

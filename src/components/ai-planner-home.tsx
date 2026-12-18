@@ -1,7 +1,7 @@
 import { Image } from '@/components/image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { onPhotoText, PhotoScrim } from './photo-scrim';
@@ -10,6 +10,7 @@ import { ThemedText } from '@/components/themed-text';
 import { useMic } from '@/components/mic-button';
 import { CharCount, ErrorText, Grid } from '@/components/ui';
 import { Accent, coverGradient, Spacing, Radius } from '@/constants/theme';
+import { useGrowingInput } from '@/hooks/use-growing-input';
 import { useTheme } from '@/hooks/use-theme';
 import { formatCredits, mainPlace, type AiCredits, type SavedDraft } from '@/lib/ai-trip';
 import { curatedCover } from '@/lib/city-photos';
@@ -265,6 +266,9 @@ export function AiHero({
   const phone = width < 640;
   const hero = useHeroPhoto();
   const { mic, listening, error: micError } = useMic(prompt, (t) => onPrompt(t.slice(0, max)), { size: 36 });
+  // Grows with a long brief (typed or spoken) instead of scrolling inside a small box.
+  const promptRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const promptBox = useGrowingInput(promptRef, phone ? 130 : 120, 340, prompt);
   return (
     // Phones: edge to edge and up to the header, so the brief gets the whole width.
     <View style={[styles.hero, phone && styles.heroPhone, phone && !editing && styles.heroBleedTop]}>
@@ -293,13 +297,15 @@ export function AiHero({
         {loading ?? (
           <View style={[styles.promptCard, { backgroundColor: theme.background }]}>
             <TextInput
+              ref={promptRef}
               value={prompt}
               onChangeText={onPrompt}
               multiline
               maxLength={max}
               placeholder={listening ? 'Listening… describe your trip' : (placeholder ?? "10 days in Japan in April, leaving from LA. We love food and hiking, not too rushed.")}
               placeholderTextColor={theme.textSecondary}
-              style={[styles.promptInput, { color: theme.text }, phone && { fontSize: 17, lineHeight: 24, minHeight: 130, padding: Spacing.three }]}
+              style={[styles.promptInput, { color: theme.text }, phone && { fontSize: 17, lineHeight: 24, minHeight: 130, padding: Spacing.three }, Platform.OS === 'web' && { height: promptBox.height }]}
+              onContentSizeChange={promptBox.onContentSizeChange}
               accessibilityLabel="Describe your trip"
             />
             {micError ? (
