@@ -43,54 +43,7 @@ export const MORE_COMPARES: TravelHowto[] = [
   checked('pets-by-airline'),
   checked('babies-by-airline'),
   checked('premium-economy-compared'),
-  {
-    id: 'airline-status-compared',
-    group: 'compare',
-    title: 'Airline elite status compared',
-    blurb: 'What each status level actually gets you on the big US airlines, from free bags to lounges.',
-    cover: { file: 'Mobile_boarding_pass_KLM.JPG', path: '5/5f', credit: 'Mtcv, CC BY-SA' },
-    keywords: ['elite status', 'airline status', 'medallion', 'premier silver', 'premier gold', 'premier 1k', 'aadvantage gold', 'executive platinum', 'mvp', 'a-list', 'status perks', 'upgrades', 'is status worth it', 'diamond medallion', 'oneworld emerald', 'star alliance gold'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'luggage', label: 'Lowest tier', value: 'Free bag, better seats' },
-      { icon: 'up', label: 'Upgrades', value: 'Grow with each tier' },
-      { icon: 'plane', label: 'Lounges abroad', value: 'Alliance mid-tier+' },
-      { icon: 'wallet', label: 'Earned by', value: 'Spend, not miles flown' },
-    ],
-    sections: [
-      {
-        heading: 'What you get, tier by tier',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['', 'Entry tier', 'Middle tiers', 'Top tier'],
-            rows: [
-              ['**Names**', 'AAdvantage Gold, Silver Medallion, Premier Silver, MVP', 'Platinum, Gold/Platinum Medallion, Premier Gold/Platinum, MVP Gold', 'Executive Platinum, Diamond, Premier 1K, MVP Gold 75K/100K'],
-              ['**Bags**', 'Usually 1 free', '2–3 free', '3 free'],
-              ['**Seats**', 'Free preferred seats', 'Free extra-legroom seats', 'Best seats free'],
-              ['**Domestic upgrades**', 'Last in line', 'Better odds', 'Near the top of the list'],
-              ['**Alliance level**', 'Ruby / Silver', 'Sapphire / Gold', 'Emerald / Gold'],
-              ['**Lounges**', 'No', 'International lounges on long-haul trips (mid-tier+)', 'Same, plus more'],
-            ],
-            note: 'Checked December 2026. Exact earning thresholds change yearly; see each program guide.',
-          },
-        ],
-      },
-      {
-        heading: 'Is chasing it worth it?',
-        blocks: [
-          {
-            kind: 'compare',
-            good: { title: 'Worth it if', items: ['You fly one airline from your home airport anyway', 'Free bags and seats save you money every trip', 'A co-brand card already gets you most of the way'] },
-            poor: { title: 'Skip it if', items: ['You fly a few times a year', 'You’d pay more just to stay loyal', 'A card with free bags and lounges does the job'] },
-          },
-          { kind: 'tip', title: 'Status match', text: 'Many airlines will match status from a rival for a trial period. See [status matches](/rewards/learn/status-match).' },
-        ],
-      },
-    ],
-    tools: [L.status, L.programs, L.wallet],
-  },
+  checked('airline-status-compared'),
   // ---------------------------------------------------------------- Compare services
   checked('esim-providers'),
   checked('travel-insurance-providers'),

@@ -4,6 +4,7 @@ import { DAY_PASSES, PP_TIERS, PP_VISIT } from './lounge-passes';
 import { ESIM_SELLERS, planLabel } from './esim-prices';
 import { FX_ROWS } from './fx-fees';
 import { TTP_PROGRAMS } from './trusted-travel';
+import { STATUS_PROGRAMS } from './airline-status';
 import { BY_GENERATION, CFAR, COMPREHENSIVE, MEDICAL_PER_DAY } from './insurance-costs';
 import { feeDollars } from './card-guides';
 import { cardsWith, cardTitle, PERK_KINDS, perkText } from './card-perks';
@@ -68,6 +69,8 @@ export function widgetText(id: string): string {
         `Cancel for any reason adds ${Math.round(CFAR.addLow * 100)}% to ${Math.round(CFAR.addHigh * 100)}% to the premium and pays back ${Math.round(CFAR.backLow * 100)}% to ${Math.round(CFAR.backHigh * 100)}%.`,
         `Average policy price by age group: ${BY_GENERATION.map((g) => `${g.label} $${g.premium}`).join(', ')}.`,
       ].join('\n');
+    case 'status':
+      return STATUS_PROGRAMS.map((p) => `${p.airline} status (${p.year}): ${p.tiers.map((t) => `${t.name} needs ${t.needs}: ${t.bags} free bags, ${t.upgrades}, ${t.alliance}${t.lounges !== 'None' ? `, ${t.lounges}` : ''}`).join('; ')}. ${p.earn} ${p.note}`).join('\n');
     default:
       return '';
   }

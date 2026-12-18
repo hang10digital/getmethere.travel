@@ -4,6 +4,7 @@ import { BASIC_FARES, BASIC_FARES_READ } from './basic-fares';
 import { DAY_PASSES, LOUNGE_PASSES_READ, PP_TIERS, PP_VISIT, PP_VISIT_NOW } from './lounge-passes';
 import { cheapestPlan, ESIM_READ, ESIM_SELLERS } from './esim-prices';
 import { FX_READ } from './fx-fees';
+import { STATUS_PROGRAMS, STATUS_READ } from './airline-status';
 import { BY_GENERATION, INSURANCE_READ } from './insurance-costs';
 import { cardGuide, cardGuideHref, feeDollars, type CardGuide } from './card-guides';
 import { CARD_PERKS_READ, cardLinkMd, cardsWith, cardTitle, perkText } from './card-perks';
@@ -3261,4 +3262,130 @@ const insuranceProviders: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders];
+
+const airlineStatus: TravelHowto = {
+  id: 'airline-status-compared',
+  group: 'compare',
+  title: 'Airline elite status compared: Delta, United, American, Alaska and Southwest',
+  blurb: 'What it takes to earn status on each big US airline in 2027, and what every tier gets you: free bags, upgrades, alliance status and lounges, with a checker to see where your year’s flying gets you.',
+  cover: { file: 'Mobile_boarding_pass_KLM.JPG', path: '5/5f', credit: 'Mtcv, CC BY-SA' },
+  keywords: ['elite status', 'airline status', 'medallion', 'silver medallion', 'diamond medallion', 'premier silver', 'premier gold', 'premier 1k', 'aadvantage gold', 'aadvantage platinum pro', 'executive platinum', 'atmos status', 'atmos titanium', 'southwest silver', 'southwest platinum', 'a-list', 'status perks', 'upgrades', 'is status worth it', 'oneworld emerald', 'star alliance gold', 'skyteam elite plus', 'how to get airline status', 'mqd', 'pqp', 'loyalty points', 'easiest airline status'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: STATUS_READ,
+  glance: [
+    { icon: 'luggage', label: 'Entry tier', value: '1 free bag on all five' },
+    { icon: 'up', label: 'Delta entry', value: '$5,000 MQDs' },
+    { icon: 'up', label: 'United entry', value: '6,000 PQPs' },
+    { icon: 'wallet', label: 'Earned by', value: 'Spend, not miles flown' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'All five big US airlines now give status for **what you spend**, not how far you fly. Delta’s first tier needs **$5,000 MQDs** (about $5,000 of Delta tickets, or less with a Delta Amex card), United’s **6,000 PQPs** with at least four United flights, American’s **40,000 Loyalty Points** (miles earned from flying, cards and partners all count), Alaska’s **20,000 status points**, and Southwest’s new Silver **35,000 tier points or 25 flights**.' },
+        { kind: 'p', text: 'Every entry tier gets you **one free checked bag** and better seats or upgrades. The middle tiers add a second bag and the alliance status that opens partner lounges on international trips. The top tiers add a third bag and the first pick of upgrades.' },
+        { kind: 'p', text: 'Big changes land in 2027: United goes to PQPs only and raises 1K to 32,000; American raises Platinum, Platinum Pro and Executive Platinum from March 1 and adds a Silverbird tier; and Southwest swaps A-List for Silver, Gold and Platinum, with the Companion Pass tied to Platinum.' },
+      ],
+    },
+    {
+      heading: 'Where does your year get you?',
+      blocks: [{ kind: 'widget', id: 'status' }],
+    },
+    {
+      heading: 'What it takes, tier by tier',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Entry', 'Second', 'Third', 'Top'],
+          rows: STATUS_PROGRAMS.map((p) => [link(p.code, p.airline), ...[0, 1, 2, 3].map((i) => (p.tiers[i] ? `${p.tiers[i].name}: ${p.tiers[i].needs}` : '–'))]),
+          note: 'For status earned in 2026 for 2027, or the 2027 rules where they change. American’s figures apply from March 1, 2027. Southwest has three tiers.',
+        },
+      ],
+    },
+    {
+      heading: 'Free checked bags',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Entry', 'Second', 'Third', 'Top'],
+          rows: STATUS_PROGRAMS.map((p) => [link(p.code, p.airline), ...[0, 1, 2, 3].map((i) => (p.tiers[i] ? String(p.tiers[i].bags) : '–'))]),
+          note: 'Domestic flights in economy. Delta adds one more free bag on international flights at every tier. Alaska’s free bags cover companions on the same booking too.',
+        },
+        { kind: 'tip', title: 'Or just get the card', text: 'A co-brand card gets a free first bag without status, often for the whole booking: see [travel card perks compared](/how-to/travel-card-perks).' },
+      ],
+    },
+    {
+      heading: 'Upgrades, alliances and lounges',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Tier', 'Upgrades', 'Alliance', 'Lounges'],
+          rows: STATUS_PROGRAMS.flatMap((p) => p.tiers.map((t) => [`**${p.airline} ${t.name}**`, t.upgrades, t.alliance, t.lounges])),
+          note: 'Delta, United and American upgrades are for flights within North America, and clear in order of status. Alliance lounges are for international trips on a partner airline.',
+        },
+      ],
+    },
+    {
+      heading: 'Which tier is the sweet spot?',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'globe', title: 'The middle tier', tag: 'Best value', text: 'Delta Gold, United Gold, American Platinum and Alaska Gold all bring the alliance status that opens partner lounges on international trips, plus a second free bag.' },
+            { icon: 'luggage', title: 'The entry tier', tag: 'Often not worth chasing', text: 'One free bag and some upgrades. A co-brand card gets you the bag (often for everyone on the booking) for less than the extra spend.' },
+            { icon: 'up', title: 'The top tier', tag: 'For road warriors', text: 'Upgrades cleared days ahead, Choice Benefits on Delta, PlusPoints on United and the first pick everywhere. Delta Diamond needs $28,000 MQDs.' },
+          ],
+        },
+        {
+          kind: 'compare',
+          good: { title: 'Worth chasing if', items: ['You fly one airline from your home airport anyway', 'You’ll reach the middle tier and fly abroad', 'A co-brand card already gets you part of the way'] },
+          poor: { title: 'Skip it if', items: ['You fly a few times a year', 'You’d pay more for flights just to stay loyal', 'A card with free bags and lounges does the job'] },
+        },
+        { kind: 'tip', title: 'Status match', text: 'Some airlines will match status from a rival for a trial period. See [status matches](/rewards/learn/status-match).' },
+      ],
+    },
+    {
+      heading: 'Notes airline by airline',
+      blocks: [
+        {
+          kind: 'cards',
+          items: STATUS_PROGRAMS.map((p) => ({ icon: 'plane' as const, title: p.airline, tag: p.year, text: `${p.earn} ${p.note}` })),
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Which airline status is easiest to get?', a: 'In spend terms, Delta Silver ($5,000 MQDs) and United Premier Silver (6,000 PQPs) both need roughly $5,000–6,000 of tickets, and Delta’s Platinum and Reserve Amex cards add $2,500 MQDs a year. Southwest Silver can also come from 25 one-way flights.' },
+            { q: 'Can I earn status with a credit card?', a: 'On every one of these, partly. Delta Platinum and Reserve Amex cards give a $2,500 MQD head start plus MQDs from spending; United cards earn PQPs; American counts Loyalty Points from AAdvantage card spending; Alaska’s Atmos cards add status points; and Southwest cards earn 1 tier point per $1 from 2027.' },
+            { q: 'Does status get me into lounges?', a: 'Mostly not into the airline’s own clubs on domestic trips (Delta Diamonds can pick a Sky Club membership as a Choice Benefit). The middle tiers bring alliance status (SkyTeam Elite Plus, Star Alliance Gold, oneworld Sapphire) that opens partner lounges on international trips.' },
+            { q: 'What changes in 2027?', a: 'United status becomes PQP-only and 1K rises to 32,000 PQPs. American’s Platinum, Platinum Pro and Executive Platinum need 80,000, 140,000 and 225,000 Loyalty Points from March 1, 2027, and Silverbird starts May 4. Southwest replaces A-List with Silver, Gold and Platinum, and the unlimited Companion Pass comes with Platinum.' },
+            { q: 'How many free bags does status get me?', a: 'One at the entry tier, two at the second and three at the third and top tiers, on all five airlines.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/rewards/tools/status', icon: 'up', title: 'Status tracker', note: 'Track your own progress.' },
+    { href: '/rewards/airlines', icon: 'plane', title: 'Airline rewards programs', note: 'Every program, earning and using.' },
+    { href: '/how-to/travel-card-perks', icon: 'wallet', title: 'Travel card perks', note: 'Free bags and lounges without status.' },
+  ],
+  sources: [
+    { label: 'Delta: how to qualify for Medallion status', url: 'https://www.delta.com/us/en/skymiles/medallion-program/how-to-qualify' },
+    { label: 'Delta: Medallion benefits', url: 'https://www.delta.com/us/en/skymiles/medallion-program/medallion-benefits' },
+    { label: 'Delta: Medallion baggage allowance', url: 'https://www.delta.com/us/en/baggage/checked-baggage/medallion-baggage-allowance' },
+    { label: 'Southwest: status tiers explained', url: 'https://www.southwest.com/rapid-rewards/guides/status-tiers-explained/' },
+    { label: 'The Points Guy: United Premier shake-up (Oct 2026)', url: 'https://thepointsguy.com/news/united-airlines-premier-elite-status-shakeup/' },
+    { label: 'NerdWallet: United Premier status guide (Oct 2026)', url: 'https://www.nerdwallet.com/travel/learn/guide-to-united-airlines-premier-elite-status' },
+    { label: 'NerdWallet: American Airlines elite status guide (Dec 2026)', url: 'https://www.nerdwallet.com/travel/learn/guide-to-american-airlines-elite-status' },
+    { label: 'NerdWallet: Atmos Rewards status (Nov 2026)', url: 'https://www.nerdwallet.com/travel/learn/atmos-rewards-elite-status-benefits' },
+    { label: 'NerdWallet: Southwest 2027 changes (Oct 2026)', url: 'https://nerdwallet.com/travel/news/southwest-rapid-rewards-2027-changes' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus];
