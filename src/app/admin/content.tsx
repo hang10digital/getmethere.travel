@@ -10,7 +10,7 @@ import { PhotoSubmissionsTool } from '@/components/admin-photo-submissions';
 import { AdminNav } from '@/components/admin-ui';
 import { Photo } from '@/components/place-card';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Chip, Field, Row, Screen } from '@/components/ui';
+import { Button, Chip, ChipRow, Field, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { AIRPORTS, allLoungesWithEdits, type Lounge } from '@/lib/lounges';
@@ -59,17 +59,17 @@ export default function AdminContent() {
       </View>
 
       <Field label="Search" value={search} onChangeText={setSearch} placeholder="Name, terminal or airport" />
-      <Row>
+      <ChipRow>
         <Chip label="All airports" selected={!airport} onPress={() => setAirport(null)} />
         {AIRPORTS.map((a) => (
           <Chip key={a.code} label={a.code} selected={airport === a.code} onPress={() => setAirport(airport === a.code ? null : a.code)} />
         ))}
-      </Row>
-      <Row>
+      </ChipRow>
+      <ChipRow>
         {(['all', 'edited', 'hidden'] as const).map((s) => (
           <Chip key={s} label={s === 'all' ? 'Everything' : s === 'edited' ? 'Edited' : 'Hidden'} selected={show === s} onPress={() => setShow(s)} />
         ))}
-      </Row>
+      </ChipRow>
 
       <View style={{ gap: Spacing.two }}>
         {rows.map(({ lounge, edit }) => (

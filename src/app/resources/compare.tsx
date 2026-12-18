@@ -5,7 +5,7 @@ import { ToolCards } from '@/components/article-ui';
 import { CitySection } from '@/components/city-ui';
 import { LearnTiles } from '@/components/learn-tiles';
 import { ResourcesTabs } from '@/components/resources-tabs';
-import { Chip, Row, Screen } from '@/components/ui';
+import { Chip, ChipRow, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { usePageMeta } from '@/lib/page-meta';
 import { comparesIn, COMPARE_TOPICS, isCompareTopic, type CompareTopic } from '@/lib/travel-howtos';
@@ -27,12 +27,12 @@ export default function ResourcesCompare() {
   return (
     <Screen>
       <ResourcesTabs active="compare" intro="Side by side, with the date we last checked. Fees change, so we recheck often." />
-      <Row>
+      <ChipRow>
         <Chip label="All" selected={!topic} onPress={() => pick(null)} />
         {COMPARE_TOPICS.map((t) => (
           <Chip key={t.id} label={t.chip} selected={topic === t.id} onPress={() => pick(t.id)} />
         ))}
-      </Row>
+      </ChipRow>
       <View style={{ gap: Spacing.five }}>
         {shown.map((t) => (
           <CitySection key={t.id} title={t.title} note={t.note}>
