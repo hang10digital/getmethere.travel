@@ -2,7 +2,7 @@
 // (verified, and at the top content level for kinds that have levels), and how many have their own photo
 // (kinds with a photo slot only).
 export const DONE: Record<string, { total: number; done: number; photo?: number }> = {
-  airline: { total: 194, done: 0, photo: 188 },
+  airline: { total: 194, done: 13, photo: 188 },
   airport: { total: 117, done: 0, photo: 84 },
   card: { total: 41, done: 0 },
   'card-offer': { total: 39, done: 0 },

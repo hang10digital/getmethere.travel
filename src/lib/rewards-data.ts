@@ -264,7 +264,7 @@ export const REWARDS: RewardsProgram[] = [
       'Avios expire after 36 months with no activity; any earning or spending resets the clock.',
       'Long-haul awards on BA itself carry high fees and surcharges, so check the partners first.',
     ],
-    site: 'https://www.britishairways.com/club',
+    site: 'https://britishairways.com/content/the-british-airways-club/about-tier-points',
     checked: CHECKED,
   },
   {

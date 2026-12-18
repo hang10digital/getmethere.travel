@@ -175,9 +175,11 @@ export function ledger(): LedgerRecord[] {
       label: a?.name ?? code,
       path: `/airlines/${code}`,
       confidence: airlineConfidence(code),
-      sourceUrl: full?.site ?? light?.site,
-      sourceNote: full ? 'Airline’s own fare, bag and loyalty pages (Dec 2026).' : 'Summary written from general sources; only the website and cabins were checked.',
-      checked: full?.checked,
+      sourceUrl: full?.read ? full.sources?.[0]?.url : (full?.site ?? light?.site),
+      sourceNote: full?.read
+        ? `Full guide read fact by fact on ${full.sources?.length ?? 0} pages, the airline’s own first.`
+        : full ? 'Airline’s own fare, bag and loyalty pages (Dec 2026).' : 'Summary written from general sources; only the website and cabins were checked.',
+      checked: full?.read ?? full?.checked,
       expect: a?.loyalty ? [a.loyalty.split(' ')[0]] : undefined,
       file: full ? 'src/lib/airline-guide-full.ts' : 'src/lib/airline-guide-data.ts',
     });
