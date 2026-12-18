@@ -2,7 +2,7 @@
  * The built-in lounge list and its airports, as plain data (no app modules), so the server (Ask AI, the
  * data ledger) can read it too. lounges.ts applies admin edits on top and holds the lounge helpers.
  */
-import { MORE_AIRPORTS, MORE_LOUNGES, NETWORK_CODES, STATUS_CODES } from './lounges-more-data';
+import { MORE_AIRPORTS, MORE_LOUNGES, MORE_SOURCES, NETWORK_CODES, STATUS_CODES } from './lounges-more-data';
 import type { Alliance, AllianceLevel, Network } from './wallet';
 
 export type Airport = { code: string; name: string; city: string; country: string; aliases: string[] };
@@ -552,14 +552,14 @@ export const BUILT_IN_LOUNGES: Lounge[] = [
   L('BOS', 'Delta Sky Club', 'Terminal A', {
     networks: ['sky-club'],
     status: ST_ELITE_PLUS_INTL,
-    where: 'Terminal A, past security',
-    ...read('Delta One Lounges (Sky Clubs in Terminals A and E)', DELTA_ONE),
+    where: 'Terminal A, main terminal, near Gate A7',
+    ...read('American Express lounge finder: Delta Sky Club, Boston', 'https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/BOS/Delta-Sky-Club-Gate-A6-Main-Terminal-BL6VPYxwkr/'),
   }),
   // Atlanta
   L('ATL', 'Delta Sky Club', 'Concourse F', {
     networks: ['sky-club'],
     status: ST_ELITE_PLUS_INTL,
-    where: 'Concourse F (international), past security',
+    where: 'Concourse F (international), mezzanine level',
     ...read('Amex lounge finder: ATL', ATL_LOUNGES),
   }),
   L('ATL', 'The Club ATL', 'Concourse F', {
@@ -664,8 +664,9 @@ export const BUILT_IN_LOUNGES: Lounge[] = [
       where: m.w,
       highlight: m.h,
       standout: m.so,
-      checked: '2026-12',
-      source: 'Official lounge, Priority Pass, Amex and Chase pages (16 Dec 2026)',
+      ...(m.src && MORE_SOURCES[m.src]
+        ? read(...MORE_SOURCES[m.src])
+        : { checked: '2026-12', source: 'Official lounge, Priority Pass, Amex and Chase pages (16 Dec 2026)' }),
     }),
   ),
 ];
