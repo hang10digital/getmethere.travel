@@ -12,6 +12,7 @@ import { cityOf, flightDealItems, money, percentOff, type FlightDeal } from '@/l
 import { regionNameOf, resolvePlace } from '@/lib/geo';
 import { fareKey, type TripSaveable } from '@/lib/trip-resources';
 
+import { CompareFlights } from './book-links-row';
 import { DealCard, usePlanTrip } from './deal-card';
 import { pickTripFor } from './trip-save';
 import { useButtonStyle } from './ui';
@@ -40,7 +41,7 @@ export function FlightDealCard({ deal: d, dream, points }: { deal: FlightDeal; d
       price={money(d.price)}
       priceNote={`${d.return ? 'round trip' : 'one way'}${d.cabin === 'Economy' ? '' : `, ${d.cabin.toLowerCase()}`}`}
       off={percentOff(d.price, d.usual)}
-      badge={dream ? '★ Dream list' : undefined}
+      badge={dream ? '★ Dream list' : d.special ? 'Airline sale' : undefined}
       photoHeight={170}
       rows={
         <View style={{ gap: 4, marginTop: 2 }}>
@@ -72,12 +73,18 @@ export function FlightDealCard({ deal: d, dream, points }: { deal: FlightDeal; d
         </View>
       }
       extra={
-        idea ? (
-          <Link href="/flights/points">
-            <ThemedText type="small" numberOfLines={1} style={{ color: Accent }}>
-              {`${idea.cabin} class on points too →`}
-            </ThemedText>
-          </Link>
+        idea || d.live ? (
+          <View style={{ gap: 4 }}>
+            {idea ? (
+              <Link href="/flights/points">
+                <ThemedText type="small" numberOfLines={1} style={{ color: Accent }}>
+                  {`${idea.cabin} class on points too →`}
+                </ThemedText>
+              </Link>
+            ) : null}
+            {/* Real fares only: sample deals have made-up dates. */}
+            {d.live ? <CompareFlights from={d.from} to={d.to} depart={d.depart} ret={d.return || undefined} /> : null}
+          </View>
         ) : undefined
       }
       book={
@@ -128,7 +135,7 @@ export function FlightDealRow({ deal: d, dream, points, tag }: { deal: FlightDea
             </ThemedText>
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
               {[d.toCity, d.country].filter(Boolean).join(', ')}
-              {dream ? ' · ★ Dream list' : ''}
+              {dream ? ' · ★ Dream list' : d.special ? ' · Airline sale' : ''}
             </ThemedText>
             {tag ? (
               <ThemedText type="smallBold" style={{ color: Accent, fontSize: 12 }}>
@@ -146,6 +153,7 @@ export function FlightDealRow({ deal: d, dream, points, tag }: { deal: FlightDea
               </ThemedText>
             </Link>
           ) : null}
+          {d.live ? <CompareFlights from={d.from} to={d.to} depart={d.depart} ret={d.return || undefined} /> : null}
         </View>
       </View>
       {narrow ? null : (

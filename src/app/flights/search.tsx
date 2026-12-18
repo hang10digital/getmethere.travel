@@ -3,6 +3,7 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { CompareFlights } from '@/components/book-links-row';
 import { FilterBar, MultiSelect, ShowMore, usePaging, usePhone } from '@/components/explore-ui';
 import { FlightSearchEmpty, rememberSearch } from '@/components/flight-search-empty';
 import { FlightTabs } from '@/components/flight-tabs';
@@ -342,6 +343,8 @@ export default function FlightSearchScreen() {
                 }`}
           </ThemedText>
           )}
+          {/* The same route and dates on our other flight partners, for travellers who like to compare. */}
+          {loading ? null : <CompareFlights from={asked.from} to={asked.to} depart={asked.depart} ret={asked.ret} adults={asked.adults} cabin={asked.cabin} />}
           {!loading && answer?.source === 'live' && me && !LIVE_FLIGHT_PLANS.includes(me.plan) ? (
             <Pressable onPress={() => router.push('/pricing')} accessibilityRole="link">
               <ThemedText type="small" themeColor="textSecondary">

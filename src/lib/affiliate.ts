@@ -61,6 +61,51 @@ export function flightSearchUrl(from: string, to: string, depart: string, ret?: 
 }
 
 /**
+ * Kiwi.com search for the same route and dates. Kiwi's /deep link takes airport codes and turns them into its
+ * own search page (tested Dec 2026: SAN → LIS opened San Diego SAN → Lisbon LIS on the right dates). Kiwi pays
+ * about 3% through Travelpayouts once the Kiwi.com program is joined there; /api/go makes the partner link.
+ */
+export function kiwiSearchUrl(from: string, to: string, depart: string, ret?: string) {
+  const q = new URLSearchParams({ from, to, departure: depart });
+  if (ret) q.set('return', ret);
+  return `https://www.kiwi.com/deep?${q}`;
+}
+
+/** Trip.com cabin letters. */
+const TRIP_CLASS: Record<string, string> = { economy: 'y', premium_economy: 's', business: 'c', first: 'f' };
+
+/**
+ * Trip.com search for the same route and dates (tested Dec 2026 with airport codes, round trip and one way).
+ * Pays about 1% on international flights through Travelpayouts once the Trip.com program is joined there.
+ * Not linked anywhere yet: the program isn't joined (Dec 2026), and we only show links that pay.
+ */
+export function tripcomSearchUrl(from: string, to: string, depart: string, ret?: string, o: { adults?: number; cabin?: string } = {}) {
+  const q = new URLSearchParams({
+    dcity: from.toLowerCase(),
+    acity: to.toLowerCase(),
+    ddate: depart,
+    ...(ret ? { rdate: ret } : {}),
+    triptype: ret ? 'rt' : 'ow',
+    class: TRIP_CLASS[o.cabin ?? 'economy'] ?? 'y',
+    quantity: String(o.adults ?? 1),
+    locale: 'en-US',
+    curr: 'USD',
+  });
+  return `https://www.trip.com/flights/showfarefirst?${q}`;
+}
+
+/** "Compare: Kiwi.com ↗": the same fare's route and dates on our other paying flight partners. */
+export function compareFlightLinks(from: string, to: string, depart: string, ret?: string, _o: { adults?: number; cabin?: string } = {}) {
+  if (!/^[A-Z]{3}$/i.test(from) || !/^[A-Z]{3}$/i.test(to) || !/^\d{4}-\d{2}-\d{2}$/.test(depart)) return [];
+  const back = ret && /^\d{4}-\d{2}-\d{2}$/.test(ret) ? ret : undefined;
+  return [
+    // Kiwi has no cabin or traveller count in its /deep link, so it opens one adult in economy.
+    { label: 'Kiwi.com', url: kiwiSearchUrl(from.toUpperCase(), to.toUpperCase(), depart, back) },
+    // Trip.com (tripcomSearchUrl) goes here once its Travelpayouts program is joined: Mark's rule is no links that don't pay.
+  ];
+}
+
+/**
  * Stay22 affiliate ID. Stay22 sends each traveller to whichever site (Booking.com, Expedia, Hotels.com,
  * Vrbo…) pays best for that stay. Not secret. Until it's set, stays link to Booking.com.
  */

@@ -3,7 +3,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
-import { openPartner, type LinkSource } from '@/lib/affiliate';
+import { compareFlightLinks, openPartner, type LinkSource } from '@/lib/affiliate';
 
 import { ThemedText } from './themed-text';
 
@@ -26,6 +26,26 @@ export function BookLinks({ links, source, style }: { links: BookLink[]; source:
         <Pressable key={l.url} onPress={() => openPartner(l.url, source)} hitSlop={6} accessibilityRole="link">
           <ThemedText type="small" themeColor="textSecondary">
             {l.label} ↗
+          </ThemedText>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * "Compare on Kiwi.com ↗" under a fare: the same route and dates on our other flight partners
+ * (src/lib/affiliate.ts compareFlightLinks). Quiet grey, so the main See flights button still leads.
+ */
+export function CompareFlights({ from, to, depart, ret, adults, cabin, style }: { from: string; to: string; depart: string; ret?: string; adults?: number; cabin?: string; style?: object }) {
+  const links = compareFlightLinks(from, to, depart, ret, { adults, cabin });
+  if (!links.length) return null;
+  return (
+    <View style={[styles.row, { alignItems: 'center', columnGap: Spacing.two }, style]}>
+      {links.map((l, i) => (
+        <Pressable key={l.url} onPress={() => openPartner(l.url, 'flights')} hitSlop={6} accessibilityRole="link" accessibilityLabel={`Compare this fare on ${l.label}`}>
+          <ThemedText type="small" themeColor="textSecondary" style={{ textDecorationLine: 'underline' }}>
+            {`${i ? '' : 'Compare on '}${l.label} ↗`}
           </ThemedText>
         </Pressable>
       ))}
