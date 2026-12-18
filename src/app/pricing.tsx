@@ -342,7 +342,9 @@ function CompareTable({ aiCell }: { aiCell: (id: PlanId) => string }) {
       )}
       <View style={[styles.table, { borderColor: theme.backgroundSelected }]}>
         <View style={[styles.row, styles.headRow, styles.stickyHead, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
-          <View style={styles.label} />
+          <View style={[styles.label, { justifyContent: 'center' }]}>
+            <ThemedText type="smallBold">Features</ThemedText>
+          </View>
           {shown.map((p) => (
             <View key={p.id} style={styles.col}>
               <ThemedText type="smallBold" style={p.id === RECOMMENDED ? { color: Accent } : undefined}>
