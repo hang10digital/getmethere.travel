@@ -7,6 +7,7 @@
  * servers, as both ask, so a view costs nothing. Answers are cached on Vercel's CDN for 30 days, so each
  * search uses the APIs' hourly limits (Unsplash 50 demo / 5,000 production, Pexels 200) once a month.
  */
+import { supabaseConfig } from './_profile';
 import { json } from './_travelpayouts';
 
 const UNSPLASH = (process.env.UNSPLASH_ACCESS_KEY ?? '').trim();
@@ -24,6 +25,42 @@ type Found = StockPhoto & { about: string };
  * Key), "unsplash 403" with "left 0" is the hourly limit (50 an hour while the Unsplash app is in demo mode).
  */
 type Why = string[];
+
+/**
+ * Answers are also stored in the stock_photos table (stock-photos.sql), so they outlive Vercel's cache
+ * (emptied by every deploy) and Unsplash outages. A stored answer is used first; after STALE days we search
+ * again and keep the new answer only if the search worked. Without the table or the service key this
+ * quietly does nothing.
+ */
+const STALE = 120 * 864e5;
+type Stored = { photos: StockPhoto[]; checked_at: string };
+
+function db(): { url: string; headers: Record<string, string> } | null {
+  const c = supabaseConfig();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  return c && key ? { url: `${c.url}/rest/v1/stock_photos`, headers: { apikey: key, authorization: `Bearer ${key}` } } : null;
+}
+
+async function readStored(id: string): Promise<Stored | null> {
+  const d = db();
+  if (!d) return null;
+  const res = await fetch(`${d.url}?select=photos,checked_at&query=eq.${encodeURIComponent(id)}`, { headers: d.headers, signal: AbortSignal.timeout(4000) }).catch(() => null);
+  if (!res?.ok) return null;
+  const [row] = (await res.json().catch(() => [])) as Stored[];
+  return row?.photos?.length ? row : null;
+}
+
+async function store(id: string, photos: StockPhoto[]): Promise<void> {
+  const d = db();
+  if (!d || !photos.length) return;
+  const sources = [...new Set(photos.map((p) => p.source))];
+  await fetch(`${d.url}?on_conflict=query`, {
+    method: 'POST',
+    headers: { ...d.headers, 'content-type': 'application/json', prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ query: id, photos, source: sources.length === 1 ? sources[0] : 'mixed', checked_at: new Date().toISOString() }),
+    signal: AbortSignal.timeout(4000),
+  }).catch(() => undefined);
+}
 
 /**
  * Stand-in photos (?generic=1) stand for a kind of thing anywhere, so they mustn't show a famous place
@@ -86,18 +123,26 @@ export async function GET(request: Request): Promise<Response> {
   // How many: 6 by default; up to 30 (Unsplash's page size) for the stand-in photo library.
   const n = Math.min(30, Math.max(1, Number(params.get('n')) || 6));
   if (q.length < 2) return json({ error: 'Add ?q=' }, 0, 400);
-  if (!UNSPLASH && !PEXELS) return json({ photos: [], note: 'No stock photo keys set' }, 3600);
+  const generic = params.get('generic') === '1';
+  const id = `${q.toLowerCase()}|${n}${generic ? '|generic' : ''}`;
+  const stored = await readStored(id);
+  if (stored && Date.now() - Date.parse(stored.checked_at) < STALE) return json({ photos: stored.photos }, MONTH);
+  if (!UNSPLASH && !PEXELS) return stored ? json({ photos: stored.photos }, MONTH) : json({ photos: [], note: 'No stock photo keys set' }, 3600);
   const why: Why = UNSPLASH ? [] : ['unsplash key not set'];
   try {
-    const generic = params.get('generic') === '1';
     const keep = (list: Found[]) => (generic ? list.filter((p) => !SOMEWHERE.test(p.about) && !OFF_TOPIC.test(`${p.about} ${p.credit}`)) : list);
     const first = keep(await unsplash(q, n, why).catch((e) => (why.push(`unsplash ${String(e).slice(0, 80)}`), [])));
     const found = first.length >= 3 ? first : [...first, ...keep(await pexels(q, n, why).catch((e) => (why.push(`pexels ${String(e).slice(0, 80)}`), [])))];
     const photos: StockPhoto[] = found.map(({ about: _about, ...p }) => p);
     // Nothing found (or a limit hit): cache for ten minutes only, so it's tried again soon. The app then
     // shows its built-in stand-ins (stock-photos.ts BUILT_IN) where it has them.
-    return photos.length ? json({ photos }, MONTH) : json({ photos, why }, 600);
+    if (photos.length) {
+      await store(id, photos);
+      return json({ photos }, MONTH);
+    }
+    // The search failed but an older stored answer is still good to show.
+    return stored ? json({ photos: stored.photos }, MONTH) : json({ photos, why }, 600);
   } catch {
-    return json({ photos: [] }, 600);
+    return stored ? json({ photos: stored.photos }, MONTH) : json({ photos: [] }, 600);
   }
 }
