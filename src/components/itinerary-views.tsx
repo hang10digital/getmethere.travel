@@ -4,6 +4,7 @@ import { Children, Fragment, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Accent, coverGradient, Spacing } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import type { SpanMarker } from '@/lib/essentials';
 import { journey, routeLabel } from '@/lib/flight-times';
@@ -695,6 +696,7 @@ export function DayHeader({
   action?: React.ReactNode;
 }) {
   const theme = useTheme();
+  const dark = useColorScheme() === 'dark';
   const date = new Date(`${day}T12:00:00Z`);
   const month = date.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }).toUpperCase();
   const weekday = date.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
@@ -706,10 +708,10 @@ export function DayHeader({
       accessibilityRole={onToggle ? 'button' : undefined}
       accessibilityState={onToggle ? { expanded: !folded } : undefined}
       style={[styles.dayHead, { backgroundColor: theme.backgroundElement }]}>
-      {/* A classic calendar page: blue band with the month, light body with the day. Fixed colours so it stays crisp in dark mode. */}
-      <View style={styles.dateTile}>
+      {/* A classic calendar page: blue band with the month, body with the day. In dark mode the body is dark (no white block). */}
+      <View style={[styles.dateTile, dark && styles.dateTileDark]}>
         <ThemedText style={styles.dateMonth}>{month}</ThemedText>
-        <ThemedText style={styles.dateNum}>{date.getUTCDate()}</ThemedText>
+        <ThemedText style={[styles.dateNum, dark && { color: '#F2F4F5' }]}>{date.getUTCDate()}</ThemedText>
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         {/* Day and weekday may wrap; the count, + and arrow stay together on the right, so phones never drop the arrow onto its own line. */}
@@ -788,6 +790,7 @@ const styles = StyleSheet.create({
   stockText: { color: '#ffffff', fontSize: 9, lineHeight: 12, opacity: 0.7 },
   dayHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 16, padding: Spacing.two, paddingRight: Spacing.three },
   dateTile: { width: 54, borderRadius: 12, overflow: 'hidden', alignItems: 'center', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: 'rgba(17,24,28,0.18)', boxShadow: '0 1px 3px rgba(0,0,0,0.15)' },
+  dateTileDark: { backgroundColor: '#15181B', borderColor: 'rgba(255,255,255,0.14)', boxShadow: 'none' },
   dateMonth: { width: '100%', textAlign: 'center', backgroundColor: '#2563EB', color: '#FFFFFF', fontSize: 11, lineHeight: 16, fontWeight: '800', letterSpacing: 1, paddingTop: 2, paddingBottom: 1 },
   dateNum: { color: '#11181C', fontSize: 24, lineHeight: 30, fontWeight: '800', paddingVertical: 2 },
   dayTitle: { fontSize: 17, lineHeight: 22, fontWeight: '800' },
