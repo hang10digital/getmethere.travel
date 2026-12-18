@@ -332,7 +332,7 @@ function lightSections(a: AirportInfo, us: boolean, based: string[]): ArticleSec
 
 /**
  * Airlines based at an airport, biggest first: the short guide's list, then guide airlines that call it a
- * hub, then Wikidata's hubs (airport-world-data.ts). Only airlines we know by name, so no stray codes.
+ * hub, then Wikidata's hubs (airport-world-*.ts). Only airlines we know by name, so no stray codes.
  */
 function basedHere(a: AirportInfo, world: AirportWorld | null | undefined): string[] {
   const out = [...a.airlines];

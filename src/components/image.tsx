@@ -5,8 +5,8 @@ import { PixelRatio, Platform, StyleSheet, type LayoutChangeEvent } from 'react-
 import { sizedPhotoUrl } from '@/lib/photo-size';
 
 /**
- * expo-image's Image, but on the web a photo from Unsplash, Pexels or a Wikimedia thumbnail is asked for at
- * the size it is drawn, not the 1600px+ original. A page of cards used to pull ~25 full-size photos at once,
+ * expo-image's Image, but on the web a photo from Unsplash, Pexels or Wikimedia is asked for at the size it is
+ * drawn, not the 1600px+ original. If that smaller copy fails, the original is shown instead. A page of cards used to pull ~25 full-size photos at once,
  * so many sat blank for seconds (their credit showing over grey). Use this everywhere instead of expo-image.
  *
  * With a number width in the style the size is known at once; otherwise the photo waits one layout pass to
@@ -19,7 +19,9 @@ export const Image = forwardRef<ExpoImage, ImageProps>(function Image(props, ref
   const flat = StyleSheet.flatten(style as never) as { width?: unknown; height?: unknown } | undefined;
   const fixed = typeof flat?.width === 'number' ? flat.width : null;
   const [measured, setMeasured] = useState<number | null>(null);
-  if (!resizable || !uri) return <ExpoImage ref={ref} {...props} />;
+  // The smaller copy failed (a Wikimedia original narrower than the size asked for): show the photo as given.
+  const [fellBack, setFellBack] = useState<string | null>(null);
+  if (!resizable || !uri || fellBack === uri) return <ExpoImage ref={ref} {...props} />;
   const cssWidth = fixed ?? measured;
   const layout = (e: LayoutChangeEvent) => {
     onLayout?.(e);
@@ -29,7 +31,11 @@ export const Image = forwardRef<ExpoImage, ImageProps>(function Image(props, ref
   };
   const sized = cssWidth ? sizedPhotoUrl(uri, Math.ceil(cssWidth * Math.min(2, PixelRatio.get() || 1))) : null;
   const nextSource = sized ? (typeof source === 'string' ? sized : { ...(source as object), uri: sized }) : null;
-  return <ExpoImage ref={ref} {...props} source={nextSource} onLayout={fixed ? onLayout : layout} />;
+  const failed: ImageProps['onError'] = (e) => {
+    if (sized && sized !== uri) setFellBack(uri);
+    else props.onError?.(e);
+  };
+  return <ExpoImage ref={ref} {...props} source={nextSource} onLayout={fixed ? onLayout : layout} onError={failed} />;
 });
 
 export type { ImageProps };

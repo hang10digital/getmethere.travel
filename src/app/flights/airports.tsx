@@ -6,7 +6,7 @@ import { AirportTile } from '@/components/guide-tiles';
 import { ThemedText } from '@/components/themed-text';
 import { Chip, Grid, Screen } from '@/components/ui';
 import { airlineLabel, airportInfo, type AirportInfo } from '@/lib/airport-guide';
-import { allAirportCodes } from '@/lib/airport-rank';
+import { allAirportCodes } from '@/lib/airport-codes';
 import { norm } from '@/lib/geo';
 import { loungesAt } from '@/lib/lounges';
 import { usePageMeta } from '@/lib/page-meta';
