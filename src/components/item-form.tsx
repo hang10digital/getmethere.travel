@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -71,6 +71,8 @@ export function ItemForm({
   initial,
   preset,
   defaultDay,
+  openNights,
+  startType,
   defaultTime,
   onSave,
   onCancel,
@@ -133,6 +135,10 @@ export function ItemForm({
    */
   placement?: { days: string[]; idea: boolean };
   defaultDay?: string | null;
+  /** The first nights with nowhere to sleep: where a new stay starts (check-in and check-out). */
+  openNights?: { day: string; endDay: string } | null;
+  /** The wizard skips "what kind?" and starts on this kind (the empty trip's quick-start buttons). */
+  startType?: Category;
   /** For a new item: a starting time, e.g. after the day's last plan. */
   defaultTime?: string;
   /** Saves the item; a new item's id comes back so picked tickets can be attached to it. */
@@ -446,6 +452,9 @@ export function ItemForm({
   const minEndTime = time && TIME.test(time) && (!endDay || endDay === day) && !(category === 'travel' && subtype === 'flight') ? time : undefined;
   const setDay = (v: string) => {
     setDayRaw(v);
+    // A stay keeps its number of nights when its check-in moves.
+    const kept = category === 'stay' ? nightsOf(day, endDay) : 0;
+    if (kept && isIsoDate(v)) return setEndDayRaw(shiftDay(v, kept));
     const min = earliestEnd(v);
     if (min && endDay && isIsoDate(endDay) && endDay < min) setEndDayRaw(min);
   };
@@ -663,6 +672,12 @@ export function ItemForm({
     // Travel is on a day (the flight's date sets it); others start in Ideas when no day is picked yet.
     if (!contributor && c === 'travel' && asIdea) pickPlace(false);
     else if (!contributor && c !== 'travel' && !asIdea && !day) pickPlace(true);
+    // A stay starts on the trip's first nights with nowhere to sleep, check-out included.
+    if (!contributor && c === 'stay' && openNights && !initial) {
+      if (asIdea) pickPlace(false);
+      setDayRaw(openNights.day);
+      setEndDayRaw(openNights.endDay);
+    }
     // Travel asks one more thing first: a flight (look it up or find fares) or any other way of getting there.
     setStep(c === 'travel' ? 'travel' : canFind(c) ? 'how' : 'own');
   };
@@ -734,6 +749,14 @@ export function ItemForm({
       setEndTime('');
     } else if (!day && defaultDay) setDay(defaultDay);
   };
+  // Opened from a quick-start button: straight to that kind's next step.
+  const startedType = useRef(false);
+  useEffect(() => {
+    if (!wiz || !startType || startedType.current) return;
+    startedType.current = true;
+    chooseType(startType);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on open
+  }, []);
   const shortDay = (iso: string) =>
     new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
   const ideaDateFields = (
@@ -825,6 +848,10 @@ export function ItemForm({
 
   // Wizard: where it goes, asked on step 2 (stays and activities on a trip with days).
   const askWhere = wiz && !!placement?.days.length && !contributor;
+  const dayRow = useRef<ScrollViewInstance>(null);
+  const [otherDate, setOtherDate] = useState(false);
+  // Stays: a check-out date box instead of the nights stepper (tap the check-out line).
+  const [pickCheckout, setPickCheckout] = useState(false);
   const dayLabel = (d: string) => `Day ${(placement?.days.indexOf(d) ?? -1) + 1} · ${shortDay(d)}`;
   const goesTo = !placement ? null : contributor ? (
     <ThemedText type="small" themeColor="textSecondary">
@@ -832,23 +859,37 @@ export function ItemForm({
     </ThemedText>
   ) : askWhere ? (
     <View style={{ gap: Spacing.one }}>
-      <ThemedText type="smallBold">Goes to</ThemedText>
-      <HScroll contentContainerStyle={{ gap: Spacing.one }}>
+      <ThemedText type="smallBold">{category === 'stay' ? 'Check-in' : carRental ? 'Pick-up day' : 'Goes to'}</ThemedText>
+      <HScroll ref={dayRow} contentContainerStyle={{ gap: Spacing.one }}>
         <Chip label="💡 Ideas" selected={asIdea} onPress={() => pickPlace(true)} />
         {placement.days.map((d) => (
-          <Chip
-            key={d}
-            label={dayLabel(d)}
-            selected={!asIdea && d === day}
-            onPress={() => {
-              pickPlace(false);
-              setDay(d);
-            }}
-          />
+          // The picked day scrolls into view, so a phone never hides which day is on.
+          <View key={d} onLayout={!asIdea && d === day ? (e) => dayRow.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 90), animated: false }) : undefined}>
+            <Chip
+              label={dayLabel(d)}
+              selected={!asIdea && !otherDate && d === day}
+              onPress={() => {
+                pickPlace(false);
+                setOtherDate(false);
+                setDay(d);
+              }}
+            />
+          </View>
         ))}
+        <Chip
+          label="📅 Other date"
+          selected={!asIdea && otherDate}
+          onPress={() => {
+            pickPlace(false);
+            setOtherDate(true);
+          }}
+        />
       </HScroll>
     </View>
   ) : null;
+  // The day chips above are the start date (Mark, 2026-12-18: chips and a date box said the same thing).
+  // The date box only shows for "Other date", or outside the wizard.
+  const startDateField = !(askWhere && !otherDate && placement?.days.includes(day));
   // Travel: the date it leaves picks the day, so just Itinerary or Ideas. The date moves across either way.
   const travelGoes = (
     <View style={styles.goesRow}>
@@ -1192,8 +1233,8 @@ export function ItemForm({
                 </Row>
               ) : (
                 <Row style={{ alignItems: 'flex-start' }}>
-                  <PlaceNameField mode="route" label="From" value={from} onChange={setFrom} placeholder="Los Angeles" />
-                  <PlaceNameField mode="route" label="To" value={to} onChange={setTo} placeholder="Hotel del Coronado" />
+                  <PlaceNameField mode="route" label="From" value={from} onChange={setFrom} placeholder={near ?? 'Los Angeles'} />
+                  <PlaceNameField mode="route" label="To" value={to} onChange={setTo} placeholder={near ? 'Next town, station or hotel' : 'Hotel del Coronado'} />
                 </Row>
               )}
               <Row>
@@ -1344,7 +1385,7 @@ export function ItemForm({
                   setAddress('');
                 }}
                 onAddress={setAddress}
-                placeholder={carRental ? 'San Diego Airport (SAN)' : 'Lisbon'}
+                placeholder={carRental ? (near ? `${near} airport` : 'Airport or address') : (near ?? 'Lisbon')}
               />
               {carRental ? (
                 <View style={styles.col}>
@@ -1361,8 +1402,48 @@ export function ItemForm({
             <>
               {dated ? (
                 <Row>
-                  <DateField label="Check-in date" value={day} onChange={setDay} />
-                  <DateField label="Check-out date" value={endDay} onChange={setEndDay} min={minEnd} />
+                  {startDateField ? <DateField label="Check-in date" value={day} onChange={setDay} /> : null}
+                  {isIsoDate(day) && !pickCheckout ? (
+                    // How many nights, with - and + (Mark, 2026-12-18): faster than a second date box.
+                    <View style={{ flex: 1, gap: Spacing.one }}>
+                      <ThemedText type="smallBold">Nights</ThemedText>
+                      <View style={styles.nightsRow}>
+                        {([-1, 1] as const).map((step) => {
+                          const n = nightsOf(day, endDay);
+                          const off = step < 0 && n <= 1;
+                          const btn = (
+                            <Pressable
+                              key={step}
+                              disabled={off}
+                              onPress={() => setEndDayRaw(shiftDay(day, Math.max(1, n + step)))}
+                              accessibilityRole="button"
+                              accessibilityLabel={step < 0 ? 'One night less' : 'One night more'}
+                              style={({ pressed }) => [styles.nightsBtn, { borderColor: theme.backgroundSelected, backgroundColor: pressed ? theme.backgroundSelected : theme.background, opacity: off ? 0.4 : 1 }]}>
+                              <ThemedText style={{ fontSize: 20, lineHeight: 22 }}>{step < 0 ? '−' : '+'}</ThemedText>
+                            </Pressable>
+                          );
+                          return step < 0 ? (
+                            btn
+                          ) : (
+                            <View key="mid" style={styles.nightsMid}>
+                              <ThemedText type="smallBold" style={{ minWidth: 64, textAlign: 'center' }}>
+                                {n ? `${n} ${n === 1 ? 'night' : 'nights'}` : 'Pick'}
+                              </ThemedText>
+                              {btn}
+                            </View>
+                          );
+                        })}
+                        {endDay && isIsoDate(endDay) ? (
+                          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }} onPress={() => setPickCheckout(true)}>
+                            Out {shortDay(endDay)}
+                          </ThemedText>
+                        ) : null}
+                      </View>
+                    </View>
+                  ) : (
+                    <DateField label="Check-out date" value={endDay} onChange={setEndDay} min={minEnd} />
+                  )}
+                  {startDateField || (isIsoDate(day) && !pickCheckout) ? null : <View style={{ flex: 1 }} />}
                 </Row>
               ) : null}
               {more && dated ? (
@@ -1376,8 +1457,9 @@ export function ItemForm({
           {carRental && dated ? (
             <>
               <Row>
-                <DateField label="Pick-up date" value={day} onChange={setDay} />
+                {startDateField ? <DateField label="Pick-up date" value={day} onChange={setDay} /> : null}
                 <DateField label="Pick-up time" value={time} onChange={setTime} mode="time" />
+                {startDateField ? null : <View style={{ flex: 1 }} />}
               </Row>
               <Row>
                 <DateField label="Drop-off date" value={endDay} onChange={setEndDay} min={minEnd} />
@@ -1388,8 +1470,9 @@ export function ItemForm({
           {(category === 'activity' || category === 'other') && !(carRental && dated) && (
             <>
               <Row>
-                {dated ? <DateField label="Date" value={day} onChange={setDay} /> : null}
+                {dated && startDateField ? <DateField label="Date" value={day} onChange={setDay} /> : null}
                 <DateField label="Starts" value={time} onChange={setTime} mode="time" />
+                {dated && startDateField ? null : <View style={{ flex: 1 }} />}
               </Row>
               {more && dated ? (
                 <Row>
@@ -1740,6 +1823,9 @@ const styles = StyleSheet.create({
   },
   categoryIcon: { fontSize: 22, lineHeight: 28 },
   categoryNarrow: { flexBasis: 60, paddingVertical: Spacing.one + 2, borderRadius: 12, borderWidth: 1.5 },
+  nightsRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 42 },
+  nightsMid: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  nightsBtn: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   segment: { flexDirection: 'row', borderWidth: 1, borderRadius: Spacing.two, padding: 2, alignSelf: 'flex-end' },
   segmentOption: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two - 1, borderRadius: Spacing.two - 2 },
 });
@@ -1752,6 +1838,8 @@ const shiftDay = (iso: string, n: number) => {
   return d.toISOString().slice(0, 10);
 };
 const MAX_CLOCK_GAP = 26 * 60;
+/** Nights between check-in and check-out (0 when there's no check-out yet). */
+const nightsOf = (from: string, to: string) => (isIsoDate(from) && isIsoDate(to) && to > from ? Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000) : 0);
 
 /** Minutes since 1970 for a local date and time, ignoring time zones. */
 function localMinutes(day: string, time: string): number {
