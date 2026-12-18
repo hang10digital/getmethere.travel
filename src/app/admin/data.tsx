@@ -64,12 +64,16 @@ export default function AdminDataHealth() {
   const exceptions = (data?.reports ?? []).filter((r) => r.status === 'not_confirmed');
   const lastRun = data?.runs[0];
   const levels = contentLevels();
+  // Level counts sit under their kind in By kind (hotel groups and brands share one row of levels).
+  const levelsOf = (kind: string) => levels.find((g) => g.kind === kind);
+  const levelLine = (g: (typeof levels)[number]) =>
+    LEVELS.filter((l) => g.counts[l]).map((l) => `${g.counts[l].toLocaleString()} ${LEVEL_LABEL[l].toLowerCase()}`).join(' · ');
 
   return (
     <Screen>
       <AdminNav
         title="Data health"
-        intro="How sure we are of each fact, and how close each record is to Done: the finish line for everything we publish, meaning verified and, for kinds with levels (airports, lounges, airlines, hotel groups and brands), a full guide. Verified = every fact read on the pages listed with it, on a saved date, at least one of them official. Sourced = a trusted link is saved (a home page, an organiser’s site, a reference) but it wasn’t checked fact by fact. Unverified = no source yet, and hidden from travellers where the kind says so. Every Friday the re-check confirms what it can, takes down what its source no longer backs, and applies travellers’ fixes a trusted page confirms."
+        intro="How sure we are of each fact, and how close each record is to Done: the finish line for everything we publish, meaning verified and, for kinds with levels (airports, lounges, airlines, hotel groups and brands, countries), a full guide. Verified = every fact read on the pages listed with it, on a saved date, at least one of them official. Sourced = a trusted link is saved (a home page, an organiser’s site, a reference) but it wasn’t checked fact by fact. Unverified = no source yet, and hidden from travellers where the kind says so. Every Friday the re-check confirms what it can, takes down what its source no longer backs, and applies travellers’ fixes a trusted page confirms."
       />
       <ErrorText message={error ?? loadError} />
       {notice ? (
@@ -133,6 +137,11 @@ export default function AdminDataHealth() {
                 <View style={[styles.kindCol, { gap: 4 }]}>
                   <ThemedText type="small">{KIND_LABEL[c.kind] ?? c.kind}</ThemedText>
                   <ConfidenceBar verified={Number(c.verified)} sourced={Number(c.sourced)} total={sum} />
+                  {levelsOf(c.kind) ? (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {levelLine(levelsOf(c.kind)!)}
+                    </ThemedText>
+                  ) : null}
                 </View>
                 <ThemedText type="small" style={styles.numCol}>
                   {doneOf(c)}
@@ -214,35 +223,10 @@ export default function AdminDataHealth() {
       </Section>
 
       <Section
-        title="Content levels"
-        note="Every record moves up one level at a time. Listed = only facts with a source (open data, the official site), any intro built from those facts. Short guide = the practical things people look up, read on official or operator pages. Full guide = the long article. Hidden = not checked yet, kept off the site. Next up is busiest first (passengers for airports and lounges, list order otherwise); page views aren't tracked per page yet."
+        title="Next to move up a level"
+        note="Levels (shown under each kind above): Listed = only facts with a source, any intro built from those facts. Short guide = the practical things people look up, read on official or operator pages. Full guide = the long article. Hidden = not checked yet, kept off the site. Busiest first (passengers for airports and lounges, list order otherwise)."
       >
-        <View>
-          <ListRow>
-            <ThemedText type="smallBold" style={styles.kindCol}>
-              Kind
-            </ThemedText>
-            {LEVELS.map((l) => (
-              <ThemedText key={l} type="smallBold" style={styles.numCol}>
-                {LEVEL_LABEL[l]}
-              </ThemedText>
-            ))}
-          </ListRow>
-          {levels.map((g, i) => (
-            <ListRow key={g.kind} last={i === levels.length - 1}>
-              <View style={[styles.kindCol, { gap: 4 }]}>
-                <ThemedText type="small">{g.label}</ThemedText>
-                <LevelBar counts={g.counts} total={g.total} />
-              </View>
-              {LEVELS.map((l) => (
-                <ThemedText key={l} type="small" style={[styles.numCol, !g.counts[l] && { color: theme.textSecondary }]}>
-                  {g.counts[l].toLocaleString()}
-                </ThemedText>
-              ))}
-            </ListRow>
-          ))}
-        </View>
-        <View style={{ gap: Spacing.three, marginTop: Spacing.three }}>
+        <View style={{ gap: Spacing.three }}>
           {levels.map((g) => (
             <View key={g.kind} style={{ gap: 4 }}>
               <ThemedText type="smallBold">{g.label}: next to move up</ThemedText>
@@ -385,18 +369,6 @@ function ConfidenceBar({ verified, sourced, total }: { verified: number; sourced
 }
 
 /** Full (dark), short (mid) and listed (light) guides on a track; the rest is hidden. */
-function LevelBar({ counts, total }: { counts: Record<string, number>; total: number }) {
-  const theme = useTheme();
-  if (!total) return null;
-  return (
-    <View style={[styles.bar, { backgroundColor: theme.backgroundSelected }]} accessibilityLabel={`${counts.full} full, ${counts.short} short, ${counts.listed} listed of ${total}`}>
-      <View style={{ width: `${(counts.full / total) * 100}%`, backgroundColor: Accent }} />
-      <View style={{ width: `${(counts.short / total) * 100}%`, backgroundColor: Accent, opacity: 0.6 }} />
-      <View style={{ width: `${(counts.listed / total) * 100}%`, backgroundColor: Accent, opacity: 0.25 }} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   kindCol: { flex: 2, minWidth: 140 },
   numCol: { flex: 1, minWidth: 64, fontVariant: ['tabular-nums'] },

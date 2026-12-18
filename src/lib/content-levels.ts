@@ -18,6 +18,10 @@ import { airportDetail } from './airport-details-data';
 import { airportInfo } from './airport-guide';
 import { airportPassengers, passengersShort } from './airport-rank';
 import { cityAirport } from './airport-to-city';
+import { countryByCode } from './countries';
+import { COUNTRY_FACTS } from './country-facts';
+import { COUNTRY_GUIDE_SEEDS } from './country-guides-data';
+import { countryHref } from './country-links';
 import { loungeConfidence, type DataKind } from './data-trust';
 import { HOTEL_BRANDS } from './hotel-brand-data';
 import { groupFull } from './hotel-group-guide-full';
@@ -111,16 +115,31 @@ function hotels(): LevelGroup {
   return group('hotel-brand', 'Hotel groups and brands', items, (i) => -items.indexOf(i));
 }
 
+/** Countries: a written country guide (country-guides-data) is the full guide; facts alone are listed. */
+const countryLevel = (code: string): Level => (COUNTRY_GUIDE_SEEDS[`country:${code}`] ? 'full' : 'listed');
+
+function countries(): LevelGroup {
+  const codes = Object.keys(COUNTRY_FACTS);
+  const items: LevelItem[] = codes.map((code) => ({
+    key: code,
+    label: countryByCode(code)?.name ?? code,
+    path: countryHref(code),
+    level: countryLevel(code),
+  }));
+  return group('country', 'Countries', items, (i) => -codes.indexOf(i.key));
+}
+
 let memo: LevelGroup[] | null = null;
 /** Counts and next-up lists for every kind that has levels. */
 export function contentLevels(): LevelGroup[] {
-  return (memo ??= [airports(), lounges(), airlines(), hotels()]);
+  return (memo ??= [airports(), lounges(), airlines(), hotels(), countries()]);
 }
 
 /** A record's level, for the rows on Data health; undefined for kinds without levels. */
 export function levelOf(kind: DataKind, key: string): Level | undefined {
   if (kind === 'airport') return airportLevel(key);
   if (kind === 'airline') return AIRLINE_FULL[key] ? 'full' : 'listed';
+  if (kind === 'country') return countryLevel(key);
   if (kind === 'hotel-brand') return groupFull(key) ? 'full' : 'listed';
   if (kind === 'hotel-sub-brand') return subBrandConfidence(key) === 'unverified' ? 'listed' : 'short';
   if (kind === 'lounge') {
