@@ -96,6 +96,7 @@ export default function CompareCardsScreen() {
     };
   }, []);
   const theme = useTheme();
+  const sel = (w: number, full?: boolean) => (width < 640 ? (full ? width - 64 : Math.floor((width - 64 - Spacing.two) / 2)) : w);
   const togglePick = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MAX_COMPARE ? p : [...p, id]));
 
   const rows = useMemo<Row[]>(
@@ -176,11 +177,11 @@ export default function CompareCardsScreen() {
 
       <View style={{ gap: Spacing.three }}>
         <ThemedText type="subtitle">Every card</ThemedText>
-        <View style={[styles.toolbar, { backgroundColor: theme.backgroundElement }]}>
-          <SelectField<BestFor> label="Best for" value={bestFor} onChange={setBestFor} options={BEST_FOR.map(({ value, label }) => ({ value, label }))} width={180} />
-          <SelectField<Kind> label="Card type" value={kind} onChange={setKind} options={KINDS} width={130} />
-          <SelectField<string> label="Issuer" value={issuer} onChange={setIssuer} options={issuers} width={170} />
-          <SelectField<Fee> label="Yearly fee" value={fee} onChange={setFee} options={FEES.map(({ value, label }) => ({ value, label }))} width={120} />
+        <View style={[styles.toolbar, { backgroundColor: theme.backgroundElement }, width < 640 && { gap: Spacing.two, padding: Spacing.two + 4 }]}>
+          <SelectField<BestFor> label="Best for" value={bestFor} onChange={setBestFor} options={BEST_FOR.map(({ value, label }) => ({ value, label }))} width={sel(180, true)} />
+          <SelectField<Kind> label="Card type" value={kind} onChange={setKind} options={KINDS} width={sel(130)} />
+          <SelectField<string> label="Issuer" value={issuer} onChange={setIssuer} options={issuers} width={sel(170)} />
+          <SelectField<Fee> label="Yearly fee" value={fee} onChange={setFee} options={FEES.map(({ value, label }) => ({ value, label }))} width={sel(120)} />
           <SelectField<Sort>
             label="Sort by"
             value={sort}
@@ -192,7 +193,7 @@ export default function CompareCardsScreen() {
               { value: 'popular', label: 'In most wallets' },
               { value: 'votes', label: 'Top voted' },
             ]}
-            width={150}
+            width={sel(150)}
           />
           <Pressable onPress={() => setLounges((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: lounges }} style={styles.check}>
             <View style={[styles.box, { borderColor: lounges ? Accent : theme.textSecondary, backgroundColor: lounges ? Accent : 'transparent' }]}>
@@ -214,6 +215,7 @@ export default function CompareCardsScreen() {
             r={r}
             stat={stats.get(r.g.id)}
             wide={width >= 820}
+            phone={width < 640}
             held={!!wallet?.cards.includes(r.g.id)}
             picked={picked.includes(r.g.id)}
             full={picked.length >= MAX_COMPARE}
@@ -240,7 +242,7 @@ export default function CompareCardsScreen() {
   );
 }
 
-function CardRow({ r, stat, wide, held, picked, full, onPick }: { r: Row; stat?: RewardsStat; wide: boolean; held: boolean; picked: boolean; full: boolean; onPick: () => void }) {
+function CardRow({ r, stat, wide, phone, held, picked, full, onPick }: { r: Row; stat?: RewardsStat; wide: boolean; phone?: boolean; held: boolean; picked: boolean; full: boolean; onPick: () => void }) {
   const theme = useTheme();
   const { g, card } = r;
   // Inside the page's LookGroup a row opens the card's quick look; both halves of the row are the same card.
@@ -275,14 +277,14 @@ function CardRow({ r, stat, wide, held, picked, full, onPick }: { r: Row; stat?:
       {opens(
         <Pressable style={StyleSheet.flatten([styles.facts, wide && styles.factsWide])} accessibilityRole="link" accessibilityLabel={`${cardName(card)} guide`}>
 
-          <Fact small label="Yearly fee" value={r.fee ? dollars(r.fee) : 'None'} />
-          <Fact wideCol label="Welcome offer" value={r.offerText ?? 'Check'} accent={!!r.offerText} note={r.offerWorth ? `≈ ${dollars(r.offerWorth)}` : undefined} />
-          <Fact label="Earning, less fee" value={r.yearValue !== null ? dollars(r.yearValue - r.fee) : '–'} note="before credits" />
-          <Fact small label="Lounges" value={r.lounges ? 'Yes' : 'No'} />
+          <Fact phone={phone} small label="Yearly fee" value={r.fee ? dollars(r.fee) : 'None'} />
+          <Fact phone={phone} wideCol label="Welcome offer" value={r.offerText ?? 'Check'} accent={!!r.offerText} note={r.offerWorth ? `≈ ${dollars(r.offerWorth)}` : undefined} />
+          <Fact phone={phone} label="Earning, less fee" value={r.yearValue !== null ? dollars(r.yearValue - r.fee) : '–'} note="before credits" />
+          <Fact phone={phone} small label="Lounges" value={r.lounges ? 'Yes' : 'No'} />
         </Pressable>
       )}
       <View style={[styles.actions, wide && styles.actionsWide]}>
-        <Button label="Apply ↗" size="sm" onPress={() => openApply(g.id, g.site)} style={wide ? styles.actionBtn : undefined} />
+        <Button label="Apply ↗" size="sm" onPress={() => openApply(g.id, g.site)} style={wide ? styles.actionBtn : phone ? styles.actionPhone : undefined} />
         <Button
           label={picked ? 'Comparing' : 'Compare'}
           icon={picked ? '✓' : '+'}
@@ -290,7 +292,7 @@ function CardRow({ r, stat, wide, held, picked, full, onPick }: { r: Row; stat?:
           variant={picked ? 'primary' : 'secondary'}
           disabled={full && !picked}
           onPress={onPick}
-          style={[wide && styles.actionBtn, picked && { backgroundColor: theme.text, borderColor: theme.text }]}
+          style={[wide && styles.actionBtn, phone && styles.actionPhone, picked && { backgroundColor: theme.text, borderColor: theme.text }]}
           accessibilityLabel={picked ? `Remove ${cardName(card)} from compare` : `Add ${cardName(card)} to compare`}
         />
       </View>
@@ -327,9 +329,9 @@ function RowStats({ stat }: { stat?: RewardsStat }) {
   );
 }
 
-function Fact({ label, value, note, accent, small, wideCol }: { label: string; value: string; note?: string; accent?: boolean; small?: boolean; wideCol?: boolean }) {
+function Fact({ label, value, note, accent, small, wideCol, phone }: { phone?: boolean; label: string; value: string; note?: string; accent?: boolean; small?: boolean; wideCol?: boolean }) {
   return (
-    <View style={[styles.fact, small && styles.factSmall, wideCol && styles.factWide]}>
+    <View style={[styles.fact, small && styles.factSmall, wideCol && styles.factWide, phone && styles.factPhone]}>
       <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
         {label}
       </ThemedText>
@@ -363,6 +365,8 @@ const styles = StyleSheet.create({
   factsWide: { flex: 1.6, flexWrap: 'nowrap' },
   fact: { minWidth: 96, flex: 1, gap: 1 },
   factSmall: { minWidth: 64, flex: 0.65 },
+  factPhone: { flexBasis: '45%', flexGrow: 1, flexShrink: 1, minWidth: 0 },
+  actionPhone: { flex: 1, justifyContent: 'center' },
   factWide: { flex: 1.35 },
   rowCheck: { height: 24, gap: 6 },
   boxSmall: { width: 16, height: 16, borderRadius: 4, borderWidth: 1.5 },
