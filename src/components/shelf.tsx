@@ -3,7 +3,6 @@ import { useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
-import { useDragScroll } from '@/hooks/use-drag-scroll';
 import { useTheme } from '@/hooks/use-theme';
 
 import { ThemedText } from './themed-text';
@@ -38,7 +37,6 @@ export function Shelf({
   const [width, setWidth] = useState(0);
   const [x, setX] = useState(0);
   const items = children.filter(Boolean);
-  useDragScroll(scroller, items.length > 0);
   if (!items.length) return null;
   const gap = Spacing.three;
   const across = width >= 760 ? 3 : width >= 520 ? 2 : 0;
