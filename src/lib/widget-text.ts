@@ -2,6 +2,13 @@ import { AWARD_NIGHT_RULES } from './award-night-rules';
 import { BASIC_FARES } from './basic-fares';
 import { DAY_PASSES, PP_TIERS, PP_VISIT } from './lounge-passes';
 import { ESIM_SELLERS, planLabel } from './esim-prices';
+import { FX_ROWS } from './fx-fees';
+import { TTP_PROGRAMS } from './trusted-travel';
+import { STATUS_PROGRAMS } from './airline-status';
+import { BUDGET_BAGS, EU_BAG_RULE, FAR_AIRPORTS } from './budget-bags';
+import { BY_GENERATION, CFAR, COMPREHENSIVE, MEDICAL_PER_DAY } from './insurance-costs';
+import { feeDollars } from './card-guides';
+import { cardsWith, cardTitle, PERK_KINDS, perkText } from './card-perks';
 import { PET_RULES, PET_TRIPS } from './pet-rules';
 import { ROAMING_PLANS } from './phone-roaming';
 
@@ -45,6 +52,31 @@ export function widgetText(id: string): string {
       return [
         ...AWARD_NIGHT_RULES.map((r) => `${r.program} free nights on points stays (${r.who}): ${r.rule} A 5-night stay gets ${r.free(5)} free, 10 nights ${r.free(10)} free.`),
         'Hyatt, Accor, Wyndham and Choice have no free-night deal on points stays.',
+      ].join('\n');
+    case 'fx-fee':
+      return FX_ROWS.map((r) => `${r.label}: ${r.low === r.high ? `${r.high}%` : `${r.low}% to ${r.high}%`} of what you spend abroad ($${Math.round(25 * r.high)} on $2,500). ${r.note}`).join('\n');
+    case 'plugs':
+      return 'Plug checker: pick where you live and where you’re going to see if your plugs fit and whether you need a voltage converter. Every country’s plugs and voltage are in Ask AI’s country_info and at /resources/tools/plugs.';
+    case 'trusted-pick':
+      return [
+        ...TTP_PROGRAMS.map((p) => `${p.name}: ${p.cost}, lasts ${p.lasts}. Gets you past: ${p.skips}.${p.precheck ? ' Includes PreCheck.' : ''}`),
+        'Picker rules: drive to Canada often -> NEXUS; cross the Mexico land border -> SENTRI; fly abroad at all, or a card pays the fee -> Global Entry; US flights only -> PreCheck. CLEAR+ only skips the ID line; pair it with PreCheck.',
+      ].join('\n');
+    case 'card-perks':
+      return PERK_KINDS.map((k) => `${k.label}: ${cardsWith(k.id).map((g) => `${cardTitle(g)} ($${feeDollars(g)}/yr): ${perkText(g, k.id)}`).join('; ')}`).join('\n');
+    case 'insurance-cost':
+      return [
+        `Travel insurance cost estimator (Squaremouth 2026): comprehensive plans cost ${Math.round(COMPREHENSIVE.low * 100)}% to ${Math.round(COMPREHENSIVE.high * 100)}% of prepaid, non-refundable trip cost, about ${Math.round(COMPREHENSIVE.typical * 100)}% on average ($300 on a $5,000 trip). Medical-only plans average about $${MEDICAL_PER_DAY} a day.`,
+        `Cancel for any reason adds ${Math.round(CFAR.addLow * 100)}% to ${Math.round(CFAR.addHigh * 100)}% to the premium and pays back ${Math.round(CFAR.backLow * 100)}% to ${Math.round(CFAR.backHigh * 100)}%.`,
+        `Average policy price by age group: ${BY_GENERATION.map((g) => `${g.label} $${g.premium}`).join(', ')}.`,
+      ].join('\n');
+    case 'status':
+      return STATUS_PROGRAMS.map((p) => `${p.airline} status (${p.year}): ${p.tiers.map((t) => `${t.name} needs ${t.needs}: ${t.bags} free bags, ${t.upgrades}, ${t.alliance}${t.lounges !== 'None' ? `, ${t.lounges}` : ''}`).join('; ')}. ${p.earn} ${p.note}`).join('\n');
+    case 'budget-bag':
+      return [
+        ...BUDGET_BAGS.map((a) => `${a.name} free under-seat bag: ${a.free.join(' x ')} cm${a.kg !== 'Not set' ? `, ${a.kg}` : ''}. Bigger cabin bag: ${a.cabin}.`),
+        ...FAR_AIRPORTS.map((a) => `${a.airport} is ${a.km} km from ${a.city}: ${a.coach}.`),
+        `EU plan: ${EU_BAG_RULE}`,
       ].join('\n');
     default:
       return '';

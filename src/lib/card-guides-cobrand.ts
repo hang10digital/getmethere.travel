@@ -25,7 +25,7 @@ export const COBRAND_GUIDES: CardGuide[] = [
     ],
     useWell: [
       'Use the Companion Certificate on a pricier route; the saving is the whole second fare.',
-      'Check bags free on Delta flights for yourself and a companion on the same booking.',
+      'Your first checked bag is free on Delta for you and up to 8 others on the same booking, and your own second bag is free on domestic Delta flights.',
       'Put Delta flights on it for 3x and MQDs, but use a bank card for everyday spending, where SkyMiles earn less.',
     ],
     vs: [
@@ -48,7 +48,7 @@ export const COBRAND_GUIDES: CardGuide[] = [
       { title: 'Rideshare', text: 'Up to $10 a month on US rideshares, after your first renewal.' },
     ],
     perks: [
-      { icon: 'luggage', title: 'Checked bags', text: 'Free checked bags on Delta for you and a companion on the same booking.' },
+      { icon: 'luggage', title: 'Checked bags', text: 'First bag free for you and up to 8 others on the booking; a second bag free for you on domestic Delta flights.' },
       { icon: 'up', title: 'Status boost', text: '2,500 MQDs each year, plus 1 MQD for every $20 spent.' },
     ],
     pros: ['A companion seat every year', 'Free checked bags', 'A head start on Medallion status'],
@@ -89,7 +89,7 @@ export const COBRAND_GUIDES: CardGuide[] = [
     perks: [
       { icon: 'luggage', title: 'Lounges', text: '15 Sky Club visits a year (unlimited after $75,000 spent) and Centurion Lounges when flying Delta.' },
       { icon: 'up', title: 'Status boost', text: '2,500 MQDs each year, plus 1 MQD for every $10 spent.' },
-      { icon: 'bed', title: 'Checked bags', text: 'First bag free for you and up to 8 companions on Delta.' },
+      { icon: 'luggage', title: 'Checked bags', text: 'First bag free for you and up to 8 others on the booking; a second bag free for you on domestic Delta flights.' },
     ],
     pros: ['Sky Club and Centurion access on Delta days', 'Companion seat can be First class', 'Fastest MQDs from spending'],
     cons: ['High fee', 'Weak earning outside Delta', 'Sky Club visits are capped'],
@@ -132,6 +132,7 @@ export const COBRAND_GUIDES: CardGuide[] = [
     perks: [
       { icon: 'luggage', title: 'United Club passes', text: 'Two one-time passes a year.' },
       { icon: 'check', title: 'Checked bag', text: 'First bag free for you and a companion on the same booking.' },
+      { icon: 'up', title: 'Status', text: '1 PQP for every $20 spent, up to 1,000 a year.' },
       { icon: 'plane', title: 'More award seats', text: 'Extra saver award space on United flights.' },
     ],
     pros: ['Free first year', 'Free checked bags', 'More saver award seats'],
@@ -147,7 +148,7 @@ export const COBRAND_GUIDES: CardGuide[] = [
     rates: { dining: 2, groceries: 1, gas: 1, flights: 5, hotels: 2, other: 1 },
     ratesNote: 'All other travel earns 2x too.',
     review: [
-      'A United Club membership in card form. You and a guest get into every United Club, plus Star Alliance lounges on international trips, and two checked bags each for you and a companion.',
+      'A United Club membership in card form. You, one adult guest and your children under 18 get into every United Club, and you and a companion each check two bags free. Spend $50,000 in a year (or reach Premier Gold) and it becomes All Access, which adds a second guest and Star Alliance lounges.',
       'A United Club membership bought on its own costs about as much as the card, so it only makes sense if you’d use the clubs.',
     ],
     useWell: [
@@ -159,7 +160,7 @@ export const COBRAND_GUIDES: CardGuide[] = [
       { id: 'united-explorer', text: 'The Explorer gives one free bag and two club passes for much less.' },
       { id: 'capital-one-venture-x', text: 'The Venture X gives Priority Pass and its own lounges for less, but not United Clubs.' },
     ],
-    faq: [{ q: 'Does it cover Star Alliance lounges?', a: 'Yes, on international trips with a Star Alliance airline, as part of the United Club membership.' }],
+    faq: [{ q: 'Does it cover Star Alliance lounges?', a: 'Only with All Access membership, which you get after $50,000 spent on the card in a calendar year or by reaching Premier Gold. The standard card membership covers United Clubs.' }],
     fee: '$695 a year',
     bestFor: 'United regulars who’d pay for a United Club membership anyway.',
     earn: [
@@ -174,8 +175,8 @@ export const COBRAND_GUIDES: CardGuide[] = [
       { title: 'Global Entry or TSA PreCheck', text: 'Fee covered once every four years.' },
     ],
     perks: [
-      { icon: 'luggage', title: 'Lounges', text: 'United Club membership for you and a guest.' },
-      { icon: 'check', title: 'Checked bags', text: 'Two free bags for you and a companion.' },
+      { icon: 'luggage', title: 'Lounges', text: 'United Club membership for you, one adult guest and your children under 18.' },
+      { icon: 'check', title: 'Checked bags', text: 'First and second bags free for you and a companion on the same booking.' },
       { icon: 'plane', title: 'Premier Access', text: 'Priority check-in, security and boarding.' },
     ],
     pros: ['Full United Club membership', 'Two free bags', 'Premier Access'],
@@ -216,7 +217,7 @@ export const COBRAND_GUIDES: CardGuide[] = [
     perks: [
       { icon: 'luggage', title: 'Checked bag', text: 'First bag free for you and up to 8 others on the same booking.' },
       { icon: 'check', title: 'Seats', text: 'Preferred seat when you book, extra-legroom upgrades within 48 hours when available.' },
-      { icon: 'up', title: 'Status', text: '2,500 tier points for every $5,000 spent.' },
+      { icon: 'up', title: 'Status', text: '2,500 tier points for every $5,000 spent through 2026; 1 for every $1 from January 2027.' },
     ],
     pros: ['Free bags for the whole booking', '7,500 points a year', 'Better seats'],
     cons: ['Only useful if you fly Southwest', 'Higher fee than other Southwest cards'],
@@ -299,7 +300,7 @@ export const COBRAND_GUIDES: CardGuide[] = [
       { title: 'Inflight and club purchases', text: 'Up to $100 a year.' },
     ],
     perks: [
-      { icon: 'luggage', title: 'Lounges', text: 'Admirals Club membership.' },
+      { icon: 'luggage', title: 'Lounges', text: 'Admirals Club membership, with up to two guests or immediate family.' },
       { icon: 'up', title: 'Status', text: 'Loyalty Points from spending, with bonus points at set levels.' },
       { icon: 'check', title: 'Checked bag', text: 'First bag free for you and up to 8 companions on domestic flights.' },
     ],
@@ -562,7 +563,7 @@ export const COBRAND_GUIDES: CardGuide[] = [
       { title: 'Airline', text: '$100 a year after $250 on flights booked direct.' },
     ],
     perks: [
-      { icon: 'up', title: 'Status', text: 'IHG Gold and 15 elite night credits a year.' },
+      { icon: 'up', title: 'Status', text: 'IHG Gold and 15 elite night credits a year; Platinum after $15,000 spent, Diamond after $40,000.' },
       { icon: 'bed', title: 'Fourth night free', text: 'On award stays of four nights or more.' },
     ],
     pros: ['Free night each year', 'Fourth award night free', 'Strong earning at IHG'],

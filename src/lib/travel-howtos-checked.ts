@@ -3,7 +3,17 @@ import { BAG_FEES, BAG_FEES_READ, BAG_FEES_VARY, HEAVY_BAG_FEES } from './bag-fe
 import { BASIC_FARES, BASIC_FARES_READ } from './basic-fares';
 import { DAY_PASSES, LOUNGE_PASSES_READ, PP_TIERS, PP_VISIT, PP_VISIT_NOW } from './lounge-passes';
 import { cheapestPlan, ESIM_READ, ESIM_SELLERS } from './esim-prices';
+import { FX_READ } from './fx-fees';
+import { BUDGET_BAGS, BUDGET_BAGS_READ, EU_BAG_RULE, FAR_AIRPORTS, litresCm } from './budget-bags';
+import { STATUS_PROGRAMS, STATUS_READ } from './airline-status';
+import { BY_GENERATION, INSURANCE_READ } from './insurance-costs';
+import { cardGuide, cardGuideHref, feeDollars, type CardGuide } from './card-guides';
+import { CARD_PERKS_READ, cardLinkMd, cardsWith, cardTitle, perkText } from './card-perks';
+import { TTP_PROGRAMS, TTP_READ } from './trusted-travel';
+import { countryByCode } from './countries';
+import { countryHref } from './country-links';
 import { PET_RULES, PET_RULES_READ } from './pet-rules';
+import { plugsLabel, POWER_SOURCE, powerFor, powerLabel } from './power-data';
 import { ROAMING_PLANS, ROAMING_READ } from './phone-roaming';
 import { CARRY_ON_ABROAD, CARRY_ON_LIMITS, CARRY_ON_READ, dimsLabel } from './carry-on';
 import { POINT_VALUES } from './points';
@@ -933,6 +943,7 @@ const pets: TravelHowto = {
     },
   ],
   tools: [
+    { href: '/resources/tools/pet-fees', icon: 'heart', title: 'Pet fee checker', note: 'The checker on its own page.' },
     TOOLS.carryOn,
     { href: '/how-to/basic-economy-compared', icon: 'sliders', title: 'Basic economy compared', note: 'Bags and seats on the cheapest fares.' },
     { href: '/how-to/babies-by-airline', icon: 'users', title: 'Babies by airline', note: 'Lap infants, bassinets and strollers.' },
@@ -1873,6 +1884,7 @@ const phoneAbroad: TravelHowto = {
     },
   ],
   tools: [
+    { href: '/resources/tools/phone-abroad', icon: 'phone', title: 'Roaming vs eSIM cost', note: 'Both checkers on one page.' },
     { href: '/how-to/esim-providers', icon: 'wifi', title: 'Travel eSIMs compared', note: 'Airalo, Holafly, Saily and more.' },
     { href: '/how-to/phones-and-esims', icon: 'wifi', title: 'Phones and eSIMs', note: 'Staying connected without roaming bills.' },
     { href: '/resources/tools/world-clock', icon: 'clock', title: 'World clock', note: 'Know when to call home.' },
@@ -1998,6 +2010,7 @@ const esims: TravelHowto = {
     },
   ],
   tools: [
+    { href: '/resources/tools/phone-abroad', icon: 'phone', title: 'Roaming vs eSIM cost', note: 'Both checkers on one page.' },
     { href: '/how-to/phone-plans-abroad', icon: 'wifi', title: 'Phone plans abroad', note: 'What your US carrier charges.' },
     { href: '/how-to/money-abroad', icon: 'banknote', title: 'Money abroad', note: 'Cards, cash and fees.' },
     { href: '/how-to/phones-and-esims', icon: 'wifi', title: 'Phones and eSIMs', note: 'Staying connected without roaming bills.' },
@@ -2408,4 +2421,1117 @@ const awardNights: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights];
+const noFxCards: TravelHowto = {
+  id: 'no-foreign-fee-cards',
+  group: 'services',
+  title: 'Cards with no foreign transaction fee',
+  blurb: 'Which credit and debit cards don’t charge a fee when you pay abroad, what the fee costs on cards that do (2.7% at Amex, 3% at most banks), why you should never pay in dollars abroad, and the best card for cash.',
+  cover: { file: 'Credit_card_terminal_in_Laos.jpg', path: 'b/b2', credit: 'Basile Morin, CC BY-SA' },
+  keywords: ['no foreign transaction fee', 'foreign transaction fee', 'foreign transaction fees', 'no foreign fee', 'no fx fee', 'fx fee', 'card abroad', 'use my card abroad', 'card overseas', 'best card for travel abroad', 'debit card abroad', 'atm fees abroad', 'dynamic currency conversion', 'pay in local currency', 'pay in dollars abroad', 'does chase freedom have foreign transaction fee', 'capital one foreign transaction fee'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: FX_READ,
+  glance: [
+    { icon: 'banknote', label: 'Usual fee', value: '2.7% (Amex) or 3%' },
+    { icon: 'check', label: 'No fee on every card', value: 'Capital One, Discover' },
+    { icon: 'wallet', label: 'Best for cash', value: 'Schwab debit card' },
+    { icon: 'x', label: 'Always say no to', value: 'Paying in dollars abroad' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'A foreign transaction fee is a charge on every purchase you make in another currency or through a bank abroad: **3%** at Bank of America, Barclays, Chase, Citi, U.S. Bank and Wells Fargo, and **2.7%** at American Express. On $2,500 of trip spending that’s about $75 for nothing.' },
+        { kind: 'p', text: '**Every Capital One and Discover credit card** skips it, and so do most travel cards from the other banks: Chase Sapphire Preferred and Reserve, Amex Platinum and Gold, Citi Strata Premier, Wells Fargo Autograph and Bank of America Travel Rewards among them. Some cash-back cards do charge it: Chase Freedom Unlimited and Citi Double Cash both charge it.' },
+      ],
+    },
+    {
+      heading: 'Issuer by issuer',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Issuer', 'No foreign fee', 'Charges a fee'],
+          rows: [
+            ['**Capital One**', 'Every credit card (Venture, Venture X, Quicksilver, Savor)', '—'],
+            ['**Discover**', 'Every credit card', '—'],
+            ['**Chase**', 'Sapphire Preferred and Reserve, Ink Business Preferred, United, Southwest, Marriott, Hyatt, IHG, British Airways, Aer Lingus, Iberia, Aeroplan, Prime Visa', 'Freedom Unlimited (3%)'],
+            ['**American Express**', 'Platinum, Gold', 'Blue Business Plus (2.7%)'],
+            ['**Citi**', 'Strata Premier, AAdvantage Platinum Select', 'Double Cash (3%)'],
+            ['**Wells Fargo**', 'Autograph, Autograph Journey', 'Its fee cards: 3%'],
+            ['**Bank of America**', 'Travel Rewards, Premium Rewards', 'Its fee cards: 3%'],
+            ['**U.S. Bank**', 'Altitude Connect', 'Its fee cards: 3%'],
+          ],
+          note: 'From Capital One’s and Chase’s own lists and NerdWallet’s no-foreign-fee guide (7 Dec 2026); Freedom Unlimited, Blue Business Plus and Double Cash from our card guides. Discover is taken in fewer places abroad, so carry a Visa or Mastercard too.',
+        },
+        { kind: 'card-guides', ids: ['capital-one-venture-x', 'chase-sapphire-preferred', 'capital-one-venture', 'amex-gold', 'chase-sapphire-reserve', 'citi-strata-premier'] },
+      ],
+    },
+    {
+      heading: 'What the fee costs on your trip',
+      blocks: [
+        { kind: 'p', text: 'Pick roughly what you’ll spend abroad on cards. The check shows what each kind of card adds.' },
+        { kind: 'widget', id: 'fx-fee' },
+      ],
+    },
+    {
+      heading: 'Always pay in the local currency',
+      blocks: [
+        { kind: 'p', text: 'Card machines and ATMs abroad often offer to charge you in US dollars. That’s **dynamic currency conversion**, and its exchange rate usually costs you **3% to 5%**, on top of any foreign fee your card charges. A no-fee card doesn’t protect you from it. It works the same way at ATMs.' },
+        { kind: 'warn', title: 'Choose the local currency', text: 'When the screen asks “USD or EUR?” (or yen, pesos, pounds), pick the local currency. If a waiter or shop runs the card in dollars without asking, ask them to run it again.' },
+      ],
+    },
+    {
+      heading: 'Cash: the best debit card',
+      blocks: [
+        { kind: 'p', text: '**Schwab Bank Investor Checking** charges no foreign transaction fee and refunds ATM fees on cash withdrawals worldwide, with no monthly fee. It comes linked to a Schwab One brokerage account, which has no minimum balance. **Capital One** also charges no foreign fee on its debit cards, though the ATM’s owner may still charge one.' },
+        {
+          kind: 'checklist',
+          items: [
+            'Decline the ATM’s offer to convert to dollars.',
+            'Take out fewer, larger amounts if your bank doesn’t refund ATM fees.',
+            'Carry two cards and keep them in different places.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Do Capital One cards have foreign transaction fees?', a: 'No. Capital One says none of its US-issued credit cards charge one, including travel, cash back and student cards, and it doesn’t add fees to foreign debit card purchases either.' },
+            { q: 'Does Chase Freedom Unlimited have a foreign transaction fee?', a: 'Yes, 3%. Chase’s Sapphire cards and its airline and hotel cards don’t.' },
+            { q: 'How much is the American Express foreign transaction fee?', a: '2.7% on cards that charge it. Amex Platinum and Gold charge none.' },
+            { q: 'Should I pay in dollars or the local currency abroad?', a: 'Always the local currency. Paying in dollars (dynamic currency conversion) usually costs 3% to 5% more, even on a card with no foreign fee.' },
+            { q: 'Which debit card is best for travel?', a: 'Schwab Bank Investor Checking: no foreign transaction fee and ATM fees refunded worldwide.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/how-to/money-abroad', icon: 'banknote', title: 'Money abroad', note: 'Cards, cash and tipping.' },
+    { href: '/rewards/cards', icon: 'wallet', title: 'Travel credit cards', note: 'Our card guides side by side.' },
+    { href: '/how-to/travel-card-perks', icon: 'wallet', title: 'What travel cards include', note: 'Lounges, bags and hotel status.' },
+  ],
+  sources: [
+    { label: 'Capital One: no foreign transaction fee cards', url: 'https://capitalone.com/learn-grow/money-management/no-foreign-transaction-fee-credit-card' },
+    { label: 'Capital One: foreign transaction fees (debit)', url: 'https://www.capitalone.com/learn-grow/money-management/foreign-transaction-fees' },
+    { label: 'Chase: no foreign transaction fee cards', url: 'https://creditcards-ndc.chase.com/no-foreign-transaction-fee-credit-cards' },
+    { label: 'NerdWallet: no foreign transaction fee cards (Dec 2026)', url: 'https://www.nerdwallet.com/the-best-credit-cards/no-foreign-transaction-fee' },
+    { label: 'Schwab Bank Investor Checking', url: 'https://www.schwab.com/checking' },
+    { label: 'The Points Guy: avoid dynamic currency conversion', url: 'https://thepointsguy.com/guide/avoid-dynamic-currency-conversion/' },
+  ],
+};
+
+const PLUG_PLACES = ['US', 'CA', 'MX', 'GB', 'IE', 'FR', 'DE', 'IT', 'ES', 'CH', 'GR', 'JP', 'TH', 'CN', 'IN', 'AU', 'ZA', 'BR'];
+
+const adapters: TravelHowto = {
+  id: 'adapters-and-power-banks',
+  group: 'services',
+  title: 'Plug adapters, chargers and power banks',
+  blurb: 'Which plug adapter you need country by country, when you need a voltage converter instead, a checker for your trip, and the power bank rules for flying: the 100 Wh limit, carry-on only, and the airlines that now limit how many you bring or ban using them on board.',
+  cover: { file: 'Charging_a_smartphone_with_a_USB_power_bank.jpg', path: '5/53', credit: 'Mk2010, CC BY-SA' },
+  keywords: ['adapter', 'adapters', 'plug adapter', 'travel adapter', 'power adapter', 'converter', 'voltage converter', 'voltage', 'power bank', 'power banks', 'bring a power bank', 'power bank on the plane', 'power bank rules', 'portable charger', 'battery pack', 'hair dryer abroad', 'hair straightener abroad', 'which plug', 'plug type', 'mah', 'lithium battery', 'southwest power bank', 'do i need an adapter'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: '2026-12-18',
+  glance: [
+    { icon: 'globe', label: 'Adapter', value: 'Changes the plug shape' },
+    { icon: 'check', label: 'Chargers', value: 'Work on 100–240 V' },
+    { icon: 'x', label: 'Hair tools', value: 'Need dual voltage' },
+    { icon: 'luggage', label: 'Power banks', value: 'Carry-on only, up to 100 Wh' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Outside North America, Japan and a few other places you’ll need a **plug adapter**: type C/F for most of Europe, G for the UK and Ireland, I for Australia and China. An adapter only changes the plug’s shape. Phone, laptop and camera chargers marked **100–240 V** then work anywhere. US hair dryers and straighteners made for 120 V only can overheat on 230 V, so pack dual-voltage ones.' },
+        { kind: 'p', text: '**Power banks go in your carry-on, never in checked bags**, and each must be 100 Wh or less (bigger ones up to 160 Wh need the airline’s OK). Some airlines go further: Southwest allows one power bank and American two, and several airlines ban using them during the flight.' },
+      ],
+    },
+    {
+      heading: 'Plugs and voltage by country',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Country', 'Plugs', 'Power'],
+          rows: PLUG_PLACES.flatMap((c) => {
+            const p = powerFor(c);
+            return p ? [[`[${countryByCode(c)?.name ?? c}](${countryHref(c)})`, plugsLabel(p), powerLabel(p)]] : [];
+          }),
+          note: `From ${POWER_SOURCE.name}, checked ${POWER_SOURCE.checked}. Every country is in our [plug and voltage checker](/resources/tools/plugs).`,
+        },
+        { kind: 'widget', id: 'plugs' },
+      ],
+    },
+    {
+      heading: 'Adapter or converter?',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'check', title: 'Adapter only', tag: 'Most things', text: 'Anything marked INPUT 100–240 V on the plug or brick, which is what phone, tablet, laptop and camera chargers usually say. Check the label.' },
+            { icon: 'x', title: 'Needs a converter', tag: '120 V only', text: 'US hair dryers, straighteners, curling irons and kettles made for 120 V. On 230 V they can overheat. Buying a dual-voltage version is usually simpler than carrying a converter.' },
+            { icon: 'globe', title: 'Universal adapter', tag: 'Easiest', text: 'One adapter that covers A, C, G and I plugs, ideally with USB-C ports, handles almost every trip. Type D, M and N countries (India, South Africa, Brazil) need checking.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Power banks on planes',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Battery size', 'Allowed?'],
+          rows: [
+            ['Up to 100 Wh', 'Yes, carry-on only'],
+            ['101–160 Wh', 'Only with the airline’s approval; two spares at most'],
+            ['Over 160 Wh', 'Not as a spare battery'],
+          ],
+          note: 'FAA rules for spare lithium-ion batteries, read December 2026. If a bag is checked at the gate, take power banks and spare batteries out and keep them with you.',
+        },
+        {
+          kind: 'bars',
+          suffix: ' Wh',
+          items: [
+            { label: '10,000 mAh pack', value: 37 },
+            { label: '20,000 mAh pack', value: 74 },
+            { label: '26,800 mAh pack', value: 99 },
+          ],
+          note: 'At the 3.7 V most packs print. Wh = mAh ÷ 1,000 × volts, the FAA’s formula. Most power banks print the Wh rating; it must be 100 or less.',
+        },
+        {
+          kind: 'table',
+          head: ['Airline', 'Extra rule'],
+          rows: [
+            ['[Southwest](/airlines/WN)', 'One power bank per person (from 20 April 2026); visible if in use; never in the overhead bin'],
+            ['[American](/airlines/AA)', 'Two power banks per person (from 1 May 2026); visible if in use; never in the overhead bin'],
+            ['[Emirates](/airlines/EK)', 'You can carry a power bank, but not use or charge it on board (from 1 October 2025)'],
+            ['[Singapore Airlines](/airlines/SQ) and Scoot', 'No using power banks on board'],
+            ['[Etihad](/airlines/EY), flydubai', 'No using power banks on board'],
+          ],
+          note: 'Southwest and American from U.S. PIRG (April 2026); Emirates, Singapore, Etihad and flydubai from Khaleej Times (August 2025). Rules are tightening quickly, so check your airline before you fly.',
+        },
+        { kind: 'warn', title: 'Never in checked bags', text: 'Spare lithium batteries and power banks must travel in the cabin, with the terminals protected (in a case, or taped) so they can’t short.' },
+      ],
+    },
+    {
+      heading: 'What to pack',
+      blocks: [
+        {
+          kind: 'checklist',
+          items: [
+            'A universal adapter, or one for each plug type on your route.',
+            'Chargers marked 100–240 V (check the small print).',
+            'Dual-voltage hair tools, or plan to use the hotel’s.',
+            'A power bank of 100 Wh or less, in your carry-on, within your airline’s limit.',
+            'A short charging cable for the plane.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'What plug adapter do I need for Europe?', a: 'Type C works in most of mainland Europe (it fits F and E sockets too). The UK and Ireland use type G, and Switzerland and Italy have their own sockets that also take C plugs.' },
+            { q: 'Do I need a voltage converter?', a: 'Only for things that say 120 V and nothing higher on their label, like many US hair dryers and straighteners. Chargers marked 100–240 V just need a plug adapter.' },
+            { q: 'Can I bring a power bank on a plane?', a: 'Yes, in your carry-on only, up to 100 Wh each (about 27,000 mAh). 101–160 Wh needs airline approval, two at most. Southwest allows one power bank and American two.' },
+            { q: 'Can I use a power bank during the flight?', a: 'On Southwest and American yes, as long as it stays in view. Emirates, Singapore Airlines, Scoot, Etihad and flydubai don’t allow using them on board.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/plugs', icon: 'globe', title: 'Plug and voltage checker', note: 'Every country’s plugs and power.' },
+    { href: '/how-to/phone-plans-abroad', icon: 'wifi', title: 'Phone plans abroad', note: 'What your US carrier charges.' },
+    { href: '/how-to/carry-on-sizes', icon: 'luggage', title: 'Carry-on sizes by airline', note: 'What fits in the cabin.' },
+  ],
+  sources: [
+    { label: 'Wikipedia: Mains electricity by country (IEC World Plugs data)', url: 'https://en.wikipedia.org/wiki/Mains_electricity_by_country' },
+    { label: 'FAA PackSafe: lithium batteries', url: 'https://www.faa.gov/hazmat/packsafe/lithium-batteries' },
+    { label: 'U.S. PIRG: Southwest and American power bank limits (Apr 2026)', url: 'https://pirg.org/updates/southwest-airliness-new-policy-allows-only-one-portable-phone-charger/' },
+    { label: 'Khaleej Times: Emirates power bank ban and other airlines (Aug 2025)', url: 'https://www.khaleejtimes.com/business/aviation/emirates-bans-power-banks-on-board-what-rules-do-other-airlines-follow' },
+  ],
+};
+
+
+const trustedTravel: TravelHowto = {
+  id: 'trusted-traveller-programs',
+  group: 'services',
+  title: 'PreCheck vs Global Entry vs CLEAR vs NEXUS: costs and what each skips',
+  blurb: 'Every US fast-lane program side by side: what it costs, how long it lasts, which line it gets you past, the rules for kids, which credit cards pay for it, and a quick picker for which one to get.',
+  cover: { file: 'APC and Global Entry Kiosks (15587088629).jpg', path: 'a/a3', credit: 'U.S. Customs and Border Protection, public domain' },
+  keywords: ['precheck vs global entry', 'global entry vs precheck', 'clear vs precheck', 'precheck vs clear', 'nexus vs global entry', 'sentri', 'global entry cost', 'precheck cost', 'clear cost', 'nexus cost', 'trusted traveller programs', 'trusted traveler programs', 'mobile passport control', 'which is better precheck or global entry', 'is clear worth it', 'does global entry include precheck', 'precheck for kids', 'global entry kids', 'precheck renewal', 'global entry credit card', 'touchless id'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: TTP_READ,
+  glance: [
+    { icon: 'check', label: 'Best value', value: 'Global Entry: $120 for 5 years' },
+    { icon: 'plane', label: 'US flights only', value: 'PreCheck: $77.95–85' },
+    { icon: 'wallet', label: 'CLEAR+', value: '$219 a year' },
+    { icon: 'tag', label: 'Free', value: 'Mobile Passport Control' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: '**TSA PreCheck** gets you into the shorter security line, where your laptop and liquids stay in your bag. **Global Entry** costs $120 for five years, includes PreCheck, and also gets you past the passport line when you fly home to the US. If you leave the country even now and then, Global Entry is the better buy: it costs only about $35–42 more than PreCheck on its own.' },
+        { kind: 'p', text: '**NEXUS** ($120) is Global Entry plus the US–Canada border, and **SENTRI** ($120) is for the US–Mexico land border. **CLEAR+** is different: a private company that checks your ID with your face or fingerprints so you skip the ID line, for $219 a year. It doesn’t replace PreCheck, it sits in front of it. **Mobile Passport Control** is a free CBP app that gets you a shorter passport line at supported airports.' },
+      ],
+    },
+    {
+      heading: 'Side by side',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Program', 'Cost', 'Lasts', 'Gets you past', 'PreCheck'],
+          rows: TTP_PROGRAMS.map((p) => [`**${p.name}**`, p.cost, p.lasts, p.skips, p.precheck ? 'Yes' : 'No']),
+          note: 'PreCheck fees by enrollment company from TSA: IDEMIA $78, Telos $85, CLEAR $77.95 to join; renewing online costs $68.95–70. Global Entry, NEXUS and SENTRI fees from CBP (since 1 October 2024). CLEAR+ price from The Points Guy (July 2026). NEXUS and SENTRI members get PreCheck by adding their PASS ID to bookings, and TSA doesn’t guarantee it on every trip.',
+        },
+      ],
+    },
+    {
+      heading: 'What each costs over five years',
+      blocks: [
+        {
+          kind: 'bars',
+          unit: '$',
+          items: [...TTP_PROGRAMS].sort((a, b) => b.fiveYears - a.fiveYears).map((p) => ({ label: p.id === 'mpc' ? 'Mobile Passport' : p.name, value: p.fiveYears })),
+          note: 'One adult, highest listed price. CLEAR+ at $219 a year for five years. PreCheck at Telos’s $85.',
+        },
+        { kind: 'p', text: 'Per year, Global Entry and NEXUS work out to $24 and PreCheck to about $16–17. CLEAR+ costs more in one year than Global Entry does in five, so it’s best value when a card pays for it.' },
+      ],
+    },
+    {
+      heading: 'Which one should you get?',
+      blocks: [
+        { kind: 'widget', id: 'trusted-pick' },
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'globe', title: 'You fly abroad, even once a year', tag: 'Global Entry', text: 'Includes PreCheck and the passport line home, for $120. Card credits for “Global Entry or PreCheck” cover it in full.' },
+            { icon: 'plane', title: 'You only fly in the US', tag: 'PreCheck', text: 'The cheapest way to the faster security line. Enroll with IDEMIA, Telos or CLEAR.' },
+            { icon: 'car', title: 'You drive to Canada', tag: 'NEXUS', text: 'Global Entry kiosks plus NEXUS lanes at the land border and faster security at many Canadian airports. Same $120.' },
+            { icon: 'car', title: 'You cross into Mexico by land', tag: 'SENTRI', text: 'Dedicated lanes at US land and sea crossings from Mexico; US citizen members can also use Global Entry kiosks.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'CLEAR+ and PreCheck: different lines',
+      blocks: [
+        {
+          kind: 'compare',
+          good: { title: 'CLEAR+ does', items: ['Check your ID with your face, eyes or fingerprints at its own lane', 'Walk you past the ID line to screening', 'Let children 17 and under come along free', 'Let you add up to 3 adults for $125 each'] },
+          poor: { title: 'CLEAR+ doesn’t', items: ['Get you a lighter screening: that’s PreCheck', 'Help at customs coming home: that’s Global Entry', 'Come cheap: $219 a year without a card credit'] },
+        },
+        { kind: 'tip', title: 'Using both', text: 'With CLEAR+ and PreCheck, you verify at the CLEAR+ pod and then go straight to the PreCheck lane. That’s the fastest way through at busy airports. CLEAR also runs PreCheck enrollment and renewals, so you can sign up for both in one place.' },
+      ],
+    },
+    {
+      heading: 'Credit cards that pay for it',
+      blocks: [
+        { kind: 'p', text: 'Many travel cards give a statement credit for the Global Entry or PreCheck fee about every four years: pay with the card and the charge is refunded. Because Global Entry includes PreCheck, use the credit on Global Entry. The American Express Platinum Card covers CLEAR+ up to $219 a year, and Hilton Honors Aspire covers it too.' },
+        { kind: 'card-guides', ids: ['capital-one-venture-x', 'chase-sapphire-reserve', 'chase-sapphire-preferred', 'capital-one-venture', 'united-explorer', 'amex-platinum'] },
+      ],
+    },
+    {
+      heading: 'Kids and families',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Program', 'Children'],
+          rows: [
+            ['**TSA PreCheck**', 'Children 17 and under can go through with a PreCheck parent when TSA PreCheck shows on the child’s boarding pass.'],
+            ['**Global Entry**', 'Every child needs their own membership to use the kiosks. The $120 fee is waived for under-18s when a parent is a member or applies at the same time.'],
+            ['**NEXUS**', 'Free under 18. Both parents consent in writing or come to the interview.'],
+            ['**CLEAR+**', 'Children 17 and under join free with a member.'],
+          ],
+          note: 'From TSA, CBP’s fee notice, Wikipedia’s NEXUS article and clearme.com.',
+        },
+      ],
+    },
+    {
+      heading: 'How to sign up',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'PreCheck: pick a company, then a short visit', text: 'Apply online with IDEMIA, Telos or CLEAR (prices above), then finish with a short in-person visit. You get a Known Traveler Number (KTN) to add to every booking. Renewals are online and take about 5 minutes, and you keep your KTN whichever company you renew with.' },
+            { title: 'Global Entry: apply, then interview', text: 'Apply and pay $120 on CBP’s Trusted Traveler Programs site. Once conditionally approved, do the interview at an enrollment centre or with Enrollment on Arrival at participating airports when you land back in the US from abroad. Some renewals skip the interview.' },
+            { title: 'NEXUS: two officers', text: 'Same online application, but the interview is with both a US (CBP) and a Canadian (CBSA) officer.' },
+            { title: 'Add your number everywhere', text: 'Put your KTN or PASS ID in each airline profile so PreCheck prints on your boarding pass. No PreCheck on the pass means the regular line.' },
+          ],
+        },
+        { kind: 'tip', title: 'Free option for trips abroad', text: 'Mobile Passport Control is a free app from CBP for US citizens, green card holders, Canadian visitors and returning ESTA travellers. You send your passport details and a selfie before landing and use a shorter line. You still show your passport to an officer.' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Does Global Entry include TSA PreCheck?', a: 'Yes. Global Entry members get PreCheck for the five years of their membership: add your Global Entry number as your Known Traveler Number when you book.' },
+            { q: 'Is Global Entry worth it over PreCheck?', a: 'If you fly abroad at all, yes. It costs $120 against $77.95–85 for PreCheck, includes PreCheck, and gets you past the passport line every time you come home.' },
+            { q: 'Is CLEAR worth it?', a: 'At $219 a year, mostly when a card pays for it (Amex Platinum, Hilton Aspire) or you fly often from airports with long ID lines. It only skips the ID check, so pair it with PreCheck.' },
+            { q: 'How long does each last?', a: 'PreCheck, Global Entry, NEXUS and SENTRI last five years. CLEAR+ renews every year.' },
+            { q: 'Do my kids need their own Global Entry?', a: 'Yes, to use the kiosks, but there’s no fee for under-18s when a parent is a member or applying. For PreCheck, children 17 and under can go with a PreCheck parent when PreCheck shows on their boarding pass.' },
+            { q: 'What is PreCheck Touchless ID?', a: 'An optional face check at security in place of showing your ID, run with CBP. TSA lists it with Delta and United at airports including Atlanta, Detroit, Los Angeles, Chicago O’Hare, JFK and LaGuardia, and you opt in through the airline’s app.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/precheck-or-global-entry', icon: 'shield', title: 'PreCheck or Global Entry?', note: 'The picker on its own page.' },
+    { href: '/how-to/precheck-global-entry-clear', icon: 'check', title: 'PreCheck, Global Entry and CLEAR', note: 'How to sign up, step by step.' },
+    { href: '/rewards/cards', icon: 'wallet', title: 'Compare travel cards', note: 'Which ones pay the fee.' },
+    { href: '/airports', icon: 'plane', title: 'Airport guides', note: 'Security and terminals, airport by airport.' },
+  ],
+  sources: [
+    { label: 'TSA: PreCheck (fees by enrollment company, children)', url: 'https://www.tsa.gov/precheck' },
+    { label: 'TSA: PreCheck renewals', url: 'https://www.tsa.gov/precheck/renew' },
+    { label: 'CBP: Trusted Traveler Programs fee changes', url: 'https://www.cbp.gov/newsroom/national-media-release/cbp-announces-trusted-traveler-programs-fee-changes' },
+    { label: 'TSA: facial identification at checkpoints (Touchless ID)', url: 'https://www.tsa.gov/biometrics-technology/evaluating-facial-identification-technology' },
+    { label: 'Mobile Passport Control on the App Store (CBP)', url: 'https://apps.apple.com/us/app/mobile-port-control/id1520656722' },
+    { label: 'CLEAR (children, lanes)', url: 'https://www.clearme.com/' },
+    { label: 'The Points Guy: CLEAR+ fee rise (Jul 2026)', url: 'https://thepointsguy.com/news/clear-membership-fee-hike-2026/' },
+    { label: 'The Points Guy: Global Entry, things to know (Sep 2026)', url: 'https://thepointsguy.com/guide/things-to-know-global-entry/' },
+    { label: 'NerdWallet: PreCheck vs CLEAR+ (Oct 2026)', url: 'https://www.nerdwallet.com/travel/learn/tsa-precheck-vs-clear' },
+    { label: 'Wikipedia: NEXUS', url: 'https://en.wikipedia.org/wiki/NEXUS' },
+    { label: 'Wikipedia: SENTRI', url: 'https://en.wikipedia.org/wiki/Secure_Electronic_Network_for_Travelers_Rapid_Inspection' },
+  ],
+};
+
+
+const feeCell = (g: CardGuide) => (feeDollars(g) === 0 ? 'None' : `$${feeDollars(g)}`);
+
+const cardPerks: TravelHowto = {
+  id: 'travel-card-perks',
+  group: 'services',
+  title: 'Travel credit card perks compared: lounges, free bags and status',
+  blurb: 'Which travel cards open airport lounges, which check your bags free (and for how many people), and which hand you hotel or airline status, read from each issuer’s own page, with a finder to match a card to the perks you want.',
+  cover: { file: 'Bunch of credit cards (49860171753).jpg', path: '4/44', credit: 'Yuri Samoilov, CC BY' },
+  keywords: ['free checked bag', 'credit cards', 'card perks', 'travel card perks', 'credit card perks', 'credit card lounge access', 'card with lounge access', 'card with free checked bag', 'free checked bag card', 'card hotel status', 'which card for lounges', 'best travel card', 'travel credit card benefits', 'compare travel cards', 'priority pass card', 'cheapest card with lounge access', 'credit card with free bags for companions', 'credit card hotel elite status', 'sky club card', 'united club card', 'admirals club card'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: CARD_PERKS_READ,
+  glance: [
+    { icon: 'luggage', label: 'Lounges', value: `${cardsWith('lounges').length} cards we cover` },
+    { icon: 'check', label: 'Free bags', value: 'Airline cards, up to 9 people' },
+    { icon: 'bed', label: 'Hotel status', value: 'Hotel cards, Amex Platinum' },
+    { icon: 'wallet', label: 'Cheapest lounges', value: `$${feeDollars(cardsWith('lounges').filter((g) => /Priority Pass/.test(perkText(g, 'lounges')))[0])} a year` },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: '**Lounges** come with the premium cards: Priority Pass on the Chase Sapphire Reserve, Capital One Venture X, Amex Platinum, Citi Strata Elite and Bilt Palladium, plus each bank’s own lounges. The airline cards that include a full club membership are the United Club Infinite and Citi AAdvantage Executive; Delta’s Reserve gives 15 Sky Club visits a year.' },
+        { kind: 'p', text: '**Free checked bags** are the airline cards’ big perk, and they reach further than most people think. Delta, Southwest and Citi’s Executive card cover the first bag for you and up to eight others on the same booking. United covers you and one companion; Alaska’s Summit card, you and six others.' },
+        { kind: 'p', text: '**Hotel status** comes from the hotel cards (Hilton Diamond on the Aspire, Marriott Platinum on the Brilliant) and from the Amex Platinum, which gives Hilton Gold and Marriott Gold. Chase’s Sapphire Reserve adds IHG Platinum through 2027.' },
+      ],
+    },
+    {
+      heading: 'Find a card by perk',
+      blocks: [{ kind: 'widget', id: 'card-perks' }],
+    },
+    {
+      heading: 'Cards that open lounges',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Card', 'Yearly fee', 'Lounges'],
+          rows: cardsWith('lounges').map((g) => [cardLinkMd(g), feeCell(g), perkText(g, 'lounges')]),
+          note: 'From each issuer’s card page, December 2026. Priority Pass and bank lounges are for the main cardholder; guest rules differ by card and network. The Marriott Brilliant’s Priority Pass is from NerdWallet (Nov 2026), as Amex’s own page says both yes and no.',
+        },
+        {
+          kind: 'bars',
+          unit: '$',
+          items: cardsWith('lounges').filter((g) => /^Lounges/.test(g.perks.find((p) => /^Lounge|^United Club/.test(p.title))?.title ?? '')).map((g) => ({ label: cardTitle(g), value: feeDollars(g), href: cardGuideHref(g.id) })),
+          note: 'Yearly fee of each card with lounge access on every trip (not just a few passes).',
+        },
+        { kind: 'tip', title: 'Bringing guests?', text: 'Each lounge network has its own guest rules and fees. See [lounge access compared](/how-to/lounge-access-compared) and [lounge day passes](/how-to/lounge-day-passes).' },
+      ],
+    },
+    {
+      heading: 'Cards that check a bag free',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Card', 'Yearly fee', 'Free bags'],
+          rows: cardsWith('bags').map((g) => [cardLinkMd(g), feeCell(g), perkText(g, 'bags')]),
+          note: 'On the card’s own airline. Delta: up to nine bags per booking, and the second bag only for the cardholder on domestic Delta flights (from June 2026). United and Southwest: put your frequent flyer number on the booking; United also wants the ticket paid with the card. Citi AAdvantage Platinum Select terms from Thrifty Traveler (Oct 2026).',
+        },
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'luggage', title: 'A family of four, round trip', tag: '$360', text: 'Four first bags each way at $45 is $360. A Delta, Southwest or Citi AAdvantage card covers all of it, so one family trip pays a $150 fee twice over.' },
+            { icon: 'check', title: 'Just you and a partner', tag: '$180', text: 'Two bags each way at $45. Any of these cards covers both of you.' },
+          ],
+        },
+        { kind: 'tip', title: 'Bag fees by airline', text: 'What each airline charges without a card: see [checked bag fees by airline](/how-to/checked-bag-fees).' },
+      ],
+    },
+    {
+      heading: 'Cards that give hotel status',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Card', 'Yearly fee', 'Status'],
+          rows: cardsWith('hotel').map((g) => [cardLinkMd(g), feeCell(g), perkText(g, 'hotel')]),
+          note: 'From each issuer’s card page, December 2026. Elite night credits count towards the next tier up.',
+        },
+        { kind: 'tip', title: 'What the tiers get you', text: 'Breakfast, upgrades and late checkout by tier: see [hotel elite perks compared](/how-to/hotel-elite-perks).' },
+      ],
+    },
+    {
+      heading: 'Cards that help you earn airline status',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Card', 'Yearly fee', 'Status help'],
+          rows: [
+            ...cardsWith('airline').map((g) => [cardLinkMd(g), feeCell(g), perkText(g, 'airline')]),
+            ...['delta-platinum', 'delta-reserve'].map((id) => cardGuide(id)).filter((g): g is CardGuide => !!g).map((g) => [cardLinkMd(g), feeCell(g), '$2,500 Medallion Qualification Dollars a year, plus more from spending.']),
+          ],
+          note: 'Delta’s MQD Headstart and MQD Boost, United’s Premier Qualifying Points, Southwest’s tier points, Alaska’s status points and American’s Loyalty Points, from each card’s page.',
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'What’s the cheapest card with lounge access?', a: `Among the cards we cover, the ${cardTitle(cardsWith('lounges').filter((g) => /Priority Pass/.test(perkText(g, 'lounges')))[0])} at $${feeDollars(cardsWith('lounges').filter((g) => /Priority Pass/.test(perkText(g, 'lounges')))[0])} a year, with Priority Pass and Capital One Lounges. The United Explorer ($0 the first year, then $150) gives two United Club passes a year rather than a membership.` },
+            { q: 'Which card gets the most people free bags?', a: 'Delta’s Gold, Platinum and Reserve cards, the Southwest cards and the Citi AAdvantage Executive: your first bag and those of up to eight others on the same booking. Alaska’s Summit covers six others; United’s cards, one companion.' },
+            { q: 'Does the Amex Platinum get me into Delta Sky Clubs?', a: 'Ten visits a year when you’re flying Delta. The Delta Reserve gives 15, and unlimited after $75,000 spent in a year.' },
+            { q: 'Do authorized users get these perks?', a: 'Usually not the bag and status perks: Delta, United and Southwest all give them to the main cardholder (and people on their booking), not to authorized users on their own. Lounge rules for added cards vary by issuer.' },
+            { q: 'Which card gives hotel status with more than one chain?', a: 'The Amex Platinum and Business Platinum: Hilton Gold and Marriott Gold. The Chase Sapphire Reserve gives IHG Platinum through 2027.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/rewards/cards', icon: 'wallet', title: 'Compare cards', note: 'Fees, earning, credits and lounges, side by side.' },
+    { href: '/how-to/card-trip-protection', icon: 'check', title: 'Trip cover from your card', note: 'Delays, lost bags and rental cars.' },
+    { href: '/how-to/no-foreign-fee-cards', icon: 'globe', title: 'Cards with no foreign fee', note: 'What to pay with abroad.' },
+  ],
+  sources: [
+    { label: 'Chase: Sapphire Reserve', url: 'https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve' },
+    { label: 'American Express: Platinum Card', url: 'https://www.americanexpress.com/us/credit-cards/card/platinum/' },
+    { label: 'Capital One: Venture X', url: 'https://www.capitalone.com/credit-cards/venture-x/' },
+    { label: 'Citi: Strata Elite', url: 'https://www.citi.com/credit-cards/citi-strata-elite-credit-card' },
+    { label: 'Bilt: cards', url: 'https://www.bilt.com/card' },
+    { label: 'Delta: first checked bag free with Delta Amex cards', url: 'https://www.delta.com/us/en/baggage/checked-baggage/first-checked-bag-free' },
+    { label: 'American Express: Delta SkyMiles Reserve', url: 'https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/' },
+    { label: 'Chase: United Explorer', url: 'https://creditcards.chase.com/travel-credit-cards/united/united-explorer' },
+    { label: 'Chase: United Club Card', url: 'https://creditcards.chase.com/travel-credit-cards/united/united-club' },
+    { label: 'Chase: United Quest', url: 'https://creditcards.chase.com/travel-credit-cards/united/united-quest' },
+    { label: 'Chase: Southwest Priority', url: 'https://creditcards.chase.com/travel-credit-cards/southwest/priority' },
+    { label: 'Citi: AAdvantage Executive', url: 'https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard' },
+    { label: 'American Express: Hilton Honors Aspire', url: 'https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/' },
+    { label: 'American Express: Marriott Bonvoy Brilliant', url: 'https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/' },
+    { label: 'Chase: Marriott Bonvoy Boundless', url: 'https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless' },
+    { label: 'Chase: World of Hyatt', url: 'https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card' },
+    { label: 'Chase: IHG Premier', url: 'https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier' },
+    { label: 'NerdWallet: Atmos Rewards Summit (Nov 2026)', url: 'https://www.nerdwallet.com/credit-cards/reviews/atmos-rewards-summit' },
+    { label: 'Thrifty Traveler: Citi AAdvantage Platinum Select changes (Oct 2026)', url: 'https://thriftytraveler.com/news/credit-card/citi-aadvantage-platinum-select-changes-2026/' },
+  ],
+};
+
+
+const insuranceTypes: TravelHowto = {
+  id: 'travel-insurance-types',
+  group: 'services',
+  title: 'Types of travel insurance compared: what each covers and costs',
+  blurb: 'Trip cancellation, travel medical, evacuation, cancel for any reason, baggage, annual plans and card cover: what each pays for, what it costs, what it leaves out, and a cost estimator for your trip.',
+  cover: { file: 'Flughafenfest Innsbruck 2018 (45862061822).jpg', path: '4/49', credit: 'Neuwieser, CC BY-SA' },
+  keywords: ['types of travel insurance', 'kinds of travel insurance', 'cancel for any reason', 'cfar', 'travel medical insurance', 'medical evacuation insurance', 'evacuation cover', 'annual travel insurance', 'multi trip insurance', 'trip cancellation insurance', 'trip interruption', 'does medicare cover abroad', 'medicare abroad', 'health insurance abroad', 'what travel insurance do i need', 'how much is travel insurance', 'travel insurance cost', 'is travel insurance worth it', 'what does travel insurance not cover', 'pre-existing conditions travel insurance'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: INSURANCE_READ,
+  glance: [
+    { icon: 'shield', label: 'Most bought', value: 'Trip cancellation (95%)' },
+    { icon: 'wallet', label: 'Typical price', value: '4–10% of the trip' },
+    { icon: 'refresh', label: 'Cancel for any reason', value: '50–75% back' },
+    { icon: 'plane', label: 'Medicare abroad', value: 'Almost never pays' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Travel insurance is a bundle of separate covers. **Trip cancellation and interruption** pays back prepaid, non-refundable costs when a reason listed in the policy, such as a serious illness, stops or cuts short your trip. It’s what 94.7% of buyers get, according to the US Travel Insurance Association figures the NAIC quotes. **Travel medical** pays doctors and hospitals abroad, and **medical evacuation** gets you to a hospital that can treat you, a bill the CDC says can pass $100,000.' },
+        { kind: 'p', text: 'A comprehensive plan that bundles them typically costs **4% to 10%** of what you’ve prepaid, about 6% on average (Squaremouth, 2026). Medical-only plans average about **$5 a day**. **Cancel for any reason** is an add-on that pays back 50% to 75% whatever the reason, for about 40% to 50% more.' },
+        { kind: 'p', text: 'If you’re leaving the US, medical cover matters most: the State Department says Medicare and Medicaid don’t pay for care abroad, and the US government doesn’t pay Americans’ medical bills overseas.' },
+      ],
+    },
+    {
+      heading: 'What each kind pays for',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Kind', 'Pays for', 'Who needs it'],
+          rows: [
+            ['**Trip cancellation and interruption**', 'Prepaid, non-refundable costs when a reason listed in the policy stops or cuts short the trip; often delays that need an overnight stay', 'Anyone with big non-refundable bookings'],
+            ['**Cancel for any reason (CFAR)**', 'An add-on: 50–75% back whatever the reason, if you cancel 48+ hours before leaving', 'Trips you might call off for reasons a normal policy won’t take'],
+            ['**Travel medical**', 'Doctors and hospitals abroad, usually after any health plan you have', 'Anyone leaving the US'],
+            ['**Medical evacuation**', 'Emergency transport to a hospital that can treat you, or home', 'Remote trips, cruises, places with limited care'],
+            ['**Baggage loss and delay**', 'Lost, stolen, damaged or late bags, after the airline pays its part', 'Nice to have: home and card cover may already pay'],
+            ['**Annual (multi-trip)**', 'Mainly medical and evacuation for every trip in a year, each trip up to 30–70 days (45 is most common); cancellation limits are low and CFAR isn’t offered', 'Three or more trips a year'],
+          ],
+          note: 'From the NAIC’s travel insurance guide (updated April 2026), InsureMyTrip’s CFAR guide (June 2026) and Squaremouth’s annual plan guide (December 2026). Every policy lists its own covered reasons and limits: read yours.',
+        },
+      ],
+    },
+    {
+      heading: 'What it costs',
+      blocks: [
+        { kind: 'widget', id: 'insurance-cost' },
+        {
+          kind: 'bars',
+          unit: '$',
+          items: BY_GENERATION.map((g) => ({ label: g.label, value: g.premium })),
+          note: 'Average policy price by age group in 2026, from Squaremouth. Trips averaged 13–16 days and $6,600–8,500. Older travellers pay the most.',
+        },
+        {
+          kind: 'table',
+          head: ['Plan', 'Average price', 'Average trip', 'Per day'],
+          rows: [
+            ['**Medical only**', '$87', '16 days', '$5'],
+            ['**Comprehensive**', '$456', '13 days', '$35'],
+            ['**All plans**', '$314', '15 days', '$21'],
+          ],
+          note: 'Squaremouth’s 2026 averages across policies sold on its site.',
+        },
+      ],
+    },
+    {
+      heading: 'Cancel for any reason: the fine print',
+      blocks: [
+        {
+          kind: 'checklist',
+          items: [
+            'Buy it within **14 to 21 days** of your first trip payment, depending on the plan.',
+            'Insure **100%** of your prepaid, non-refundable costs.',
+            'Cancel at least **48 hours** before you leave (some plans say 72).',
+            'Expect **50% to 75%** back, not all of it.',
+            'It adds about **40% to 50%** to the premium: a $300 plan becomes about $420.',
+          ],
+        },
+        { kind: 'tip', title: 'When it’s worth it', text: 'Big prepaid trips where the likely reason to cancel isn’t on a normal policy’s list: a work clash, a change of heart, worry about where you’re going.' },
+      ],
+    },
+    {
+      heading: 'What most policies leave out',
+      blocks: [
+        {
+          kind: 'compare',
+          good: { title: 'What policies pay for', items: ['Prepaid costs when a reason on the policy’s list stops the trip', 'Delays that need an overnight stay', 'Emergency medical care abroad', 'Emergency transport to a hospital (evacuation cover)', 'Lost, stolen or damaged bags (after the airline)'] },
+          poor: { title: 'Common exclusions', items: ['Pre-existing conditions (unless you get a waiver)', 'Pandemics', 'Civil and political unrest where you’re going', 'Pregnancy and childbirth', 'Risky sports: bungee, backcountry skiing, snowboarding'] },
+        },
+        { kind: 'warn', title: 'Pre-existing conditions', text: 'Plans that waive this exclusion usually want you to buy within 14 to 21 days of your first trip payment, insure the full trip cost and be medically stable when you buy. They look back 60 to 180 days for changes in your condition. On Squaremouth, plans with the waiver averaged $662 against $448 without it.' },
+        { kind: 'note', title: 'Not everything sold with it is insurance', text: 'Plans are often bundled with cancellation fee waivers and assistance services (translation, medical referrals, help with lost documents). The NAIC notes those aren’t overseen by state insurance departments.' },
+      ],
+    },
+    {
+      heading: 'Medicare, health plans and card cover',
+      blocks: [
+        { kind: 'p', text: '**Medicare** usually doesn’t pay for care outside the US. The exceptions are narrow: a foreign hospital closer than the nearest US one during an emergency in the US, driving through Canada between Alaska and another state, or a cruise ship within six hours of a US port. Medigap policies may cover emergency care abroad. Check your plan before you go.' },
+        { kind: 'p', text: '**Your own health plan** may or may not cover you abroad. The CDC suggests checking what it covers and excludes (pre-existing conditions, adventure sports), and buying a short-term policy that pays hospitals directly if it falls short.' },
+        { kind: 'p', text: '**Credit cards** you pay with often cover delays, lost bags and rental cars, and some premium cards add trip cancellation and emergency medical. See what yours includes in [trip cover from your card](/how-to/card-trip-protection) before you buy a policy that pays twice for the same thing.' },
+      ],
+    },
+    {
+      heading: 'Picking what you need',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Check what you already have', text: 'Your card, your health plan (or Medigap) and your home insurance can each cover part of it.' },
+            { title: 'Leaving the US? Get medical cover', text: 'It’s the gap US health plans and Medicare leave, and it’s cheap: about $5 a day for medical-only plans.' },
+            { title: 'Remote place or a cruise? Add evacuation', text: 'The State Department strongly recommends it where care is limited. It can be bought alone or with a medical policy.' },
+            { title: 'Big prepaid trip? Add cancellation', text: 'Insure the non-refundable part, and buy within 14 to 21 days of your first payment if you want a pre-existing condition waiver or CFAR.' },
+            { title: 'Three or more trips a year? Price an annual plan', text: 'Squaremouth found annual plans the best value from three trips a year, averaging $433. They suit medical cover more than expensive trips you’d need to cancel.' },
+            { title: 'Look for a 24-hour help line', text: 'Both the State Department and the CDC say to check for one before you buy.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'How much does travel insurance cost?', a: 'A comprehensive plan typically costs 4% to 10% of your prepaid, non-refundable trip cost, about 6% on average. Medical-only plans average about $5 a day. Squaremouth’s 2026 average across all plans was $314 for a 15-day trip.' },
+            { q: 'Does Medicare cover me abroad?', a: 'Almost never. Medicare usually doesn’t pay for care outside the US, with narrow exceptions (a closer foreign hospital in an emergency in the US, travel through Canada to Alaska, cruise ships within six hours of a US port). Some Medigap policies cover emergency care abroad.' },
+            { q: 'Is cancel for any reason worth it?', a: 'For big prepaid trips you might call off for a reason a normal policy won’t cover. It costs about 40% to 50% more and pays back 50% to 75%, and you must buy it within 14 to 21 days of your first payment.' },
+            { q: 'What does travel insurance not cover?', a: 'Common exclusions are pre-existing conditions (unless waived), pandemics, unrest where you’re going, pregnancy and childbirth, and risky sports like bungee jumping or backcountry skiing.' },
+            { q: 'Do I need evacuation insurance?', a: 'For remote trips or places where care may not meet US standards, yes: the CDC says an evacuation could otherwise cost more than $100,000.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/travel-insurance-cost', icon: 'shield', title: 'Travel insurance cost estimator', note: 'The estimator on its own page.' },
+    { href: '/how-to/travel-insurance', icon: 'shield', title: 'Travel insurance, step by step', note: 'When to buy and how to claim.' },
+    { href: '/how-to/travel-insurance-providers', icon: 'search', title: 'Travel insurance companies compared', note: 'Who sells which kind of plan.' },
+    { href: '/how-to/card-trip-protection', icon: 'wallet', title: 'Trip cover from your card', note: 'What your card already pays for.' },
+  ],
+  sources: [
+    { label: 'NAIC: travel insurance (Apr 2026)', url: 'https://content.naic.org/insurance-topics/travel-insurance' },
+    { label: 'Medicare: travel outside the US', url: 'https://www.medicare.gov/coverage/travel-outside-the-u.s.' },
+    { label: 'State Department: insurance for travel abroad', url: 'https://travel.state.gov/en/international-travel/planning/guidance/insurance.html' },
+    { label: 'CDC: travel insurance', url: 'https://wwwnc.cdc.gov/travel/page/insurance' },
+    { label: 'Squaremouth: how much travel insurance costs (Dec 2026)', url: 'https://www.squaremouth.com/travel-advice/how-much-should-you-pay-for-travel-insurance' },
+    { label: 'InsureMyTrip: cancel for any reason (Jun 2026)', url: 'https://www.insuremytrip.com/learn/coverages/cancel-for-any-reason.html' },
+    { label: 'Squaremouth: pre-existing condition waiver (Nov 2026)', url: 'https://www.squaremouth.com/travel-advice/what-is-a-pre-existing-conditions-exclusion-waiver' },
+    { label: 'Squaremouth: annual travel insurance (Dec 2026)', url: 'https://www.squaremouth.com/plans/annual' },
+  ],
+};
+
+
+const insuranceProviders: TravelHowto = {
+  id: 'travel-insurance-providers',
+  group: 'services',
+  title: 'Travel insurance companies compared: who sells which kind of plan',
+  blurb: 'Big trip insurers (Allianz, Travel Guard, Travelex, IMG), medical-only plans (Blue Cross Blue Shield Global Solutions, IMG Patriot), adventure cover (World Nomads), nomad subscriptions (SafetyWing, Genki), evacuation memberships (Medjet, Global Rescue) and comparison sites, with what each one’s own site says it covers.',
+  cover: { file: 'Russell_square_ambulances.jpg', path: 'b/b3', credit: 'Francis Tyers, CC BY-SA' },
+  keywords: ['allianz', 'travel guard', 'travelex', 'world nomads', 'safetywing', 'geoblue', 'blue cross global solutions', 'img', 'patriot travel insurance', 'squaremouth', 'insuremytrip', 'medjet', 'global rescue', 'genki', 'which travel insurance', 'best travel insurance', 'travel insurance company', 'travel insurance companies', 'compare travel insurance', 'nomad insurance', 'digital nomad insurance', 'adventure travel insurance', 'evacuation membership'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: INSURANCE_READ,
+  glance: [
+    { icon: 'search', label: 'See many at once', value: 'Squaremouth, InsureMyTrip' },
+    { icon: 'shield', label: 'Medical only', value: 'BCBS Global Solutions, IMG Patriot' },
+    { icon: 'refresh', label: 'Long trips', value: 'SafetyWing from $62.72 / 4 weeks' },
+    { icon: 'plane', label: 'Flown home', value: 'Medjet from $99' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'There are three ways to buy. A **comparison site** (Squaremouth lists over 100 plans from 20 insurers) shows many policies side by side at the same price as buying direct. A **big trip insurer** (Allianz, Travel Guard, Travelex, IMG) sells comprehensive plans with cancellation, medical and bags, in tiers. And **specialists** cover one need well: medical-only plans, subscriptions for long trips, adventure sports, or a membership that flies you home.' },
+        { kind: 'p', text: 'Which is best depends on what you’re protecting. For an expensive prepaid trip, compare comprehensive plans. For a cheap or refundable trip abroad, a medical-only plan costs a fraction (about $5 a day on average). For months on the road, a monthly subscription. For remote places, add evacuation.' },
+      ],
+    },
+    {
+      heading: 'Who sells what',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Company', 'Kind', 'What stands out'],
+          rows: [
+            ['**Allianz**', 'Trip plans, annual, rental car', 'Single-trip plans from $27; underwritten by BCS or Jefferson Insurance depending on your state'],
+            ['**Travel Guard**', 'Trip plans: Essential, Preferred, Deluxe; annual', 'Buy up to 24 hours before you leave; 15-day refund window; says cost is typically 5–7% of the trip'],
+            ['**Travelex**', 'Trip plans: Essential, Advantage, Ultimate', 'One child 17 or under included per adult; CFAR and pre-existing waiver on Ultimate'],
+            ['**IMG**', 'iTravelInsured trip plans; Patriot medical plans', 'Trip plans and medical-only plans from one company; 35 years in business'],
+            ['**BCBS Global Solutions** (was GeoBlue)', 'Medical: single trip and multi-trip', 'Single trip up to 182 days with $1,000,000 cover; multi-trip covers each trip’s first 70 days'],
+            ['**World Nomads**', 'Trip plans: Standard, Explorer', '250+ activities on Standard, 300+ on Explorer'],
+            ['**SafetyWing**', 'Monthly medical subscription', '$62.72 every 4 weeks (ages 10–39), US extra; stop paying to cancel'],
+            ['**Genki**', 'Monthly medical for nomads and expats', 'Any licensed doctor or hospital, sports included; sign up from abroad'],
+            ['**Medjet**', 'Air medical transport membership', 'Flies you to a hospital of your choice at home if you’re in hospital 150+ miles away; from $99'],
+            ['**Global Rescue**', 'Rescue and evacuation membership', 'Field rescue and evacuation included; not insurance; from $139'],
+          ],
+          note: 'From each company’s own site, December 2026. Prices are starting prices; yours depend on age, trip and cover. We don’t take payment for listings here.',
+        },
+      ],
+    },
+    {
+      heading: 'How plan tiers differ: Travelex as an example',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Cover', 'Essential', 'Advantage', 'Ultimate'],
+          rows: [
+            ['Medical', '$25,000', '$50,000', '$250,000'],
+            ['Trip cancellation', '$10,000', '$10,000', '$50,000'],
+            ['Trip interruption', '$10,000', '$12,500', '$75,000'],
+            ['Travel delay', '$600', '$1,000', '$2,000'],
+            ['Baggage', '$750', '$1,000', '$2,000'],
+          ],
+          note: 'Travelex’s own plan limits, December 2026. Pre-existing condition waiver and cancel for any reason are on Ultimate only (buy within 21 days of your first trip payment for the waiver).',
+        },
+        { kind: 'tip', title: 'Look past the name', text: 'Two plans both called “comprehensive” can have medical limits ten times apart. Compare the numbers for medical, evacuation and cancellation, not the tier name.' },
+      ],
+    },
+    {
+      heading: 'Long trips and remote work',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'refresh', title: 'SafetyWing Essential', tag: '$62.72 / 4 weeks', text: 'Medical up to $250,000 and evacuation up to $100,000 (lifetime), ages 10–39. No trip cancellation; US cover costs extra. Works like a subscription.' },
+            { icon: 'shield', title: 'SafetyWing Complete', tag: '$177.50 / month', text: 'Medical up to $1,500,000 and a small cancellation benefit, on a 12-month commitment (ages 18–39).' },
+            { icon: 'globe', title: 'Genki', tag: 'Monthly', text: 'Treatment at any licensed doctor or hospital worldwide, sports included, from one month to open-ended. You can sign up once you’re already abroad.' },
+            { icon: 'calendar', title: 'Annual multi-trip plans', tag: 'About $433 a year', text: 'Squaremouth’s average. Best from three trips a year; each trip is usually capped at 30–70 days.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Evacuation memberships',
+      blocks: [
+        { kind: 'p', text: 'Travel medical plans often include evacuation to a better-equipped hospital nearby (SafetyWing’s does, up to $100,000). **Medjet** and **Global Rescue** go further: they’re memberships, not insurance. Medjet arranges and pays for air medical transport to a hospital you choose in your home country if you’re in hospital more than 150 miles from home, at home or abroad. Global Rescue includes field rescue from where you are, with no deductibles or claim forms.' },
+        {
+          kind: 'compare',
+          good: { title: 'Travel medical plan', items: ['Pays doctors and hospital bills', 'Often evacuation to a better-equipped hospital nearby', 'Priced per trip or per day'] },
+          poor: { title: 'Evacuation membership', items: ['Doesn’t pay hospital bills', 'Gets you home, or out of the field', 'Priced per year or per trip, from $99 (Medjet) or $139 (Global Rescue)'] },
+        },
+        { kind: 'tip', title: 'Use both for remote trips', text: 'The CDC says an evacuation from a remote area can cost more than $100,000. A medical plan pays the hospital; a membership gets you home.' },
+      ],
+    },
+    {
+      heading: 'Comparison sites',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Site', 'What it lists', 'Worth knowing'],
+          rows: [
+            ['**Squaremouth**', '100+ plans from 20 insurers, incl. 8 annual and 5 cruise plans', 'Same price as buying direct; claims help from its Zero Complaints team; filters for 400+ activities'],
+            ['**InsureMyTrip**', 'Plans from insurers incl. IMG, Travel Insured, WorldTrips, Berkshire Hathaway, AXA, Travelex', '25+ years; licensed agents in all 50 states'],
+          ],
+          note: 'From each site’s home page, December 2026.',
+        },
+      ],
+    },
+    {
+      heading: 'Comparing like for like',
+      blocks: [
+        {
+          kind: 'checklist',
+          items: [
+            'The **medical limit** and the **evacuation limit**, and whether medical pays first or after your own health plan.',
+            'A **pre-existing condition waiver**, and the deadline to buy for it (usually 14–21 days after your first trip payment).',
+            'The **activities** you’ll do: surfing, skiing and diving are often excluded unless listed.',
+            '**Cancel for any reason**, if you want it (not offered on annual plans).',
+            'A **24-hour help line**: the State Department and CDC both say to check.',
+            'Whether it’s **insurance or a service**: cancellation fee waivers and assistance services aren’t regulated as insurance.',
+          ],
+        },
+        { kind: 'widget', id: 'insurance-cost' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Which travel insurance company is best?', a: 'It depends on what you need covered. For expensive prepaid trips, compare comprehensive plans (Allianz, Travel Guard, Travelex, IMG and others) on a comparison site. For medical cover only, look at plans like BCBS Global Solutions or IMG Patriot. For long trips, a subscription like SafetyWing or Genki.' },
+            { q: 'Is it cheaper to buy from a comparison site?', a: 'Squaremouth says its prices are the same as buying direct from the insurer; the benefit is seeing many plans at once.' },
+            { q: 'What’s the difference between Medjet and travel insurance?', a: 'Medjet is a membership, not insurance. It flies you to a hospital of your choice at home if you’re in hospital 150+ miles from home, but doesn’t pay hospital bills. Travel medical insurance pays the bills.' },
+            { q: 'Does SafetyWing cover the US?', a: 'Only as an extra on the Essential plan. The base price ($62.72 every 4 weeks for ages 10–39) covers travel outside the US.' },
+            { q: 'Can I buy travel insurance after I’ve left?', a: 'Some plans allow it: Genki lets you sign up from abroad. Others don’t: BCBS Global Solutions single-trip plans must be bought before you leave the US.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/travel-insurance-cost', icon: 'shield', title: 'Travel insurance cost estimator', note: 'What each kind of plan costs for your trip.' },
+    { href: '/how-to/travel-insurance-types', icon: 'shield', title: 'Types of travel insurance', note: 'What each kind covers.' },
+    { href: '/how-to/card-trip-protection', icon: 'wallet', title: 'Trip cover from your card', note: 'What your card already pays for.' },
+    { href: '/how-to/medication-abroad', icon: 'clip', title: 'Medication abroad', note: 'What to bring and declare.' },
+  ],
+  sources: [
+    { label: 'Allianz Travel Insurance', url: 'https://www.allianztravelinsurance.com/' },
+    { label: 'Travel Guard', url: 'https://www.travelguard.com/' },
+    { label: 'Travelex Insurance', url: 'https://www.travelexinsurance.com/' },
+    { label: 'IMG', url: 'https://www.imglobal.com/' },
+    { label: 'Blue Cross Blue Shield Global Solutions', url: 'https://bcbsglobalsolutions.com/individuals-and-families/' },
+    { label: 'World Nomads (US)', url: 'https://www.worldnomads.com/usa/travel-insurance' },
+    { label: 'SafetyWing Nomad Insurance', url: 'https://safetywing.com/nomad-insurance' },
+    { label: 'Genki', url: 'https://genki.world/' },
+    { label: 'Medjet', url: 'https://www.medjetassist.com/' },
+    { label: 'Global Rescue', url: 'https://www.globalrescue.com/' },
+    { label: 'Squaremouth', url: 'https://www.squaremouth.com/' },
+    { label: 'InsureMyTrip', url: 'https://www.insuremytrip.com/' },
+    { label: 'Squaremouth: annual travel insurance (Dec 2026)', url: 'https://www.squaremouth.com/plans/annual' },
+    { label: 'CDC: travel insurance', url: 'https://wwwnc.cdc.gov/travel/page/insurance' },
+  ],
+};
+
+
+const airlineStatus: TravelHowto = {
+  id: 'airline-status-compared',
+  group: 'compare',
+  title: 'Airline elite status compared: Delta, United, American, Alaska and Southwest',
+  blurb: 'What it takes to earn status on each big US airline in 2027, and what every tier gets you: free bags, upgrades, alliance status and lounges, with a checker to see where your year’s flying gets you.',
+  cover: { file: 'Mobile_boarding_pass_KLM.JPG', path: '5/5f', credit: 'Mtcv, CC BY-SA' },
+  keywords: ['elite status', 'airline status', 'medallion', 'silver medallion', 'diamond medallion', 'premier silver', 'premier gold', 'premier 1k', 'aadvantage gold', 'aadvantage platinum pro', 'executive platinum', 'atmos status', 'atmos titanium', 'southwest silver', 'southwest platinum', 'a-list', 'status perks', 'upgrades', 'is status worth it', 'oneworld emerald', 'star alliance gold', 'skyteam elite plus', 'how to get airline status', 'mqd', 'pqp', 'loyalty points', 'easiest airline status'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: STATUS_READ,
+  glance: [
+    { icon: 'luggage', label: 'Entry tier', value: '1 free bag on all five' },
+    { icon: 'up', label: 'Delta entry', value: '$5,000 MQDs' },
+    { icon: 'up', label: 'United entry', value: '6,000 PQPs' },
+    { icon: 'wallet', label: 'Earned by', value: 'Spend, not miles flown' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'The big US airlines now give status mostly for **what you spend**, not how far you fly. Delta’s first tier needs **$5,000 MQDs** (about $5,000 of Delta tickets, or less with a Delta Amex card), United’s **6,000 PQPs** with at least four United flights, American’s **40,000 Loyalty Points** (miles earned from flying, cards and partners all count), Alaska’s **20,000 status points**, and Southwest’s new Silver **35,000 tier points or 25 flights**.' },
+        { kind: 'p', text: 'Every entry tier gets you **one free checked bag** and better seats or upgrades. The middle tiers add a second bag and the alliance status that opens partner lounges on international trips. The top tiers add a third bag and the first pick of upgrades.' },
+        { kind: 'p', text: 'Big changes land in 2027: United goes to PQPs only and raises 1K to 32,000; American raises Platinum, Platinum Pro and Executive Platinum from March 1 and adds a Silverbird tier; and Southwest swaps A-List for Silver, Gold and Platinum, with the Companion Pass tied to Platinum.' },
+      ],
+    },
+    {
+      heading: 'Where does your year get you?',
+      blocks: [{ kind: 'widget', id: 'status' }],
+    },
+    {
+      heading: 'What it takes, tier by tier',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Entry', 'Second', 'Third', 'Top'],
+          rows: STATUS_PROGRAMS.map((p) => [link(p.code, p.airline), ...[0, 1, 2, 3].map((i) => (p.tiers[i] ? `${p.tiers[i].name}: ${p.tiers[i].needs}` : '–'))]),
+          note: 'For status earned in 2026 for 2027, or the 2027 rules where they change. American’s figures apply from March 1, 2027. Southwest has three tiers.',
+        },
+      ],
+    },
+    {
+      heading: 'Free checked bags',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Free bags by tier'],
+          rows: STATUS_PROGRAMS.map((p) => [link(p.code, p.airline), p.tiers.map((t) => `${t.name.replace(/ Medallion$/, '').replace(/^Premier /, '')} ${t.bags}`).join(' · ')]),
+          note: 'Domestic flights in economy. Delta adds one more free bag on international flights at every tier. Alaska’s free bags cover companions on the same booking too.',
+        },
+        { kind: 'tip', title: 'Or just get the card', text: 'A co-brand card gets a free first bag without status, often for the whole booking: see [travel card perks compared](/how-to/travel-card-perks).' },
+      ],
+    },
+    {
+      heading: 'Upgrades, alliances and lounges',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Upgrades'],
+          rows: [
+            [link('DL', 'Delta'), 'Unlimited at every tier, clearing 24 hours out for Silver up to 120 hours for Platinum and Diamond'],
+            [link('UA', 'United'), 'From the day you fly (Silver) to 96 hours out (1K); Platinum and 1K also get PlusPoints'],
+            [link('AA', 'American'), 'From 24 hours out (Gold) to 100 hours out (Executive Platinum)'],
+            [link('AS', 'Alaska'), 'First class at booking on more fares at each tier; Titanium adds global flights'],
+            [link('WN', 'Southwest'), 'No upgrades: better seats at booking (Extra Legroom from Gold)'],
+          ],
+          note: 'Delta, United and American upgrades are for flights within North America and clear in order of status.',
+        },
+        {
+          kind: 'table',
+          head: ['Airline', 'Alliance status by tier', 'Partner lounges from'],
+          rows: STATUS_PROGRAMS.map((p) => {
+            const lounge = p.tiers.find((t) => t.lounges !== 'None');
+            return [link(p.code, p.airline), p.tiers.map((t) => t.alliance).join(' · '), lounge ? lounge.name : 'None'];
+          }),
+          note: 'Alliance lounges are for international trips on a partner airline. Southwest isn’t in an alliance.',
+        },
+      ],
+    },
+    {
+      heading: 'Which tier is the sweet spot?',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'globe', title: 'The middle tier', tag: 'Best value', text: 'Delta Gold, United Gold, American Platinum and Alaska Gold all bring the alliance status that opens partner lounges on international trips, plus a second free bag.' },
+            { icon: 'luggage', title: 'The entry tier', tag: 'Often not worth chasing', text: 'One free bag and some upgrades. A co-brand card gets you the bag (often for everyone on the booking) for less than the extra spend.' },
+            { icon: 'up', title: 'The top tier', tag: 'For road warriors', text: 'Upgrades cleared days ahead, Choice Benefits on Delta, PlusPoints on United and the first pick everywhere. Delta Diamond needs $28,000 MQDs.' },
+          ],
+        },
+        {
+          kind: 'compare',
+          good: { title: 'Worth chasing if', items: ['You fly one airline from your home airport anyway', 'You’ll reach the middle tier and fly abroad', 'A co-brand card already gets you part of the way'] },
+          poor: { title: 'Skip it if', items: ['You fly a few times a year', 'You’d pay more for flights just to stay loyal', 'A card with free bags and lounges does the job'] },
+        },
+        { kind: 'tip', title: 'Status match', text: 'Some airlines will match status from a rival for a trial period. See [status matches](/rewards/learn/status-match).' },
+      ],
+    },
+    {
+      heading: 'Notes airline by airline',
+      blocks: [
+        {
+          kind: 'cards',
+          items: STATUS_PROGRAMS.map((p) => ({ icon: 'plane' as const, title: p.airline, tag: p.year, text: `${p.earn} ${p.note}` })),
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Which airline status is easiest to get?', a: 'In spend terms, Delta Silver ($5,000 MQDs) and United Premier Silver (6,000 PQPs) both need roughly $5,000–6,000 of tickets, and Delta’s Platinum and Reserve Amex cards add $2,500 MQDs a year. Southwest Silver can also come from 25 one-way flights.' },
+            { q: 'Can I earn status with a credit card?', a: 'On every one of these, partly. Delta Platinum and Reserve Amex cards give a $2,500 MQD head start plus MQDs from spending; United cards earn PQPs; American counts Loyalty Points from AAdvantage card spending; Alaska’s Atmos cards add status points; and Southwest cards earn 1 tier point per $1 from 2027.' },
+            { q: 'Does status get me into lounges?', a: 'Mostly not into the airline’s own clubs on domestic trips (Delta Diamonds can pick a Sky Club membership as a Choice Benefit). The middle tiers bring alliance status (SkyTeam Elite Plus, Star Alliance Gold, oneworld Sapphire) that opens partner lounges on international trips.' },
+            { q: 'What changes in 2027?', a: 'United status becomes PQP-only and 1K rises to 32,000 PQPs. American’s Platinum, Platinum Pro and Executive Platinum need 80,000, 140,000 and 225,000 Loyalty Points from March 1, 2027, and Silverbird starts May 4. Southwest replaces A-List with Silver, Gold and Platinum, and the unlimited Companion Pass comes with Platinum.' },
+            { q: 'How many free bags does status get me?', a: 'One at the entry tier, two at the second and three at the third and top tiers, on all five airlines.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/rewards/tools/status', icon: 'up', title: 'Status tracker', note: 'Track your own progress.' },
+    { href: '/rewards/airlines', icon: 'plane', title: 'Airline rewards programs', note: 'Every program, earning and using.' },
+    { href: '/how-to/travel-card-perks', icon: 'wallet', title: 'Travel card perks', note: 'Free bags and lounges without status.' },
+  ],
+  sources: [
+    { label: 'Delta: how to qualify for Medallion status', url: 'https://www.delta.com/us/en/skymiles/medallion-program/how-to-qualify' },
+    { label: 'Delta: Medallion benefits', url: 'https://www.delta.com/us/en/skymiles/medallion-program/medallion-benefits' },
+    { label: 'Delta: Medallion baggage allowance', url: 'https://www.delta.com/us/en/baggage/checked-baggage/medallion-baggage-allowance' },
+    { label: 'Southwest: status tiers explained', url: 'https://www.southwest.com/rapid-rewards/guides/status-tiers-explained/' },
+    { label: 'The Points Guy: United Premier shake-up (Oct 2026)', url: 'https://thepointsguy.com/news/united-airlines-premier-elite-status-shakeup/' },
+    { label: 'NerdWallet: United Premier status guide (Oct 2026)', url: 'https://www.nerdwallet.com/travel/learn/guide-to-united-airlines-premier-elite-status' },
+    { label: 'NerdWallet: American Airlines elite status guide (Dec 2026)', url: 'https://www.nerdwallet.com/travel/learn/guide-to-american-airlines-elite-status' },
+    { label: 'NerdWallet: Atmos Rewards status (Nov 2026)', url: 'https://www.nerdwallet.com/travel/learn/atmos-rewards-elite-status-benefits' },
+    { label: 'NerdWallet: Southwest 2027 changes (Oct 2026)', url: 'https://nerdwallet.com/travel/news/southwest-rapid-rewards-2027-changes' },
+  ],
+};
+
+
+const budgetAirlines: TravelHowto = {
+  id: 'budget-airlines-europe-asia',
+  group: 'services',
+  title: 'Budget airlines in Europe and Asia: free bags, fees and far-out airports',
+  blurb: 'Ryanair, easyJet, Wizz Air, Volotea, Vueling and Eurowings in Europe, and AirAsia, Scoot, Jetstar, IndiGo, Cebu Pacific and more in Asia: what the free bag is, what a bigger one costs, the fees that catch people out, and a check to see if your bag flies free.',
+  cover: { file: 'Ryanair_B737-800_Cabin.jpg', path: '2/2f', credit: 'Ruthann, CC BY' },
+  keywords: ['ryanair', 'easyjet', 'wizz', 'wizz air', 'vueling', 'transavia', 'volotea', 'eurowings', 'airasia', 'air asia', 'scoot', 'jetstar', 'cebu pacific', 'vietjet', 'indigo', 'peach', 'hk express', 'budget airline', 'budget airlines', 'low cost airline', 'low-cost airline', 'cheap flights in europe', 'cheap flights in asia', 'ryanair bag size', 'easyjet bag size', 'wizz air bag size', 'under seat bag size', 'beauvais', 'girona', 'bergamo', 'eu hand luggage rule'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: BUDGET_BAGS_READ,
+  glance: [
+    { icon: 'luggage', label: 'Free in Europe', value: 'Under-seat bag only' },
+    { icon: 'luggage', label: 'Most generous', value: 'easyJet 45 × 36 × 20 cm' },
+    { icon: 'tag', label: 'Biggest trap', value: 'Paying for bags at the airport' },
+    { icon: 'pin', label: 'Watch for', value: 'Airports 45–75 km out' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'On Europe’s low-cost airlines the cheapest fare includes **one small bag that fits under the seat**, usually **40 × 30 × 20 cm**. easyJet’s is the biggest at 45 × 36 × 20 cm. A wheelie cabin bag for the overhead bin costs extra, usually by buying Priority or a bundle, and it costs most at the airport (easyJet charges £60 there).' },
+        { kind: 'p', text: 'In Asia, budget airlines like AirAsia, IndiGo and HK Express usually include a **carry-on of about 7 kg**, often with a small personal item too, and some weigh it strictly. The other catch is the airport: Paris Beauvais is 69 km from Paris and Barcelona Girona 74 km from Barcelona, so add the coach to the fare.' },
+        { kind: 'p', text: 'Change is coming: the EU plans to make an under-seat bag and a cabin bag part of every standard ticket, from **October 2027 at the earliest**.' },
+      ],
+    },
+    {
+      heading: 'Will your bag fly free?',
+      blocks: [{ kind: 'widget', id: 'budget-bag' }],
+    },
+    {
+      heading: 'Europe: the free bag and the paid one',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Free bag (cm)', 'Weight', 'Bigger cabin bag'],
+          rows: BUDGET_BAGS.map((a) => [`**${a.name}**`, a.free.join(' × '), a.kg, a.cabin]),
+          note: 'Wizz Air and easyJet from their own baggage pages; Ryanair from the Irish Times (January 2026); Volotea, Vueling and Eurowings from The Flight Club (February 2026). Measure the bag packed: airlines check sizes at the gate.',
+        },
+        {
+          kind: 'bars',
+          suffix: ' L',
+          items: BUDGET_BAGS.map((a) => ({ label: a.name, value: litresCm(a.free) })),
+          note: 'How much the biggest free under-seat bag holds, worked out from each airline’s maximum size.',
+        },
+        { kind: 'note', title: 'The EU rule on hand luggage', text: `${EU_BAG_RULE} Airlines can set the cabin bag size, and Ryanair says it will allow the extra bag on all its flights. easyJet and Wizz Air hadn’t decided (Which?, September 2026).` },
+      ],
+    },
+    {
+      heading: 'The airport may not be the city',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airport', 'From the city', 'Getting in'],
+          rows: FAR_AIRPORTS.map((a) => [`**${a.airport}**`, `${a.km} km from ${a.city}`, a.coach]),
+          note: 'From Wikipedia. All three are big Ryanair and Wizz Air bases.',
+        },
+        { kind: 'tip', title: 'Price the whole trip', text: 'Add the coach fare and time to each leg before you pick the cheaper flight. A flight into the main airport can cost less door to door.' },
+      ],
+    },
+    {
+      heading: 'Asia: who flies where',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Based in', 'Free carry-on', 'Checked bag from'],
+          rows: [
+            ['**AirAsia**', 'Malaysia, flying across Asia', 'Carry-on + personal item, 7 kg, strictly weighed', '$24 (20 kg)'],
+            ['**IndiGo**', 'India, adding Southeast Asia', 'Carry-on + personal item, 7 kg', 'First bag included'],
+            ['**HK Express**', 'Hong Kong', 'Carry-on up to 7 kg', '$30 (20 kg)'],
+            ['**Spring Airlines**', 'China', 'One carry-on up to 7 kg', '$72 (20 kg)'],
+            ['**flydubai**', 'Dubai', 'Carry-on up to 7 kg + personal item', '$30'],
+            ['**Air Arabia**', 'Sharjah, UAE', 'Carry-on up to 10 kg + personal item', '$10'],
+            ['**Jetstar**', 'Australia, Asia, Hawaii', 'Carry-on + personal item', '$39 ahead, $61 at the airport (20 kg)'],
+            ['**Scoot**', 'Singapore', 'Carry-on, strict on size', '$21'],
+            ['**Cebu Pacific**', 'The Philippines', 'Carry-on', '$17 (20 kg)'],
+            ['**Peach**', 'Japan (Osaka, Okinawa)', 'Carry-on + personal item', '$15 (20 kg)'],
+          ],
+          note: 'From Going’s Asia budget airline guide (March 2026). Prices are starting prices in US dollars and move with the route.',
+        },
+      ],
+    },
+    {
+      heading: 'How to keep it cheap',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Add bags when you book', text: 'The airport price is the highest: Jetstar’s checked bag is $39 ahead and $61 at the airport, and easyJet’s large cabin bag £60 at the airport.' },
+            { title: 'Pack to the free bag', text: 'A soft 40 × 30 × 20 cm bag works on all six European airlines above. Check yours with the tool above.' },
+            { title: 'Weigh it in Asia', text: 'AirAsia is strict on its 7 kg limit, so weigh the bag at home.' },
+            { title: 'Watch the extras', text: 'Seats, meals and other extras add up. Going found taxes and fees nearly double some Spring Airlines fares, and Cebu Pacific adds extras at booking that you need to untick.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'What size bag is free on Ryanair?', a: 'One small bag up to 40 × 30 × 20 cm that fits under the seat. A 10 kg cabin bag comes with Priority, from €9.49.' },
+            { q: 'Which European budget airline has the biggest free bag?', a: 'easyJet: 45 × 36 × 20 cm and up to 15 kg, about a third more space than the 40 × 30 × 20 cm bag on Ryanair, Wizz Air, Volotea and Vueling.' },
+            { q: 'Is the EU making cabin bags free?', a: 'It plans to: an under-seat bag and a cabin bag included with standard tickets on EU airlines and flights from EU airports, from October 2027 at the earliest. The start date hasn’t been set.' },
+            { q: 'How far is Beauvais from Paris?', a: '69 km. The coach to Porte Maillot takes about 75 minutes.' },
+            { q: 'What is the carry-on limit on Asian budget airlines?', a: 'Usually about 7 kg for the carry-on (AirAsia, IndiGo, HK Express, Spring Airlines, flydubai), and several add a small personal item. Air Arabia allows 10 kg.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/carry-on', icon: 'luggage', title: 'Carry-on size checker', note: 'US and budget airlines, one bag.' },
+    { href: '/how-to/carry-on-sizes', icon: 'luggage', title: 'Carry-on sizes by airline', note: 'Every big US airline.' },
+    { href: '/how-to/checked-bag-fees', icon: 'tag', title: 'Checked bag fees', note: 'What US airlines charge.' },
+  ],
+  sources: [
+    { label: 'Wizz Air: baggage', url: 'https://wizzair.com/en-gb/information-and-services/travel-information/baggage' },
+    { label: 'easyJet: cabin bags', url: 'https://www.easyjet.com/en/help/baggage/cabin-bags' },
+    { label: 'Irish Times: Ryanair and Aer Lingus hand luggage (Jan 2026)', url: 'https://www.irishtimes.com/transport/2026/01/09/hand-luggage-rules-aer-lingus-ryanair' },
+    { label: 'The Flight Club: free bag sizes on low-cost airlines (Feb 2026)', url: 'https://www.theflightclub.it/en/2026/02/free-baggage-low-cost-size/' },
+    { label: 'Which?: hand luggage rules for 2027 (Sep 2026)', url: 'https://www.which.co.uk/news/article/hand-luggage-rules-asJod7l44izZ' },
+    { label: 'Going: Asia budget airlines (Mar 2026)', url: 'https://www.going.com/guides/asia-budget-airlines' },
+    { label: 'Wikipedia: Beauvais–Tillé Airport', url: 'https://en.wikipedia.org/wiki/Beauvais%E2%80%93Till%C3%A9_Airport' },
+    { label: 'Wikipedia: Girona–Costa Brava Airport', url: 'https://en.wikipedia.org/wiki/Girona%E2%80%93Costa_Brava_Airport' },
+    { label: 'Wikipedia: Milan Bergamo Airport', url: 'https://en.wikipedia.org/wiki/Orio_al_Serio_International_Airport' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines];

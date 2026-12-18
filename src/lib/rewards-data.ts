@@ -105,7 +105,7 @@ export const REWARDS: RewardsProgram[] = [
       { name: 'Platinum Pro', needs: '125,000 Loyalty Points', perks: '3 free bags, first class lounges on international trips. oneworld Emerald.' },
       { name: 'Executive Platinum', needs: '200,000 Loyalty Points', perks: '3 free bags and the first pick of upgrades. oneworld Emerald.' },
     ],
-    tiersNote: 'Loyalty Points count from March 1 to the end of February. Loyalty Point Rewards add extra perks at 15,000, 60,000, 175,000 and 250,000 and up.',
+    tiersNote: 'Loyalty Points count from March 1 to the end of February. From March 1, 2027 Platinum needs 80,000, Platinum Pro 140,000 and Executive Platinum 225,000, and a new Silverbird tier (10,000, automatic for main AAdvantage cardholders) starts May 4, 2027. Loyalty Point Rewards add extra perks at 15,000, 60,000, 175,000 and 250,000 and up.',
     uses: [
       'Award flights on American are priced by demand, with web specials for fewer miles.',
       'Partner awards on oneworld airlines like JAL, Qatar Airways and Cathay Pacific use a fixed chart, so business class to Asia or the Middle East is the good-value use.',

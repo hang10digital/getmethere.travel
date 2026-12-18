@@ -49,7 +49,7 @@ export const TIER_1: string[] = [
   'yyc.com', 'flyeia.com', 'yow.ca', 'malaysiaairports.com.my', 'newdelhiairport.in', 'airports.co.za', 'aicm.com.mx',
   // Lounge networks and card issuers
   'prioritypass.com', 'loungekey.com', 'americanexpress.com', 'chase.com', 'capitalone.com', 'citi.com', 'bilt.com',
-  'bankofamerica.com', 'wellsfargo.com', 'usbank.com', 'barclaycardus.com', 'discover.com',
+  'bankofamerica.com', 'wellsfargo.com', 'usbank.com', 'barclaycardus.com', 'discover.com', 'schwab.com',
   // Phone carriers and eSIM sellers (own prices and plan rules)
   'verizon.com', 'att.com', 't-mobile.com', 'fi.google.com', 'airalo.com', 'holafly.com', 'saily.com', 'nomadesim.com', 'ubigi.com', 'apple.com',
   // Hotel groups and programs
