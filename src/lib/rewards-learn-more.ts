@@ -37,6 +37,19 @@ const SRC = {
   retention: { label: 'The Points Guy: credit card retention offers', url: 'https://thepointsguy.com/credit-cards/ultimate-guide-credit-card-retention-offers/' },
   cardStatus: { label: 'One Mile at a Time: cards that give hotel elite status (Nov 2026)', url: 'https://onemileatatime.com/guides/credit-cards-hotel-elite-status/' },
   authUsers: { label: 'AwardWallet: benefits for authorized users (Apr 2026)', url: 'https://awardwallet.com/blog/benefits-for-authorized-users-on-rewards-credit-cards' },
+  chaseTransfer: { label: 'Chase: how to transfer Ultimate Rewards points (read Dec 18, 2026)', url: 'https://www.chase.com/personal/credit-cards/education/basics/how-to-transfer-chase-ultimate-rewards-points' },
+  aspire: { label: 'Amex: Hilton Honors Aspire card page (read Dec 18, 2026)', url: 'https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/' },
+  surpass: { label: 'Amex: Hilton Honors Surpass card page (read Dec 18, 2026)', url: 'https://www.americanexpress.com/us/credit-cards/card/hilton-honors-surpass/' },
+  amexPlat: { label: 'Amex: Platinum Card page (read Dec 18, 2026)', url: 'https://www.americanexpress.com/us/credit-cards/card/platinum/' },
+  bevy: { label: 'Amex: Marriott Bonvoy Bevy card page (read Dec 18, 2026)', url: 'https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-bevy/' },
+  ihgCard: { label: 'Chase: IHG One Rewards Premier card page (read Dec 18, 2026)', url: 'https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier' },
+  hyattCard: { label: 'Chase: World of Hyatt card page (read Dec 18, 2026)', url: 'https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card' },
+  boundless: { label: 'Chase: Marriott Bonvoy Boundless card page (read Dec 18, 2026)', url: 'https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless' },
+  aaAwards: { label: 'American Airlines: using miles for travel (no award change fees; free cancellation before departure)', url: 'https://www.aa.com/web/i18n/aadvantage-program/answers-support/using-miles-for-travel.html' },
+  cspOffer: { label: 'Chase: Sapphire Preferred offer terms (bonus may not be available if you held the card before; cards opened and closed count)', url: 'https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred' },
+  amexMcc: { label: 'Amex: what determines a merchant’s reward category (merchant codes)', url: 'https://www.americanexpress.com/us/customer-service/faq.what-determines-reward-category-of-merchant.html' },
+  chaseExpire: { label: 'Chase: do rewards points expire? (closing a card, moving points first)', url: 'https://www.chase.com/personal/credit-cards/education/rewards-benefits/do-credit-card-points-expire' },
+  hyattNews: { label: 'Hyatt: World of Hyatt award chart update (February 25, 2026)', url: 'https://newsroom.hyatt.com/awardchartupdates' },
   ftcPhishing: { label: 'FTC: phishing scams and how to spot them', url: 'https://www.ftc.gov/news-events/topics/identity-theft/phishing-scams' },
 };
 
@@ -131,7 +144,7 @@ export const MORE_LEARN: LearnGuide[] = [
     ],
     tools: [T.worth, T.programs, T.learn],
     updated: UPDATED,
-    sources: [SRC.surcharges, SRC.fiveTwentyFour, SRC.awardFees],
+    sources: [SRC.surcharges, SRC.fiveTwentyFour, SRC.awardFees, SRC.chaseTransfer, SRC.cspOffer],
     checked: CHECKED,
   },
   {
@@ -206,7 +219,7 @@ export const MORE_LEARN: LearnGuide[] = [
     ],
     tools: [T.cards, T.chart, T.wallet],
     updated: UPDATED,
-    sources: [SRC.fiveTwentyFour, SRC.issuerRules],
+    sources: [SRC.fiveTwentyFour, SRC.issuerRules, SRC.cspOffer],
     checked: CHECKED,
   },
 
@@ -282,7 +295,7 @@ export const MORE_LEARN: LearnGuide[] = [
     ],
     tools: [T.bonuses, T.cards, T.wallet],
     updated: UPDATED,
-    sources: [SRC.issuerRules, SRC.fiveTwentyFour],
+    sources: [SRC.issuerRules, SRC.fiveTwentyFour, SRC.cspOffer],
     checked: CHECKED,
   },
   {
@@ -301,7 +314,7 @@ export const MORE_LEARN: LearnGuide[] = [
       {
         heading: 'How bonus categories work',
         blocks: [
-          { kind: 'p', text: 'Most travel cards earn extra points in a few categories, like dining, groceries or travel, and a base rate on everything else. Which purchases count is set by the shop’s **merchant category code**, chosen by its bank, not by what you bought.' },
+          { kind: 'p', text: 'Most travel cards earn extra points in a few categories, like dining, groceries or travel, and a base rate on everything else. Which purchases count is set by the shop’s **merchant category code**, assigned for what the business mainly sells, not by what you bought.' },
           {
             kind: 'cards',
             items: [
@@ -355,7 +368,7 @@ export const MORE_LEARN: LearnGuide[] = [
     ],
     tools: [T.bestCard, T.cards, T.wallet],
     updated: UPDATED,
-    sources: [SRC.issuerRules],
+    sources: [SRC.issuerRules, SRC.amexMcc],
     checked: CHECKED,
   },
 
@@ -445,10 +458,10 @@ export const MORE_LEARN: LearnGuide[] = [
             kind: 'table',
             head: ['From', 'Instant (usually)', 'Slower'],
             rows: [
-              ['**Chase**', 'Aeroplan, Flying Blue, British Airways, Iberia, United, Southwest, Virgin Atlantic, JetBlue, Emirates, Aer Lingus, Hyatt, IHG', 'Marriott 1–2 days; Singapore 1–7 days'],
+              ['**Chase**', 'Aeroplan, Flying Blue, British Airways, Iberia, United, Southwest, Virgin Atlantic, JetBlue, Aer Lingus, Hyatt, IHG', 'Marriott 1–2 days; Singapore 1–7 days'],
               ['**Amex**', 'Aeroplan, Flying Blue, British Airways, Delta, Avianca, Cathay, Emirates, JetBlue, Qantas, Qatar, Singapore, Virgin Atlantic, Hilton, Marriott, Choice', 'Iberia 4–24 hours; ANA 2–3 days; Aeromexico 4–5 days'],
             ],
-            note: 'Typical times reported in November 2026. Times vary, so leave room before you need the miles.',
+            note: 'Typical times reported in November 2026; Chase’s own page says up to 7 business days. Emirates left Chase in October 2025. Times vary, so leave room before you need the miles.',
           },
           { kind: 'note', title: 'A small fee on some Amex transfers', text: 'Amex charges a federal excise tax offset on transfers to US airlines (Delta, JetBlue): 0.06¢ a point, capped at $99.' },
         ],
@@ -460,7 +473,7 @@ export const MORE_LEARN: LearnGuide[] = [
             kind: 'cards',
             items: [
               { icon: 'user', title: 'Names must match', text: 'If your name differs between the bank and the airline (a middle name, a married name), the transfer can stall. Fix it before you need it.' },
-              { icon: 'users', title: 'Chase', text: 'To your own accounts, or one household member who is an authorized user on your card.' },
+              { icon: 'users', title: 'Chase', text: 'To your own accounts, or a spouse or someone else in your household. Chase says most transfers arrive by the next business day, but can take up to 7.' },
               { icon: 'users', title: 'Amex', text: 'To your own accounts, or an authorized user’s, once they’ve been on your card for 90 days.' },
             ],
           },
@@ -476,7 +489,7 @@ export const MORE_LEARN: LearnGuide[] = [
     ],
     tools: [T.transfer, T.chart, T.bonuses],
     updated: UPDATED,
-    sources: [SRC.chaseTimes, SRC.amexTimes],
+    sources: [SRC.chaseTimes, SRC.amexTimes, SRC.chaseTransfer],
     checked: CHECKED,
   },
 
@@ -661,7 +674,7 @@ export const MORE_LEARN: LearnGuide[] = [
     ],
     tools: [T.programs, T.deals, T.worth],
     updated: UPDATED,
-    sources: [SRC.awardFees],
+    sources: [SRC.awardFees, SRC.aaAwards],
     checked: CHECKED,
   },
   {
@@ -707,7 +720,7 @@ export const MORE_LEARN: LearnGuide[] = [
           {
             kind: 'cards',
             items: [
-              { icon: 'users', title: 'Chase', text: 'Transfer to your own account, or to one household member who’s an authorized user. Or transfer to yourself and book them with your miles.' },
+              { icon: 'users', title: 'Chase', text: 'Transfer to your own account, or to a spouse or someone else in your household. Or transfer to yourself and book them with your miles.' },
               { icon: 'users', title: 'Amex', text: 'Transfer to an authorized user’s account after 90 days, or to your own and book for them.' },
               { icon: 'users', title: 'Pooling', text: 'Some airlines and hotels let families pool points. See [Points expiry and family pooling](/rewards/learn/expiry-pooling).' },
             ],
@@ -723,7 +736,7 @@ export const MORE_LEARN: LearnGuide[] = [
     ],
     tools: [T.chart, T.programs, T.wallet],
     updated: UPDATED,
-    sources: [SRC.othersBooking, SRC.chaseTimes, SRC.amexTimes],
+    sources: [SRC.othersBooking, SRC.chaseTimes, SRC.amexTimes, SRC.chaseTransfer],
     checked: CHECKED,
   },
   {
@@ -771,7 +784,7 @@ export const MORE_LEARN: LearnGuide[] = [
     ],
     tools: [T.worth, T.search, T.chart],
     updated: UPDATED,
-    sources: [SRC.hyattLevels, SRC.surcharges],
+    sources: [SRC.hyattLevels, SRC.surcharges, SRC.hyattNews],
     checked: CHECKED,
   },
 
@@ -905,7 +918,7 @@ export const MORE_LEARN: LearnGuide[] = [
     ],
     tools: [T.lounges, T.cards, T.wallet],
     updated: UPDATED,
-    sources: [SRC.amexLounges],
+    sources: [SRC.amexLounges, SRC.amexPlat],
     checked: CHECKED,
   },
   {
@@ -984,7 +997,7 @@ export const MORE_LEARN: LearnGuide[] = [
             head: ['Program', 'What it covers', 'Top up with points?'],
             rows: [
               ['[Marriott](/rewards/marriott)', 'A night up to the certificate’s value (35,000, 50,000 or 85,000 points, by card)', 'Yes, up to 25,000 points (raised from 15,000 in March 2026)'],
-              ['[IHG](/rewards/ihg)', 'A night up to 40,000 points', 'Yes, any amount. The business card cap rises to 50,000 from January 2027'],
+              ['[IHG](/rewards/ihg)', 'A night up to 50,000 points on the Premier card since its 2026 refresh', 'Yes, any amount. The business card cap rises to 50,000 from January 2027'],
               ['[Hyatt](/rewards/hyatt)', 'Any standard room in categories 1–4 (or 1–7 for some certificates)', 'No'],
               ['[Hilton](/rewards/hilton)', 'A standard room at most hotels, with no points cap', 'Not needed'],
             ],
@@ -1023,7 +1036,7 @@ export const MORE_LEARN: LearnGuide[] = [
     ],
     tools: [T.hotelPoints, T.cards, T.wallet],
     updated: UPDATED,
-    sources: [SRC.marriottTopUp, SRC.ihgCert, SRC.hyattChanges],
+    sources: [SRC.marriottTopUp, SRC.ihgCert, SRC.hyattChanges, SRC.ihgCard, SRC.hyattCard, SRC.boundless],
     checked: CHECKED,
   },
   {
@@ -1084,7 +1097,7 @@ export const MORE_LEARN: LearnGuide[] = [
     ],
     tools: [T.hotelPoints, T.worth, T.transfer],
     updated: UPDATED,
-    sources: [SRC.hyattLevels, SRC.hyattChanges, SRC.chaseTimes],
+    sources: [SRC.hyattLevels, SRC.hyattChanges, SRC.chaseTimes, SRC.hyattNews],
     checked: CHECKED,
   },
 
@@ -1148,7 +1161,7 @@ export const MORE_LEARN: LearnGuide[] = [
     ],
     tools: [T.wallet, T.chart, T.cards],
     updated: UPDATED,
-    sources: [SRC.closing, SRC.fiveTwentyFour],
+    sources: [SRC.closing, SRC.fiveTwentyFour, SRC.chaseExpire],
     checked: CHECKED,
   },
   {
@@ -1271,7 +1284,7 @@ export const MORE_LEARN: LearnGuide[] = [
     ],
     tools: [T.wallet, T.worth, T.learn],
     updated: UPDATED,
-    sources: [SRC.surcharges, SRC.awardFees, SRC.closing],
+    sources: [SRC.surcharges, SRC.awardFees, SRC.closing, SRC.chaseTransfer, SRC.chaseExpire, SRC.aaAwards],
     checked: CHECKED,
   },
   // ------------------------------------------------------------------ Added to fill each section's row
@@ -1330,7 +1343,7 @@ export const MORE_LEARN: LearnGuide[] = [
     ],
     tools: [T.cards, T.transfer, T.wallet],
     updated: UPDATED,
-    sources: [SRC.authUsers, SRC.amexTimes, SRC.chaseTimes],
+    sources: [SRC.authUsers, SRC.amexTimes, SRC.chaseTimes, SRC.chaseTransfer],
     checked: CHECKED,
   },
   {
@@ -1380,7 +1393,7 @@ export const MORE_LEARN: LearnGuide[] = [
     ],
     tools: [T.cards, T.wallet, T.worth],
     updated: UPDATED,
-    sources: [SRC.retention, SRC.closing],
+    sources: [SRC.retention, SRC.closing, SRC.chaseExpire],
     checked: CHECKED,
   },
   {
@@ -1445,7 +1458,7 @@ export const MORE_LEARN: LearnGuide[] = [
     ],
     tools: [T.cards, T.status, T.hotelPoints],
     updated: UPDATED,
-    sources: [SRC.cardStatus, SRC.freeNights],
+    sources: [SRC.cardStatus, SRC.freeNights, SRC.aspire, SRC.surpass, SRC.amexPlat, SRC.bevy, SRC.ihgCard],
     checked: CHECKED,
   },
   {

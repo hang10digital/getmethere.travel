@@ -175,8 +175,9 @@ const FIRST_LEARN: LearnGuide[] = [
     sources: [
       { label: 'The Points Party: free 4th or 5th night on points (Dec 2026)', url: 'https://thepointsparty.com/articles/hotel-free-fourth-fifth-night-on-points' },
       { label: 'AwardWallet: Hyatt’s new award charts (Feb 2026)', url: 'https://awardwallet.com/news/world-of-hyatt/new-award-charts/' },
+      { label: 'Chase: IHG One Rewards Premier card page, fourth reward night free (read Dec 18, 2026)', url: 'https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier' },
     ],
-    checked: '2026-12-17',
+    checked: '2026-12-18',
   },
   checkedLearn('statement-emails'),
   checkedLearn('status-match'),
