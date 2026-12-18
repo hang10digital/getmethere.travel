@@ -7,29 +7,12 @@ import { StyleSheet, View } from 'react-native';
 import { Accent } from '@/constants/theme';
 import { useScheme } from '@/lib/color-scheme';
 import type { LatLng } from '@/lib/geocode';
+import { addHomePin, arc, HOME_LEG, homeInView, homeLegShape, legShape, nearLng, type LegShape } from '@/lib/map-legs';
+import { roadLine } from '@/lib/roads';
 import { cityPoint } from '@/lib/route-points';
 
-import type { RouteMapProps, RouteMapStop } from './route-map-types';
+import type { RouteMapEnd, RouteMapProps, RouteMapStop } from './route-map-types';
 import { ThemedText } from './themed-text';
-
-/** Points along a gentle arc, so flights read as flights. */
-function arc(a: LatLng, b: LatLng, steps = 28): [number, number][] {
-  let lng2 = b.lng;
-  if (lng2 - a.lng > 180) lng2 -= 360;
-  if (a.lng - lng2 > 180) lng2 += 360;
-  const dx = lng2 - a.lng;
-  const dy = b.lat - a.lat;
-  const len = Math.hypot(dx, dy) || 1;
-  const bend = Math.min(0.18, 4 / Math.max(1, len)) * len;
-  const mx = (a.lng + lng2) / 2 - (dy / len) * bend;
-  const my = (a.lat + b.lat) / 2 + (dx / len) * bend;
-  const pts: [number, number][] = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    pts.push([(1 - t) ** 2 * a.lat + 2 * (1 - t) * t * my + t ** 2 * b.lat, (1 - t) ** 2 * a.lng + 2 * (1 - t) * t * mx + t ** 2 * lng2]);
-  }
-  return pts;
-}
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -37,16 +20,27 @@ async function place(list: RouteMapStop[]) {
   return Promise.all(list.map(async (s) => ({ s, at: await cityPoint(s.name, s.country) })));
 }
 
+const endPoint = (e: RouteMapEnd | null | undefined) => (e?.name ? cityPoint(e.name, e.country) : Promise.resolve(null));
+const sameName = (a: string, b: string | undefined) => !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+
 /**
- * A route on a map: numbered pins in order joined by lines (flights as dashed arcs), and faint "+" pins for
- * suggested cities that add themselves when tapped. OpenStreetMap tiles through Leaflet, like the trip map.
+ * A route on a map: numbered pins in order joined by lines (flights as dashed arcs, drives along the road), and
+ * faint "+" pins for suggested cities that add themselves when tapped. When the trip starts from (or ends at)
+ * home, home is a small house pin joined by a quiet dotted leg. OpenStreetMap tiles through Leaflet.
  */
-export function RouteMap({ stops, modes = [], ideas = [], onIdea, onStop, height = 300 }: RouteMapProps) {
+export function RouteMap({ stops, modes = [], ideas = [], onIdea, onStop, from, back, height = 300 }: RouteMapProps) {
   const scheme = useScheme();
   const holder = useRef<HTMLDivElement | null>(null);
   const key = stops.map((s) => s.key).join('|');
   const ideaKey = ideas.map((s) => s.key).join('|');
-  const [placed, setPlaced] = useState<{ key: string; stops: { s: RouteMapStop; at: LatLng | null }[]; ideas: { s: RouteMapStop; at: LatLng | null }[] } | null>(null);
+  const endKey = [from?.name ?? '', from?.country ?? '', back?.name ?? '', back?.country ?? ''].join('|');
+  const [placed, setPlaced] = useState<{
+    key: string;
+    stops: { s: RouteMapStop; at: LatLng | null }[];
+    ideas: { s: RouteMapStop; at: LatLng | null }[];
+    from: LatLng | null;
+    back: LatLng | null;
+  } | null>(null);
   const handlers = useRef({ onIdea, onStop });
   useEffect(() => {
     handlers.current = { onIdea, onStop };
@@ -54,14 +48,16 @@ export function RouteMap({ stops, modes = [], ideas = [], onIdea, onStop, height
 
   useEffect(() => {
     let live = true;
-    void Promise.all([place(stops), place(ideas)]).then(([a, b]) => live && setPlaced({ key: `${key}#${ideaKey}`, stops: a, ideas: b }));
+    void Promise.all([place(stops), place(ideas), endPoint(from), endPoint(back)]).then(
+      ([a, b, f, h]) => live && setPlaced({ key: `${key}#${ideaKey}#${endKey}`, stops: a, ideas: b, from: f, back: h }),
+    );
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, ideaKey]);
+  }, [key, ideaKey, endKey]);
 
-  const modeKey = modes.join(',');
+  const modeKey = `${modes.join(',')}#${from?.mode ?? ''}#${back?.mode ?? ''}`;
   useEffect(() => {
     const el = holder.current;
     if (!el || !placed) return;
@@ -92,14 +88,54 @@ export function RouteMap({ stops, modes = [], ideas = [], onIdea, onStop, height
         while (a.lng - lng > 180) lng += 360;
         pts[i] = { ...b, lng };
       }
+      // Each line, and where it goes, so drives can swap their straight line for the road once it arrives.
+      const roads: { line: Leaflet.Polyline; a: LatLng; b: LatLng }[] = [];
+      const draw = (a: LatLng, b: LatLng, shape: LegShape, quiet: boolean) => {
+        const flying = shape === 'flight';
+        const pts2 = flying ? arc(a, b) : ([[a.lat, a.lng], [b.lat, b.lng]] as [number, number][]);
+        const style = quiet
+          ? { ...HOME_LEG, weight: flying ? 2.5 : HOME_LEG.weight }
+          : { weight: flying ? 2.5 : 3.5, opacity: 0.9, dashArray: flying ? '6 8' : undefined };
+        const line = L.polyline(pts2, { color: Accent, interactive: false, ...style }).addTo(map!);
+        if (shape === 'road') roads.push({ line, a, b });
+        return pts2;
+      };
       for (let i = 1; i < pts.length; i++) {
         const a = pts[i - 1];
         const b = pts[i];
         if (!a || !b) continue;
-        const flying = modes[i - 1] === 'flight';
-        const line = flying ? arc(a, b) : ([[a.lat, a.lng], [b.lat, b.lng]] as [number, number][]);
-        L.polyline(line, { color: Accent, weight: flying ? 2.5 : 3.5, opacity: 0.9, dashArray: flying ? '6 8' : undefined }).addTo(map);
-        bounds.push(...line);
+        bounds.push(...draw(a, b, legShape(modes[i - 1]), false));
+      }
+      // Home: a house pin and a quiet dotted leg to the first stop (and from the last stop, when they go back).
+      const first = pts.find((p) => !!p) ?? null;
+      const last = [...pts].reverse().find((p) => !!p) ?? null;
+      const homes: { at: LatLng; name: string }[] = [];
+      const stopsAt = pts.filter((p): p is LatLng => !!p);
+      const homePin = (at: LatLng, name: string) => {
+        if (homes.some((h) => Math.abs(h.at.lat - at.lat) < 0.05 && Math.abs(h.at.lng - at.lng) < 0.05)) return;
+        homes.push({ at, name });
+        addHomePin(L, map!, at, name, Accent, stopsAt);
+      };
+      if (placed.from && first && from) {
+        const at = nearLng(placed.from, first);
+        draw(at, first, homeLegShape(from.mode, at, first), true);
+        homePin(at, from.name);
+        if (homeInView(at, first)) bounds.push([at.lat, at.lng]);
+      }
+      if (placed.back && last && back) {
+        const at = nearLng(placed.back, last);
+        draw(last, at, homeLegShape(back.mode, last, at), true);
+        homePin(at, back.name);
+        if (homeInView(last, at)) bounds.push([at.lat, at.lng]);
+      }
+      // Drives follow the road (OpenStreetMap through our cached /api/route); the straight line stays if it can't.
+      for (const r of roads) {
+        void roadLine(r.a, r.b).then((got) => {
+          if (cancelled || !got?.points?.length) return;
+          const shift = r.a.lng - got.points[0][1];
+          const turn = Math.abs(shift) > 180 ? Math.round(shift / 360) * 360 : 0;
+          r.line.setLatLngs([[r.a.lat, r.a.lng], ...got.points.map(([lat, lng]) => [lat, lng + turn] as [number, number]), [r.b.lat, r.b.lng]]);
+        });
       }
       pts.forEach((at, i) => {
         if (!at) return;
@@ -116,7 +152,8 @@ export function RouteMap({ stops, modes = [], ideas = [], onIdea, onStop, height
         m.on('click', () => handlers.current.onStop?.(i));
       });
       placed.ideas.forEach(({ s, at }) => {
-        if (!at) return;
+        // Home already has its pin; don't offer it as a stop on top of it.
+        if (!at || (homes.length && (sameName(s.name, from?.name) || sameName(s.name, back?.name)))) return;
         const m = L.marker([at.lat, at.lng], {
           icon: L.divIcon({
             className: '',

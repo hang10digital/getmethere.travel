@@ -82,6 +82,7 @@ import {
   totalNights,
   type PlanStop,
 } from "@/lib/route-plan";
+import { metresBetween } from "@/lib/geocode";
 import {
   cityPoint,
   legTimeLine,
@@ -975,6 +976,9 @@ function EndLeg({
   );
 }
 
+/** "San Diego (SAN)" → "San Diego", for the map and chips. */
+const endName = (place: string) => place.replace(/\s*\([A-Z]{3}\)$/, "").trim();
+
 /** "+ ✈️ Flight from SAN": adds getting there (or home) when the route has none. */
 function AddEnd({ label, onPress }: { label: string; onPress: () => void }) {
   return (
@@ -1151,6 +1155,40 @@ function RouteEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keys]);
 
+  // Is home close enough to drive to the first stop (San Diego → LA)? Then "+ Drive from…", not a flight.
+  const homeName = endName(home);
+  const firstStop = stops[0];
+  const lastStop = stops[stops.length - 1];
+  const [drivable, setDrivable] = useState<{
+    k: string;
+    near: boolean;
+    lastNear: boolean;
+  } | null>(null);
+  const nearKey = `${homeName}>${firstStop?.key ?? ""}>${lastStop?.key ?? ""}`;
+  useEffect(() => {
+    let live = true;
+    if (!homeName || !firstStop || !lastStop) return;
+    void Promise.all([
+      cityPoint(homeName).catch(() => null),
+      cityPoint(firstStop.name, firstStop.country).catch(() => null),
+      cityPoint(lastStop.name, lastStop.country).catch(() => null),
+    ]).then(([h, a, b]) => {
+      if (live && h && a)
+        setDrivable({
+          k: nearKey,
+          near: metresBetween(h, a) / 1000 < 600,
+          lastNear: !!b && metresBetween(h, b) / 1000 < 600,
+        });
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nearKey]);
+  const known = drivable?.k === nearKey ? drivable : null;
+  const homeMode: RouteMode = known?.near ? "car" : "flight";
+  const lastFar = !known?.lastNear;
+
   // What other travellers did: the city most add between two stops, where they go next, and how they got
   // between each pair.
   const [ideas, setIdeas] = useState<RouteIdea[]>([]);
@@ -1231,6 +1269,16 @@ function RouteEditor({
             country: s.country,
           }))}
           modes={stops.slice(1).map((_, i) => modeAt(i))}
+          from={
+            ends.arrive?.place
+              ? { name: endName(ends.arrive.place), mode: ends.arrive.mode }
+              : null
+          }
+          back={
+            ends.depart?.place
+              ? { name: endName(ends.depart.place), mode: ends.depart.mode }
+              : null
+          }
           ideas={mapIdeas.map((x) => ({
             key: x.key,
             name: x.name,
@@ -1257,11 +1305,15 @@ function RouteEditor({
           />
         ) : home ? (
           <AddEnd
-            label={`+ ✈️ Flight from ${home}`}
+            label={
+              homeMode === "car"
+                ? `+ 🚗 Drive from ${homeName}`
+                : `+ ✈️ Flight from ${home}`
+            }
             onPress={() =>
               onEnds({
                 ...ends,
-                arrive: { mode: "flight", place: home, note: "" },
+                arrive: { mode: homeMode, place: home, note: "" },
               })
             }
           />
@@ -1304,11 +1356,19 @@ function RouteEditor({
           />
         ) : home && stops.length ? (
           <AddEnd
-            label={`+ ✈️ Flight home to ${home}`}
+            label={
+              !lastFar
+                ? `+ 🚗 Drive home to ${homeName}`
+                : `+ ✈️ Flight home to ${home}`
+            }
             onPress={() =>
               onEnds({
                 ...ends,
-                depart: { mode: "flight", place: home, note: "" },
+                depart: {
+                  mode: !lastFar ? "car" : "flight",
+                  place: home,
+                  note: "",
+                },
               })
             }
           />
