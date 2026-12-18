@@ -8,10 +8,10 @@ import { ThemedText } from "@/components/themed-text";
 import { Accent, Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import type { AskCard } from "@/lib/ask-cards";
-import { MODE_ICON, MODE_LABEL, type RouteMode } from "@/lib/route-facts";
+import { MODE_ICON, MODE_LABEL, routeKey, type RouteMode } from "@/lib/route-facts";
 import { routeName } from "@/lib/route-name";
 import {
-  cityPoint,
+  routePoints,
   legTimeLine,
   legTimes,
   type LegTimes,
@@ -47,6 +47,7 @@ export function RouteLook({
     name,
     country: countries[i] || undefined,
   }));
+  const rkey = card.stops?.length === card.names.length ? routeKey(card.stops) : undefined;
   const modes = card.names
     .slice(1)
     .map((_, i) => (card.modes[i] ?? "") as RouteMode);
@@ -57,8 +58,8 @@ export function RouteLook({
   useEffect(() => {
     let live = true;
     void (async () => {
-      const points = await Promise.all(
-        stops.map((s) => cityPoint(s.name, s.country).catch(() => null)),
+      const points = await routePoints(stops, rkey, rkey ? modes : []).catch(() =>
+        stops.map(() => null),
       );
       const got = await legTimes(points).catch(() => []);
       if (live) setLegs({ keys, legs: got });
@@ -88,7 +89,7 @@ export function RouteLook({
             />
           }
         >
-          <RouteMap stops={stops} modes={modes} height={mapH} />
+          <RouteMap stops={stops} modes={modes} height={mapH} routeKey={rkey} />
         </Suspense>
       </View>
       <View style={{ gap: 4 }}>

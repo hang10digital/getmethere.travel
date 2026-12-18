@@ -20,7 +20,7 @@ import { usePageTitle } from '@/lib/nav-trail';
 import { usePageMeta } from '@/lib/page-meta';
 import { MODE_ICON, MODE_LABEL, type RouteMode } from '@/lib/route-facts';
 import { buildHref, type PlanStop } from '@/lib/route-plan';
-import { cityPoint, legTimeLine, legTimes, type LegTimes } from '@/lib/route-points';
+import { legTimeLine, legTimes, routePoints, type LegTimes } from '@/lib/route-points';
 import { loadRoute, routeBestMonths, routeIdeas, routeModesLine, routeStopsLine, routeTitle, routeTrips, searchRoutes, type Route, type RouteIdea } from '@/lib/routes';
 import type { Trip } from '@/lib/types';
 
@@ -73,7 +73,7 @@ function RoutePage({ route, parent }: { route: Route; parent: { label: string; h
   // Rough time for each hop (roads where we can, else a guess), as in the route builder.
   const [legs, setLegs] = useState<(LegTimes | null)[]>([]);
   useLoad(async () => {
-    const points = await Promise.all(route.stops.map((_, i) => cityPoint(route.names[i], route.countries[i] || undefined).catch(() => null)));
+    const points = await routePoints(route.names.map((name, i) => ({ name, country: route.countries[i] || undefined })), route.key, route.modes).catch(() => route.stops.map(() => null));
     setLegs(await legTimes(points).catch(() => []));
   }, `route-legs:${route.key}`);
   useLoad(async () => {
@@ -116,7 +116,7 @@ function RoutePage({ route, parent }: { route: Route; parent: { label: string; h
         </ThemedText>
       </View>
       <Suspense fallback={<View style={[styles.mapStandIn, { backgroundColor: theme.backgroundElement }]} />}>
-        <RouteMap stops={route.stops.map((k, i) => ({ key: k, name: route.names[i], country: route.countries[i] || undefined }))} modes={route.modes} height={260} />
+        <RouteMap stops={route.stops.map((k, i) => ({ key: k, name: route.names[i], country: route.countries[i] || undefined }))} modes={route.modes} height={260} routeKey={route.key} />
       </Suspense>
       <View style={styles.actions}>
         <Button label="Plan this route" icon="🧭" onPress={() => router.push(buildHref(plan) as Href)} style={styles.actionBtn} />
