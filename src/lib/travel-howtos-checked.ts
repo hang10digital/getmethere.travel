@@ -18,6 +18,7 @@ import { ROAMING_PLANS, ROAMING_READ } from './phone-roaming';
 import { CARRY_ON_ABROAD, CARRY_ON_LIMITS, CARRY_ON_READ, dimsLabel } from './carry-on';
 import { CITY_AIRPORTS, WORLD_WAYS_READ } from './airport-to-city';
 import { BOOKING_SITES_READ, directBack, GENIUS, HOTEL_EARN, ONE_KEY, pct } from './hotel-booking-sites';
+import { PLANE_WIDTHS, SEAT_WIDTH_READ, US_SEATS, WHICH_LONG, WHICH_SHORT } from './seat-widths';
 import { RENTAL_COMPANIES, RENTAL_PROGRAMS, RENTAL_READ, TOLL_PLANS } from './rental-fees';
 import { EURAIL_GLOBAL, JR_PASS, JR_RIDES, jrPassCheck, RAIL_READ, SWISS_PASS, yen } from './rail-passes';
 import { CARRY_ON_BAGS, kgFromLb, LUGGAGE_READ, usAirlinesFor, WARRANTIES } from './luggage';
@@ -4230,4 +4231,128 @@ const bookingSites: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines, luggageCompared, airportToCity, railPasses, rentalCars, bookingSites];
+const seatWidth: TravelHowto = {
+  id: 'seat-width-by-plane',
+  group: 'compare',
+  title: 'Seat width by plane and airline: where economy is roomiest',
+  blurb: 'Economy seat width by plane and layout (A220, A330, A350, 787, A380 and more), by airline from Which?’s 2026 survey of European and long-haul airlines, and what Delta and JetBlue list on their own jets, with how to find a wider seat.',
+  cover: { file: 'Qantas_Economy_Cabin_seats.jpg', path: 'd/d1', credit: 'David Lytle, CC BY' },
+  keywords: ['seat width', 'wide seats', 'widest seats', 'widest economy seats', 'narrow seats', 'seat too narrow', 'plus size', 'plus-size', 'customer of size', 'roomiest economy', 'how wide are airplane seats', 'most comfortable economy', 'a220 seat width', '787 seat width', 'a350 seat width', '777 10 abreast', '9 abreast', 'seat width by airline'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: SEAT_WIDTH_READ,
+  glance: [
+    { icon: 'expand', label: 'Widest narrow-body', value: 'Airbus A220, 18.5 in' },
+    { icon: 'shrink', label: 'Usual 787', value: '17.5 in, 9 across' },
+    { icon: 'plane', label: 'Most long-haul airlines', value: '17–18 in' },
+    { icon: 'lightbulb', label: 'What decides it', value: 'Seats across a row' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Economy seats are mostly **17 to 18 inches** wide between the armrests, and what decides where you land is the plane and **how many seats the airline fits across a row**. The **Airbus A220** is the roomiest narrow-body at 18.5 inches (19 in the middle seat). On long flights, the **A350** (18 inches, 9 across) and **A330** (18 inches, 8 across) beat the usual 9-across **787** at 17.5 inches.' },
+        { kind: 'p', text: 'By airline, the differences are small: in Which?’s March 2026 survey of seat maps, most long-haul airlines were 17–18 inches, Delta, Aer Lingus and Cathay Pacific 18, American 17, and United 17–19 depending on the plane.' },
+      ],
+    },
+    {
+      heading: 'By plane and layout',
+      blocks: [
+        {
+          kind: 'bars',
+          suffix: ' in',
+          items: PLANE_WIDTHS.map((p) => ({ label: `${p.plane} (${p.across} across)`, value: p.inches, href: p.guide ? `/how-to/${p.guide}` : undefined })),
+          note: 'Economy seat width by plane and seats across, from each aircraft’s Wikipedia article.',
+        },
+        {
+          kind: 'table',
+          head: ['Plane', 'Layout', 'Seat width'],
+          rows: PLANE_WIDTHS.map((p) => [p.guide ? `[${p.plane}](/how-to/${p.guide})` : p.plane, p.layout, p.note]),
+          note: 'From Wikipedia’s aircraft articles, read December 18, 2026. Airlines choose their own seats, so a plane’s figure is a guide, not a promise.',
+        },
+        { kind: 'tip', title: 'Count the seats across', text: 'The same plane can be roomy or tight: a 787 with 8 across gives up to 19 inches, the usual 9 across 17.5. Check the seat map when you book: the number of seats in a row tells you more than the plane type.' },
+      ],
+    },
+    {
+      heading: 'US airlines on their own pages',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Plane', 'Economy width'],
+          rows: US_SEATS.map((s) => [`[${s.airline}](/airlines/${s.code})`, s.plane, `${s.inches} in`]),
+          note: 'From Delta’s and JetBlue’s own seat pages, read December 2026.',
+        },
+      ],
+    },
+    {
+      heading: 'Long-haul economy by airline',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Pitch (in)', 'Width (in)'],
+          rows: WHICH_LONG.map((r) => [`**${r[0]}**`, r[1], r[2]]),
+          note: 'Which?, March 2026, from AeroLOPA seat maps. Ranges cover each airline’s different planes.',
+        },
+      ],
+    },
+    {
+      heading: 'Short-haul economy in Europe',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Pitch (in)', 'Width (in)'],
+          rows: WHICH_SHORT.map((r) => [`**${r[0]}**`, r[1], r[2]]),
+          note: 'Which?, March 2026, from AeroLOPA seat maps.',
+        },
+        { kind: 'p', text: 'Low-cost airlines aren’t narrower: easyJet, Ryanair, Wizz Air and Vueling all came in at 18 inches, the same as Lufthansa. Where they save space is legroom, at 28–30 inches of pitch on Ryanair and 28–29 on Wizz Air.' },
+      ],
+    },
+    {
+      heading: 'How to get a wider seat',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Pick the plane', text: 'When two flights cost about the same, choose the A220, A330 or A350 over a 9-across 787.' },
+            { title: 'Check the seats across', text: 'Look at the seat map before you pay: fewer seats per row means wider seats.' },
+            { title: 'Look at premium economy', text: 'It’s the cabin built for more width as well as legroom: see our premium economy comparison for each airline’s seat.' },
+            { title: 'Read the policy for customers of size', text: 'If you need more room, read your airline’s policy before you fly.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Which plane has the widest economy seats?', a: 'Among narrow-bodies, the Airbus A220: 18.5 inches, 19 in the middle seat. On long-haul jets, an 8-across 787 or a 10-across A380 main deck reach about 19 inches, and the A350 and A330 give 18.' },
+            { q: 'How wide is a 787 economy seat?', a: 'About 17.5 inches in the usual 9-across layout, and up to 19 inches where an airline fits 8 across.' },
+            { q: 'Are budget airline seats narrower?', a: 'Not in Europe: Which? found easyJet, Ryanair, Wizz Air and Vueling at 18 inches, like Lufthansa. They have less legroom instead.' },
+            { q: 'How wide are economy seats on Delta?', a: 'Delta lists 18 inches on its A321neo and 17.3 on its 737-900ER. Which? put Delta’s long-haul economy at 18 inches.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/planes', icon: 'plane', title: 'Know your plane', note: 'Guides to the jets you’ll fly.' },
+    { href: '/how-to/legroom-by-airline', icon: 'expand', title: 'Legroom by airline', note: 'Seat pitch side by side.' },
+    { href: '/how-to/premium-economy-compared', icon: 'up', title: 'Premium economy compared', note: 'Wider seats, more legroom.' },
+  ],
+  sources: [
+    { label: 'Which?: which airline has the best seats (Mar 2026)', url: 'https://www.which.co.uk/reviews/airlines/article/which-airline-has-the-best-seats-a7OR14w80BFz' },
+    { label: 'Delta: Airbus A321neo', url: 'https://www.delta.com/us/en/aircraft/airbus/a321-neo' },
+    { label: 'Delta: Boeing 737-900ER', url: 'https://www.delta.com/us/en/aircraft/boeing/737-900er' },
+    { label: 'JetBlue: seats', url: 'https://www.jetblue.com/help/seats' },
+    { label: 'Wikipedia: Airbus A220', url: 'https://en.wikipedia.org/wiki/Airbus_A220' },
+    { label: 'Wikipedia: Airbus A330', url: 'https://en.wikipedia.org/wiki/Airbus_A330' },
+    { label: 'Wikipedia: Airbus A350', url: 'https://en.wikipedia.org/wiki/Airbus_A350' },
+    { label: 'Wikipedia: Airbus A380', url: 'https://en.wikipedia.org/wiki/Airbus_A380' },
+    { label: 'Wikipedia: Boeing 787', url: 'https://en.wikipedia.org/wiki/Boeing_787_Dreamliner' },
+    { label: 'Wikipedia: Boeing 777X', url: 'https://en.wikipedia.org/wiki/Boeing_777X' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines, luggageCompared, airportToCity, railPasses, rentalCars, bookingSites, seatWidth];
