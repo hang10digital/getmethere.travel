@@ -18,6 +18,7 @@ import { cardsWith, cardTitle, PERK_KINDS, perkText } from './card-perks';
 import { PET_RULES, PET_TRIPS } from './pet-rules';
 import { ROAMING_PLANS } from './phone-roaming';
 import { bumpText } from './passenger-rights';
+import { PREGNANCY_RULES } from './pregnancy-rules';
 
 /**
  * What an article's interactive check knows, as plain text, so Ask AI (howtoText) can answer from it too.
@@ -106,6 +107,8 @@ export function widgetText(id: string): string {
       return sportsGearText();
     case 'bump-pay':
       return bumpText();
+    case 'pregnancy-fly':
+      return PREGNANCY_RULES.map((r) => `${r.name}: ${r.summary}`).join('\n');
     default:
       return '';
   }
