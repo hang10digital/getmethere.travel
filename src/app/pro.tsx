@@ -5,7 +5,7 @@ import { getCountries, type CountryCode } from 'libphonenumber-js';
 import { Linking, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { PlannerCover, PlannerFace } from '@/components/planner-ui';
+import { HiddenUnlessPro, PlannerCover, PlannerFace } from '@/components/planner-ui';
 import { ProSales } from '@/components/pro-sales';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
@@ -44,7 +44,12 @@ export default function ProScreen() {
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
   if (!authReady) return null;
-  if (!user || !isPro(user.plan)) return <ProSales user={user} />;
+  if (!user || !isPro(user.plan))
+    return (
+      <HiddenUnlessPro elsewhere="/pricing">
+        <ProSales user={user} />
+      </HiddenUnlessPro>
+    );
   return (
     <Screen>
       <View style={{ gap: Spacing.one }}>

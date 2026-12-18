@@ -1,4 +1,5 @@
 import { Link, type Href } from 'expo-router';
+import { PRO_VISIBLE } from '@/lib/pro-flag';
 import { Children, useState, type ReactNode } from 'react';
 import {
   Pressable,
@@ -49,7 +50,7 @@ function SiteFooter() {
   const theme = useTheme();
   const links: { label: string; href: Href }[] = [
     { label: 'Plans & pricing', href: '/pricing' },
-    { label: 'For travel planners', href: '/pro' },
+    ...(PRO_VISIBLE ? [{ label: 'For travel planners', href: '/pro' as Href }] : []),
     { label: 'For businesses', href: '/business' },
     { label: 'Help & support', href: '/support' },
   ];

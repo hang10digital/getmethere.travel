@@ -1,4 +1,5 @@
 import { Link, Redirect, router } from 'expo-router';
+import { PRO_VISIBLE } from '@/lib/pro-flag';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -97,7 +98,7 @@ function Billing({ user }: { user: User }) {
             <SenderEmails user={user} />
           </Section>
           <BusinessSection userId={user.id} />
-          {user.plan !== 'planner' ? (
+          {PRO_VISIBLE && user.plan !== 'planner' ? (
             <Section title="Plan trips for clients?">
               <ThemedText type="small" themeColor="textSecondary">
                 The Professional plan adds client links, your branding and a planner profile, ${planById('planner').pricePerYear} a year.

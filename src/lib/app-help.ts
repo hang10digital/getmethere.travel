@@ -1,3 +1,4 @@
+import { PRO_VISIBLE } from './pro-flag';
 import { DEAL_ALERT_LIMIT, DOCS_PLANS, INVITE_PLANS, PLANS, POINTS_PLANS, POINTS_WATCH_PLANS, PRINT_PLANS, STATEMENT_PLANS, TRIP_CHECK_ALERT_PLANS, type Plan } from './plans';
 import type { PlanId } from './types';
 
@@ -58,7 +59,7 @@ const PAID = INVITE_PLANS;
 /** Same as EMAIL_IMPORT_PLANS in email-import.ts (that file pulls in the app's data layer, so it can't load on the server). */
 const EMAIL_IMPORT_PLANS_HELP: PlanId[] = ['explorer', 'jetsetter', 'planner'];
 
-export const APP_HELP: AppHelp[] = [
+const ALL_HELP: AppHelp[] = [
   // ---------- Your profile ----------
   {
     id: 'profile',
@@ -218,7 +219,7 @@ export const APP_HELP: AppHelp[] = [
     group: 'account',
     path: '/pricing',
     where: 'Pricing page (footer, or Plan & billing → Compare plans)',
-    how: 'Free (3 trips, search and booking links), Traveller ($19 a year), Explorer ($39) and Jetsetter ($99), side by side with what each unlocks. Professional for travel planners is on its own page.',
+    how: 'Free (3 trips, search and booking links), Traveller ($19 a year), Explorer ($39) and Jetsetter ($99), side by side with what each unlocks.',
     keywords: ['plans', 'pricing', 'prices', 'compare plans', 'what do i get', 'is it free', 'how much', 'cost of', 'premium', 'pro plan', 'traveller plan', 'explorer plan', 'jetsetter'],
     ask: 'What do the paid plans include?',
   },
@@ -881,6 +882,11 @@ export const APP_HELP: AppHelp[] = [
     ask: 'How do I claim my business?',
   },
 ];
+
+/** Help lines for the Professional plan and the planner directory: left out while it's hidden (PRO_VISIBLE). */
+const PRO_HELP = new Set(['pro', 'find-planner']);
+
+export const APP_HELP: AppHelp[] = PRO_VISIBLE ? ALL_HELP : ALL_HELP.filter((h) => !PRO_HELP.has(h.id));
 
 // ---------- Plans ----------
 

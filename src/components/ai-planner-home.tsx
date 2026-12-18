@@ -1,4 +1,5 @@
 import { Image } from '@/components/image';
+import { PRO_VISIBLE } from '@/lib/pro-flag';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -1015,12 +1016,12 @@ export function QuietLinks() {
           Make a blank trip
         </ThemedText>
       </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
+      {PRO_VISIBLE ? <ThemedText type="small" themeColor="textSecondary">
         Rather have a person plan it?{' '}
         <ThemedText type="small" style={link} onPress={() => router.push('/planners')} accessibilityRole="link">
           Find a travel planner
         </ThemedText>
-      </ThemedText>
+      </ThemedText> : null}
     </View>
   );
 }

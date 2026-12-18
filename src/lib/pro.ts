@@ -24,6 +24,8 @@ export const isPro = (plan: PlanId | undefined | null) => plan === PRO_PLAN;
  */
 export const CLIENTS_ON_TRIPS = false;
 
+export { PRO_VISIBLE } from './pro-flag';
+
 const NEEDS_SQL = 'This needs a database update first: run pro-planners.sql.';
 const missing = (e: { message: string } | null) => !!e && /planner_profiles|client_links|client_feedback|client_trip|planner_page|make_client_link|schema cache|does not exist/.test(e.message);
 const fail = (e: { message: string } | null) => {
