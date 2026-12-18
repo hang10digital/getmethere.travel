@@ -18,6 +18,7 @@ import { experienceHref } from './city-ui';
 import { CardStats } from './card-stats';
 import { useThingStats } from './heart-button';
 import { LineIcon, type LineIconName } from './line-icon';
+import { LookLink } from './look-group';
 import { Photo, placeHref } from './place-card';
 import { AddToTripButton, SaveToTrip } from './save-to-trip';
 import { ThemedText } from './themed-text';
@@ -101,7 +102,10 @@ export function ExperienceTile({ group, city }: { group: ExpGroup; city: City })
   const stats = useThingStats('experience', experienceHeartKey(city.key, group.key));
   return (
     <View style={styles.tile}>
-      <Link href={experienceHref(city, group.key)} asChild>
+      {/* On a page with quick looks (city pages, Experiences), it opens in the fly-out; elsewhere its page. */}
+      <LookLink
+        href={experienceHref(city, group.key)}
+        look={{ kind: 'expgroup', cityKey: city.key, cityName: city.name, key: group.key, name: group.name, standIn: group.standIn, section: group.section }}>
         <Pressable accessibilityRole="link" accessibilityLabel={`${group.name} in ${city.name}`}>
           <Photo id={`${city.key}|${group.key}`} icon={SECTION_ICON[group.section]} height={200} standIn={group.standIn} now />
           <View style={styles.tileText} pointerEvents="none">
@@ -110,7 +114,7 @@ export function ExperienceTile({ group, city }: { group: ExpGroup; city: City })
             </ThemedText>
           </View>
         </Pressable>
-      </Link>
+      </LookLink>
       <AddToTripButton place={{ title: group.name, category: 'activity', subtype, location: city.name }} />
       <CardStats
         stats={{ ups: stats?.ups, downs: stats?.downs, trips: exp?.trips.length ?? 0 }}
