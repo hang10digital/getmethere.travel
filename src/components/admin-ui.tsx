@@ -10,42 +10,97 @@ import { ThemedText } from './themed-text';
 
 export const Danger = '#D93F3F';
 
-const TABS = [
-  { href: '/admin', label: 'Overview' },
-  { href: '/admin/users', label: 'Users' },
-  { href: '/admin/payments', label: 'Payments' },
-  { href: '/admin/trips', label: 'Trips' },
-  { href: '/admin/engagement', label: 'Engagement' },
-  { href: '/admin/content', label: 'Content' },
-  { href: '/admin/data', label: 'Data health' },
-  { href: '/admin/ai', label: 'AI' },
-  { href: '/admin/businesses', label: 'Businesses' },
-  { href: '/admin/support', label: 'Support' },
-  { href: '/admin/emails', label: 'Emails' },
-  { href: '/admin/messages', label: 'Messages' },
-  { href: '/admin/safety', label: 'Safety' },
-  { href: '/admin/activity', label: 'Activity' },
-  { href: '/admin/status', label: 'Status' },
-] as const;
+type AdminTab = { href: string; label: string };
+type AdminSection = { label: string; tabs: AdminTab[] };
 
-/** Page title plus the Overview / Users / Trips / Engagement / Content / Support / Activity switch. */
+/** Admin pages grouped into a few sections: the top row picks a section, the row under it picks a page. */
+const SECTIONS: AdminSection[] = [
+  {
+    label: 'Business',
+    tabs: [
+      { href: '/admin', label: 'Overview' },
+      { href: '/admin/engagement', label: 'Engagement' },
+      { href: '/admin/payments', label: 'Payments' },
+    ],
+  },
+  {
+    label: 'People',
+    tabs: [
+      { href: '/admin/users', label: 'Users' },
+      { href: '/admin/businesses', label: 'Businesses' },
+      { href: '/admin/safety', label: 'Safety' },
+    ],
+  },
+  {
+    label: 'Content',
+    tabs: [
+      { href: '/admin/content', label: 'Content' },
+      { href: '/admin/data', label: 'Data health' },
+      { href: '/admin/trips', label: 'Trips' },
+    ],
+  },
+  {
+    label: 'Inbox',
+    tabs: [
+      { href: '/admin/support', label: 'Support' },
+      { href: '/admin/messages', label: 'Messages' },
+      { href: '/admin/emails', label: 'Emails' },
+    ],
+  },
+  {
+    label: 'Setup',
+    tabs: [
+      { href: '/admin/status', label: 'Status' },
+      { href: '/admin/ai', label: 'AI' },
+      { href: '/admin/activity', label: 'Activity' },
+    ],
+  },
+];
+
+function tabActive(href: string, pathname: string) {
+  return href === '/admin' ? pathname === '/admin' || pathname === '/admin/' : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** Page title plus the section row and the page row for the section you are in. */
 export function AdminNav({ title, intro }: { title: string; intro?: string }) {
   const pathname = usePathname();
+  const theme = useTheme();
   const waiting = useOpenTicketCount(true);
+  const current = SECTIONS.find((s) => s.tabs.some((t) => tabActive(t.href, pathname))) ?? SECTIONS[0];
+  const badge = (n: number | null | undefined) =>
+    n ? <ThemedText type="smallBold" style={{ color: Accent }}>{` ${n}`}</ThemedText> : null;
   return (
     <View style={{ gap: Spacing.two }}>
       <ThemedText type="small" themeColor="textSecondary" style={styles.kicker}>
         ADMIN
       </ThemedText>
       <View style={styles.tabs} accessibilityRole="tablist">
-        {TABS.map((t) => {
-          const active = t.href === '/admin' ? pathname === '/admin' : pathname.startsWith(t.href);
+        {SECTIONS.map((s) => {
+          const active = s === current;
           return (
-            <Link key={t.href} href={t.href} asChild>
+            <Link key={s.label} href={s.tabs[0].href as never} asChild>
               <Pressable accessibilityRole="tab" accessibilityState={{ selected: active }}>
                 <ThemedText type="smallBold" themeColor={active ? 'text' : 'textSecondary'} style={active ? styles.activeTab : undefined}>
+                  {s.label}
+                  {s.label === 'Inbox' ? badge(waiting) : null}
+                </ThemedText>
+              </Pressable>
+            </Link>
+          );
+        })}
+      </View>
+      <View style={[styles.subTabs, { borderColor: theme.backgroundSelected }]} accessibilityRole="tablist">
+        {current.tabs.map((t) => {
+          const active = tabActive(t.href, pathname);
+          return (
+            <Link key={t.href} href={t.href as never} asChild>
+              <Pressable
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                style={StyleSheet.flatten([styles.subTab, active ? { backgroundColor: theme.backgroundSelected } : null])}>
+                <ThemedText type="small" themeColor={active ? 'text' : 'textSecondary'} style={active ? styles.subTabActive : undefined}>
                   {t.label}
-                  {t.href === '/admin/support' && waiting ? <ThemedText type="smallBold" style={{ color: Accent }}>{` ${waiting}`}</ThemedText> : null}
+                  {t.href === '/admin/support' ? badge(waiting) : null}
                 </ThemedText>
               </Pressable>
             </Link>
@@ -220,8 +275,11 @@ export function BarList({ rows }: { rows: { label: string; value: number; note?:
 
 const styles = StyleSheet.create({
   kicker: { letterSpacing: 1.2, fontSize: 12 },
-  tabs: { flexDirection: 'row', gap: Spacing.four, flexWrap: 'wrap' },
+  tabs: { flexDirection: 'row', columnGap: Spacing.four, rowGap: Spacing.two, flexWrap: 'wrap' },
   activeTab: { textDecorationLine: 'underline', textDecorationColor: Accent },
+  subTabs: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one, paddingBottom: Spacing.two, borderBottomWidth: 1 },
+  subTab: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one, borderRadius: 999 },
+  subTabActive: { fontWeight: 600 },
   statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   stat: { flexGrow: 1, flexBasis: 150, borderWidth: 1, borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.half },
   statValue: { fontSize: 28, lineHeight: 34, fontWeight: 600 },
