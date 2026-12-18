@@ -239,7 +239,7 @@ export default function AdminDataHealth() {
 
       <Section
         title="Next to move up a level"
-        note="Listed = only facts with a source. Short, Regular and Full guide = written up, as long as the page needs to be to cover what people look for (checked against the top search results), never padded. Hotel brands and lounges finish at Short; places each aim for their own size (Full for big museums, parks and icons; Regular for museums and better-known sights; Short for cafés, restaurants, stays, tours and lessons). Busiest first."
+        note="Listed = only facts with a source. Short, Regular and Full guide = written up, as long as the page needs to be to cover what people look for (checked against the top search results), never padded. Lounges finish at Short; places each aim for their own size (Full for big museums, parks and icons; Regular for museums and better-known sights; Short for cafés, restaurants, stays, tours and lessons). Busiest first."
       >
         <View style={{ gap: Spacing.three }}>
           {levels.map((g) => (

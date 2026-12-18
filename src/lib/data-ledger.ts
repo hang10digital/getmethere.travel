@@ -48,7 +48,8 @@ import { REWARDS } from './rewards-data';
 import { confidenceOfTier, pickSource, tierOf, type Confidence } from './source-tiers';
 import { SWEET_SPOTS, SWEET_SPOTS_CHECKED } from './sweet-spots';
 import { BONUSES_CHECKED, LIVE_BONUSES } from './transfer-bonuses';
-import { CARD_TRIP_PERKS, PERKS_CHECKED } from './trip-cards';
+import { CARD_TRIP_PERKS } from './trip-cards';
+import { CARDS_READ, CARD_READS, cardSources, perkSources } from './card-reads';
 import { LEARN } from './rewards-learn';
 import { MORE_LEARN } from './rewards-learn-more';
 import { ALL_HOWTOS, howtoConfidence, howtoKind } from './travel-howtos';
@@ -256,35 +257,42 @@ export function ledger(): LedgerRecord[] {
       key: g.id,
       label: cardLabel(g.id),
       path: `/rewards/cards/${g.id}`,
-      // Checked against dated points-site write-ups (tier 2); the issuer link is saved for readers.
-      confidence: 'sourced',
+      // Read on the issuer's card page (and the pages in card-reads.ts) on CARDS_READ.
+      confidence: CARD_READS[g.id] ? readConfidence(cardSources(g.id, g.site, ''), CARDS_READ) : 'sourced',
       sourceUrl: g.site,
-      sourceNote: 'Dated write-ups (TPG, NerdWallet, OMAAT, AwardWallet…) named in the file.',
-      checked: g.checked,
+      sourceNote: CARD_READS[g.id] ? 'Issuer card page first, then the pages listed in card-reads.ts.' : 'Dated write-ups named in the file.',
+      checked: CARD_READS[g.id] ? CARDS_READ : g.checked,
       file: 'src/lib/card-guides*.ts',
     });
   }
   for (const [id, o] of Object.entries(CARD_OFFERS)) {
+    const site = CARD_GUIDES.find((g) => g.id === id)?.site;
+    // Offers read on the issuer's own page that day are verified; the rest come from dated roundups.
+    const onIssuerPage = !!site && o.checked === CARDS_READ;
     out.push({
       kind: 'card-offer',
       key: id,
       label: `${cardLabel(id)} welcome offer`,
       path: `/rewards/cards/${id}`,
-      confidence: 'sourced',
-      sourceNote: 'Issuer pages where they load, and dated roundups named in the file.',
+      confidence: onIssuerPage ? readConfidence([{ url: site }], o.checked) : 'sourced',
+      sourceUrl: onIssuerPage ? site : undefined,
+      sourceNote: onIssuerPage ? 'Read on the issuer’s own card page.' : 'Dated roundups named in card-offers.ts (the issuer shows each person their own offer).',
       checked: o.checked,
       file: 'src/lib/card-offers.ts',
     });
   }
   for (const id of Object.keys(CARD_TRIP_PERKS)) {
+    const site = CARD_GUIDES.find((g) => g.id === id)?.site;
+    const pages = site ? perkSources(id, site) : [];
     out.push({
       kind: 'card-perk',
       key: id,
       label: `${cardLabel(id)} trip cover`,
       path: `/rewards/cards/${id}`,
-      confidence: 'sourced',
-      sourceNote: 'Issuer benefit page and dated write-ups named in the file.',
-      checked: PERKS_CHECKED,
+      confidence: pages.length ? readConfidence(pages, CARDS_READ) : 'sourced',
+      sourceUrl: pages[pages.length - 1]?.url,
+      sourceNote: 'Issuer card page and benefit guides, plus dated write-ups listed in card-reads.ts.',
+      checked: pages.length ? CARDS_READ : 'December 2026',
       file: 'src/lib/trip-cards.ts',
     });
   }
