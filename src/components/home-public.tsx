@@ -60,7 +60,8 @@ export function PublicHome() {
 
   return (
     <>
-      <View style={[s.hero, { height: phone ? 440 : wide ? 500 : 460 }]}>
+      {/* Phones: edge to edge and up to the header, like the signed-in slider. */}
+      <View style={[s.hero, { height: phone ? 440 : wide ? 500 : 460 }, phone && { borderRadius: 0, marginHorizontal: -Spacing.four, marginTop: -Spacing.four }]}>
         <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
         {photo ? <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} /> : null}
         <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0.78)']} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
