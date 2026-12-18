@@ -4,9 +4,9 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Chip, Row } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 import { PET_RULES, PET_TRIPS, type PetTrip } from '@/lib/pet-rules';
 
+import { CheckBox } from './tool-frame';
 import { LineIcon } from './line-icon';
 
 const RED = '#D93F3F';
@@ -17,7 +17,6 @@ const AMBER = '#C98A0C';
  * the carrier limit and what it counts as. Rules come from pet-rules.ts, the same rows as the article's table.
  */
 export function PetCheck() {
-  const theme = useTheme();
   const [code, setCode] = useState('AS');
   const [trip, setTrip] = useState<PetTrip>('us');
   const r = PET_RULES.find((x) => x.code === code) ?? PET_RULES[0];
@@ -42,8 +41,7 @@ export function PetCheck() {
       ]
     : [];
   return (
-    <View style={[styles.box, { borderColor: theme.backgroundSelected }]}>
-      <ThemedText type="smallBold">Can my pet fly in the cabin?</ThemedText>
+    <CheckBox title="Can my pet fly in the cabin?">
       <Row style={{ gap: Spacing.two, flexWrap: 'wrap' }}>
         {PET_RULES.map((x) => (
           <Chip key={x.code} label={x.airline} selected={code === x.code} onPress={() => setCode(x.code)} />
@@ -78,12 +76,11 @@ export function PetCheck() {
           {r.more}
         </ThemedText>
       ) : null}
-    </View>
+    </CheckBox>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, padding: Spacing.four, gap: Spacing.three },
   line: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
   fact: { gap: 2 },
 });

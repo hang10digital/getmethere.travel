@@ -7,6 +7,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { directBack, GENIUS, HOTEL_EARN, ONE_KEY, pct } from '@/lib/hotel-booking-sites';
 
+import { CheckBox } from './tool-frame';
 import { LineIcon } from './line-icon';
 
 const num = (s: string) => Math.max(0, Number(s.replace(/[^\d.]/g, '')) || 0);
@@ -34,8 +35,7 @@ export function BookDirectCheck() {
     { icon: 'wallet' as const, title: `Expedia One Key ${k.tier}: ${usd(room * k.back)} in OneKeyCash`, text: `${pct(k.back)} back to spend on a later booking.` },
   ];
   return (
-    <View style={[styles.box, { borderColor: theme.backgroundSelected }]}>
-      <ThemedText type="smallBold">Book direct or on a booking site?</ThemedText>
+    <CheckBox title="Book direct or on a booking site?">
       <Row style={{ gap: Spacing.two, flexWrap: 'wrap' }}>
         <Field width={130} label="Room a night ($)" value={rate} onChangeText={setRate} keyboardType="decimal-pad" maxLength={6} />
         <Field width={94} label="Nights" value={nights} onChangeText={setNights} keyboardType="number-pad" maxLength={3} />
@@ -71,11 +71,10 @@ export function BookDirectCheck() {
       <ThemedText type="small" themeColor="textSecondary">
         Compare the price on each site first: a lower rate somewhere can beat all of these.
       </ThemedText>
-    </View>
+    </CheckBox>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, padding: Spacing.four, gap: Spacing.three },
   line: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
 });
