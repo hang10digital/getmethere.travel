@@ -56,20 +56,23 @@ async function limited<T>(job: () => Promise<T>): Promise<T> {
 
 const found = new Map<string, Promise<FoundPhoto | null>>();
 
-// Lookups that got no proper answer (timed out, network error, an error page). The admin photo tools compare
-// it before and after a lookup, so a place is only marked as checked when every source answered.
-let failedFetches = 0;
+/**
+ * Lookups of one admin check that got no proper answer (timed out, network error, an error page, Openverse's
+ * daily limit). Counted per check, not page-wide: the tools run three places at once, and one place's failed
+ * search used to leave the other two unmarked as well.
+ */
+type Track = { failed: number };
 
 /** fetch with a time limit, so one slow lookup can't hold up the queue. */
-async function getJson<T>(url: string): Promise<T | null> {
+async function getJson<T>(url: string, track?: Track): Promise<T | null> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
     const res = await fetch(url, { signal: ctrl.signal });
-    if (!res.ok) failedFetches++;
+    if (!res.ok && track) track.failed++;
     return res.ok ? ((await res.json()) as T) : null;
   } catch (e) {
-    failedFetches++;
+    if (track) track.failed++;
     throw e;
   } finally {
     clearTimeout(timer);
@@ -201,12 +204,12 @@ export function goodLeadPhoto(t: { source: string; width?: number; height?: numb
 }
 
 /** Wikipedia articles for a search, best first, with their lead photo and map pin. */
-async function wikiHits(query: string): Promise<Hit[]> {
+async function wikiHits(query: string, track?: Track): Promise<Hit[]> {
   const url =
     'https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=4' +
     `&gsrsearch=${encodeURIComponent(query)}&prop=pageimages|coordinates&piprop=thumbnail&pithumbsize=1280&pilicense=free&colimit=max`;
   type Page = { title: string; index?: number; thumbnail?: { source: string; width?: number; height?: number }; coordinates?: { lat: number; lon: number }[] };
-  const data = await getJson<{ query?: { pages?: Record<string, Page> } }>(url);
+  const data = await getJson<{ query?: { pages?: Record<string, Page> } }>(url, track);
   return Object.values(data?.query?.pages ?? {})
     .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
     .filter((p) => p.thumbnail?.source && storable(p.thumbnail.source) && goodLeadPhoto(p.thumbnail))
@@ -223,7 +226,7 @@ async function wikiHits(query: string): Promise<Hit[]> {
  * Photos on Wikimedia Commons, which has pictures of many hotels, restaurants and viewpoints that have
  * no Wikipedia article. Only landscape-ish JPEGs big enough for a card.
  */
-async function commonsHits(query: string, limit = 6): Promise<Hit[]> {
+async function commonsHits(query: string, limit = 6, track?: Track): Promise<Hit[]> {
   const url =
     `https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=${limit}` +
     `&gsrsearch=${encodeURIComponent(query)}&prop=imageinfo|coordinates&iiprop=url|size|mime&iiurlwidth=1200&colimit=max`;
@@ -233,7 +236,7 @@ async function commonsHits(query: string, limit = 6): Promise<Hit[]> {
     imageinfo?: { thumburl?: string; width?: number; height?: number; mime?: string }[];
     coordinates?: { lat: number; lon: number }[];
   };
-  const data = await getJson<{ query?: { pages?: Record<string, Page> } }>(url);
+  const data = await getJson<{ query?: { pages?: Record<string, Page> } }>(url, track);
   return Object.values(data?.query?.pages ?? {})
     .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
     .filter((p) => {
@@ -266,8 +269,11 @@ let openverseResting = false;
  * has no photo of. Only licences that allow use on a site that earns commission and cropping to fit a
  * card (BY, BY-SA, CC0, public domain: no NC, no ND); wide photographs at least 1,000 px across.
  */
-async function openverseHits(query: string): Promise<Hit[]> {
-  if (openverseResting) return [];
+async function openverseHits(query: string, track?: Track): Promise<Hit[]> {
+  if (openverseResting) {
+    if (track) track.failed++; // Not asked, so not a full check.
+    return [];
+  }
   const url =
     'https://api.openverse.org/v1/images/?license=by,by-sa,cc0,pdm&category=photograph&aspect_ratio=wide&mature=false&page_size=12' +
     `&q=${encodeURIComponent(query)}`;
@@ -280,7 +286,11 @@ async function openverseHits(query: string): Promise<Hit[]> {
   try {
     const res = await fetch(url, { signal: ctrl.signal });
     if (res.status === 429) openverseResting = true;
+    if (!res.ok && track) track.failed++;
     data = res.ok ? ((await res.json()) as Res) : null;
+  } catch (e) {
+    if (track) track.failed++;
+    throw e;
   } finally {
     clearTimeout(timer);
   }
@@ -465,22 +475,22 @@ function ownWikiPhotoNow(title: string, town?: string, category?: Category, whol
  * only, saying whether it was a full check (Wikipedia answered every search), so the place can be marked checked.
  */
 export async function checkOwnWikiPhoto(title: string, town?: string, category?: Category): Promise<{ photo: FoundPhoto | null; full: boolean }> {
-  const before = failedFetches;
+  const track: Track = { failed: 0 };
   try {
-    const photo = await limited(() => ownWikiLookup(title, town, category, true));
-    return { photo, full: !!photo || failedFetches === before };
+    const photo = await limited(() => ownWikiLookup(title, town, category, true, track));
+    return { photo, full: !!photo || track.failed === 0 };
   } catch {
     return { photo: null, full: false };
   }
 }
 
-async function ownWikiLookup(title: string, town: string | undefined, category: Category | undefined, whole: boolean): Promise<FoundPhoto | null> {
+async function ownWikiLookup(title: string, town: string | undefined, category: Category | undefined, whole: boolean, track?: Track): Promise<FoundPhoto | null> {
   const near = town ? await geocode(town).catch(() => null) : null;
   const stay = category === 'stay';
   const names = stay || whole ? [title.trim()] : ownNames(title, town);
   for (const n of names) {
     const inName = town && words(n).some((w) => words(town).includes(w));
-    const hits = (await wikiHits(inName || !town ? n : `${n} ${town}`)).filter(
+    const hits = (await wikiHits(inName || !town ? n : `${n} ${town}`, track)).filter(
       (h) =>
         !(h.at && near && km(h.at, near) > NEAR_KM) &&
         ownArticleFits(n, town, h.title) &&
@@ -508,9 +518,10 @@ export function canUpgrade(stored: FoundPhoto | null | undefined, name: string, 
   return !article || !searchNames(name, town).some((n) => ownArticleFits(n, town, article));
 }
 
-async function lookUp(title: string, town: string | undefined, category: Category | undefined): Promise<FoundPhoto | null> {
-  // Best of all: the lead photo of the place's own Wikipedia article.
-  const own = await ownWikiPhotoNow(title, town, category);
+async function lookUp(title: string, town: string | undefined, category: Category | undefined, track?: Track): Promise<FoundPhoto | null> {
+  // Best of all: the lead photo of the place's own Wikipedia article (asked afresh for an admin check, so a
+  // failed search earlier in the visit can't pass for "no article").
+  const own = track ? await ownWikiLookup(title, town, category, false, track) : await ownWikiPhotoNow(title, town, category);
   if (own) return own;
   const near = town ? await geocode(town).catch(() => null) : null;
   const stay = category === 'stay';
@@ -518,17 +529,17 @@ async function lookUp(title: string, town: string | undefined, category: Categor
   const names = stay ? [title.trim()] : searchNames(title, town);
   const q = (n: string) => [n, town && !words(n).some((w) => words(town).includes(w)) ? town : ''].filter(Boolean).join(' ');
   for (const n of names) {
-    const hit = pick(await wikiHits(q(n)), n, town, near, stay);
+    const hit = pick(await wikiHits(q(n), track), n, town, near, stay);
     if (hit) return { url: hit.src, credit: hit.credit, link: hit.link };
   }
   for (const n of names.slice(0, 2)) {
-    const hit = pick(await commonsHits(q(n)), n, town, near, stay);
+    const hit = pick(await commonsHits(q(n), 6, track), n, town, near, stay);
     if (hit) return { url: hit.src, credit: hit.credit, link: hit.link };
   }
   // Openverse photos have no map pin, so the name must fit closely (half its own words, all for hotels),
   // and the title with the fewest extra words wins ("Hotel Del Coronado, San Diego" over "Beach, Hotel…").
   for (const n of names.slice(0, 2)) {
-    const hits = (await openverseHits(q(n))).filter((h) =>
+    const hits = (await openverseHits(q(n), track)).filter((h) =>
       stay ? stayFits(n, town, h.title) : wordsFit(n, town, h.title, 'half') && !lodgingForNonStay(n, h.title),
     );
     const best = hits.sort((a, b) => extraWords(n, town, a.title) - extraWords(n, town, b.title))[0];
@@ -603,15 +614,18 @@ export function findPlacePhoto(name: string, town?: string, category?: Category)
   return job;
 }
 
+/** Whether Openverse has said "enough for today" in this visit (admin photo tool shows it). */
+export const openverseLimitReached = () => openverseResting;
+
 /**
  * Admin photo tool: a fresh lookup that also says whether it was a full check. Not full when a lookup failed
  * (network, a site down) or Openverse had hit its daily limit, so the place can be counted as still unchecked.
  */
 export async function checkPlacePhoto(name: string, town?: string, category?: Category): Promise<{ photo: FoundPhoto | null; full: boolean }> {
-  const before = failedFetches;
+  const track: Track = { failed: 0 };
   try {
-    const photo = await limited(() => lookUp(name, town, category));
-    return { photo, full: !!photo || (!openverseResting && failedFetches === before) };
+    const photo = await limited(() => lookUp(name, town, category, track));
+    return { photo, full: !!photo || track.failed === 0 };
   } catch {
     return { photo: null, full: false };
   }

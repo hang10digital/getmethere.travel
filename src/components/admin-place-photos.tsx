@@ -7,7 +7,7 @@ import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { loadAllPlaces, loadPhotoChecks, loadWikiChecks, notePhotoChecks, noteWikiChecks, savePlacePhoto, type PlaceListing } from '@/lib/api';
 import { useStore } from '@/lib/store';
-import { canUpgrade, checkOwnWikiPhoto, checkPlacePhoto, ensurePlacePhotos } from '@/lib/stored-place-photos';
+import { canUpgrade, checkOwnWikiPhoto, checkPlacePhoto, ensurePlacePhotos, openverseLimitReached } from '@/lib/stored-place-photos';
 
 import { Photo, placeHref } from './place-card';
 import { ThemedText } from './themed-text';
@@ -29,6 +29,8 @@ type Run = {
   lastRejected?: string;
   /** Looked up, but not fully (a site didn't answer, or Openverse's daily limit): left as they were. */
   partial?: number;
+  /** How many places had been checked when Openverse said "enough for today". */
+  openverseAt?: number;
 };
 type Checks = Record<string, { at: string; count: number }>;
 
@@ -89,18 +91,29 @@ export function PlacePhotosTool() {
     setRun({ ...state });
     // Places fully looked up this run, written to the database in batches.
     let toNote: string[] = [];
+    // Find photos tries each place's own Wikipedia article first, so a place it saved a photo for has had
+    // its Wikipedia check too: noted as such, it doesn't come back under "Use Wikipedia photos for new places".
+    let toNoteWiki: string[] = [];
+    const bump = (keys: string[]) => (c: Checks | null) => {
+      const at = new Date().toISOString();
+      const next = { ...(c ?? {}) };
+      for (const k of keys) next[k] = { at, count: (next[k]?.count ?? 0) + 1 };
+      return next;
+    };
     const note = async () => {
-      if (!known || !toNote.length) return;
-      const keys = toNote;
+      const keys = known ? toNote : [];
+      const wikiKeys = !upgrade && wikiChecks ? toNoteWiki : [];
       toNote = [];
+      toNoteWiki = [];
       try {
-        await (upgrade ? noteWikiChecks : notePhotoChecks)(keys);
-        const at = new Date().toISOString();
-        setKnown((c) => {
-          const next = { ...(c ?? {}) };
-          for (const k of keys) next[k] = { at, count: (next[k]?.count ?? 0) + 1 };
-          return next;
-        });
+        if (keys.length) {
+          await (upgrade ? noteWikiChecks : notePhotoChecks)(keys);
+          setKnown(bump(keys));
+        }
+        if (wikiKeys.length) {
+          await noteWikiChecks(wikiKeys);
+          setWikiChecks(bump(wikiKeys));
+        }
       } catch (e) {
         state.error = (e as Error).message;
       }
@@ -118,6 +131,7 @@ export function PlacePhotosTool() {
         if (photo && !stop.current && (!upgrade || photo.url !== was)) {
           try {
             await savePlacePhoto({ placeKey: key, name: place.title, category: place.category, subtype: place.subtype, location: town }, photo, { upgrade });
+            if (!upgrade && looked.full) toNoteWiki.push(key);
             state.found++;
             state.saved.push({ key, title: place.title, location: place.location, url: photo.url, credit: photo.credit, was: upgrade ? was : undefined });
           } catch (e) {
@@ -136,6 +150,7 @@ export function PlacePhotosTool() {
           state.failed.push(key);
         }
         state.done++;
+        if (!upgrade && state.openverseAt == null && openverseLimitReached()) state.openverseAt = state.done;
         if (toNote.length >= 50) await note();
         setRun({ ...state, failed: [...state.failed], saved: [...state.saved] });
       }
@@ -191,6 +206,12 @@ export function PlacePhotosTool() {
             {run.done} of {run.total} checked · {run.found} {run.found === 1 ? "photo" : "photos"} saved · {run.failed.length} not found
             {run.rejected ? ` (${run.rejected} turned down by the database)` : ''}
           </ThemedText>
+          {run.openverseAt != null ? (
+            <ThemedText type="small">
+              Openverse&apos;s daily limit was reached after {run.openverseAt} places. From there only Wikipedia and Commons were asked: places
+              they found a photo for are done, the rest stay {run.mode === 'new' ? 'new' : 'where they were'} so Flickr can be tried tomorrow.
+            </ThemedText>
+          ) : null}
           {run.partial ? (
             <ThemedText type="small" themeColor="textSecondary">
               {run.partial} not fully looked up (a site didn&apos;t answer or Openverse&apos;s daily limit was reached), so they stay{' '}
