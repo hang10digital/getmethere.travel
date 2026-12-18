@@ -3099,4 +3099,166 @@ const insuranceTypes: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes];
+
+const insuranceProviders: TravelHowto = {
+  id: 'travel-insurance-providers',
+  group: 'services',
+  title: 'Travel insurance companies compared: who sells which kind of plan',
+  blurb: 'Big trip insurers (Allianz, Travel Guard, Travelex, IMG), medical-only plans (Blue Cross Blue Shield Global Solutions, IMG Patriot), adventure cover (World Nomads), nomad subscriptions (SafetyWing, Genki), evacuation memberships (Medjet, Global Rescue) and comparison sites, with what each one’s own site says it covers.',
+  cover: { file: 'Russell_square_ambulances.jpg', path: 'b/b3', credit: 'Francis Tyers, CC BY-SA' },
+  keywords: ['allianz', 'travel guard', 'travelex', 'world nomads', 'safetywing', 'geoblue', 'blue cross global solutions', 'img', 'patriot travel insurance', 'squaremouth', 'insuremytrip', 'medjet', 'global rescue', 'genki', 'which travel insurance', 'best travel insurance', 'travel insurance company', 'travel insurance companies', 'compare travel insurance', 'nomad insurance', 'digital nomad insurance', 'adventure travel insurance', 'evacuation membership'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: INSURANCE_READ,
+  glance: [
+    { icon: 'search', label: 'See many at once', value: 'Squaremouth, InsureMyTrip' },
+    { icon: 'shield', label: 'Medical only', value: 'BCBS Global Solutions, IMG Patriot' },
+    { icon: 'refresh', label: 'Long trips', value: 'SafetyWing from $62.72 / 4 weeks' },
+    { icon: 'plane', label: 'Flown home', value: 'Medjet from $99' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'There are three ways to buy. A **comparison site** (Squaremouth lists over 100 plans from 20 insurers) shows many policies side by side at the same price as buying direct. A **big trip insurer** (Allianz, Travel Guard, Travelex, IMG) sells comprehensive plans with cancellation, medical and bags, in tiers. And **specialists** cover one need well: medical-only plans, subscriptions for long trips, adventure sports, or a membership that flies you home.' },
+        { kind: 'p', text: 'Which is best depends on what you’re protecting. For an expensive prepaid trip, compare comprehensive plans. For a cheap or refundable trip abroad, a medical-only plan costs a fraction (about $5 a day on average). For months on the road, a monthly subscription. For remote places, add evacuation.' },
+      ],
+    },
+    {
+      heading: 'Who sells what',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Company', 'Kind', 'What stands out'],
+          rows: [
+            ['**Allianz**', 'Trip plans, annual, rental car', 'Single-trip plans from $27; underwritten by BCS or Jefferson Insurance depending on your state'],
+            ['**Travel Guard**', 'Trip plans: Essential, Preferred, Deluxe; annual', 'Buy up to 24 hours before you leave; 15-day refund window; says cost is typically 5–7% of the trip'],
+            ['**Travelex**', 'Trip plans: Essential, Advantage, Ultimate', 'One child 17 or under included per adult; CFAR and pre-existing waiver on Ultimate'],
+            ['**IMG**', 'iTravelInsured trip plans; Patriot medical plans', 'Trip plans and medical-only plans from one company; 35 years in business'],
+            ['**BCBS Global Solutions** (was GeoBlue)', 'Medical: single trip and multi-trip', 'Single trip up to 182 days with $1,000,000 cover; multi-trip covers each trip’s first 70 days'],
+            ['**World Nomads**', 'Trip plans: Standard, Explorer', '250+ activities on Standard, 300+ on Explorer'],
+            ['**SafetyWing**', 'Monthly medical subscription', '$62.72 every 4 weeks (ages 10–39), US extra; stop paying to cancel'],
+            ['**Genki**', 'Monthly medical for nomads and expats', 'Any licensed doctor or hospital, sports included; sign up from abroad'],
+            ['**Medjet**', 'Air medical transport membership', 'Flies you to a hospital of your choice at home if you’re in hospital 150+ miles away; from $99'],
+            ['**Global Rescue**', 'Rescue and evacuation membership', 'Field rescue and evacuation included; not insurance; from $139'],
+          ],
+          note: 'From each company’s own site, December 2026. Prices are starting prices; yours depend on age, trip and cover. We don’t take payment for listings here.',
+        },
+      ],
+    },
+    {
+      heading: 'How plan tiers differ: Travelex as an example',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Cover', 'Essential', 'Advantage', 'Ultimate'],
+          rows: [
+            ['Medical', '$25,000', '$50,000', '$250,000'],
+            ['Trip cancellation', '$10,000', '$10,000', '$50,000'],
+            ['Trip interruption', '$10,000', '$12,500', '$75,000'],
+            ['Travel delay', '$600', '$1,000', '$2,000'],
+            ['Baggage', '$750', '$1,000', '$2,000'],
+          ],
+          note: 'Travelex’s own plan limits, December 2026. Pre-existing condition waiver and cancel for any reason are on Ultimate only (buy within 21 days of your first trip payment for the waiver).',
+        },
+        { kind: 'tip', title: 'Look past the name', text: 'Two plans both called “comprehensive” can have medical limits ten times apart. Compare the numbers for medical, evacuation and cancellation, not the tier name.' },
+      ],
+    },
+    {
+      heading: 'Long trips and remote work',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'refresh', title: 'SafetyWing Essential', tag: '$62.72 / 4 weeks', text: 'Medical up to $250,000 and evacuation up to $100,000 (lifetime), ages 10–39. No trip cancellation; US cover costs extra. Works like a subscription.' },
+            { icon: 'shield', title: 'SafetyWing Complete', tag: '$177.50 / month', text: 'Medical up to $1,500,000 and a small cancellation benefit, on a 12-month commitment (ages 18–39).' },
+            { icon: 'globe', title: 'Genki', tag: 'Monthly', text: 'Treatment at any licensed doctor or hospital worldwide, sports included, from one month to open-ended. You can sign up once you’re already abroad.' },
+            { icon: 'calendar', title: 'Annual multi-trip plans', tag: 'About $433 a year', text: 'Squaremouth’s average. Best from three trips a year; each trip is usually capped at 30–70 days.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Evacuation memberships',
+      blocks: [
+        { kind: 'p', text: 'Travel medical plans often include evacuation to a better-equipped hospital nearby (SafetyWing’s does, up to $100,000). **Medjet** and **Global Rescue** go further: they’re memberships, not insurance. Medjet arranges and pays for air medical transport to a hospital you choose in your home country if you’re in hospital more than 150 miles from home, at home or abroad. Global Rescue includes field rescue from where you are, with no deductibles or claim forms.' },
+        {
+          kind: 'compare',
+          good: { title: 'Travel medical plan', items: ['Pays doctors and hospital bills', 'Often evacuation to a better-equipped hospital nearby', 'Priced per trip or per day'] },
+          poor: { title: 'Evacuation membership', items: ['Doesn’t pay hospital bills', 'Gets you home, or out of the field', 'Priced per year or per trip, from $99 (Medjet) or $139 (Global Rescue)'] },
+        },
+        { kind: 'tip', title: 'Use both for remote trips', text: 'The CDC says an evacuation from a remote area can cost more than $100,000. A medical plan pays the hospital; a membership gets you home.' },
+      ],
+    },
+    {
+      heading: 'Comparison sites',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Site', 'What it lists', 'Worth knowing'],
+          rows: [
+            ['**Squaremouth**', '100+ plans from 20 insurers, incl. 8 annual and 5 cruise plans', 'Same price as buying direct; claims help from its Zero Complaints team; filters for 400+ activities'],
+            ['**InsureMyTrip**', 'Plans from insurers incl. IMG, Travel Insured, WorldTrips, Berkshire Hathaway, AXA, Travelex', '25+ years; licensed agents in all 50 states'],
+          ],
+          note: 'From each site’s home page, December 2026.',
+        },
+      ],
+    },
+    {
+      heading: 'Comparing like for like',
+      blocks: [
+        {
+          kind: 'checklist',
+          items: [
+            'The **medical limit** and the **evacuation limit**, and whether medical pays first or after your own health plan.',
+            'A **pre-existing condition waiver**, and the deadline to buy for it (usually 14–21 days after your first trip payment).',
+            'The **activities** you’ll do: surfing, skiing and diving are often excluded unless listed.',
+            '**Cancel for any reason**, if you want it (not offered on annual plans).',
+            'A **24-hour help line**: the State Department and CDC both say to check.',
+            'Whether it’s **insurance or a service**: cancellation fee waivers and assistance services aren’t regulated as insurance.',
+          ],
+        },
+        { kind: 'widget', id: 'insurance-cost' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Which travel insurance company is best?', a: 'It depends on what you need covered. For expensive prepaid trips, compare comprehensive plans (Allianz, Travel Guard, Travelex, IMG and others) on a comparison site. For medical cover only, look at plans like BCBS Global Solutions or IMG Patriot. For long trips, a subscription like SafetyWing or Genki.' },
+            { q: 'Is it cheaper to buy from a comparison site?', a: 'Squaremouth says its prices are the same as buying direct from the insurer; the benefit is seeing many plans at once.' },
+            { q: 'What’s the difference between Medjet and travel insurance?', a: 'Medjet is a membership, not insurance. It flies you to a hospital of your choice at home if you’re in hospital 150+ miles from home, but doesn’t pay hospital bills. Travel medical insurance pays the bills.' },
+            { q: 'Does SafetyWing cover the US?', a: 'Only as an extra on the Essential plan. The base price ($62.72 every 4 weeks for ages 10–39) covers travel outside the US.' },
+            { q: 'Can I buy travel insurance after I’ve left?', a: 'Some plans allow it: Genki lets you sign up from abroad. Others don’t: BCBS Global Solutions single-trip plans must be bought before you leave the US.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/travel-insurance-cost', icon: 'shield', title: 'Travel insurance cost estimator', note: 'What each kind of plan costs for your trip.' },
+    { href: '/how-to/travel-insurance-types', icon: 'shield', title: 'Types of travel insurance', note: 'What each kind covers.' },
+    { href: '/how-to/card-trip-protection', icon: 'wallet', title: 'Trip cover from your card', note: 'What your card already pays for.' },
+    { href: '/how-to/medication-abroad', icon: 'clip', title: 'Medication abroad', note: 'What to bring and declare.' },
+  ],
+  sources: [
+    { label: 'Allianz Travel Insurance', url: 'https://www.allianztravelinsurance.com/' },
+    { label: 'Travel Guard', url: 'https://www.travelguard.com/' },
+    { label: 'Travelex Insurance', url: 'https://www.travelexinsurance.com/' },
+    { label: 'IMG', url: 'https://www.imglobal.com/' },
+    { label: 'Blue Cross Blue Shield Global Solutions', url: 'https://bcbsglobalsolutions.com/individuals-and-families/' },
+    { label: 'World Nomads (US)', url: 'https://www.worldnomads.com/usa/travel-insurance' },
+    { label: 'SafetyWing Nomad Insurance', url: 'https://safetywing.com/nomad-insurance' },
+    { label: 'Genki', url: 'https://genki.world/' },
+    { label: 'Medjet', url: 'https://www.medjetassist.com/' },
+    { label: 'Global Rescue', url: 'https://www.globalrescue.com/' },
+    { label: 'Squaremouth', url: 'https://www.squaremouth.com/' },
+    { label: 'InsureMyTrip', url: 'https://www.insuremytrip.com/' },
+    { label: 'Squaremouth: annual travel insurance (Dec 2026)', url: 'https://www.squaremouth.com/plans/annual' },
+    { label: 'CDC: travel insurance', url: 'https://wwwnc.cdc.gov/travel/page/insurance' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders];

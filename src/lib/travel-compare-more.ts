@@ -93,59 +93,7 @@ export const MORE_COMPARES: TravelHowto[] = [
   },
   // ---------------------------------------------------------------- Compare services
   checked('esim-providers'),
-  {
-    id: 'travel-insurance-providers',
-    group: 'services',
-    title: 'Travel insurance providers compared',
-    blurb: 'Big trip policies, medical-only plans, nomad subscriptions and comparison sites, side by side.',
-    cover: { file: 'Russell_square_ambulances.jpg', path: 'b/b3', credit: 'Francis Tyers, CC BY-SA' },
-    keywords: ['allianz', 'travel guard', 'travelex', 'world nomads', 'safetywing', 'geoblue', 'img', 'squaremouth', 'insuremytrip', 'medjet', 'genki', 'which travel insurance', 'best travel insurance', 'travel insurance company', 'compare travel insurance', 'nomad insurance'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'search', label: 'Easiest start', value: 'A comparison site' },
-      { icon: 'shield', label: 'Medical only', value: 'Cheaper, no cancellation' },
-      { icon: 'refresh', label: 'Long trips', value: 'Monthly subscriptions' },
-      { icon: 'plane', label: 'Remote places', value: 'Add evacuation cover' },
-    ],
-    sections: [
-      {
-        heading: 'Kinds of cover, and who sells them',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Type', 'Examples', 'Good for', 'Not for'],
-            rows: [
-              ['**Comprehensive trip policy**', 'Allianz, Travel Guard (AIG), Travelex, Generali', 'Expensive prepaid trips: cancellation plus medical', 'Cheap refundable trips'],
-              ['**Medical-only**', 'GeoBlue, IMG', 'Health cover abroad when cancellation doesn’t matter', 'Covering prepaid costs'],
-              ['**Adventure-friendly**', 'World Nomads', 'Sports and activities other policies leave out', 'The lowest price'],
-              ['**Monthly subscription**', 'SafetyWing, Genki', 'Long trips and remote workers', 'Short holidays with big prepaid costs'],
-              ['**Evacuation membership**', 'Medjet, Global Rescue', 'Getting you home to your own hospital', 'Paying hospital bills'],
-              ['**Comparison sites**', 'Squaremouth, InsureMyTrip', 'Seeing many policies at once, filtering by cover', ''],
-            ],
-            note: 'Checked December 2026. We don’t take payment for listings here. Read the policy wording: two “comprehensive” plans can cover very different things.',
-          },
-        ],
-      },
-      {
-        heading: 'Comparing like for like',
-        blocks: [
-          {
-            kind: 'checklist',
-            items: [
-              'Medical limit (look for $100,000+ abroad, more in the US) and evacuation (often $250,000+).',
-              'Whether medical is **primary** (pays first) or secondary (after your own plan).',
-              'Pre-existing condition waiver, and how soon after booking you must buy.',
-              'Sports and activities you’ll do (surfing, skiing, diving).',
-              'Cancel for any reason add-on, if you want it.',
-              'Claims reviews, not just the price.',
-            ],
-          },
-        ],
-      },
-    ],
-    tools: [L.insurance, L.cardCover, { href: '/how-to/medication-abroad', icon: 'clip', title: 'Medication abroad', note: 'What to bring and declare.' }],
-  },
+  checked('travel-insurance-providers'),
   {
     id: 'hotel-booking-sites',
     group: 'services',
