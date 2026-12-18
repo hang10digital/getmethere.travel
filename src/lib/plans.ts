@@ -175,7 +175,7 @@ export const COMPARE: CompareSection[] = [
     rows: [
       { label: 'Rewards program guides and how-tos', values: all() },
       { label: 'Lounge finder', values: all() },
-      { label: 'Travel-day flight alerts', hint: 'Check-in and leave-now reminders are free. Live gate, delay and landing updates cover a number of flights a month, then 400 Travel credits each. Family can follow by email.', values: { free: 'Reminders only', traveller: 'Reminders only', explorer: '24 flights', jetsetter: '60 flights', planner: '100 flights' } },
+      { label: 'Travel-day flight alerts', hint: 'Check-in and leave-now reminders are free. Live gate, delay and landing updates cover a number of flights a month, then 150 Travel credits each. Family can follow by email.', values: { free: 'Reminders only', traveller: 'Reminders only', explorer: '10 flights', jetsetter: '30 flights', planner: '100 flights' } },
       { label: 'Wallet: cards, points and status', hint: 'Typed in by you.', values: all() },
       { label: 'Travel documents', hint: 'Passport expiry, Known Traveler and member numbers. Text only, encrypted and private to you. Reminds you when a passport runs short for a trip.', values: paid() },
       { label: 'Points deals for flights and hotels', values: pts() },
@@ -257,11 +257,11 @@ export type MeteredUse = 'flight_lookup' | 'flight_search' | 'flight_watch' | 'v
 export const MONTHLY_ALLOWANCE: Record<MeteredUse, Record<PlanId, number>> = {
   flight_lookup: { free: 20, traveller: 50, explorer: 100, jetsetter: 300, planner: 300 },
   flight_search: { free: 30, traveller: 100, explorer: 300, jetsetter: 1000, planner: 1000 },
-  flight_watch: { free: 0, traveller: 0, explorer: 24, jetsetter: 60, planner: 100 },
+  flight_watch: { free: 0, traveller: 0, explorer: 10, jetsetter: 30, planner: 100 },
   voice: { free: 100, traveller: 300, explorer: 600, jetsetter: 1500, planner: 1500 },
 };
 /** Travel credits one use costs past the allowance (1 credit = 1/100 of a cent; about twice what the call costs us). */
-export const USE_CREDITS: Record<MeteredUse, number> = { flight_lookup: 50, flight_search: 40, flight_watch: 400, voice: 20 };
+export const USE_CREDITS: Record<MeteredUse, number> = { flight_lookup: 50, flight_search: 40, flight_watch: 150, voice: 20 };
 export const allowanceFor = (use: MeteredUse, plan: string | null | undefined) =>
   MONTHLY_ALLOWANCE[use][(plan && plan in MONTHLY_ALLOWANCE[use] ? plan : 'free') as PlanId];
 
