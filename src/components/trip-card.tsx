@@ -8,8 +8,10 @@ import { formatRange, monthLabel } from '@/lib/dates';
 import { BUDGETS, mainStyle, STYLE_ICONS, type TripFacts } from '@/lib/explore';
 import { selectCurrentUser, selectUser, useStore } from '@/lib/store';
 import { STAGE_HINT, STAGE_LABEL, type TripStage } from '@/lib/trip-stage';
+import type { Badge } from '@/lib/badges';
 import type { Trip } from '@/lib/types';
 
+import { BadgeMedal, metalColor } from './badge-ui';
 import { HoverHint } from './hover-hint';
 import { AddToTripButton } from './save-to-trip';
 import { LineIcon, type LineIconName } from './line-icon';
@@ -24,6 +26,29 @@ import { TripCover } from './trip-cover';
  * this) with `actions` (e.g. save and copy) at the right, and small icons for when it is, how long, and
  * how often it's been copied. Each icon has a hover label.
  */
+/** Up to three badge stamps, slightly tilted, in the photo's top corner. */
+function TripStickers({ badges }: { badges: Badge[] }) {
+  const shown = badges.slice(0, 3);
+  return (
+    <View style={styles.stickers} pointerEvents="box-none">
+      {shown.map((b, i) => (
+        <HoverHint key={b.key} label={`Earned here: ${b.name}`}>
+          <View style={[styles.sticker, { borderColor: metalColor(b.metal), transform: [{ rotate: `${[-10, 8, -4][i]}deg` }] }]}>
+            <BadgeMedal icon={b.icon} metal={b.metal} size={34} />
+          </View>
+        </HoverHint>
+      ))}
+      {badges.length > shown.length ? (
+        <View style={[styles.sticker, styles.more]}>
+          <ThemedText type="smallBold" style={{ fontSize: 12 }}>
+            +{badges.length - shown.length}
+          </ThemedText>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export function TripCard({
   trip,
   actions,
@@ -32,8 +57,11 @@ export function TripCard({
   facts,
   onCopy,
   stage,
+  stickers,
 }: {
   trip: Trip;
+  /** Badges earned on this trip, as stamp stickers on the photo (Customize profile → Trip stickers). */
+  stickers?: Badge[];
   /** Your own trips (My travel): a small Dreaming / Planning / Booked / Past label on the photo. */
   stage?: TripStage;
   /** Makes the copy count, beside `actions`, the copy button (always shown, 0 too). */
@@ -66,6 +94,7 @@ export function TripCard({
                 </View>
               </HoverHint>
             ) : null}
+            {stickers?.length ? <TripStickers badges={stickers} /> : null}
             <View style={styles.overlay}>
               <ThemedText style={styles.title} numberOfLines={2}>
                 {trip.title}
@@ -246,6 +275,18 @@ export function TripGrid({ children }: { children: React.ReactNode }) {
 }
 
 const styles = StyleSheet.create({
+  stickers: { position: 'absolute', top: 10, left: 10, flexDirection: 'row', gap: 4 },
+  sticker: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  more: { borderColor: '#ffffff', borderStyle: 'solid' },
   card: { flex: 1, gap: Spacing.one },
   stageWrap: { position: 'absolute', top: Spacing.three, left: Spacing.three },
   stage: { backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 2 },

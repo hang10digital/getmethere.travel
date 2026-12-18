@@ -21,7 +21,7 @@ import type { Trip, User } from '@/lib/types';
 
 import { Avatar } from './avatar';
 import { BadgeMedal, metalColor, ProfileBadges, RankEmblem, RankPill } from './badge-ui';
-import { pinStyleOf, shownTitle } from '@/lib/profile-style';
+import { coverOf, pinStyleOf, shownTitle } from '@/lib/profile-style';
 import { ListCard, newListHref, useUserLists } from './list-ui';
 import { CardGrid } from './place-card';
 import { ThemedText } from './themed-text';
@@ -68,6 +68,9 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
   const socialCounts = useSocialCounts(user.id);
   const badges = badgeReport(user, trips, items, formatShortDistance, socialOf(user.id, trips, socialCounts, userLists, items));
   const title = shownTitle(user.profileStyle, badges);
+  // Trip stickers (Customize profile): a badge's earned date is the end of the trip that reached it.
+  const stickersFor = (t: Trip) =>
+    user.profileStyle?.stickers && t.endDate ? badges.earned.filter((b) => b.earnedOn === t.endDate) : undefined;
   const countries = summary.unCountries;
   const continents = summary.continents.length;
   const styles_ = user.travelStyles ?? [];
@@ -148,7 +151,7 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
   return (
     <View style={[styles.page, narrow && { gap: Spacing.four }]}>
       <View>
-        <Banner trips={shownTrips} cover={user.profileCoverUrl} seed={user.id} narrow={narrow} />
+        <Banner trips={shownTrips} cover={user.profileCoverUrl} art={coverOf(user.profileStyle)?.source} seed={user.id} narrow={narrow} />
         {narrow ? (
           <>
             <View style={[styles.identity, { marginTop: -avatarSize / 2 }]}>
@@ -214,7 +217,7 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
         <Section title={own ? 'Where you’ve been' : `Where ${first}’s been`} more={narrow ? undefined : viewAll('past', byTime.past.length)}>
           <TripRow narrow={narrow} width={width}>
             {(narrow ? byTime.past : row('past', byTime.past)).map((t) => (
-              <TripCard key={t.id} trip={t} note={note(t) || undefined} />
+              <TripCard key={t.id} trip={t} note={note(t) || undefined} stickers={stickersFor(t)} />
             ))}
           </TripRow>
         </Section>
@@ -224,7 +227,7 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
         <Section title={own ? 'Still dreaming up' : 'Planning'} more={narrow ? undefined : viewAll('undated', live(byTime.undated).length)}>
           <TripRow narrow={narrow} width={width}>
             {(narrow ? live(byTime.undated) : row('undated', live(byTime.undated))).map((t) => (
-              <TripCard key={t.id} trip={t} note={note(t) || undefined} />
+              <TripCard key={t.id} trip={t} note={note(t) || undefined} stickers={stickersFor(t)} />
             ))}
           </TripRow>
         </Section>
@@ -315,7 +318,7 @@ export function ProfileTeaser({ user, signedIn, actions }: { user: User; signedI
 }
 
 /** Up to three trip photos side by side (one, edge to edge, on phones), or a colour wash when there are none. */
-function Banner({ trips, cover, seed, narrow }: { trips: Trip[]; cover?: string; seed: string; narrow: boolean }) {
+function Banner({ trips, cover, art, seed, narrow }: { trips: Trip[]; cover?: string; art?: number; seed: string; narrow: boolean }) {
   // A cover photo picked in Edit profile wins; otherwise the best-liked trip covers.
   const photos = cover ? [{ id: 'cover', coverUrl: cover }] : [...trips].filter((t) => t.coverUrl).sort((a, b) => b.likes - a.likes);
   const shown = photos.slice(0, narrow ? 1 : 3);
@@ -323,7 +326,10 @@ function Banner({ trips, cover, seed, narrow }: { trips: Trip[]; cover?: string;
   return (
     <View style={[styles.banner, narrow && styles.bannerPhone, { height }]}>
       <LinearGradient colors={coverGradient(seed)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-      {shown.length > 0 ? (
+      {art ? (
+        // Cover art earned with a badge (Customize profile) wins over photos.
+        <Image source={art} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+      ) : shown.length > 0 ? (
         <View style={[StyleSheet.absoluteFill, { flexDirection: 'row', gap: 3 }]}>
           <Image source={{ uri: shown[0].coverUrl }} style={{ flex: 2 }} contentFit="cover" transition={200} />
           {shown.length > 1 ? (
