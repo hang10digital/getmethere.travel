@@ -17,6 +17,7 @@ import { feeDollars } from './card-guides';
 import { cardsWith, cardTitle, PERK_KINDS, perkText } from './card-perks';
 import { PET_RULES, PET_TRIPS } from './pet-rules';
 import { ROAMING_PLANS } from './phone-roaming';
+import { bumpText } from './passenger-rights';
 
 /**
  * What an article's interactive check knows, as plain text, so Ask AI (howtoText) can answer from it too.
@@ -103,6 +104,8 @@ export function widgetText(id: string): string {
       return noticeText();
     case 'sports-gear':
       return sportsGearText();
+    case 'bump-pay':
+      return bumpText();
     default:
       return '';
   }

@@ -16,13 +16,18 @@ type Rule = { months: number; text: string };
 const SCHENGEN: Rule = { months: 3, text: 'Valid at least 3 months after the day you leave the Schengen area, and issued in the last 10 years.' };
 const STAY: Rule = { months: 0, text: 'Valid for your whole stay.' };
 const SIX: Rule = { months: 6, text: 'Valid at least 6 months after you arrive. Airlines check this and can refuse to board you.' };
+const ENTRY: Rule = { months: 0, text: 'Valid on the day you arrive; no minimum beyond that. Keep it valid for the whole trip anyway.' };
 
-/** US passport holders, by country (checked December 2026 against travel.state.gov country pages). */
+/** US passport holders, by country (read on each travel.state.gov country page, December 18, 2026). */
 const RULES: Record<string, Rule> = {
   FR: SCHENGEN, IT: SCHENGEN, ES: SCHENGEN, DE: SCHENGEN, GR: SCHENGEN, PT: SCHENGEN, NL: SCHENGEN,
-  GB: STAY, IE: STAY, CA: STAY, MX: STAY, JP: STAY, AU: STAY,
+  GB: STAY, IE: STAY, JP: STAY,
+  CA: ENTRY, MX: ENTRY, AU: ENTRY,
   NZ: { months: 3, text: 'Valid at least 3 months after the day you leave.' },
-  TH: SIX, VN: SIX, ID: SIX, PH: SIX, SG: SIX, MY: SIX, CN: SIX, IN: SIX, AE: SIX, EG: SIX, KE: SIX, BR: SIX, PE: SIX,
+  SG: { months: 6, text: 'Valid at least 6 months after the day you leave.' },
+  BR: { months: 1, text: 'Valid at least 1 month when you arrive. You also need a visa, applied for before you go.' },
+  IN: { months: 6, text: 'Valid at least 6 months past the date you apply for the visa, with 2 blank pages.' },
+  TH: SIX, VN: SIX, ID: SIX, PH: SIX, MY: SIX, CN: SIX, AE: SIX, EG: SIX, KE: SIX, PE: SIX,
 };
 
 const PICKS = ['MX', 'CA', 'GB', 'FR', 'IT', 'ES', 'JP', 'TH', 'VN', 'ID', 'PH', 'SG', 'AE', 'AU', 'NZ', 'BR', 'PE', 'IN', 'CN', 'KE'];
