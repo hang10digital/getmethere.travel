@@ -96,65 +96,7 @@ export const MORE_COMPARES: TravelHowto[] = [
     tools: [L.basic, L.legroom, L.bags],
   },
   checked('pets-by-airline'),
-  {
-    id: 'babies-by-airline',
-    group: 'compare',
-    title: 'Flying with a baby by airline',
-    blurb: 'Lap infant fees, bassinets, strollers and car seats, airline by airline.',
-    cover: { file: 'Stroller&baby,japan.JPG', path: '2/22', credit: 'katorisi, CC BY' },
-    keywords: ['baby', 'babies', 'infant', 'lap infant', 'lap child', 'bassinet', 'stroller', 'pushchair', 'car seat', 'flying with a baby', 'baby on plane', 'toddler', 'under 2', 'formula', 'breast milk'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'users', label: 'Lap infant (US)', value: 'Free, under 2' },
-      { icon: 'globe', label: 'Lap infant abroad', value: '~10% of fare + taxes' },
-      { icon: 'bed', label: 'Bassinet', value: 'Ask early, long-haul' },
-      { icon: 'luggage', label: 'Stroller and car seat', value: 'Free to check' },
-    ],
-    sections: [
-      {
-        heading: 'Seat or lap?',
-        blocks: [
-          {
-            kind: 'cards',
-            items: [
-              { icon: 'users', title: 'Lap infant', tag: 'Under 2', text: 'Free on US domestic flights. On international trips airlines charge about 10% of the adult fare plus taxes. One lap infant per adult.' },
-              { icon: 'check', title: 'Own seat', tag: 'Safest', text: 'Pay for a seat and bring an FAA-approved car seat. Many airlines sell infant seats at a discount on international flights.' },
-            ],
-          },
-          {
-            kind: 'table',
-            head: ['Airline', 'Bassinets', 'Free to check'],
-            rows: [
-              ['[American](/airlines/AA)', 'Long-haul widebodies, request ahead', 'Stroller and car seat'],
-              ['[Delta](/airlines/DL)', 'Long-haul widebodies, request ahead', 'Stroller and car seat'],
-              ['[United](/airlines/UA)', 'Long-haul widebodies, request ahead', 'Stroller and car seat'],
-              ['[Alaska](/airlines/AS)', 'None', 'Stroller and car seat'],
-              ['[Southwest](/airlines/WN)', 'None', 'Stroller and car seat'],
-              ['British Airways, Emirates, Qatar, Singapore', 'Most long-haul flights, request ahead', 'Stroller and car seat'],
-            ],
-            note: 'Checked December 2026. Bassinets have weight and size limits (often around 10–11 kg) and are first come, first served.',
-          },
-        ],
-      },
-      {
-        heading: 'Making it easier',
-        blocks: [
-          {
-            kind: 'checklist',
-            items: [
-              'Baby formula, breast milk and baby food are allowed through security in reasonable amounts: tell the officer.',
-              'Feed on take-off and landing to help little ears.',
-              'Gate-check the stroller and get it back at the aircraft door.',
-              'Bring a birth certificate for a lap infant; airlines can ask for proof of age.',
-              'Babies need their own passport to fly abroad.',
-            ],
-          },
-        ],
-      },
-    ],
-    tools: [L.kids, { href: '/how-to/seat-and-change-fees', icon: 'users', title: 'Family seating rules', note: 'Which airlines seat kids with you free.' }, { href: '/how-to/carry-on-rules', icon: 'luggage', title: 'Carry-on and liquids', note: 'Milk and formula through security.' }],
-  },
+  checked('babies-by-airline'),
   {
     id: 'premium-economy-compared',
     group: 'compare',

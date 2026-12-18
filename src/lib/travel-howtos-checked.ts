@@ -949,4 +949,154 @@ const pets: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets];
+const babies: TravelHowto = {
+  id: 'babies-by-airline',
+  group: 'compare',
+  title: 'Flying with a baby by airline',
+  blurb: 'Lap infant rules on each big US airline: how young a baby can fly, what lap infants cost abroad, bassinets, free strollers and car seats, and getting milk and formula through security.',
+  cover: { file: 'Stroller&baby,japan.JPG', path: '2/22', credit: 'katorisi, CC BY' },
+  keywords: ['baby', 'babies', 'infant', 'lap infant', 'lap child', 'bassinet', 'skycot', 'stroller', 'pushchair', 'car seat', 'flying with a baby', 'baby on plane', 'toddler', 'under 2', 'formula', 'breast milk', 'newborn', 'how old does a baby have to be to fly', 'infant fare', 'lap infant fee'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: '2026-12-18',
+  glance: [
+    { icon: 'users', label: 'Lap infant (US)', value: 'Free, under 2' },
+    { icon: 'globe', label: 'Lap infant abroad', value: 'Taxes, sometimes ~10% of fare' },
+    { icon: 'clock', label: 'Youngest', value: '2 days (American)' },
+    { icon: 'luggage', label: 'Stroller + car seat', value: 'Free to check' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'A baby **under 2** can fly on your lap **free on US domestic flights**, one lap infant per adult. On international trips you pay something: Alaska, JetBlue and Southwest charge only taxes and fees, while American and Delta can charge a share of the adult fare (Delta says usually about **10%**). The child must still be under 2 on the last flight home, or they need a seat.' },
+        { kind: 'p', text: 'Every big US airline lets you check a **stroller and a car seat free**, at the counter or the gate. The **FAA** says the safest place for a child under two is their own seat in an approved car seat, not your lap, and buying that seat is the only way to be sure you can use one.' },
+      ],
+    },
+    {
+      heading: 'Airline by airline',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Newborns from', 'Lap infant abroad', 'Bassinets'],
+          rows: [
+            [link('AA', 'American'), '2 days (doctor’s letter under 7 days)', 'Taxes and a share of the adult fare', '777 and 787 jets, at the gate, up to 20 lb; not in First or Business'],
+            [link('DL', 'Delta'), '7 days (younger with a doctor’s letter)', 'Usually about 10% of the adult fare', 'SkyCots on long flights, under 25 lb and 26 in, two a plane; request ahead'],
+            [link('UA', 'United'), '7 days', 'Ask United', 'Polaris business and some international economy; call to check'],
+            [link('AS', 'Alaska'), 'No set minimum (ask your doctor)', 'Taxes and fees, about $18 from Canada or Mexico', 'None'],
+            [link('B6', 'JetBlue'), '3 days (doctor’s note under 14 days)', 'An infant fee on flights to the US', 'None'],
+            [link('WN', 'Southwest'), 'Over 14 days', 'Government taxes and fees', 'None'],
+          ],
+          note: 'From each airline’s infant page (American, Delta, Alaska, JetBlue, Southwest) and Upgraded Points’ United guide (July 2026), read 18 December 2026. A lap infant is always one per adult, and never in an exit row.',
+        },
+        {
+          kind: 'bars',
+          suffix: ' days',
+          items: [
+            { label: 'American', value: 2, href: '/airlines/AA' },
+            { label: 'JetBlue', value: 3, href: '/airlines/B6' },
+            { label: 'Delta', value: 7, href: '/airlines/DL' },
+            { label: 'United', value: 7, href: '/airlines/UA' },
+            { label: 'Southwest', value: 15, href: '/airlines/WN' },
+          ],
+          note: 'The youngest a baby can fly, in days. American wants a doctor’s letter under 7 days, JetBlue under 14 days and Delta under 7 days. Southwest wants babies older than 14 days. Alaska sets no minimum.',
+        },
+      ],
+    },
+    {
+      heading: 'Lap or their own seat?',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'users', title: 'Lap infant', tag: 'Cheapest', text: 'Free in the US. You get no extra bag for the baby on most airlines (Alaska counts the diaper bag in your own carry-on; American allows one diaper bag per child). Only one lap infant per row on some planes, because of the oxygen masks.' },
+            { icon: 'check', title: 'Own seat', tag: 'Safest', text: 'The only way to be sure you can use a car seat. It must say “certified for use in aircraft”, goes in a window seat, and never in an exit row or aisle seat. Delta doesn’t allow booster seats.' },
+          ],
+        },
+        { kind: 'tip', title: 'Ask about an empty seat', text: 'If you fly with a lap infant and the flight isn’t full, ask at the gate about an open seat next to you. Delta lets you use a car seat in an open seat in your row.' },
+      ],
+    },
+    {
+      heading: 'Strollers, car seats and baby bags',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Free to check', 'Good to know'],
+          rows: [
+            [link('AA', 'American'), '1 stroller + 1 car seat', '1 carry-on diaper bag per child'],
+            [link('DL', 'Delta'), 'Stroller + car seat', 'A breast pump and cooler bag are an extra free carry-on'],
+            [link('UA', 'United'), 'Stroller + car seat', 'Gate-check them, or bring a car seat on board for a seat you bought'],
+            [link('AS', 'Alaska'), 'Stroller + car seat', 'Stroller-wagons too, if they fold under 90 in and 35 lb'],
+            [link('B6', 'JetBlue'), '1 stroller + 1 car seat', 'One diaper bag; no car seats in most Mint suites'],
+            [link('WN', 'Southwest'), '1 stroller + 1 car seat per child', 'Pack ’n plays count as a normal bag'],
+          ],
+          note: 'None of these count toward your bag allowance. Read 18 December 2026.',
+        },
+      ],
+    },
+    {
+      heading: 'Milk, formula and security',
+      blocks: [
+        {
+          kind: 'checklist',
+          items: [
+            'Formula, breast milk, toddler drinks and baby food (pouches too) can go through security in amounts over 3.4 oz, outside the quart bag.',
+            'Tell the officer at the start and take them out to be screened on their own. Clear bottles are easier to screen than pouches.',
+            'Ice packs and gel packs to keep them cool are allowed, with or without milk.',
+            'Strollers, baby carriers and car seats go through the X-ray; bigger ones get a hand check.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Before you go',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Add the baby to the booking', text: 'Lap infants still need to be on the reservation, with the name on their ID and date of birth. On Delta you can add one in My Trips.' },
+            { title: 'Bring proof of age', text: 'A birth certificate or passport. Southwest won’t take screenshots, photos or vaccination records, and makes you buy a seat without proof.' },
+            { title: 'Get a passport for trips abroad', text: 'Babies need their own passport to fly internationally.' },
+            { title: 'Ask for a bassinet early', text: 'On American they go first come, first served at the gate; on Delta request one through reservations.' },
+            { title: 'Feed on take-off and landing', text: 'Sucking helps little ears with the pressure change.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'How old does a baby have to be to fly?', a: 'American takes babies from 2 days old (with a doctor’s letter under 7 days), JetBlue from 3 days, Delta and United from 7 days and Southwest once they’re over 14 days old. Alaska sets no minimum but suggests asking your doctor.' },
+            { q: 'Do lap infants fly free?', a: 'Yes, on US domestic flights. Internationally you pay taxes and fees, and some airlines (American, Delta) also charge a share of the adult fare, often about 10%.' },
+            { q: 'What if my baby turns 2 during the trip?', a: 'On American the child must be under 2 for the whole trip, so you need a seat for the flight home. Check with your airline before you book.' },
+            { q: 'Can I bring a car seat on the plane?', a: 'Yes, if it’s labelled “certified for use in aircraft” and your child has a seat. It goes by the window, never in an exit row.' },
+            { q: 'Can I take breast milk or formula through security?', a: 'Yes, more than 3.4 oz, outside the quart bag. Tell the officer at the start of screening.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/how-to/family-seating-by-airline', icon: 'users', title: 'Family seating by airline', note: 'Which airlines seat kids with you free.' },
+    { href: '/how-to/travelling-with-kids', icon: 'users', title: 'Travelling with kids', note: 'Documents, seats and sanity.' },
+    TOOLS.carryOn,
+  ],
+  sources: [
+    { label: 'American Airlines: travelling with children', url: 'https://www.aa.com/i18n/travel-info/special-assistance/traveling-children.jsp' },
+    { label: 'Delta: children and infant travel', url: 'https://www.delta.com/us/en/children-infant-travel/overview' },
+    { label: 'Delta: infant air travel', url: 'https://www.delta.com/us/en/children-infant-travel/infant-travel' },
+    { label: 'Delta: children and infant baggage items', url: 'https://www.delta.com/us/en/baggage/special-items/children-infant-items' },
+    { label: 'Alaska Airlines: travelling with infants and children', url: 'https://www.alaskaair.com/content/travel-info/policies/traveling-with-lap-infants' },
+    { label: 'JetBlue: travelling with lap infants', url: 'https://www.jetblue.com/help/traveling-with-lap-infants' },
+    { label: 'Southwest: flying with infants', url: 'https://support.southwest.com/helpcenter/article/flying-with-infants' },
+    { label: 'Upgraded Points: flying United with kids (Jul 2026)', url: 'https://upgradedpoints.com/travel/airlines/flying-united-with-kids/' },
+    { label: 'FAA: flying with children', url: 'https://www.faa.gov/travelers/fly_children' },
+    { label: 'TSA: travelling with children', url: 'https://www.tsa.gov/travel/special-procedures/traveling-children' },
+    { label: 'The Points Guy: flying with a lap infant', url: 'https://thepointsguy.com/guide/flying-with-lap-infant/' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies];
