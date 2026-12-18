@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import {
   BadgeChip,
-  BadgeTile,
   RankCard,
   TrackCard,
   trackState,
@@ -162,9 +161,7 @@ export default function BadgesScreen() {
         const all = report.tracks.filter((t) => t.group === g.id);
         const levels = all.flatMap((t) => t.badges);
         const done = all.filter((t) => !t.next).length;
-        // Earned badges are centred tiles, the same size as the cards on the other tabs, all shown.
-        const compact = filter === "earned";
-        const showAll = compact || !!openGroups[g.id];
+        const showAll = !!openGroups[g.id];
         const shown = showAll ? tracks : tracks.slice(0, PER_SECTION);
         return (
           <View key={g.id} style={styles.section}>
@@ -182,18 +179,6 @@ export default function BadgesScreen() {
                 levels
               </ThemedText>
             </View>
-            {compact ? (
-              <Grid
-                minWidth={300}
-                max={3}
-                gap={Spacing.three}
-                rowGap={Spacing.three}
-              >
-                {shown.map((t) => (
-                  <BadgeTile key={t.id} track={t} large />
-                ))}
-              </Grid>
-            ) : (
               <Grid
                 minWidth={300}
                 max={3}
@@ -204,8 +189,7 @@ export default function BadgesScreen() {
                   <TrackCard key={t.id} track={t} />
                 ))}
               </Grid>
-            )}
-            {!compact && tracks.length > PER_SECTION ? (
+            {tracks.length > PER_SECTION ? (
               <Pressable
                 onPress={() =>
                   setOpenGroups((o) => ({ ...o, [g.id]: !showAll }))
