@@ -23,7 +23,7 @@ export function BudgetBagCheck() {
       <ThemedText type="smallBold">Does my bag fly free on Europe’s budget airlines?</ThemedText>
       <Row style={{ gap: Spacing.two, flexWrap: 'wrap' }}>
         {['Height (cm)', 'Width (cm)', 'Depth (cm)'].map((label, i) => (
-          <Field key={label} width={100} label={label} value={sides[i]} onChangeText={set(i)} keyboardType="decimal-pad" maxLength={5} />
+          <Field key={label} width={94} label={label} value={sides[i]} onChangeText={set(i)} keyboardType="decimal-pad" maxLength={5} />
         ))}
       </Row>
       {ready

@@ -2702,10 +2702,10 @@ const trustedTravel: TravelHowto = {
         {
           kind: 'bars',
           unit: '$',
-          items: [...TTP_PROGRAMS].sort((a, b) => b.fiveYears - a.fiveYears).map((p) => ({ label: p.name, value: p.fiveYears })),
+          items: [...TTP_PROGRAMS].sort((a, b) => b.fiveYears - a.fiveYears).map((p) => ({ label: p.id === 'mpc' ? 'Mobile Passport' : p.name, value: p.fiveYears })),
           note: 'One adult, highest listed price. CLEAR+ at $219 a year for five years. PreCheck at Telos’s $85.',
         },
-        { kind: 'p', text: 'Per year, Global Entry and NEXUS work out to $24 and PreCheck to about $16–17. CLEAR+ costs more in one year than Global Entry does in five, which is why most people only keep it when a card pays for it.' },
+        { kind: 'p', text: 'Per year, Global Entry and NEXUS work out to $24 and PreCheck to about $16–17. CLEAR+ costs more in one year than Global Entry does in five, so it’s best value when a card pays for it.' },
       ],
     },
     {
@@ -3284,7 +3284,7 @@ const airlineStatus: TravelHowto = {
     {
       heading: 'The short answer',
       blocks: [
-        { kind: 'p', text: 'All five big US airlines now give status for **what you spend**, not how far you fly. Delta’s first tier needs **$5,000 MQDs** (about $5,000 of Delta tickets, or less with a Delta Amex card), United’s **6,000 PQPs** with at least four United flights, American’s **40,000 Loyalty Points** (miles earned from flying, cards and partners all count), Alaska’s **20,000 status points**, and Southwest’s new Silver **35,000 tier points or 25 flights**.' },
+        { kind: 'p', text: 'The big US airlines now give status mostly for **what you spend**, not how far you fly. Delta’s first tier needs **$5,000 MQDs** (about $5,000 of Delta tickets, or less with a Delta Amex card), United’s **6,000 PQPs** with at least four United flights, American’s **40,000 Loyalty Points** (miles earned from flying, cards and partners all count), Alaska’s **20,000 status points**, and Southwest’s new Silver **35,000 tier points or 25 flights**.' },
         { kind: 'p', text: 'Every entry tier gets you **one free checked bag** and better seats or upgrades. The middle tiers add a second bag and the alliance status that opens partner lounges on international trips. The top tiers add a third bag and the first pick of upgrades.' },
         { kind: 'p', text: 'Big changes land in 2027: United goes to PQPs only and raises 1K to 32,000; American raises Platinum, Platinum Pro and Executive Platinum from March 1 and adds a Silverbird tier; and Southwest swaps A-List for Silver, Gold and Platinum, with the Companion Pass tied to Platinum.' },
       ],
@@ -3309,8 +3309,8 @@ const airlineStatus: TravelHowto = {
       blocks: [
         {
           kind: 'table',
-          head: ['Airline', 'Entry', 'Second', 'Third', 'Top'],
-          rows: STATUS_PROGRAMS.map((p) => [link(p.code, p.airline), ...[0, 1, 2, 3].map((i) => (p.tiers[i] ? String(p.tiers[i].bags) : '–'))]),
+          head: ['Airline', 'Free bags by tier'],
+          rows: STATUS_PROGRAMS.map((p) => [link(p.code, p.airline), p.tiers.map((t) => `${t.name.replace(/ Medallion$/, '').replace(/^Premier /, '')} ${t.bags}`).join(' · ')]),
           note: 'Domestic flights in economy. Delta adds one more free bag on international flights at every tier. Alaska’s free bags cover companions on the same booking too.',
         },
         { kind: 'tip', title: 'Or just get the card', text: 'A co-brand card gets a free first bag without status, often for the whole booking: see [travel card perks compared](/how-to/travel-card-perks).' },
@@ -3321,9 +3321,24 @@ const airlineStatus: TravelHowto = {
       blocks: [
         {
           kind: 'table',
-          head: ['Tier', 'Upgrades', 'Alliance', 'Lounges'],
-          rows: STATUS_PROGRAMS.flatMap((p) => p.tiers.map((t) => [`**${p.airline} ${t.name}**`, t.upgrades, t.alliance, t.lounges])),
-          note: 'Delta, United and American upgrades are for flights within North America, and clear in order of status. Alliance lounges are for international trips on a partner airline.',
+          head: ['Airline', 'Upgrades'],
+          rows: [
+            [link('DL', 'Delta'), 'Unlimited at every tier, clearing 24 hours out for Silver up to 120 hours for Platinum and Diamond'],
+            [link('UA', 'United'), 'From the day you fly (Silver) to 96 hours out (1K); Platinum and 1K also get PlusPoints'],
+            [link('AA', 'American'), 'From 24 hours out (Gold) to 100 hours out (Executive Platinum)'],
+            [link('AS', 'Alaska'), 'First class at booking on more fares at each tier; Titanium adds global flights'],
+            [link('WN', 'Southwest'), 'No upgrades: better seats at booking (Extra Legroom from Gold)'],
+          ],
+          note: 'Delta, United and American upgrades are for flights within North America and clear in order of status.',
+        },
+        {
+          kind: 'table',
+          head: ['Airline', 'Alliance status by tier', 'Partner lounges from'],
+          rows: STATUS_PROGRAMS.map((p) => {
+            const lounge = p.tiers.find((t) => t.lounges !== 'None');
+            return [link(p.code, p.airline), p.tiers.map((t) => t.alliance).join(' · '), lounge ? lounge.name : 'None'];
+          }),
+          note: 'Alliance lounges are for international trips on a partner airline. Southwest isn’t in an alliance.',
         },
       ],
     },
