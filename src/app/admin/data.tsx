@@ -10,8 +10,10 @@ import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { ago } from '@/lib/admin';
 import { loadDataHealth, loadMapPoints, mapPointAction, restoreRecord, runMapCheck, runRecheck, setReportStatus, type DataHealth, type HealthReport, type MapPointRow } from '@/lib/data-health';
-import { contentLevels, LEVEL_LABEL, LEVELS, levelOf } from '@/lib/content-levels';
+import { contentLevels, LEVEL_LABEL, LEVELS, levelOf, type LevelGroup } from '@/lib/content-levels';
 import { DONE } from '@/lib/data-done';
+import { LOUNGES } from '@/lib/lounges';
+import { loadDbLevels, loadPlacePhotoCount } from '@/lib/place-levels';
 import { HIDE_UNVERIFIED, KIND_LABEL } from '@/lib/data-trust';
 import { hostOf } from '@/lib/source-tiers';
 
@@ -40,6 +42,10 @@ export default function AdminDataHealth() {
   const [maps, setMaps] = useState<MapPointRow[]>([]);
   const [mapping, setMapping] = useState(false);
   useLoad(() => loadMapPoints().then(setMaps).catch(() => setMaps([])), `maps:${round}`);
+  const [dbLevels, setDbLevels] = useState<LevelGroup[]>([]);
+  useLoad(() => loadDbLevels().then(setDbLevels).catch(() => setDbLevels([])), 'db-levels');
+  const [placePhotos, setPlacePhotos] = useState<number | null>(null);
+  useLoad(() => loadPlacePhotoCount().then(setPlacePhotos).catch(() => setPlacePhotos(null)), 'place-photos');
 
   const act = (fn: () => Promise<string | void>) => async () => {
     setError(null);
@@ -61,19 +67,25 @@ export default function AdminDataHealth() {
   // ledger doesn't hold (places, events, cities) have no levels yet, so verified counts as done there.
   const doneOf = (c: (typeof counts)[number]) => DONE[c.kind]?.done ?? Number(c.verified ?? 0);
   const doneAll = counts.reduce((n, c) => n + doneOf(c), 0);
+  // Photo status, apart from content: how many show a photo of that very thing rather than a stock one.
+  const photoOf = (kind: string): number | null =>
+    kind === 'lounge' ? LOUNGES.filter((l) => l.photo).length : kind === 'place' ? placePhotos : (DONE[kind]?.photo ?? null);
   const exceptions = (data?.reports ?? []).filter((r) => r.status === 'not_confirmed');
   const lastRun = data?.runs[0];
-  const levels = contentLevels();
+  const levels = [...contentLevels(), ...dbLevels];
   // Level counts sit under their kind in By kind (hotel groups and brands share one row of levels).
   const levelsOf = (kind: string) => levels.find((g) => g.kind === kind);
-  const levelLine = (g: (typeof levels)[number]) =>
-    LEVELS.filter((l) => g.counts[l]).map((l) => `${g.counts[l].toLocaleString()} ${LEVEL_LABEL[l].toLowerCase()}`).join(' · ');
+  const sizes = (c: Partial<Record<string, number>>) =>
+    LEVELS.filter((l) => c[l]).map((l) => `${c[l]!.toLocaleString()} ${LEVEL_LABEL[l].toLowerCase()}`).join(' · ');
+  const levelLine = (g: LevelGroup) => `${sizes(g.counts)}${g.aim ? `. Aiming for: ${sizes(g.aim)}` : ''}`;
+  // Kinds with levels but no row above (cities and neighbourhoods aren't fact records) show them here instead.
+  const shownAbove = new Set(counts.map((c) => c.kind));
 
   return (
     <Screen>
       <AdminNav
         title="Data health"
-        intro="How sure we are of each fact, and how close each record is to Done: the finish line for everything we publish, meaning verified and, for kinds with levels (airports, lounges, airlines, hotel groups and brands, countries), a full guide. Verified = every fact read on the pages listed with it, on a saved date, at least one of them official. Sourced = a trusted link is saved (a home page, an organiser’s site, a reference) but it wasn’t checked fact by fact. Unverified = no source yet, and hidden from travellers where the kind says so. Every Friday the re-check confirms what it can, takes down what its source no longer backs, and applies travellers’ fixes a trusted page confirms."
+        intro="Done = verified, and written at the size it deserves (Short, Regular or Full guide). Verified = every fact read on official pages, dated. Sourced = a trusted link, not checked fact by fact. Unverified = no source yet. Photo = pages showing a photo of that very thing, not a stock picture. The Friday re-check keeps them current."
       />
       <ErrorText message={error ?? loadError} />
       {notice ? (
@@ -124,7 +136,7 @@ export default function AdminDataHealth() {
             <ThemedText type="smallBold" style={styles.kindCol}>
               Kind
             </ThemedText>
-            {['Done', 'Verified', 'Sourced', 'Unverified', 'Down', 'Oldest check'].map((h) => (
+            {['Done', 'Photo', 'Verified', 'Sourced', 'Unverified', 'Down', 'Oldest check'].map((h) => (
               <ThemedText key={h} type="smallBold" style={styles.numCol}>
                 {h}
               </ThemedText>
@@ -146,6 +158,9 @@ export default function AdminDataHealth() {
                 <ThemedText type="small" style={styles.numCol}>
                   {doneOf(c)}
                   {sum ? <ThemedText type="small" themeColor="textSecondary">{` (${Math.round((doneOf(c) / sum) * 100)}%)`}</ThemedText> : null}
+                </ThemedText>
+                <ThemedText type="small" style={styles.numCol} themeColor={photoOf(c.kind) == null ? 'textSecondary' : undefined}>
+                  {photoOf(c.kind) == null ? '–' : `${photoOf(c.kind)!.toLocaleString()}/${(c.kind === 'lounge' ? LOUNGES.length : sum).toLocaleString()}`}
                 </ThemedText>
                 <ThemedText type="small" style={styles.numCol}>
                   {c.verified}
@@ -224,12 +239,17 @@ export default function AdminDataHealth() {
 
       <Section
         title="Next to move up a level"
-        note="Levels (shown under each kind above): Listed = only facts with a source, any intro built from those facts. Short guide = the practical things people look up, read on official or operator pages. Full guide = the long article. Hidden = not checked yet, kept off the site. Busiest first (passengers for airports and lounges, list order otherwise)."
+        note="Listed = only facts with a source. Short, Regular and Full guide = written up, as long as the page needs to be to cover what people look for (checked against the top search results), never padded. Hotel brands and lounges finish at Short; places each aim for their own size (Full for big museums, parks and icons; Regular for museums and better-known sights; Short for cafés, restaurants, stays, tours and lessons). Busiest first."
       >
         <View style={{ gap: Spacing.three }}>
           {levels.map((g) => (
             <View key={g.kind} style={{ gap: 4 }}>
               <ThemedText type="smallBold">{g.label}: next to move up</ThemedText>
+              {!shownAbove.has(g.kind as never) ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {`${g.total.toLocaleString()} in all: ${levelLine(g)}`}
+                </ThemedText>
+              ) : null}
               {g.next.map((n) => (
                 <View key={n.key} style={styles.titleRow}>
                   <Link href={n.path as never}>
