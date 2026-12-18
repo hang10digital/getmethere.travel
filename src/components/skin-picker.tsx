@@ -50,7 +50,7 @@ export function SkinGrid({
   // Phones: smaller pictures so three fit a row (47 travellers two to a row is a long scroll).
   const narrow = useWindowDimensions().width < 440;
   const size = narrow ? Math.min(wanted, 56) : wanted;
-  const { onLayout, cellWidth } = usePickerColumns(narrow ? 104 : 128);
+  const { onLayout, cellWidth } = usePickerColumns(narrow ? 104 : 110);
   const worn = parseSkin(value);
   const wornVariant = worn && value !== worn.skin.id;
   // "as" and 0 mean each traveller as first drawn.

@@ -34,7 +34,7 @@ export function AvatarLibrary({
   report?: BadgeReport;
 }) {
   const theme = useTheme();
-  const { onLayout, cellWidth } = usePickerColumns(124);
+  const { onLayout, cellWidth } = usePickerColumns(110);
   const [tab, setTab] = useState<"skins" | "art" | "photos">(
     TRAVEL_PHOTOS.some((p) => p.id === value)
       ? "photos"
