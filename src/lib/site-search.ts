@@ -215,6 +215,14 @@ export function searchLocal(query: string): SearchHit[] {
     if (e.named && score < 3 && namedIn(terms, ...e.named)) score = 3;
     if (e.code && codes.has(e.code) && (only || e.hit.kind !== 'country')) score = Math.max(score, only ? e.codeScore! : e.codeScore! - 1);
     if (e.boost && score > 0) score = e.boost(score, matchScore(q, e.hit.title));
+    // A country named in full ("france") leads everything, its cities included; half-typed ("fran") it still
+    // beats look-alike cities (Frankfurt) and the cities inside it.
+    if (e.hit.kind === 'country') {
+      const name = norm(e.hit.title);
+      const typed = norm(q).trim();
+      if (name === typed) score = Math.max(score, 6);
+      else if (typed.length >= 3 && name.startsWith(typed) && typed.length * 2 >= name.length) score = Math.max(score, 5);
+    }
     if (score > 0) hits.push({ ...e.hit, score });
   }
   return hits;
@@ -257,7 +265,8 @@ export async function searchRemote(query: string): Promise<SearchHit[]> {
   for (const { c, score } of named) {
     hits.push({ kind: 'city', title: c.name, note: [c.country, c.tripCount ? `${c.tripCount} trip${c.tripCount === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '), href: `/places/${citySlug(c.key)}` as Href, score: score + 1 });
     // Shortcuts for the best city: its trips and lists.
-    if (hits.length === 1 && score >= 3) {
+    // Only when the search named the city itself: "france" finds Paris, but isn't asking for trips to Paris.
+    if (hits.length === 1 && score >= 3 && (matchScore(q, c.name) >= 3 || namedIn(terms, c.name))) {
       hits.push({ kind: 'shortcut', title: `Trips to ${c.name}`, note: 'Real trips travellers shared', href: { pathname: '/world/trips', params: { to: c.name } } as Href, score: 3 });
       hits.push({ kind: 'shortcut', title: `Lists for ${c.name}`, note: 'Travellers’ favourite spots', href: { pathname: '/world/lists', params: { to: c.name } } as Href, score: 2 });
       hits.push({ kind: 'shortcut', title: `Routes through ${c.name}`, note: 'Where travellers go before and after', href: { pathname: '/world/routes', params: { city: c.key } } as Href, score: 2 });

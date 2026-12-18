@@ -322,7 +322,9 @@ export function searchPlaces(typed: string, opts: { continents?: boolean; known?
     const exact = n === q;
     const start = n.startsWith(q);
     if (!start && !n.includes(` ${q}`)) return;
-    const score = (exact ? 0 : start ? 100 : 200) + (opts.known?.has(p.key) ? 0 : 50) + KIND_ORDER[p.kind] * 3 - p.size;
+    // A country typed in full or half-typed ("fran") counts as known, so busy cities (Frankfurt) don't jump it.
+    const bigCountry = p.kind === 'country' && start && q.length >= 3 && q.length * 2 >= n.length;
+    const score = (exact ? 0 : start ? 100 : 200) + (opts.known?.has(p.key) || bigCountry ? 0 : 50) + KIND_ORDER[p.kind] * 3 - p.size;
     out.push({ p, score });
   };
 
