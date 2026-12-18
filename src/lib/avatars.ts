@@ -392,7 +392,10 @@ export function unlockNeeds(
   if (!b) return u.label;
   // Must fit on one line under a picture: a long badge name falls back to what to do, then to the badge title.
   if (b.name.length <= 17) return `Earn ${b.name}`;
-  if (b.goal.length <= 22) return b.goal;
+  const goal = b.goal.replace(/\b1 (\w)/, (_, c: string) =>
+    /[aeiou]/i.test(c) ? `an ${c}` : `a ${c}`,
+  ); // "See 1 waterfall" -> "See a waterfall"
+  if (goal.length <= 22) return goal;
   if (b.name.length <= 18) return `Earn ${b.name}`;
   return `Earn ${t!.title}`;
 }
