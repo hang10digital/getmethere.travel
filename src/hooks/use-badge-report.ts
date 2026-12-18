@@ -6,7 +6,7 @@ import { badgeReport, socialOf, type BadgeReport } from "@/lib/badges";
 import { formatShortDistance, usePrefs } from "@/lib/prefs";
 import {
   selectCurrentUser,
-  selectMyTripsAll,
+  selectMyTrips,
   selectUser,
   useStore,
   type State,
@@ -30,7 +30,7 @@ export function useBadgeReport(id: string | undefined): {
   const me = useStore(selectCurrentUser);
   const self = !!uid && me?.id === uid;
   const user = useStore(selectUser(uid), uid);
-  const mine = useStore(selectMyTripsAll);
+  const mine = useStore(selectMyTrips);
   const theirs = useStore(
     (s: State) =>
       s.trips.filter(

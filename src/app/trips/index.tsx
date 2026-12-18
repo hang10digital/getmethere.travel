@@ -7,6 +7,7 @@ import { FilterBar, SearchBox, ShowMore, usePaging } from '@/components/explore-
 import { NextTrip } from '@/components/next-trip';
 import { useSavedShelves, type Entry, type TravelGroup } from '@/components/liked-things';
 import { filterVotes, useMyVotes, VoteFilterChips, type VoteFilter } from '@/components/my-votes';
+import { ArchivedTripCard, ARCHIVED_NOTE } from '@/components/archived-trip';
 import { CardGrid } from '@/components/place-card';
 import { HoverHint } from '@/components/hover-hint';
 import { LineIcon, type LineIconName } from '@/components/line-icon';
@@ -108,7 +109,8 @@ export default function MyTravelScreen() {
   const authReady = useStore(selectAuthReady);
   const allTrips = useStore(selectMyTripsAll);
   const trips = allTrips.filter((t) => !t.archived);
-  const archived = allTrips.filter((t) => t.archived);
+  // Archived trips are locked: only their owner sees them, as a name and dates (no plans loaded).
+  const archived = allTrips.filter((t) => t.archived && t.ownerId === user?.id);
   const owned = useStore(selectOwnedTripCount);
   const { loading, error } = useLoad(loadMyTrips, user?.id ?? '');
   const users = useStore((s) => s.users);
@@ -119,8 +121,8 @@ export default function MyTravelScreen() {
   // New chat messages on each trip, shown on its card.
   useLoad(loadUnreadComments, user?.id ?? '');
   // Plans on each trip: what's booked sets its stage, and the cards show where it goes.
-  const tripIds = allTrips.map((t) => t.id).join(',');
-  useLoad(() => loadItemsFor(allTrips.map((t) => t.id)), tripIds);
+  const tripIds = trips.map((t) => t.id).join(',');
+  useLoad(() => loadItemsFor(trips.map((t) => t.id)), tripIds);
   const snapshot = useStore((s) => s);
   const allItems = snapshot.items;
   const saved = useSavedShelves();
@@ -191,19 +193,14 @@ export default function MyTravelScreen() {
       </View>
     );
   };
-  const archivedCard = (t: Trip) => (
-    <View key={t.id} style={{ gap: Spacing.two }}>
-      <TripCard trip={t} noteNode={noteRow(t)} facts={tripFacts(t, allItems.filter((i) => i.tripId === t.id))} />
-      {t.ownerId === user.id ? <Chip label="Unarchive" onPress={() => updateTrip(t.id, { archived: false }).catch((e: Error) => setRsvpError(e.message))} /> : null}
-    </View>
-  );
+  const archivedCard = (t: Trip) => <ArchivedTripCard key={t.id} trip={t} />;
   const mine: TravelGroup[] = [
     { value: 'invites', label: 'Invites', title: "You're invited", entries: invites.map((t) => tripEntry(t, inviteCard(t))) },
     { value: 'upcoming', label: 'Upcoming', title: 'Upcoming', hint: 'Booked: at least one flight or stay is marked ✓ Booked.', entries: upcoming.map((t) => tripEntry(t)) },
     { value: 'planning', label: 'Planning', title: 'Planning', hint: 'Dates set, nothing booked yet. Mark a flight or stay ✓ Booked and it moves up to Upcoming.', entries: planning.map((t) => tripEntry(t)) },
     { value: 'drafts', label: 'Dreaming', title: 'Dreaming', hint: 'No dates yet. Give it dates (Trip settings) or add a flight or stay and it moves up to Planning.', entries: drafts.map((t) => tripEntry(t)) },
     { value: 'past', label: 'Past', title: 'Past trips', entries: past.map((t) => tripEntry(t)) },
-    { value: 'archived', label: 'Archived', title: 'Archived', hint: 'Put away from your shelves. They still count towards your trip limit, profile numbers and badges.', entries: archived.map((t) => tripEntry(t, archivedCard(t))) },
+    { value: 'archived', label: 'Archived', title: 'Archived', hint: `${ARCHIVED_NOTE} Unarchive to bring one back (you need room under your trip limit).`, entries: archived.map((t) => tripEntry(t, archivedCard(t))) },
   ].filter((g) => g.entries.length > 0);
 
   const voteGroups = myVotes.group.entries.length ? [votesGroup] : [];
@@ -367,7 +364,7 @@ export default function MyTravelScreen() {
       {!current && plan.tripLimit !== null && owned >= plan.tripLimit - Math.min(5, Math.ceil(plan.tripLimit * 0.2)) && (
         <ThemedText type="small" themeColor="textSecondary">
           {owned} of {plan.tripLimit} trips used.{' '}
-          {!canCreate && (plan.id === 'free' ? 'Upgrade for more room.' : 'Delete an old trip to add another, or get in touch if you need more.')}
+          {!canCreate && (plan.id === 'free' ? 'Archive an old trip or upgrade for more room.' : 'Archive or delete an old trip to add another, or get in touch if you need more.')}
         </ThemedText>
       )}
       <ErrorText message={error} />

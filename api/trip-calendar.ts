@@ -40,7 +40,7 @@ export async function GET(request: Request): Promise<Response> {
   if (!link) return plain(404, 'Not found');
   const [trip] =
     (await get<{ id: string; owner_id: string; title: string; start_date: string | null; end_date: string | null; trip_members: { user_id: string; role: string }[] }[]>(
-      `trips?select=id,owner_id,title,start_date,end_date,trip_members(user_id,role)&id=eq.${link.trip_id}`,
+      `trips?select=id,owner_id,title,start_date,end_date,trip_members(user_id,role)&id=eq.${link.trip_id}&archived_at=is.null`,
     )) ?? [];
   if (!trip) return plain(404, 'Not found');
   const member = trip.trip_members.find((m) => m.user_id === link.user_id);

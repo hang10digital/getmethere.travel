@@ -112,7 +112,7 @@ async function publicTrip(id: string): Promise<TripRow | null> {
   if (!c || !UUID.test(id)) return null;
   try {
     const res = await fetch(
-      `${c.url}/rest/v1/trips?id=eq.${id}&visibility=neq.private&select=id,title,cover_url,start_date,end_date,visibility,destination&limit=1`,
+      `${c.url}/rest/v1/trips?id=eq.${id}&visibility=neq.private&archived_at=is.null&select=id,title,cover_url,start_date,end_date,visibility,destination&limit=1`,
       // x-trip-links: this request names the trip, so a "Link only" trip is readable (scraper-lockdown.sql).
       { headers: { apikey: c.key, Authorization: `Bearer ${c.key}`, 'x-trip-links': id.toLowerCase() } },
     );

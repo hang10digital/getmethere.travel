@@ -42,7 +42,7 @@ import {
   suggestHandle,
   TRAVEL_STYLES,
 } from '@/lib/profile';
-import { getState, selectAuthReady, selectCurrentUser, selectMyTripsAll, useStore, type State } from '@/lib/store';
+import { getState, selectAuthReady, selectCurrentUser, selectMyTrips, useStore, type State } from '@/lib/store';
 import type { ProfileVisibility, User } from '@/lib/types';
 import '@/lib/geo-now';
 
@@ -51,7 +51,7 @@ const LIBRARY_CITIES = ['san diego', 'paris', 'tokyo', 'london', 'new york', 'sy
 const titleCase = (k: string) => k.replace(/\b\w/g, (c) => c.toUpperCase());
 
 const selectMyItems = (s: State) => {
-  const ids = new Set(selectMyTripsAll(s).map((t) => t.id));
+  const ids = new Set(selectMyTrips(s).map((t) => t.id));
   return s.items.filter((i) => ids.has(i.tripId));
 };
 
@@ -72,11 +72,11 @@ export default function ProfileSettingsScreen() {
 function Editor({ user }: { user: User }) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
-  const myTrips = useStore(selectMyTripsAll);
+  const myTrips = useStore(selectMyTrips);
   const myItems = useStore(selectMyItems);
   useLoad(async () => {
     await loadMyTrips();
-    await loadItemsFor(selectMyTripsAll(getState()).map((t) => t.id));
+    await loadItemsFor(selectMyTrips(getState()).map((t) => t.id));
   }, user.id);
 
   const parts = nameParts(user);

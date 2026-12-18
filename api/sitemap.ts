@@ -250,7 +250,7 @@ export async function GET(request: Request): Promise<Response> {
   } else if (/^trips(-\d+)?$/.test(part)) {
     // "trips" (older index files) is the first part.
     const page = part === 'trips' ? 0 : Number(part.split('-')[1]) - 1;
-    body = urlset((await rows('trips', 'id', '&visibility=eq.public', PER_FILE, page * PER_FILE)).map((r) => `/trips/${r.id}`));
+    body = urlset((await rows('trips', 'id', '&visibility=eq.public&archived_at=is.null', PER_FILE, page * PER_FILE)).map((r) => `/trips/${r.id}`));
   } else if (part === 'questions') {
     body = urlset((await questionIds()).map((id) => `/questions/${id}`));
   } else if (part === 'lists') {

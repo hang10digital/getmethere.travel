@@ -43,7 +43,9 @@ const ROW = 3;
  * `own` is your own profile: every trip you're on (private ones marked), and prompts to fill empty sections.
  * Others see public trips only, and upcoming ones only if the person allows it (showUpcomingTrips).
  */
-export function ProfileView({ user, trips, own, actions }: { user: User; trips: Trip[]; own?: boolean; actions?: ReactNode }) {
+export function ProfileView({ user, trips: given, own, actions }: { user: User; trips: Trip[]; own?: boolean; actions?: ReactNode }) {
+  // Archived trips are locked away: never shown, never counted in the numbers or badges.
+  const trips = given.filter((t) => !t.archived);
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const edges = useStore(selectFollowEdges);
@@ -59,10 +61,8 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
 
   const showUpcoming = own || user.showUpcomingTrips !== false;
   const byTime = tripsByTime(trips);
-  // Archived trips still count in the numbers and badges; only past ones stay on show.
-  const live = (list: Trip[]) => list.filter((t) => !t.archived);
-  const upcoming = showUpcoming ? live(byTime.upcoming) : [];
-  const now = showUpcoming ? live(byTime.now) : [];
+  const upcoming = showUpcoming ? byTime.upcoming : [];
+  const now = showUpcoming ? byTime.now : [];
   const summary = travelSummary(user, trips, items, formatShortDistance);
   const { lists: userLists } = useUserLists(user.id);
   const socialCounts = useSocialCounts(user.id);
@@ -76,7 +76,7 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
   const styles_ = user.travelStyles ?? [];
   const dreams = user.dreamDestinations ?? [];
   const home = [user.homeCity, user.homeAirport ? `flies from ${user.homeAirport}` : ''].filter(Boolean).join(' · ');
-  const shownTrips = [...now, ...upcoming, ...byTime.past, ...live(byTime.undated)];
+  const shownTrips = [...now, ...upcoming, ...byTime.past, ...byTime.undated];
   const narrow = width < 600;
   const avatarSize = narrow ? 96 : 132;
   const peopleHref = (tab: string) => `/people/${user.id}/follows?tab=${tab}` as const;
@@ -223,10 +223,10 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
         </Section>
       )}
 
-      {live(byTime.undated).length > 0 && (
-        <Section title={own ? 'Still dreaming up' : 'Planning'} more={narrow ? undefined : viewAll('undated', live(byTime.undated).length)}>
+      {byTime.undated.length > 0 && (
+        <Section title={own ? 'Still dreaming up' : 'Planning'} more={narrow ? undefined : viewAll('undated', byTime.undated.length)}>
           <TripRow narrow={narrow} width={width}>
-            {(narrow ? live(byTime.undated) : row('undated', live(byTime.undated))).map((t) => (
+            {(narrow ? byTime.undated : row('undated', byTime.undated)).map((t) => (
               <TripCard key={t.id} trip={t} note={note(t) || undefined} stickers={stickersFor(t)} />
             ))}
           </TripRow>

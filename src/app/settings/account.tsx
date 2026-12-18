@@ -22,7 +22,7 @@ import { draftsLabel } from '@/lib/credit-uses';
 import { formatMoney, myPayments, PAYMENT_STATUS, type Payment } from '@/lib/payments';
 import { BUSINESS_PRICE_LABEL, useMyBusinesses } from '@/lib/business';
 import { formatMb, MONTHLY_ALLOWANCE, PEOPLE_CAP, planById, PLANS, STORAGE_MB, USE_CREDITS, type MeteredUse } from '@/lib/plans';
-import { resetDemo, selectAuthReady, selectCurrentUser, selectMyTripsAll, useStore } from '@/lib/store';
+import { resetDemo, selectAuthReady, selectCurrentUser, selectMyTrips, useStore } from '@/lib/store';
 import type { PlanId, Trip, User } from '@/lib/types';
 
 /**
@@ -43,7 +43,7 @@ export default function AccountSettingsScreen() {
 function Billing({ user }: { user: User }) {
   const proOn = useProVisible();
   const plan = planById(user.plan);
-  const trips = useStore(selectMyTripsAll);
+  const trips = useStore(selectMyTrips);
   useLoad(() => loadMyTrips(), user.id);
   const owned = useMemo(() => trips.filter((t) => t.ownerId === user.id), [trips, user.id]);
   // Phones: one column, the side cards under the main ones.
@@ -355,7 +355,7 @@ function LimitsSection({ plan, ownedCount, owned }: { plan: PlanId; ownedCount: 
 
   return (
     <Section title="Your limits">
-      <Meter label="Trips you own" used={ownedCount} cap={cap} hint="Trips you were invited to never count." />
+      <Meter label="Trips you own" used={ownedCount} cap={cap} hint="Trips you were invited to and archived trips never count." />
       <View style={{ gap: Spacing.one }}>
         <Line label="People on a trip" value={peopleCap === null ? 'No limit' : peopleCap === 1 ? 'Just you' : `Up to ${peopleCap}`} />
         <Line label="File space per trip" value={formatMb(STORAGE_MB[plan])} />

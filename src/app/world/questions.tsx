@@ -17,7 +17,7 @@ import { citySlug, cityKeyOf } from '@/lib/discover';
 import { askToJoin } from '@/lib/join-prompt';
 import { usePageMeta } from '@/lib/page-meta';
 import { loadQaCities, loadQuestions, questionHref, type QaAbout, type QaQuestion, type QaSort } from '@/lib/qa';
-import { selectCurrentUser, selectMyTripsAll, useStore, type State } from '@/lib/store';
+import { selectCurrentUser, selectMyTrips, useStore, type State } from '@/lib/store';
 import { LookGroup } from '@/components/look-group';
 
 const SORTS: { value: QaSort; label: string }[] = [
@@ -43,7 +43,7 @@ const BY_ME: Mine[] = ['asked', 'answered'];
  */
 function useMyCities(): { home: string[]; been: string[]; going: string[] } {
   const user = useStore(selectCurrentUser);
-  const trips = useStore(selectMyTripsAll);
+  const trips = useStore(selectMyTrips);
   const items = useStore(selectAllItems);
   return useMemo(() => {
     const today = new Date().toISOString().slice(0, 10);
