@@ -1,5 +1,6 @@
 import { BAG_FEES, BAG_FEES_READ, BAG_FEES_VARY, HEAVY_BAG_FEES } from './bag-fees';
 import { BASIC_FARES, BASIC_FARES_READ } from './basic-fares';
+import { DAY_PASSES, LOUNGE_PASSES_READ, PP_TIERS, PP_VISIT, PP_VISIT_NOW } from './lounge-passes';
 import { PET_RULES, PET_RULES_READ } from './pet-rules';
 import { CARRY_ON_ABROAD, CARRY_ON_LIMITS, CARRY_ON_READ, dimsLabel } from './carry-on';
 import type { Tool } from './rewards-learn';
@@ -1505,4 +1506,103 @@ const meals: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals];
+const ppNow = (t: (typeof PP_TIERS)[number]) =>
+  `$${t.feeNow} a year; ${t.includedNow === 'unlimited' ? 'unlimited visits' : t.includedNow ? `${t.includedNow} visits, then $${PP_VISIT_NOW}` : `$${PP_VISIT_NOW} a visit`}`;
+const ppNew = (t: (typeof PP_TIERS)[number]) => `$${t.fee} a year; ${t.included ? `${t.included} visits + 1 guest visit, then $${PP_VISIT}` : `$${PP_VISIT} a visit`}`;
+
+const loungePasses: TravelHowto = {
+  id: 'lounge-day-passes',
+  group: 'services',
+  title: 'Airport lounge passes compared',
+  blurb: 'How to get into an airport lounge without a premium card: airline day passes, Priority Pass tiers and their 2027 prices, the rules that get people turned away, and which option is cheapest for how often you fly.',
+  cover: { file: 'Inside_an_American_Airlines_Admirals_Club.jpg', path: 'e/e8', credit: 'MasonJ0890, CC BY' },
+  keywords: ['lounge pass', 'lounge day pass', 'day pass', 'priority pass', 'priority pass price', 'priority pass prestige', 'admirals club day pass', 'united club pass', 'united club one-time pass', 'sky club day pass', 'alaska lounge pass', 'pay for lounge', 'lounge access', 'get into a lounge', 'buy lounge access', 'is priority pass worth it'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: LOUNGE_PASSES_READ,
+  glance: [
+    { icon: 'wallet', label: 'Airline day pass', value: '$59–$79' },
+    { icon: 'x', label: 'Delta Sky Club', value: 'No day passes' },
+    { icon: 'refresh', label: 'Priority Pass', value: `From $99 + $${PP_VISIT} a visit` },
+    { icon: 'clock', label: 'United and Delta', value: 'Within 3 hours of your flight' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Without a card that includes lounges, you have two ways in. Buy a **day pass** for an airline club: **$59 for a United Club**, **$65 for an Alaska Lounge** and **$79 for an Admirals Club**, each only when you fly that airline or a partner the same day. **Delta no longer sells Sky Club passes.** Or buy **Priority Pass**, which opens independent lounges worldwide: **$99 a year plus $38 a visit** from 6 January 2027, with bigger tiers that include visits.' },
+        { kind: 'p', text: 'If you fly more than a few times a year, a travel card that includes Priority Pass or club access usually costs less than paying your way in. Add your cards to your [Wallet](/settings/wallet) and each lounge page shows whether you already get in.' },
+      ],
+    },
+    {
+      heading: 'Airline club day passes',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Club', 'Day pass', 'Rules'],
+          rows: DAY_PASSES.map((d) => [link(d.code ?? '', d.club), d.price ? `$${d.price}` : 'Not sold', d.rule]),
+          note: 'Read 18 December 2026 on American’s and Alaska’s club pages and Delta’s Sky Club access page; United’s price from The Points Guy (June 2026) and its rules from NerdWallet. Clubs can turn pass holders away when they’re full.',
+        },
+        { kind: 'warn', title: 'The 3-hour rule', text: 'United Club passes work only within 3 hours of your flight’s scheduled departure, and Delta Sky Clubs let most visitors in only within 3 hours too (no limit when you’re connecting). Arriving early for a long wait won’t get you in sooner.' },
+      ],
+    },
+    {
+      heading: 'Priority Pass tiers',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Tier', 'Until 6 Jan 2027', 'From 6 Jan 2027'],
+          rows: PP_TIERS.map((t) => [`**${t.name}**`, ppNow(t), ppNew(t)]),
+          note: 'Memberships bought directly from Priority Pass. New prices apply to visits from 6 January 2027 and to annual fees at renewal; buying before then locks in the current price. From Priority Pass and Upgraded Points (November 2026).',
+        },
+        { kind: 'p', text: 'Guests pay the same visit fee. A Priority Pass that comes with a credit card has its own rules for visits and guests, set by the card. [What’s changing in 2027](/news/priority-pass-2027-changes).' },
+      ],
+    },
+    {
+      heading: 'Which is cheapest for you?',
+      blocks: [
+        { kind: 'p', text: 'Pick how many lounge visits you expect in a year. The cheapest airline day pass (United Club) is shown for comparison, but it only works when you fly United.' },
+        { kind: 'widget', id: 'lounge-pass' },
+        {
+          kind: 'checklist',
+          items: [
+            'Up to 4 visits a year: $59 United Club passes cost less than Priority Pass Standard, if you fly United. Otherwise Standard ($99 + $38 a visit) is the cheapest way in.',
+            '7 to 13 visits: Standard Plus ($349 with 10 visits) costs less than Standard.',
+            '14 to 20 visits: Prestige ($499 with 20 visits) is cheapest.',
+            'More than that, or with someone travelling with you: look at a travel card that includes lounges.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Can I buy a day pass to a Delta Sky Club?', a: 'No. Delta has stopped selling single-visit passes. You need a membership, an eligible card, status on an international trip, or a Delta One or partner premium ticket.' },
+            { q: 'How much is an Admirals Club day pass?', a: '$79 or 7,900 AAdvantage miles. You need a same-day American or oneworld flight, and it lasts 24 hours once you use it.' },
+            { q: 'How much is a United Club pass?', a: '$59, in the United app or at the club. It works within 3 hours of your United or Star Alliance flight and doesn’t include guests.' },
+            { q: 'Is Priority Pass worth it?', a: 'If you pay for it yourself and fly a few times a year, Standard at $99 plus $38 a visit is the cheapest way in. If a card you’d use anyway includes it, that’s cheaper still.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/flights/lounges', icon: 'luggage', title: 'Lounges', note: 'Lounges at US airports, with how to get in.' },
+    { href: '/how-to/lounge-access-compared', icon: 'sliders', title: 'Lounge networks compared', note: 'Priority Pass, Centurion and bank lounges.' },
+    { href: '/rewards/cards', icon: 'wallet', title: 'Travel cards', note: 'Cards that include lounges.' },
+  ],
+  sources: [
+    { label: 'American Airlines: Admirals Club membership and day pass', url: 'https://www.aa.com/i18n/travel-info/clubs/admirals-club-membership.html' },
+    { label: 'Alaska Airlines: Alaska Lounge passes', url: 'https://www.alaskaair.com/en-gb/content/airport-lounge/day-pass' },
+    { label: 'Delta: Sky Club access', url: 'https://www.delta.com/skyclubaccess' },
+    { label: 'Priority Pass: visit fee changes', url: 'https://www.prioritypass.com/en/visitfeeincrease' },
+    { label: 'Upgraded Points: Priority Pass 2027 prices (Nov 2026)', url: 'https://upgradedpoints.com/news/priority-pass-raising-prices-cutting-perks-2027/' },
+    { label: 'The Points Guy: the United Club (Jun 2026)', url: 'https://thepointsguy.com/glossary/what-is-the-united-club/' },
+    { label: 'NerdWallet: United Club access rules', url: 'https://www.nerdwallet.com/travel/news/united-club-lounge-access-just-got-more-expensive-and-limited' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses];
