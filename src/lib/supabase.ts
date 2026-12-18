@@ -47,3 +47,26 @@ export const supabase = isSupabaseConfigured
       },
     })
   : null;
+
+/** The bits of a saved sign-in we need to keep someone signed in while it can't be refreshed. */
+export type StoredSignIn = { id: string; email: string; joined?: string };
+
+/**
+ * The sign-in still saved on this device, if any. Supabase keeps it there until the refresh token is truly
+ * rejected (or you sign out), so a saved sign-in with no live session means the refresh only failed for now:
+ * a phone waking up with no network yet, or a tab the phone froze and reloaded. Not a sign-out.
+ */
+export async function storedSignIn(): Promise<StoredSignIn | null> {
+  if (!supabase) return null;
+  const key = (supabase.auth as unknown as { storageKey?: string }).storageKey;
+  if (!key) return null;
+  try {
+    const raw = Platform.OS === 'web' ? (typeof localStorage === 'undefined' ? null : localStorage.getItem(key)) : await AsyncStorage.getItem(key);
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as { refresh_token?: string; user?: { id?: string; email?: string; created_at?: string } };
+    if (!saved?.refresh_token || !saved.user?.id) return null;
+    return { id: saved.user.id, email: saved.user.email ?? '', joined: saved.user.created_at };
+  } catch {
+    return null;
+  }
+}
