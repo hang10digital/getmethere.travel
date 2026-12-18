@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { Rich } from '@/components/article-ui';
 import { LineIcon, type LineIconName } from '@/components/line-icon';
@@ -14,7 +14,9 @@ import { useTheme } from '@/hooks/use-theme';
 import { usePageMeta } from '@/lib/page-meta';
 import { fullName, rewardsById, rewardsHref, rewardsIcon, rewardsMark } from '@/lib/rewards';
 import { BANK_SHORT, banksInto } from '@/lib/rewards-overviews';
-import { REGION_LABELS, SWEET_SPOTS, SWEET_SPOTS_CHECKED, TERMS, type Region, type SweetSpot } from '@/lib/sweet-spots';
+import { REGION_LABELS, SWEET_SPOTS, SWEET_SPOTS_READ, TERMS, type Region, type SweetSpot } from '@/lib/sweet-spots';
+
+const READ_DAY = new Date(`${SWEET_SPOTS_READ}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 type Kind = 'all' | 'flight' | 'hotel';
 const REGIONS: Region[] = ['europe', 'asia', 'middle-east', 'hawaii', 'us', 'latin-america', 'africa'];
@@ -36,7 +38,7 @@ export default function SweetSpotsScreen() {
 
   return (
     <Screen>
-      <RewardsTabs active="sweet-spots" intro={`${SWEET_SPOTS.length} awards where points go much further than usual. Prices from each program’s chart, checked ${SWEET_SPOTS_CHECKED}. Seats come and go, so treat them as ideas to search for.`} />
+      <RewardsTabs active="sweet-spots" intro={`${SWEET_SPOTS.length} awards where points go much further than usual. Every price was read on the pages listed under each one on ${READ_DAY}. Seats come and go, so treat them as ideas to search for.`} />
       <View style={[styles.toolbar, { backgroundColor: theme.backgroundElement }]}>
         <View style={{ gap: Spacing.one }}>
           <ThemedText type="small" themeColor="textSecondary">
@@ -111,6 +113,7 @@ function SpotCard({ s }: { s: SweetSpot }) {
       <Rich text={s.why} small />
       {s.tip ? <Line icon="lightbulb" color={Accent} label="Tip" text={s.tip} /> : null}
       {s.watch ? <Line icon="info" color="#C7791A" label="Watch for" text={s.watch} /> : null}
+      <SpotSources spot={s} />
       <View style={[styles.foot, { borderTopColor: theme.backgroundSelected }]}>
         <View style={styles.banks}>
           {banks.length ? (
@@ -144,6 +147,28 @@ function SpotCard({ s }: { s: SweetSpot }) {
           </Link>
         ) : null}
       </View>
+    </View>
+  );
+}
+
+function SpotSources({ spot }: { spot: SweetSpot }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ gap: 4 }}>
+      <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }}>
+        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+          {open ? '▾' : '▸'} Sources ({spot.sources.length}), read {READ_DAY}
+        </ThemedText>
+      </Pressable>
+      {open
+        ? spot.sources.map((src) => (
+            <Pressable key={src.url} onPress={() => Linking.openURL(src.url)} accessibilityRole="link">
+              <ThemedText type="small" style={{ color: Accent, fontSize: 12 }}>
+                {src.label}
+              </ThemedText>
+            </Pressable>
+          ))
+        : null}
     </View>
   );
 }
