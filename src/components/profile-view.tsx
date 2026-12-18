@@ -11,6 +11,7 @@ import { loadItemsFor, loadProfileFriends } from '@/lib/api';
 import { countryByCode, flag } from '@/lib/countries';
 import { daysUntil, formatRange } from '@/lib/dates';
 import { formatDistanceValue, formatShortDistance, usePrefs } from '@/lib/prefs';
+import { dreamCover } from '@/lib/country-cover';
 import { usePlacePhoto } from '@/lib/place-photos';
 import { countdown, profilePath, tripsByTime } from '@/lib/profile';
 import { followGraph, selectFollowEdges, useStore, type State } from '@/lib/store';
@@ -532,7 +533,11 @@ const fmt = (n: number) => n.toLocaleString('en-US');
 
 /** A dream destination as a photo with its name over it. */
 function DreamTile({ place, width }: { place: string; width: `${number}%` }) {
-  const photo = usePlacePhoto(place);
+  // Hand-picked first (a country, a well-known region, a continent or a city we have a cover for), then a
+  // looked-up photo for anything else.
+  const curated = dreamCover(place);
+  const found = usePlacePhoto(curated ? '' : place);
+  const photo = curated ?? found;
   return (
     <View style={[styles.dream, { width }]}>
       <LinearGradient colors={coverGradient(place)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />

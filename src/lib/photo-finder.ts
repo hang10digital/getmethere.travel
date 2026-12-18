@@ -669,8 +669,9 @@ export async function wikiImage(search: string, mustMatch?: string): Promise<{ u
   const page = data.query?.pages ? Object.values(data.query.pages)[0] : undefined;
   if (!page?.thumbnail?.source) return null;
   if (!placeArticleFits(mustMatch ?? search, page.title, !mustMatch && !page.coordinates?.length)) return null;
-  // Skip maps, flags and logos, which make poor travel photos.
-  if (/\.(svg|png)/i.test(page.thumbnail.source) && /map|flag|logo|locator|coat/i.test(page.thumbnail.source)) return null;
+  // Skip drawings (every .svg: locator maps, flags, logos; "Bali_in_Indonesia_(special_marker).svg") and
+  // maps, flags or logos saved as .png, which make poor travel photos.
+  if (/\.svg/i.test(page.thumbnail.source) || (/\.png/i.test(page.thumbnail.source) && /map|flag|logo|locator|coat|lowlands|highlands/i.test(page.thumbnail.source))) return null;
   return {
     url: page.thumbnail.source,
     credit: `Wikipedia: ${page.title}`,
