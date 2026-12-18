@@ -20,7 +20,8 @@ import { ALL_CONTINENTS, travelSummary, UN_COUNTRIES, type TravelSummary } from 
 import type { Trip, User } from '@/lib/types';
 
 import { Avatar } from './avatar';
-import { ProfileBadges, RankEmblem, RankPill } from './badge-ui';
+import { BadgeMedal, metalColor, ProfileBadges, RankEmblem, RankPill } from './badge-ui';
+import { pinStyleOf, shownTitle } from '@/lib/profile-style';
 import { ListCard, newListHref, useUserLists } from './list-ui';
 import { CardGrid } from './place-card';
 import { ThemedText } from './themed-text';
@@ -66,6 +67,7 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
   const { lists: userLists } = useUserLists(user.id);
   const socialCounts = useSocialCounts(user.id);
   const badges = badgeReport(user, trips, items, formatShortDistance, socialOf(user.id, trips, socialCounts, userLists, items));
+  const title = shownTitle(user.profileStyle, badges);
   const countries = summary.unCountries;
   const continents = summary.continents.length;
   const styles_ = user.travelStyles ?? [];
@@ -105,6 +107,14 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
       <ThemedText type="small" themeColor="textSecondary">
         {[user.username ? `@${user.username}` : '', home ? `📍 ${home}` : ''].filter(Boolean).join('   ')}
       </ThemedText>
+      {title ? (
+        <View style={[styles.titleRow, { borderColor: metalColor(title.metal) }]}>
+          <BadgeMedal icon={title.icon} metal={title.metal} size={20} />
+          <ThemedText type="smallBold" style={{ color: metalColor(title.metal) }}>
+            {title.name}
+          </ThemedText>
+        </View>
+      ) : null}
       {user.showRank ? (
         <View style={{ marginTop: Spacing.one }}>
           <RankPill report={badges} href={`/people/${user.id}/badges`} />
@@ -181,11 +191,11 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
         </TripRow>
       ) : null}
 
-      <TravelSection summary={summary} own={own} first={first} userId={user.id} trips={trips} narrow={narrow} />
+      <TravelSection summary={summary} own={own} first={first} userId={user.id} trips={trips} narrow={narrow} pinStyle={pinStyleOf(user.profileStyle)} />
 
       {badges.earned.length || own ? (
         <Section title={own ? 'Your badges' : `${first}’s badges`}>
-          <ProfileBadges report={badges} own={own} almost={own ? nextUp(badges) : []} href={`/people/${user.id}/badges`} />
+          <ProfileBadges report={badges} own={own} almost={own ? nextUp(badges) : []} pinned={user.profileStyle?.showcase} href={`/people/${user.id}/badges`} />
         </Section>
       ) : null}
 
@@ -404,6 +414,7 @@ function TravelSection({
   userId,
   trips,
   narrow,
+  pinStyle,
 }: {
   summary: TravelSummary;
   own?: boolean;
@@ -411,6 +422,7 @@ function TravelSection({
   userId: string;
   trips: Trip[];
   narrow: boolean;
+  pinStyle?: string;
 }) {
   const theme = useTheme();
   const s = summary;
@@ -439,7 +451,7 @@ function TravelSection({
     .sort((a, b) => a!.name.localeCompare(b!.name));
   return (
     <Section title={own ? 'Your travels' : `${first}’s travels`} more={own ? { label: 'Edit countries', href: '/settings/profile' } : undefined}>
-      <WorldMap visited={s.countries} pins={s.pins} countryTrips={s.countryTrips} />
+      <WorldMap visited={s.countries} pins={s.pins} countryTrips={s.countryTrips} pinStyle={pinStyle} />
       {names.length ? (
         <ThemedText style={styles.flags} accessibilityLabel={names.map((c) => c!.name).join(', ')}>
           {names.map((c) => flag(c!.code)).join(' ')}
@@ -645,6 +657,7 @@ function Prompt({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
+  titleRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginTop: Spacing.one, borderWidth: 1.5, borderRadius: 999, paddingVertical: 2, paddingLeft: 3, paddingRight: 10 },
   yearLink: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 14, padding: Spacing.three },
   page: { gap: Spacing.five },
   banner: { borderRadius: 20, overflow: 'hidden', backgroundColor: '#1d2a30' },

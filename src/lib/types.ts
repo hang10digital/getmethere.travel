@@ -1,3 +1,4 @@
+import type { ProfileStyle } from './profile-style';
 /**
  * 'planner' is the Professional plan (for people who plan trips for clients, /pro). The key stays 'planner'
  * so the database, the pro tools and existing accounts keep working; only the name on screen changed.
@@ -37,6 +38,8 @@ export type User = {
   instagram?: string;
   /** Show a small rank badge ("Level 45 · Nomad") on the profile. Off unless they turn it on (show-rank.sql). */
   showRank?: boolean;
+  /** Things unlocked with badges and ranks: picture ring, title, pinned badges, map pins (profile-style.sql). */
+  profileStyle?: ProfileStyle;
 };
 
 /**
@@ -67,6 +70,7 @@ export type ProfilePatch = Partial<
     | 'profileCoverUrl'
     | 'instagram'
     | 'showRank'
+    | 'profileStyle'
   >
 >;
 

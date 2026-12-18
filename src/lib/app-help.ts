@@ -86,6 +86,16 @@ const ALL_HELP: AppHelp[] = [
     ask: 'How do I change my profile photo?',
   },
   {
+    id: 'customize-profile',
+    title: 'Customize your profile',
+    group: 'profile',
+    path: '/settings/customize',
+    where: 'Settings → Profile → ✨ Customize profile',
+    how: 'Pick a picture, a ring around it, a title from a badge you’ve earned, up to three badges to pin first, and how city pins look on your map. Locked ones unlock with badges and ranks. Every pick saves straight away.',
+    keywords: ['customize profile', 'customise profile', 'profile ring', 'avatar ring', 'profile title', 'badge title', 'pin badges', 'showcase', 'map pins', 'unlock', 'unlockables', 'locked pictures'],
+    ask: 'How do I put a ring around my profile picture?',
+  },
+  {
     id: 'privacy',
     title: 'Who can see your profile',
     group: 'profile',
