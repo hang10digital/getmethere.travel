@@ -29,6 +29,7 @@ import { cleanWallet, EMPTY_WALLET, type Wallet } from './wallet';
 import { watchChannel } from './live-channels';
 import { liveBroadcast, liveOr, onLive } from './live';
 import { checkHeldVoters, noteAccount } from './vote-trust';
+import { cleanStyle, type ProfileStyle } from './profile-style';
 import { adoptProfilePrefs, getChosenPrefs, setPrefs, type Prefs } from './prefs';
 import { adoptWelcome, noteJustJoined, setWelcomeLocal, welcomeForProfile, type WelcomeStatus } from './welcome';
 import type { Category, ItemDetails, ItineraryItem, LoungeReview, PlaceReview, PlanId, ProfilePatch, ProfileVisibility, Rsvp, Trip, TripComment, TripRole, User, Visibility } from './types';
@@ -54,6 +55,7 @@ type ProfileRow = {
   profile_visibility?: ProfileVisibility | null;
   show_upcoming_trips?: boolean | null;
   show_rank?: boolean | null;
+  profile_style?: ProfileStyle | null;
   first_name?: string | null;
   last_name?: string | null;
   cover_url?: string | null;
@@ -137,6 +139,7 @@ const toUser = (p: ProfileRow, email = ''): User => ({
   instagram: p.instagram === undefined ? undefined : (p.instagram ?? ''),
   countriesHidden: p.countries_hidden ?? undefined,
   showRank: p.show_rank ?? undefined,
+  profileStyle: p.profile_style ?? undefined,
 });
 
 /** Reads a profile, falling back to the basic columns if profile-details.sql hasn't been run yet. */
@@ -486,6 +489,17 @@ export async function updateProfile(patch: ProfilePatch) {
     }
     fail(r.error);
     if (data) data = { ...data, show_rank: patch.showRank };
+  }
+  // Customize profile saves on its own too (profile-style.sql).
+  if (patch.profileStyle !== undefined) {
+    const clean = cleanStyle(patch.profileStyle);
+    const r = await db().from('profiles').update({ profile_style: clean }).eq('id', user.id);
+    if (missingColumn(r.error)) {
+      if (data) store.cacheUsers([toUser(data, user.email)]);
+      throw new Error('Customizing your profile needs profile-style.sql run in the Supabase SQL Editor first.');
+    }
+    fail(r.error);
+    if (data) data = { ...data, profile_style: clean };
   }
   if (data) store.cacheUsers([toUser(data, user.email)]);
   if (hiddenLost) {

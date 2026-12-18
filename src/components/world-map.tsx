@@ -88,6 +88,30 @@ function countryBox(code: string, pins: [number, number][]): Box {
   return { x: b.x + b.w / 2 - w / 2, y: b.y + b.h / 2 - h / 2, w, h };
 }
 
+/** Unit shapes for earned pin styles, drawn around 0,0 at radius 1 (scaled to the pin size). */
+const PIN_PATHS: Record<string, string> = {
+  heart: 'M0 1.1 L-1.1 0 Q-1.5 -0.9 -0.7 -1.1 Q-0.2 -1.2 0 -0.6 Q0.2 -1.2 0.7 -1.1 Q1.5 -0.9 1.1 0Z',
+  star: 'M0 -1.3 L0.38 -0.42 L1.24 -0.4 L0.6 0.2 L0.8 1.1 L0 0.6 L-0.8 1.1 L-0.6 0.2 L-1.24 -0.4 L-0.38 -0.42Z',
+  flag: 'M-0.7 1.4 L-0.7 -1.3 L1.1 -0.8 L-0.5 -0.2 L-0.5 1.4Z',
+  plane: 'M0 -1.4 Q0.25 -1.4 0.25 -0.8 L0.25 -0.3 L1.4 0.3 L1.4 0.6 L0.25 0.3 L0.2 0.95 L0.55 1.2 L0.55 1.4 L0 1.25 L-0.55 1.4 L-0.55 1.2 L-0.2 0.95 L-0.25 0.3 L-1.4 0.6 L-1.4 0.3 L-0.25 -0.3 L-0.25 -0.8 Q-0.25 -1.4 0 -1.4Z',
+};
+const PIN_FILL: Record<string, string> = { heart: '#e5484d', star: '#f2b705', flag: '#e5484d', plane: '#2f6fd6' };
+
+/** One city pin in the chosen style. */
+function pinMark(style: string, r: number, ink: string, edge: string) {
+  const d = PIN_PATHS[style];
+  if (!d) return createElement('circle', { r, fill: ink, stroke: edge, strokeWidth: 1.5 });
+  const k = r * 1.6;
+  return createElement('path', {
+    d,
+    fill: PIN_FILL[style],
+    stroke: edge,
+    strokeWidth: 1.2 / k,
+    transform: `scale(${k})`,
+    strokeLinejoin: 'round',
+  });
+}
+
 /** The map as one SVG (phones' native app): every country in a quiet grey, visited ones filled in, cities pinned. */
 export function worldSvg(visited: Set<string>, pins: CityPin[], land: string, fill: string, ring: string, pin: string): string {
   const shapes = Object.entries(WORLD_SHAPES)
@@ -117,9 +141,20 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  * and World goes back. Pins open the city's page when Explore has one. Everything comes from the trips the
  * viewer can already see, so nothing private shows.
  */
-export function WorldMap({ visited, pins = [], countryTrips = {} }: { visited: string[]; pins?: CityPin[]; countryTrips?: Trips }) {
+export function WorldMap({
+  visited,
+  pins = [],
+  countryTrips = {},
+  pinStyle = 'dot',
+}: {
+  visited: string[];
+  pins?: CityPin[];
+  countryTrips?: Trips;
+  /** How city pins look (Customize profile → Map pins): dot, heart, flag, plane or star. */
+  pinStyle?: string;
+}) {
   if (Platform.OS !== 'web') return <StaticMap visited={visited} pins={pins} />;
-  return <InteractiveMap visited={visited} pins={pins} countryTrips={countryTrips} />;
+  return <InteractiveMap visited={visited} pins={pins} countryTrips={countryTrips} pinStyle={pinStyle} />;
 }
 
 function StaticMap({ visited, pins }: { visited: string[]; pins: CityPin[] }) {
@@ -181,7 +216,7 @@ function loadRegions() {
 type Hint = { x: number; y: number; kind: 'country' | 'city' | 'region'; id: string; tap?: boolean };
 const WORLD: Box = { x: WORLD_X, y: 0, w: WORLD_WIDTH, h: WORLD_HEIGHT };
 
-function InteractiveMap({ visited, pins, countryTrips }: { visited: string[]; pins: CityPin[]; countryTrips: Trips }) {
+function InteractiveMap({ visited, pins, countryTrips, pinStyle }: { visited: string[]; pins: CityPin[]; countryTrips: Trips; pinStyle: string }) {
   const theme = useTheme();
   const [width, setWidth] = useState(0);
   const [zoom, setZoom] = useState<string | null>(null);
@@ -415,7 +450,7 @@ function InteractiveMap({ visited, pins, countryTrips }: { visited: string[]; pi
             style: { transform: `translate(${p.at[0]}px,${p.at[1]}px) scale(${unit})`, transition: ease, cursor: 'pointer', outline: 'none' },
           },
           createElement('circle', { r: 10, fill: 'transparent' }),
-          createElement('circle', { r: zoom ? 4.5 : 3, fill: theme.text, stroke: theme.background, strokeWidth: 1.5 }),
+          pinMark(pinStyle, zoom ? 4.5 : 3, theme.text, theme.background),
           labels.has(p.key)
             ? createElement(
                 'text',

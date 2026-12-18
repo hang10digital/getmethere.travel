@@ -224,7 +224,7 @@ const badge = (track: string, level: number, label: string) => ({
 });
 const rank = (tier: number, name: string) => ({
   rank: tier,
-  label: `Reach ${name} rank`,
+  label: `Reach ${name}`,
 });
 
 export const SKINS: Skin[] = [
@@ -327,6 +327,17 @@ export const SKINS: Skin[] = [
   skin("nomad", "Nomad", rank(8, "Nomad")),
   skin("odyssey", "Odyssey", rank(9, "Odyssey")),
   skin("legend", "Legend", rank(10, "Legend")),
+  // A couple more choices for each of the top ranks, so high-rank travellers can pick a look.
+  skin("cartographer", "Cartographer", rank(6, "Navigator")),
+  skin("voyager", "Voyager", rank(6, "Navigator")),
+  skin("firstclass", "First class", rank(7, "Jet-setter")),
+  skin("aviator", "Aviator", rank(7, "Jet-setter")),
+  skin("wanderer", "Wanderer", rank(8, "Nomad")),
+  skin("pincollector", "Pin collector", rank(8, "Nomad")),
+  skin("timetraveller", "Time traveller", rank(9, "Odyssey")),
+  skin("deepdiver", "Deep diver", rank(9, "Odyssey")),
+  skin("laurel", "Laurel crown", rank(10, "Legend")),
+  skin("phoenix", "Phoenix", rank(10, "Legend")),
 ];
 
 const skinByName = new Map(SKINS.map((s) => [s.name, s]));
@@ -378,12 +389,20 @@ export function unlockNeeds(
   if ("rank" in u || !report) return u.label;
   const t = report.tracks.find((x) => x.id === u.track);
   const b = t?.badges[Math.min(u.level, t.badges.length) - 1];
-  return b ? `Earn ${b.name}` : u.label;
+  if (!b) return u.label;
+  // Must fit on one line under a picture: a long badge name falls back to what to do, then to the badge title.
+  if (b.name.length <= 17) return `Earn ${b.name}`;
+  const goal = b.goal.replace(/\b1 (\w)/, (_, c: string) =>
+    /[aeiou]/i.test(c) ? `an ${c}` : `a ${c}`,
+  ); // "See 1 waterfall" -> "See a waterfall"
+  if (goal.length <= 22) return goal;
+  if (b.name.length <= 18) return `Earn ${b.name}`;
+  return `Earn ${t!.title}`;
 }
 
 /**
- * Illustrations you earn: the same flat style as ILLUSTRATIONS, one for each rank from Stroller up plus a few
- * for badges. Kept apart from ILLUSTRATIONS so the default picture picked from a user id never changes.
+ * Illustrations you earn: the same flat style as ILLUSTRATIONS, one for each rank from Stroller up plus one
+ * for each of many badges. Kept apart from ILLUSTRATIONS so the default picture picked from a user id never changes.
  */
 export type LockedIllustration = LibraryAvatar & { unlock: Unlock };
 const art = (
@@ -464,6 +483,126 @@ export const LOCKED_ILLUSTRATIONS: LockedIllustration[] = [
     "Igloo",
     require("@/assets/avatars/igloo.png"),
     badge("snow-days", 1, "Have a snow day"),
+  ),
+  art(
+    "waterfall",
+    "Waterfall",
+    require("@/assets/avatars/waterfall.png"),
+    badge("waterfalls", 1, "See a waterfall"),
+  ),
+  art(
+    "onsen",
+    "Hot spring",
+    require("@/assets/avatars/onsen.png"),
+    badge("hot-springs", 1, "Soak in a hot spring, onsen or spa"),
+  ),
+  art(
+    "ruins",
+    "Ancient ruins",
+    require("@/assets/avatars/ruins.png"),
+    badge("ruins", 1, "Explore an ancient site"),
+  ),
+  art(
+    "pagoda",
+    "Pagoda",
+    require("@/assets/avatars/pagoda.png"),
+    badge("sacred", 1, "Visit a temple, church or mosque"),
+  ),
+  art(
+    "iceberg",
+    "Glacier",
+    require("@/assets/avatars/iceberg.png"),
+    badge("glaciers", 1, "See a glacier"),
+  ),
+  art(
+    "canyon",
+    "Canyon",
+    require("@/assets/avatars/canyon.png"),
+    badge("canyons", 1, "See a canyon or gorge"),
+  ),
+  art(
+    "cave",
+    "Cave",
+    require("@/assets/avatars/cave.png"),
+    badge("caves", 1, "Go into a cave"),
+  ),
+  art(
+    "steamtrain",
+    "Steam train",
+    require("@/assets/avatars/steamtrain.png"),
+    badge("steam", 1, "Ride a steam or heritage train"),
+  ),
+  art(
+    "nighttrain",
+    "Night train",
+    require("@/assets/avatars/nighttrain.png"),
+    badge("sleeper-trains", 1, "Take an overnight train"),
+  ),
+  art(
+    "reef",
+    "Coral reef",
+    require("@/assets/avatars/reef.png"),
+    badge("diving", 2, "Diving and snorkelling, level 2"),
+  ),
+  art(
+    "bridge",
+    "Famous bridge",
+    require("@/assets/avatars/bridge.png"),
+    badge("bridges", 1, "Cross a famous bridge"),
+  ),
+  art(
+    "streetart",
+    "Street art",
+    require("@/assets/avatars/streetart.png"),
+    badge("street-art", 1, "Seek out a street art spot"),
+  ),
+  art(
+    "noodles",
+    "Noodle bowl",
+    require("@/assets/avatars/noodles.png"),
+    badge("cooking", 1, "Take a cooking class"),
+  ),
+  art(
+    "market",
+    "Market stall",
+    require("@/assets/avatars/market.png"),
+    badge("markets", 1, "Wander a market"),
+  ),
+  art(
+    "coaster",
+    "Roller coaster",
+    require("@/assets/avatars/coaster.png"),
+    badge("theme-parks", 1, "Go to a theme park"),
+  ),
+  art(
+    "canoe",
+    "Lake canoe",
+    require("@/assets/avatars/canoe.png"),
+    badge("lakes", 1, "Spend time at a lake"),
+  ),
+  art(
+    "toucan",
+    "Toucan",
+    require("@/assets/avatars/toucan.png"),
+    badge("jungle", 1, "Explore a jungle or rainforest"),
+  ),
+  art(
+    "fireworks",
+    "Fireworks",
+    require("@/assets/avatars/fireworks.png"),
+    badge("celebrations", 1, "Take a trip for a big occasion"),
+  ),
+  art(
+    "seaplane",
+    "Seaplane",
+    require("@/assets/avatars/seaplane.png"),
+    badge("scenic-flights", 1, "Take a scenic flight"),
+  ),
+  art(
+    "treehouse",
+    "Treehouse",
+    require("@/assets/avatars/treehouse.png"),
+    badge("unusual-stays", 1, "Sleep somewhere unusual"),
   ),
 ];
 

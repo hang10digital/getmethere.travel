@@ -237,6 +237,11 @@ function Editor({ user }: { user: User }) {
               </ThemedText>
             </Pressable>
             {avatarUrl ? <CardAction label="Use the default picture" onPress={() => setAvatarUrl('')} /> : null}
+            <Pressable onPress={() => router.push('/settings/customize')} hitSlop={8} accessibilityRole="link">
+              <ThemedText type="smallBold" style={{ color: Accent }}>
+                ✨ Customize profile: rings, titles, badges →
+              </ThemedText>
+            </Pressable>
           </View>
         </View>
         {showLibrary ? <AvatarLibrary value={avatarUrl} onPick={setAvatarUrl} report={badges} /> : null}

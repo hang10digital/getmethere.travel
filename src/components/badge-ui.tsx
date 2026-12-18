@@ -2,6 +2,7 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Link, router, type Href } from "expo-router";
 import { useRef, useState, type ReactNode } from "react";
+import { pinnedFirst } from "@/lib/profile-style";
 import {
   Modal,
   Pressable,
@@ -1368,14 +1369,17 @@ export function ProfileBadges({
   href,
   own,
   almost,
+  pinned,
 }: {
   report: BadgeReport;
   href: string;
   own?: boolean;
   almost: BadgeTrack[];
+  /** Badges (track ids) the traveller pinned in Customize profile: they lead the row. */
+  pinned?: string[];
 }) {
   const theme = useTheme();
-  const best = showcase(report);
+  const best = pinnedFirst(showcase(report), { showcase: pinned });
   const scroller = useRef<ScrollViewInstance>(null);
   const [width, setWidth] = useState(0);
   const [x, setX] = useState(0);

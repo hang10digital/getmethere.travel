@@ -6,7 +6,7 @@ import { ThemedText } from "@/components/themed-text";
 import { Segmented } from "@/components/ui";
 import { Accent, Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
-import { LockDot, SkinGrid } from "@/components/skin-picker";
+import { LockDot, SkinGrid, usePickerColumns } from "@/components/skin-picker";
 import {
   ILLUSTRATIONS,
   isSkin,
@@ -34,6 +34,7 @@ export function AvatarLibrary({
   report?: BadgeReport;
 }) {
   const theme = useTheme();
+  const { onLayout, cellWidth } = usePickerColumns(110);
   const [tab, setTab] = useState<"skins" | "art" | "photos">(
     TRAVEL_PHOTOS.some((p) => p.id === value)
       ? "photos"
@@ -67,7 +68,7 @@ export function AvatarLibrary({
         <SkinGrid value={value} report={report} onPick={onPick} size={64} />
       ) : null}
       {tab === "skins" ? null : (
-        <View style={styles.grid}>
+        <View style={styles.grid} onLayout={onLayout}>
           {list.map((a) => {
             const on = a.id === value;
             const free = !a.unlock || unlockMet(a.unlock, report);
@@ -83,7 +84,7 @@ export function AvatarLibrary({
                     : `${a.label}, locked. ${unlockNeeds(a.unlock!, report)}`
                 }
                 accessibilityState={{ selected: on, disabled: !free }}
-                style={styles.cell}
+                style={[styles.cell, { width: cellWidth }]}
               >
                 <View
                   style={[
@@ -115,7 +116,7 @@ export function AvatarLibrary({
                   <ThemedText
                     type="small"
                     themeColor="textSecondary"
-                    numberOfLines={2}
+                    numberOfLines={1}
                     style={styles.need}
                   >
                     {free ? "Unlocked" : unlockNeeds(a.unlock, report)}
@@ -145,7 +146,7 @@ const styles = StyleSheet.create({
   },
   tabs: { flexDirection: "row", gap: Spacing.two },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.two },
-  cell: { width: SIZE + 18, alignItems: "center", gap: 4 },
+  cell: { alignItems: "center", gap: 4 },
   ring: { borderWidth: 3, borderRadius: SIZE, padding: 2 },
   thumb: { width: SIZE, height: SIZE, borderRadius: SIZE / 2 },
   label: { fontSize: 11, textAlign: "center" },
