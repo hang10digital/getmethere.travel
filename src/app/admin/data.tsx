@@ -59,7 +59,7 @@ export default function AdminDataHealth() {
     <Screen>
       <AdminNav
         title="Data health"
-        intro="How sure we are of each fact. Verified = confirmed on an official page with the link saved. Sourced = from a trusted reference. Unverified = no source yet, and hidden from travellers where the kind says so. Every Friday the re-check confirms what it can, takes down what its source no longer backs, and applies travellers’ fixes a trusted page confirms."
+        intro="How sure we are of each fact. Verified = every fact read on the pages listed with it, on a saved date, at least one of them official. Sourced = a trusted link is saved (a home page, an organiser’s site, a reference) but it wasn’t checked fact by fact. Unverified = no source yet, and hidden from travellers where the kind says so. Every Friday the re-check confirms what it can, takes down what its source no longer backs, and applies travellers’ fixes a trusted page confirms."
       />
       <ErrorText message={error ?? loadError} />
       {notice ? (

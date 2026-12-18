@@ -21,7 +21,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { confidenceOfTier, isHintSite, tierOf, type Tier } from '../src/lib/source-tiers';
+import { isHintSite, tierOf, type Tier } from '../src/lib/source-tiers';
 import { reply, rpc, serviceMe, signedInUser, type Me } from './_ai';
 
 const RECORDS_PER_RUN = 25;
@@ -147,7 +147,8 @@ async function eventRows(svc: Me) {
       const links = [e.official_url, ...(e.sources ?? [])].filter((u): u is string => !!u && !isHintSite(u));
       const official = e.official_url && !isHintSite(e.official_url) ? e.official_url : null;
       const best = official ?? links.sort((a, b) => tierOf(a) - tierOf(b))[0] ?? null;
-      const confidence = official ? 'verified' : confidenceOfTier(best ? tierOf(best) : 3);
+      // Same as eventConfidence: a link (even the organiser's own) without a fact-by-fact read is sourced at best.
+      const confidence = official || (best && tierOf(best) <= 2) ? 'sourced' : 'unverified';
       return {
         kind: 'event',
         key: e.id,
