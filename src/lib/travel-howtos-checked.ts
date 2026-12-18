@@ -1,3 +1,4 @@
+import { AWARD_NIGHTS_READ } from './award-night-rules';
 import { BAG_FEES, BAG_FEES_READ, BAG_FEES_VARY, HEAVY_BAG_FEES } from './bag-fees';
 import { BASIC_FARES, BASIC_FARES_READ } from './basic-fares';
 import { DAY_PASSES, LOUNGE_PASSES_READ, PP_TIERS, PP_VISIT, PP_VISIT_NOW } from './lounge-passes';
@@ -2308,4 +2309,104 @@ const elitePerks: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks];
+const awardNights: TravelHowto = {
+  id: 'hotel-award-nights',
+  group: 'services',
+  title: 'Free hotel nights compared: fifth night free and resort fees on points',
+  blurb: 'Which hotel programs give a night free on longer points stays (Marriott, Hilton, IHG), who qualifies, a check of what your stay costs in points, and which programs still charge resort fees when you pay with points.',
+  cover: { file: 'Beaches Resort Pool - Turks & Caicos (6709609799).jpg', path: 'a/a5', credit: 'Britt Reints, CC BY' },
+  keywords: ['points stay', 'resort fees', 'award stay', 'fifth night free', '5th night free', 'fourth night free', '4th night free', 'stay 5 pay 4', 'resort fee on award', 'resort fees on points', 'resort fee points stay', 'award stay resort fee', 'hotel award night', 'longer award stay', 'marriott fifth night free', 'hilton fifth night free', 'ihg fourth night free', 'do you pay resort fees on points'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: AWARD_NIGHTS_READ,
+  glance: [
+    { icon: 'bed', label: 'Free 5th night', value: 'Marriott (all), Hilton (Silver+)' },
+    { icon: 'bed', label: 'Free 4th night', value: 'IHG cardholders' },
+    { icon: 'check', label: 'No resort fee on points', value: 'Hilton, Hyatt' },
+    { icon: 'x', label: 'Still charged', value: 'Marriott, IHG, Accor, Choice' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Three big programs knock a night off longer points stays. **Marriott** gives every member one free night for every five booked on points. **Hilton** gives every fifth night free to members with Silver status or higher (10 nights a year, or the no-fee Hilton Honors card), up to four free nights a stay. **IHG** gives every fourth night free, but only if you hold an IHG credit card.' },
+        { kind: 'p', text: 'Resort fees are the other half of a points stay’s cost. **Hilton** and **Hyatt** waive them when you pay with points. **Marriott**, **IHG**, **Accor** and **Choice** don’t, so a “free” night can still cost a fee that runs from a few dollars to over $150 a night.' },
+      ],
+    },
+    {
+      heading: 'Side by side',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Program', 'Free night on points stays', 'Who gets it', 'Resort fee on points'],
+          rows: [
+            ['[Marriott Bonvoy](/rewards/marriott)', '1 in every 5 nights; the cheapest nights are free', 'Every member', 'Charged'],
+            ['[Hilton Honors](/rewards/hilton)', 'Every 5th night, up to 4 a stay', 'Silver and up', '**Waived**'],
+            ['[World of Hyatt](/rewards/hyatt)', 'None', '—', '**Waived**, on points and free night awards'],
+            ['[IHG One Rewards](/rewards/ihg)', 'Every 4th night', 'IHG cardholders', 'Charged'],
+            ['[ALL Accor](/rewards/accor)', 'None: points come off the bill like cash', '—', 'Charged, unless part of a prepaid rate'],
+            ['[Wyndham Rewards](/rewards/wyndham)', 'None', '—', 'Meant to be waived; some hotels charge, and Caesars hotels always do'],
+            ['[Choice Privileges](/rewards/choice)', 'None', '—', 'Charged'],
+          ],
+          note: 'Free nights from The Points Guy (6 Dec 2026) and AwardWallet on Marriott (May 2026); resort fees from AwardWallet (Apr 2026). Standard rooms booked fully on points; points-and-cash and premium rooms don’t get the free night.',
+        },
+      ],
+    },
+    {
+      heading: 'Check your stay',
+      blocks: [
+        { kind: 'p', text: 'Pick how many nights and roughly what a night costs in points. The check shows how many nights each program gives you free.' },
+        { kind: 'widget', id: 'award-nights' },
+      ],
+    },
+    {
+      heading: 'How each one works',
+      blocks: [
+        { kind: 'p', text: '**Marriott: stay for 5, pay for 4.** Open to every member, no card or status needed. Book five or more nights on points and Marriott takes off the cheapest night; on a 10-night stay it takes off the two cheapest, wherever they fall. Nights paid with free night certificates don’t count toward the five, and on an upgraded room the free night only covers the standard room’s price.' },
+        { kind: 'p', text: '**Hilton: fifth night free.** For Silver members and up, every fifth night of a standard room reward is free, shown as zero points, up to four free nights a stay and as often as you like. Paid stays, premium room rewards and points-and-money stays don’t qualify.' },
+        { kind: 'p', text: '**IHG: fourth night free.** With an IHG credit card, every fourth night of a standard room reward of four or more nights in a row is free. On the Premier card, the benefit ends after 31 December unless you’ve spent $5,000 on the card that year.' },
+      ],
+    },
+    {
+      heading: 'Making the most of it',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Book the whole stay as one reservation', text: 'The free night counts nights in the same stay. Book all of them together, on points only.' },
+            { title: 'Pick standard rooms', text: 'Hilton and IHG give the free night only on standard room rewards, and Marriott’s covers only the standard room price.' },
+            { title: 'Look for the resort fee before you book', text: 'At Marriott, IHG, Accor and Choice you still pay it on points stays. Compare the total, not just the points.' },
+          ],
+        },
+        { kind: 'tip', title: 'Resorts on points', text: 'For resort stays where fees are high, Hilton and Hyatt points stays skip the fee, which can be worth as much as a cheap room.' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Does Marriott give the fifth night free?', a: 'Yes, to every member: book five or more nights on points and the cheapest night in each five is free. Free night certificates don’t count toward the five.' },
+            { q: 'Who gets Hilton’s fifth night free?', a: 'Silver members and higher. Silver comes after 10 nights a year, or with any Hilton Honors Amex card (the basic one has no yearly fee). It’s up to 4 free nights a stay, on standard rooms only.' },
+            { q: 'Do you pay resort fees on points stays?', a: 'At Hilton and Hyatt, no. At Marriott, IHG, Accor and Choice, yes. Wyndham’s policy waives them, but some hotels still charge and Caesars hotels always do.' },
+            { q: 'Does IHG give a free night on points stays?', a: 'Only to IHG credit cardholders: every fourth night of a standard room reward is free. On the Premier card you need $5,000 of spending a year to keep it.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/hotels/points', icon: 'bed', title: 'Hotels on points', note: 'Where your points go furthest.' },
+    { href: '/rewards/hotels', icon: 'globe', title: 'Hotel program guides', note: 'Earning, status and best uses.' },
+    { href: '/how-to/hotel-programs-compared', icon: 'bed', title: 'Hotel programs compared', note: 'Earning, value and award pricing.' },
+  ],
+  sources: [
+    { label: 'The Points Guy: free nights on hotel award stays (Dec 2026)', url: 'https://thepointsguy.com/loyalty-programs/free-nights-hotel-award-stays/' },
+    { label: 'AwardWallet: Marriott fifth night free on long stays (May 2026)', url: 'https://awardwallet.com/blog/marriott-5th-night-free-long-stays' },
+    { label: 'AwardWallet: resort fees on award stays (Apr 2026)', url: 'https://awardwallet.com/blog/resort-fees-on-award-stays/' },
+    { label: 'Hilton Honors credit cards', url: 'https://www.hilton.com/en/hilton-honors/credit-cards/' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights];

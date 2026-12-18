@@ -51,62 +51,7 @@ const perk = (g: CardGuide, title: RegExp) => g.perks.find((p) => title.test(p.t
 export const FOURTH_COMPARES: TravelHowto[] = [
   // ---------------------------------------------------------------- Hotels
   checked('hotel-elite-perks'),
-  {
-    id: 'hotel-award-nights',
-    group: 'services',
-    title: 'Free hotel nights compared: fifth night free and resort fees on points',
-    blurb: 'Which programs give a night free on longer points stays, and which still charge resort fees when you pay with points.',
-    cover: { file: 'Beaches Resort Pool - Turks & Caicos (6709609799).jpg', path: 'a/a5', credit: 'Britt Reints, CC BY' },
-    keywords: ['points stay', 'resort fees', 'award stay', 'fifth night free', '5th night free', 'fourth night free', '4th night free', 'stay 5 pay 4', 'resort fee on award', 'resort fees on points', 'resort fee points stay', 'award stay resort fee', 'free night award', 'free night certificate', 'hotel award night', 'longer award stay'],
-    checked: CHECKED,
-    updated: CHECKED,
-    glance: [
-      { icon: 'bed', label: 'Free fifth night', value: 'Marriott, Hilton (status)' },
-      { icon: 'bed', label: 'Free fourth night', value: 'IHG cardholders' },
-      { icon: 'check', label: 'No resort fee on points', value: 'Hyatt, Hilton' },
-      { icon: 'x', label: 'Still charged', value: 'Marriott, IHG, Accor' },
-    ],
-    sections: [
-      {
-        heading: 'Side by side',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Program', 'Longer points stays', 'Resort fees on points stays'],
-            rows: [
-              ['[Marriott Bonvoy](/rewards/marriott)', 'Stay 5 nights on points, pay for 4. Every member. Free night certificates don’t count toward the 5.', 'Charged'],
-              ['[Hilton Honors](/rewards/hilton)', 'Every fifth night free on standard room rewards, for Silver status and up (10 nights a year, or a Hilton card).', '**Waived**'],
-              ['[World of Hyatt](/rewards/hyatt)', 'No free night deal', '**Waived**, on points and free night awards'],
-              ['[IHG One Rewards](/rewards/ihg)', 'Every fourth night free on standard room rewards, if you hold an IHG credit card.', 'Charged'],
-              ['[ALL Accor](/rewards/accor)', 'No free night deal: points come off the bill like cash.', 'Charged unless part of a prepaid rate'],
-              ['Wyndham Rewards', 'No free night deal', 'Meant to be waived, but some hotels still charge (and Caesars hotels always do)'],
-              ['Choice Privileges', 'No free night deal', 'Not included; the hotel can charge'],
-            ],
-            note: 'Points-only standard rooms in each case: points-plus-cash and premium rooms don’t count. Checked December 2026.',
-          },
-        ],
-      },
-      {
-        heading: 'Making the most of it',
-        blocks: [
-          {
-            kind: 'steps',
-            items: [
-              { title: 'Book the full stay as one award', text: 'Split bookings lose the free night. Book all 4 or 5 nights together, on points only.' },
-              { title: 'Check the resort fee before you book', text: 'On Marriott and IHG a $40–50 nightly resort fee can wipe out a cheap points rate. Look at the total, not the points.' },
-              { title: 'Use the certificate on the priciest night', text: 'Card free night certificates are capped at a points level. Use one on an expensive weekend night and points for the rest.' },
-            ],
-          },
-          { kind: 'tip', title: 'Resort fee hot spots', text: 'Las Vegas, Hawaii, Florida and the Caribbean. Hyatt and Hilton points stays there skip the fee, which can be worth as much as the room. See [hotel tips](/how-to/hotel-tips).' },
-        ],
-      },
-    ],
-    tools: [L.hotelPoints, L.programs, L.hotelTips],
-    sources: [
-      { label: 'The Points Guy: hotels with free nights on award stays (Dec 2026)', url: 'https://thepointsguy.com/loyalty-programs/free-nights-hotel-award-stays/' },
-      { label: 'AwardWallet: resort fees on award stays (Apr 2026)', url: 'https://awardwallet.com/blog/resort-fees-on-award-stays/' },
-    ],
-  },
+  checked('hotel-award-nights'),
 
   // ---------------------------------------------------------------- Cards and cover
   {
