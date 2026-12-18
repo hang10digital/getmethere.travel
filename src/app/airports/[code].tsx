@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AirportHotels, useAirportHotels } from '@/components/airport-hotels';
+import { AirportWays } from '@/components/airport-to-city';
 import { ArticleColumns, articleStyles, Callout, IconCards, InfoTable, PointList, sectionId, TextCards, type ArticleSection, type GlanceFact } from '@/components/article-ui';
 import { HeroTop, heroUp } from '@/components/hero-top';
 import { LineIcon } from '@/components/line-icon';
@@ -39,6 +40,7 @@ import {
 import { airlineLogoUrl } from '@/lib/airlines';
 import { airlineHref, airlineInfo, airlineListCodes, hasAirlinePage } from '@/lib/airline-guide';
 import { AIRLINE_NAMES } from '@/lib/airport-guide-data';
+import { cityAirport } from '@/lib/airport-to-city';
 import { passengersLabel } from '@/lib/airport-rank';
 import { useAirportWorld, type AirportWorld } from '@/lib/airport-world';
 import { citiesWithPages, searchPublicTrips } from '@/lib/api';
@@ -196,7 +198,7 @@ function AirportPage({ a }: { a: AirportInfo }) {
         {photo ? <PhotoCredit credit={photo.credit} link={commonsPage(photo)} /> : null}
       </View>
       <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: -Spacing.two }}>
-        {[time ? `🕒 ${formatTime(time)} local time` : '', d ? 'Full guide, checked December 2026' : a.inGuide ? 'Short guide, December 2026' : ''].filter(Boolean).join(' · ')}
+        {[time ? `🕒 ${formatTime(time)} local time` : '', d ? 'Full guide, checked December 2026' : `${cityAirport(a.code) ? 'Short guide' : 'Listed'}: facts from OurAirports and Wikidata`].filter(Boolean).join(' · ')}
       </ThemedText>
 
       <ArticleColumns
@@ -301,7 +303,9 @@ function fullSections(a: AirportInfo, d: AirportDetail): ArticleSection[] {
 /** What we can say about any other airport: the short guide line, its home airlines and the basics of flying from it. */
 function lightSections(a: AirportInfo, us: boolean, based: string[]): ArticleSection[] {
   const out: ArticleSection[] = [];
-  if (a.toTown) out.push(section(`Getting into ${a.city}`, <Callout kind="tip" title="" label="Getting there" text={a.toTown} />));
+  const ways = cityAirport(a.code);
+  if (ways) out.push(section(`Getting into ${a.city}`, <AirportWays a={ways} />));
+  else if (a.toTown) out.push(section(`Getting into ${a.city}`, <Callout kind="tip" title="" label="Getting there" text={a.toTown} />));
   if (based.length)
     out.push(
       section(
@@ -336,6 +340,7 @@ function lightSections(a: AirportInfo, us: boolean, based: string[]): ArticleSec
  * hub, then Wikidata's hubs (airport-world-*.ts). Only airlines we know by name, so no stray codes.
  */
 function basedHere(a: AirportInfo, world: AirportWorld | null | undefined): string[] {
+  // The guide's own airline list is only kept for full guides (airportInfo); the rest come from sourced hubs.
   const out = [...a.airlines];
   for (const c of airlineListCodes()) if (airlineInfo(c)?.hubs.includes(a.code)) out.push(c);
   for (const c of world?.hubs ?? []) out.push(c);
@@ -344,7 +349,8 @@ function basedHere(a: AirportInfo, world: AirportWorld | null | undefined): stri
 
 /** A plain first line for airports without a written guide, from the facts we have. */
 function plainIntro(a: AirportInfo, based: string[]): string {
-  const where = [a.region !== a.city ? a.region : '', a.country].filter(Boolean).join(', ');
+  const country = a.country && /^(United |Netherlands|Philippines|Bahamas|Czech Republic|Dominican Republic|Maldives|Gambia|Central African|Democratic Republic|Republic of)/.test(a.country) && !(a.region && a.region !== a.city) ? `the ${a.country}` : a.country;
+  const where = [a.region !== a.city ? a.region : '', country].filter(Boolean).join(', ');
   const size = a.size === 3 ? 'A major airport' : a.size === 2 ? 'An airport' : 'A regional airport';
   const busy = a.passengers ? `, with about ${passengersLabel(a.passengers)} passengers a year${a.passengers.year ? ` (${a.passengers.year})` : ''}` : '';
   const home = based.length ? ` ${listOf(based.slice(0, 3).map(airlineLabel))} ${based.length === 1 ? 'has its base' : 'have bases'} here.` : '';

@@ -19,6 +19,16 @@ import { airlineConfidence, airlineInfo, airlineListCodes } from './airline-guid
 import { AIRLINE_LIST_CHECKED, wikidataUrl } from './airline-list';
 import { AIRPORT_DETAILS } from './airport-details-data';
 import { airportConfidence, airportInfo, guideCodes } from './airport-guide';
+import { AIRPORT_WORLD as W_AB } from './airport-world-ab';
+import { AIRPORT_WORLD as W_CD } from './airport-world-cd';
+import { AIRPORT_WORLD as W_EFG } from './airport-world-efg';
+import { AIRPORT_WORLD as W_HIJ } from './airport-world-hij';
+import { AIRPORT_WORLD as W_KL } from './airport-world-kl';
+import { AIRPORT_WORLD as W_MNO } from './airport-world-mno';
+import { AIRPORT_WORLD as W_PQR } from './airport-world-pqr';
+import { AIRPORT_WORLD as W_ST } from './airport-world-st';
+import { AIRPORT_WORLD as W_UVWXYZ } from './airport-world-uvwxyz';
+import { cityAirport } from './airport-to-city';
 import { CARD_GUIDES } from './card-guides';
 import { CARD_OFFERS } from './card-offers';
 import { countryByCode } from './countries';
@@ -62,6 +72,20 @@ export type LedgerRecord = {
   /** Where to change it. */
   file: string;
 };
+
+/** An airport's Wikidata item from the bundled open airport data (airport-world-*.ts). */
+let wikidataIds: Map<string, string> | null = null;
+function wikidataOf(code: string): string | undefined {
+  if (!wikidataIds) {
+    wikidataIds = new Map();
+    for (const part of [W_AB, W_CD, W_EFG, W_HIJ, W_KL, W_MNO, W_PQR, W_ST, W_UVWXYZ])
+      for (const line of part.split('\n')) {
+        const f = line.split('|');
+        if (f[0] && f[7]) wikidataIds.set(f[0], f[7]);
+      }
+  }
+  return wikidataIds.get(code);
+}
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 
@@ -114,9 +138,11 @@ export function ledger(): LedgerRecord[] {
       label: a ? `${a.name} (${code})` : code,
       path: `/airports/${code}`,
       confidence: airportConfidence(code),
-      sourceUrl: d?.site.url,
-      sourceNote: d ? 'Airport’s own site, airline pages and Wikipedia airline tables (14 Dec 2026).' : 'Short guide line written from general sources without links.',
-      checked: d ? '2026-12-14' : undefined,
+      sourceUrl: d?.site.url ?? (wikidataOf(code) ? `https://www.wikidata.org/wiki/${wikidataOf(code)}` : undefined),
+      sourceNote: d
+        ? 'Airport’s own site, airline pages and Wikipedia airline tables (14 Dec 2026).'
+        : `Listed (Level 1): name, codes, map pin, elevation, website and home airlines from OurAirports and Wikidata; intro built from those facts${cityAirport(code) ? '; into-town ways read on operator pages (airport-to-city.ts)' : ''}.`,
+      checked: d ? '2026-12-14' : '2026-12-15',
       expect: d ? [code] : undefined,
       file: d ? 'src/lib/airport-details-data.ts' : 'src/lib/airport-guide-data.ts',
     });

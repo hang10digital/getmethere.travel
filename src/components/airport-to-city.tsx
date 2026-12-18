@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -6,7 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Chip, ChipRow, Segmented } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { CITY_AIRPORTS, REGION_LABELS, type CityRegion, type WayMode } from '@/lib/airport-to-city';
+import { CITY_AIRPORTS, REGION_LABELS, type CityAirport, type CityRegion, type WayMode } from '@/lib/airport-to-city';
 
 import { CheckBox } from './tool-frame';
 import { LineIcon, type LineIconName } from './line-icon';
@@ -77,6 +77,66 @@ export function AirportToCity({ start = 'JFK' }: { start?: string }) {
         <ThemedText type="linkPrimary">Full {a.name} airport guide</ThemedText>
       </Link>
     </CheckBox>
+  );
+}
+
+/** One airport's ways into town, with their sources: the "Getting into town" section of a short airport guide. */
+export function AirportWays({ a }: { a: CityAirport }) {
+  const theme = useTheme();
+  return (
+    <View style={{ gap: Spacing.three }}>
+      <ThemedText>
+        <ThemedText style={{ fontWeight: '700' }}>Best bet: </ThemedText>
+        {a.best}
+      </ThemedText>
+      {a.ways.map((w) => (
+        <View key={w.name} style={styles.line}>
+          <LineIcon name={ICON[w.mode]} color={Accent} size={18} />
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <ThemedText type="smallBold">
+              {w.name}
+              {w.time || w.cost ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {' · '}
+                  {[w.time, w.cost].filter(Boolean).join(' · ')}
+                </ThemedText>
+              ) : null}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {w.text}
+            </ThemedText>
+          </View>
+        </View>
+      ))}
+      {a.news ? (
+        <View style={styles.line}>
+          <LineIcon name="info" color={theme.textSecondary} size={16} />
+          <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1, minWidth: 0 }}>
+            {a.news}
+          </ThemedText>
+        </View>
+      ) : null}
+      <ThemedText type="small" themeColor="textSecondary">
+        {'Read on '}
+        {a.sources.map((s, i) => (
+          <ThemedText key={s.url} type="small">
+            {i ? ', ' : ''}
+            <Link href={s.url as Href} target="_blank">
+              <ThemedText type="small" style={{ color: Accent }}>
+                {s.label}
+              </ThemedText>
+            </Link>
+          </ThemedText>
+        ))}
+        {'. Compare every airport in the '}
+        <Link href="/resources/tools/airport-to-city">
+          <ThemedText type="small" style={{ color: Accent }}>
+            airport to city tool
+          </ThemedText>
+        </Link>
+        .
+      </ThemedText>
+    </View>
   );
 }
 

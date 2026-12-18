@@ -10,6 +10,7 @@ import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { ago } from '@/lib/admin';
 import { loadDataHealth, loadMapPoints, mapPointAction, restoreRecord, runMapCheck, runRecheck, setReportStatus, type DataHealth, type HealthReport, type MapPointRow } from '@/lib/data-health';
+import { contentLevels, LEVEL_LABEL, LEVELS, levelOf } from '@/lib/content-levels';
 import { HIDE_UNVERIFIED, KIND_LABEL } from '@/lib/data-trust';
 import { hostOf } from '@/lib/source-tiers';
 
@@ -57,6 +58,7 @@ export default function AdminDataHealth() {
   const pct = (n: number) => (all ? `${Math.round((n / all) * 100)}%` : '–');
   const exceptions = (data?.reports ?? []).filter((r) => r.status === 'not_confirmed');
   const lastRun = data?.runs[0];
+  const levels = contentLevels();
 
   return (
     <Screen>
@@ -189,6 +191,7 @@ export default function AdminDataHealth() {
               <View style={styles.titleRow}>
                 <ThemedText type="smallBold">{p.label}</ThemedText>
                 <Tag label={p.status === 'removed' ? 'Taken down' : 'Failed once'} tone="danger" />
+                {levelOf(p.kind, p.key) ? <Tag label={LEVEL_LABEL[levelOf(p.kind, p.key)!]} /> : null}
               </View>
               <ThemedText type="small" themeColor="textSecondary">
                 {`${KIND_LABEL[p.kind] ?? p.kind} · ${p.last_result ?? ''}${p.source_url ? ` · ${hostOf(p.source_url)?.host}` : ''}`}
@@ -200,6 +203,59 @@ export default function AdminDataHealth() {
         {!data?.problems.length && !loading ? <Empty text="Nothing taken down." /> : null}
       </Section>
 
+      <Section
+        title="Content levels"
+        note="Every record moves up one level at a time. Listed = only facts with a source (open data, the official site), any intro built from those facts. Short guide = the practical things people look up, read on official or operator pages. Full guide = the long article. Hidden = not checked yet, kept off the site. Next up is busiest first (passengers for airports and lounges, list order otherwise); page views aren't tracked per page yet."
+      >
+        <View>
+          <ListRow>
+            <ThemedText type="smallBold" style={styles.kindCol}>
+              Kind
+            </ThemedText>
+            {LEVELS.map((l) => (
+              <ThemedText key={l} type="smallBold" style={styles.numCol}>
+                {LEVEL_LABEL[l]}
+              </ThemedText>
+            ))}
+          </ListRow>
+          {levels.map((g, i) => (
+            <ListRow key={g.kind} last={i === levels.length - 1}>
+              <View style={[styles.kindCol, { gap: 4 }]}>
+                <ThemedText type="small">{g.label}</ThemedText>
+                <LevelBar counts={g.counts} total={g.total} />
+              </View>
+              {LEVELS.map((l) => (
+                <ThemedText key={l} type="small" style={[styles.numCol, !g.counts[l] && { color: theme.textSecondary }]}>
+                  {g.counts[l].toLocaleString()}
+                </ThemedText>
+              ))}
+            </ListRow>
+          ))}
+        </View>
+        <View style={{ gap: Spacing.three, marginTop: Spacing.three }}>
+          {levels.map((g) => (
+            <View key={g.kind} style={{ gap: 4 }}>
+              <ThemedText type="smallBold">{g.label}: next to move up</ThemedText>
+              {g.next.map((n) => (
+                <View key={n.key} style={styles.titleRow}>
+                  <Link href={n.path as never}>
+                    <ThemedText type="small" style={{ color: Accent }}>
+                      {n.label}
+                    </ThemedText>
+                  </Link>
+                  <Tag label={LEVEL_LABEL[n.level]} />
+                  {n.why ? (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {n.why}
+                    </ThemedText>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          ))}
+        </View>
+      </Section>
+
       <Section title="Up next" note="What the re-check looks at next: reported first, then the least sure, then the oldest. Records with no link wait for the Friday weekly slot, where sources are found and the data files updated.">
         {(data?.queue ?? []).map((q, i, list) => (
           <ListRow key={`${q.kind}:${q.key}`} last={i === list.length - 1}>
@@ -208,6 +264,7 @@ export default function AdminDataHealth() {
                 <ThemedText type="small">{q.label}</ThemedText>
                 {q.priority ? <Tag label="Reported" tone="accent" /> : null}
                 <Tag label={q.confidence} />
+                {levelOf(q.kind, q.key) ? <Tag label={LEVEL_LABEL[levelOf(q.kind, q.key)!]} /> : null}
               </View>
               <ThemedText type="small" themeColor="textSecondary">
                 {`${KIND_LABEL[q.kind] ?? q.kind} · checked ${q.checked_at ?? 'never'}${q.source_url ? ` · ${hostOf(q.source_url)?.host}` : ' · no link'}`}
@@ -313,6 +370,19 @@ function ConfidenceBar({ verified, sourced, total }: { verified: number; sourced
     <View style={[styles.bar, { backgroundColor: theme.backgroundSelected }]} accessibilityLabel={`${verified} verified, ${sourced} sourced of ${total}`}>
       <View style={{ width: `${(verified / total) * 100}%`, backgroundColor: Accent }} />
       <View style={{ width: `${(sourced / total) * 100}%`, backgroundColor: Accent, opacity: 0.45 }} />
+    </View>
+  );
+}
+
+/** Full (dark), short (mid) and listed (light) guides on a track; the rest is hidden. */
+function LevelBar({ counts, total }: { counts: Record<string, number>; total: number }) {
+  const theme = useTheme();
+  if (!total) return null;
+  return (
+    <View style={[styles.bar, { backgroundColor: theme.backgroundSelected }]} accessibilityLabel={`${counts.full} full, ${counts.short} short, ${counts.listed} listed of ${total}`}>
+      <View style={{ width: `${(counts.full / total) * 100}%`, backgroundColor: Accent }} />
+      <View style={{ width: `${(counts.short / total) * 100}%`, backgroundColor: Accent, opacity: 0.6 }} />
+      <View style={{ width: `${(counts.listed / total) * 100}%`, backgroundColor: Accent, opacity: 0.25 }} />
     </View>
   );
 }
