@@ -154,55 +154,7 @@ export const MORE_COMPARES: TravelHowto[] = [
   },
   checked('lounge-day-passes'),
   checked('carry-on-luggage-compared'),
-  {
-    id: 'rail-passes',
-    group: 'services',
-    title: 'Rail passes vs single tickets',
-    blurb: 'When a Japan Rail Pass, Eurail or Swiss Travel Pass saves money, and when it doesn’t.',
-    cover: { file: 'Mount_Ibuki_and_N700_Series_Shinkansen.jpg', path: '7/73', credit: 'kazu2011, CC BY-SA' },
-    keywords: ['rail pass', 'jr pass', 'japan rail pass', 'eurail', 'interrail', 'swiss travel pass', 'train pass', 'shinkansen', 'bullet train', 'train in europe', 'train in japan', 'amtrak pass', 'usa rail pass', 'is the jr pass worth it'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'train', label: 'JR Pass 7 days', value: '¥53,000' },
-      { icon: 'calendar', label: 'Europe', value: 'Advance tickets often cheaper' },
-      { icon: 'tag', label: 'Eurail extras', value: 'Seat reservations' },
-      { icon: 'check', label: 'Pass wins', value: 'Many long rides, flexible' },
-    ],
-    sections: [
-      {
-        heading: 'The main passes',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Pass', 'Covers', 'Price', 'Usually worth it when'],
-            rows: [
-              ['**Japan Rail Pass**', 'JR trains, most bullet trains (not Nozomi/Mizuho without a supplement)', '7 days ¥53,000, 14 days ¥84,000, 21 days ¥105,000 (from Oct 1, 2026)', 'Tokyo–Kyoto–Hiroshima and back, or more; a single Tokyo–Kyoto round trip usually isn’t enough'],
-              ['**Regional JR passes**', 'One region (Kansai, Hokkaido, Kyushu…)', 'Much cheaper', 'Staying in one part of Japan'],
-              ['**Eurail / Interrail**', 'Trains in up to 33 countries', 'Set days within a month or more', 'Lots of spontaneous travel; fast trains need paid seat reservations'],
-              ['**Swiss Travel Pass**', 'Trains, buses, boats, most museums, discounts on mountain trains', 'By consecutive days', 'Moving around Switzerland several days in a row'],
-              ['**Amtrak USA Rail Pass**', '10 rides in 30 days', 'Fixed price, sales often', 'Long-distance US train trips'],
-            ],
-            note: 'Checked December 2026. JR Pass prices are for ordinary class, adult. Check each pass’s own site for current prices.',
-          },
-        ],
-      },
-      {
-        heading: 'Doing the maths',
-        blocks: [
-          {
-            kind: 'steps',
-            items: [
-              { title: 'List your train rides', text: 'Write down each journey you know you’ll take.' },
-              { title: 'Price them one by one', text: 'Use the national rail site. In Europe, book 1–3 months ahead for the cheapest fares.' },
-              { title: 'Add the extras', text: 'Seat reservations on fast trains in France, Italy, Spain and Eurostar can cost almost as much as a cheap ticket.' },
-              { title: 'Compare with the pass', text: 'A pass also buys freedom to change plans, which is worth something.' },
-            ],
-          },
-        ],
-      },
-    ],
-    tools: [L.cities, { href: '/trips/ai', icon: 'lightbulb', title: 'AI trip planner', note: 'Plan a rail trip in a minute.' }, L.airports],
-  },
+  checked('rail-passes'),
+
   checked('airport-to-city'),
 ];

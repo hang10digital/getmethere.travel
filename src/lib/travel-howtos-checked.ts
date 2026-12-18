@@ -17,6 +17,7 @@ import { plugsLabel, POWER_SOURCE, powerFor, powerLabel } from './power-data';
 import { ROAMING_PLANS, ROAMING_READ } from './phone-roaming';
 import { CARRY_ON_ABROAD, CARRY_ON_LIMITS, CARRY_ON_READ, dimsLabel } from './carry-on';
 import { CITY_AIRPORTS, WORLD_WAYS_READ } from './airport-to-city';
+import { EURAIL_GLOBAL, JR_PASS, JR_RIDES, jrPassCheck, RAIL_READ, SWISS_PASS, yen } from './rail-passes';
 import { CARRY_ON_BAGS, kgFromLb, LUGGAGE_READ, usAirlinesFor, WARRANTIES } from './luggage';
 import { POINT_VALUES } from './points';
 import { REWARDS } from './rewards-data';
@@ -3840,4 +3841,145 @@ const airportToCity: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines, luggageCompared, airportToCity];
+const classicLoop = jrPassCheck({ 'tyo-kyo': 1, 'kyo-hij': 1, 'tyo-hij': 1 });
+const railPasses: TravelHowto = {
+  id: 'rail-passes',
+  group: 'services',
+  title: 'Rail passes vs single tickets: Japan Rail Pass, Swiss Travel Pass, Eurail and Amtrak',
+  blurb: 'What each big rail pass costs now, what it covers and what it doesn’t, and the maths on whether it beats buying tickets one by one, with a Japan Rail Pass check for your own trip.',
+  cover: { file: 'Mount_Ibuki_and_N700_Series_Shinkansen.jpg', path: '7/73', credit: 'kazu2011, CC BY-SA' },
+  keywords: ['rail pass', 'jr pass', 'japan rail pass', 'is the jr pass worth it', 'jr pass price', 'eurail', 'eurail pass', 'eurail global pass', 'interrail', 'swiss travel pass', 'swiss pass', 'train pass', 'shinkansen', 'bullet train', 'nozomi', 'hikari', 'train in europe', 'train in japan', 'train in switzerland', 'amtrak pass', 'usa rail pass', 'seat reservation'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: RAIL_READ,
+  glance: [
+    { icon: 'train', label: 'JR Pass, 7 days', value: '¥50,000 online, ¥53,000 via agents' },
+    { icon: 'x', label: 'Tokyo–Kyoto–Hiroshima loop', value: `${yen(classicLoop.singles)} in single tickets` },
+    { icon: 'tag', label: 'Swiss Travel Pass, 3 days', value: 'CHF 254' },
+    { icon: 'calendar', label: 'Eurail extras', value: 'Seat reservations on fast trains' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: `A rail pass pays off when you ride a lot of long trips in a short time and want to change plans freely. For many trips it no longer does. The 7-day **Japan Rail Pass** costs ¥50,000 on the official website and ¥53,000 through travel agents since October 1, 2026, while the classic Tokyo, Kyoto, Hiroshima and back loop costs about ${yen(classicLoop.singles)} in reserved bullet train tickets. Add a second long trip, like Tokyo to Osaka and back, and the pass wins.` },
+        { kind: 'p', text: 'The **Swiss Travel Pass** is the easiest to justify, because it also covers buses, boats, city transport in over 90 towns and more than 500 museums. **Eurail** suits long, flexible trips across Europe, but fast and night trains need paid seat reservations on top. Amtrak’s **USA Rail Pass** gives 10 rides in 30 days for $499, and sometimes goes on sale for much less.' },
+      ],
+    },
+    {
+      heading: 'Is the JR Pass worth it for your trip?',
+      blocks: [{ kind: 'widget', id: 'jr-pass' }],
+    },
+    {
+      heading: 'Japan Rail Pass prices',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Pass', 'Official site', 'Travel agent', 'Green car (site)'],
+          rows: JR_PASS.map((p) => [`**${p.days} days**`, yen(p.online), yen(p.agent), yen(p.greenOnline)]),
+          note: 'Adult prices in yen from japanrailpass.net, read December 18, 2026; children 6–11 pay half. Agent prices rose on October 1, 2026; the official site kept the old prices for a limited time, with no end date announced (JNTO, April 2026).',
+        },
+        {
+          kind: 'table',
+          head: ['Bullet train, one way', 'Reserved seat', 'Nozomi ticket for pass holders'],
+          rows: JR_RIDES.map((r) => [r.label, yen(r.yen), r.nozomi ? yen(r.nozomi) : '—']),
+          note: 'Reserved Nozomi fares in regular season from Tokyo Cheapo’s fare table, matching Ekitan’s 2026 route pages (Tokyo–Osaka about ¥14,700). Kyoto–Hiroshima is Ekitan’s lowest reserved fare (up to ¥11,740). Nozomi tickets for pass holders from japan-guide.com (October 2026).',
+        },
+        { kind: 'warn', title: 'The pass doesn’t cover the fastest trains', text: 'On the Tokaido, Sanyo and Kyushu shinkansen, Nozomi and Mizuho trains need a special ticket only pass holders can buy: ¥4,960 from Tokyo to Kyoto or Osaka, ¥6,500 to Hiroshima. Or ride the Hikari, which is included: Tokyo to Kyoto takes about 2 hours 30 minutes on a Hikari against 2 hours 10–20 on a Nozomi.' },
+        {
+          kind: 'bars',
+          unit: '¥',
+          items: [
+            { label: 'Tokyo–Kyoto return', value: 14170 * 2 },
+            { label: 'Tokyo–Kyoto–Hiroshima loop', value: classicLoop.singles },
+            { label: '7-day pass (site)', value: 50000 },
+            { label: '7-day pass (agent)', value: 53000 },
+            { label: 'Loop + Osaka day trip', value: classicLoop.singles + 14720 * 2 },
+          ],
+          note: 'Single reserved tickets against the 7-day pass, in yen.',
+        },
+      ],
+    },
+    {
+      heading: 'Swiss Travel Pass',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Days', '2nd class', '1st class', 'Flex, 2nd class'],
+          rows: SWISS_PASS.map((p) => [`**${p.days}**`, `CHF ${p.second}`, `CHF ${p.first}`, `CHF ${p.flexSecond}`]),
+          note: 'Adults 25 and over, from SBB, valid to December 31, 2026. Consecutive days, or Flex days used any time within a month. Under-25s pay 30% less with the Youth pass.',
+        },
+        { kind: 'p', text: 'The pass covers unlimited trains, buses and boats, public transport in more than 90 towns and cities, free entry to more than 500 museums, the Rigi, Stanserhorn and Stoos mountain trips, and up to 50% off many other mountain excursions. Children aged 6 to 15 travel free with a parent who holds a pass, using the free Swiss Family Card.' },
+        { kind: 'tip', title: 'Pick consecutive days if you’re moving daily', text: 'The Flex pass costs CHF 20–40 more for the same number of days, so it only pays when you’ll stay put on some days.' },
+      ],
+    },
+    {
+      heading: 'Eurail Global Pass',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Pass', 'Price', 'Sale price'],
+          rows: EURAIL_GLOBAL.map((p) => [`**${p.label}**`, `$${p.full}`, `$${p.sale}`]),
+          note: 'Adult prices from eurail.com, read December 18, 2026, during a 15% sale. Youth passes are for ages 12–27 and senior passes for 60 and over.',
+        },
+        { kind: 'p', text: 'The Global Pass covers trains in 33 countries. Seat reservations aren’t included: most high-speed and night trains need one at extra cost, and popular trains fill up, so book them early. Most local and regional trains don’t need one.' },
+      ],
+    },
+    {
+      heading: 'Amtrak USA Rail Pass',
+      blocks: [
+        { kind: 'p', text: 'Ten one-way rides in coach within 30 days of your first trip, to about 500 destinations, for $499. Amtrak has run short sales, like $250 for passes bought January 14–20, 2026. You must use it within 120 days of buying, and confirm each ride with Amtrak’s RideReserve before you board. Amtrak stopped selling the California Rail Pass on August 26, 2026.' },
+      ],
+    },
+    {
+      heading: 'How to do the maths',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'List your long rides', text: 'Only count trips you’re sure of.' },
+            { title: 'Price them one by one', text: 'Use the rail operator’s own site. In Japan, reserved bullet train fares move only a few hundred yen between off-peak and peak season.' },
+            { title: 'Add the extras', text: 'Seat reservations on Eurail, Nozomi tickets on the JR Pass, and the price difference if you buy the pass from an agent.' },
+            { title: 'Then add the freedom', text: 'A pass lets you hop on without planning. If that matters to you, a small gap can be worth paying.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'How much is the Japan Rail Pass now?', a: '7 days ¥50,000, 14 days ¥80,000, 21 days ¥100,000 on the official website. Through travel agents it’s ¥53,000, ¥84,000 and ¥105,000 since October 1, 2026.' },
+            { q: 'Is the JR Pass worth it for Tokyo, Kyoto and Hiroshima?', a: `Usually not on its own: those three bullet train rides cost about ${yen(classicLoop.singles)} as reserved single tickets, less than the ¥50,000 7-day pass. Add another long trip, like a day trip to Osaka from Tokyo, and the pass comes out ahead.` },
+            { q: 'Can I ride the Nozomi with a JR Pass?', a: 'Only with a special ticket for pass holders, ¥4,960 from Tokyo to Kyoto or Osaka. The Hikari is included and is only about 20 minutes slower to Kyoto.' },
+            { q: 'What does the Swiss Travel Pass include?', a: 'Unlimited trains, buses and boats, public transport in over 90 towns, more than 500 museums, the Rigi, Stanserhorn and Stoos, and up to 50% off many other mountain trips.' },
+            { q: 'Do I need seat reservations with Eurail?', a: 'On most high-speed and night trains, yes, at extra cost. Most local and regional trains don’t need one.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/jr-pass', icon: 'train', title: 'JR Pass check', note: 'Your bullet train rides against the pass.' },
+    { href: '/resources/tools/trip-cost', icon: 'wallet', title: 'Trip cost estimator', note: 'A rough budget for any city.' },
+    { href: '/trips/ai', icon: 'lightbulb', title: 'AI trip planner', note: 'Plan a rail trip in a minute.' },
+  ],
+  sources: [
+    { label: 'Japan Rail Pass: types and prices', url: 'https://japanrailpass.net/en/purchase/price' },
+    { label: 'JNTO: Japan Rail Pass price rise, October 2026 (Apr 2026)', url: 'https://www.japan.travel/en/ca/news/price-increases-are-coming-to-the-nationwide-japan-rail-pass-2026/' },
+    { label: 'japan-guide.com: Japan Rail Pass (Oct 2026)', url: 'https://japan-guide.com/e/e2361.html' },
+    { label: 'Tokyo Cheapo: how much the shinkansen costs', url: 'https://tokyocheapo.com/travel/transport/how-much-does-it-cost-to-ride-the-shinkansen' },
+    { label: 'Ekitan: Tokyo to Osaka by shinkansen (Apr 2026)', url: 'https://ekitan.com/en/article/tokyo-to-osaka-shinkansen' },
+    { label: 'Ekitan: Tokyo to Kyoto by shinkansen (Apr 2026)', url: 'https://ekitan.com/en/article/tokyo-to-kyoto-shinkansen' },
+    { label: 'Ekitan: Kyoto to Hiroshima by shinkansen (Jul 2026)', url: 'https://ekitan.com/en/article/kyoto-to-hiroshima-shinkansen' },
+    { label: 'SBB: Swiss Travel Pass prices', url: 'https://www.sbb.ch/en/offers/buy-swiss-travel-pass' },
+    { label: 'MySwitzerland: Swiss Travel Pass', url: 'https://www.myswitzerland.com/en-ch/planning/transport/tickets-public-transport/swiss-travel-pass/' },
+    { label: 'Eurail: Global Pass', url: 'https://eurail.com/en/eurail-passes/global-pass' },
+    { label: 'Amtrak: rail passes', url: 'https://www.amtrak.com/rail-passes.html' },
+    { label: 'Amtrak: $250 USA Rail Pass sale (Jan 2026)', url: 'https://media.amtrak.com/2026/01/amtrak-offers-250-usa-rail-passes-for-a-limited-time/' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines, luggageCompared, airportToCity, railPasses];

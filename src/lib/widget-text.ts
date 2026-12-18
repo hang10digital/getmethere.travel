@@ -6,6 +6,7 @@ import { FX_ROWS } from './fx-fees';
 import { TTP_PROGRAMS } from './trusted-travel';
 import { STATUS_PROGRAMS } from './airline-status';
 import { airportToCityText, CITY_AIRPORTS } from './airport-to-city';
+import { JR_PASS, JR_RIDES, yen } from './rail-passes';
 import { BUDGET_BAGS, EU_BAG_RULE, FAR_AIRPORTS } from './budget-bags';
 import { BY_GENERATION, CFAR, COMPREHENSIVE, MEDICAL_PER_DAY } from './insurance-costs';
 import { feeDollars } from './card-guides';
@@ -81,6 +82,11 @@ export function widgetText(id: string): string {
       ].join('\n');
     case 'airport-to-city':
       return CITY_AIRPORTS.map((a) => airportToCityText(a.code)).join('\n');
+    case 'jr-pass':
+      return [
+        `Japan Rail Pass, official site: ${JR_PASS.map((p) => `${p.days} days ${yen(p.online)}`).join(', ')}; through agents: ${JR_PASS.map((p) => `${p.days} days ${yen(p.agent)}`).join(', ')}.`,
+        ...JR_RIDES.map((r) => `${r.label} one-way reserved: ${yen(r.yen)}${r.nozomi ? `; Nozomi ticket for pass holders ${yen(r.nozomi)}` : ''}.`),
+      ].join('\n');
     default:
       return '';
   }

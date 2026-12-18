@@ -20,6 +20,7 @@ export const TOOL_GROUPS: { title: string; note: string; items: ToolLink[] }[] =
     items: [
       { href: '/resources/tools/airport-delays', icon: 'clock', title: 'US airport delays now', note: 'Live FAA ground stops and delay programs.' },
       { href: '/resources/tools/airport-to-city', icon: 'train', title: 'Airport to city', note: 'Train, bus or taxi into town from 28 big airports, with times and fares.' },
+      { href: '/resources/tools/jr-pass', icon: 'train', title: 'Japan Rail Pass check', note: 'Your bullet train rides as single tickets against the 7-, 14- and 21-day pass.' },
       { href: '/resources/tools/layover', icon: 'clock', title: 'Layover checker', note: 'Is your connection long enough?' },
       { href: '/resources/tools/compensation', icon: 'banknote', title: 'Delay compensation checker', note: 'What you’re owed under EU261, UK and US rules.' },
       { href: '/resources/tools/flight-distance', icon: 'plane', title: 'Flight distance and CO₂', note: 'Miles, flying time and carbon between any two airports.' },

@@ -1,8 +1,10 @@
 /**
  * Rail pass prices and the single fares to compare them with, read on RAIL_READ from each pass's own site:
  * Japan Rail Pass (japanrailpass.net, and the October 2026 price rise from JNTO's japan.travel), Swiss Travel
- * Pass (sbb.ch), Eurail Global Pass (eurail.com) and Amtrak (amtrak.com). Shinkansen single fares come from
- * JR Central's own fare list (smart-ex.jp). Behind "Rail passes vs single tickets" (/how-to/rail-passes) and the
+ * Pass (sbb.ch), Eurail Global Pass (eurail.com) and Amtrak (amtrak.com). Shinkansen single fares: Tokyo Cheapo's
+ * fare table (regular-season reserved Nozomi), matched against Ekitan's 2026 route pages (Tokyo–Shin-Osaka about
+ * ¥14,700), as JR Central's fare PDFs wouldn't load; Kyoto–Hiroshima from Ekitan (July 2026). Nozomi supplements for
+ * pass holders from japan-guide.com (Oct 2026). Behind "Rail passes vs single tickets" (/how-to/rail-passes) and the
  * JR Pass check. No React here: server code can import it.
  */
 
@@ -40,12 +42,21 @@ export const EURAIL_GLOBAL: { label: string; full: number; sale: number }[] = [
 
 export type JrRide = { id: string; label: string; yen: number; note?: string };
 
-/** One-way adult reserved-seat shinkansen fares (yen), filled from JR Central's list. */
-export const JR_RIDES: JrRide[] = [];
+/** One-way adult reserved-seat shinkansen fares (yen), regular season, and the Nozomi supplement a pass holder pays. */
+export const JR_RIDES: (JrRide & { nozomi?: number })[] = [
+  { id: 'tyo-ngo', label: 'Tokyo – Nagoya', yen: 11300, nozomi: 4180 },
+  { id: 'tyo-kyo', label: 'Tokyo – Kyoto', yen: 14170, nozomi: 4960 },
+  { id: 'tyo-osa', label: 'Tokyo – Osaka', yen: 14720, nozomi: 4960 },
+  { id: 'tyo-hij', label: 'Tokyo – Hiroshima', yen: 19760, nozomi: 6500 },
+  { id: 'tyo-fuk', label: 'Tokyo – Fukuoka (Hakata)', yen: 23810, nozomi: 8140 },
+  { id: 'kyo-hij', label: 'Kyoto – Hiroshima', yen: 11100, note: 'Lowest reserved fare; up to ¥11,740 by train and season' },
+];
 
-/** Cheapest JR Pass that covers these rides, and what the rides cost one by one. */
-export function jrPassCheck(rides: { yen: number }[], days: number) {
-  const singles = rides.reduce((s, r) => s + r.yen, 0);
-  const pass = JR_PASS.find((p) => p.days >= days) ?? JR_PASS[JR_PASS.length - 1];
-  return { singles, pass, saves: singles - pass.online };
+export const yen = (n: number) => `¥${n.toLocaleString('en-US')}`;
+
+/** Rides by id → how many times. What they cost one by one, against the 7-, 14- and 21-day pass bought online. */
+export function jrPassCheck(counts: Record<string, number>) {
+  const singles = JR_RIDES.reduce((sum, r) => sum + r.yen * (counts[r.id] ?? 0), 0);
+  return { singles, passes: JR_PASS.map((p) => ({ days: p.days, price: p.online, saves: singles - p.online })) };
 }
+
