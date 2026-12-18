@@ -36,7 +36,7 @@ export type TripTodo = {
 export const TODO_TITLE_LIMIT = 160;
 
 /** Booked: marked ✓ Booked, or has a confirmation number. */
-export const isBooked = (i: Pick<ItineraryItem, 'details'>) => !!i.details?.confirmation || !!i.details?.booked;
+export const isBooked = (i: Pick<ItineraryItem, 'details'>) => !!i.details?.confirmation || !!i.details?.hasConfirmation || !!i.details?.booked;
 /**
  * Plans that usually need booking, so their opened card always shows a Booking line (✓ Booked, To book, or
  * Not booked yet): stays, flights / trains / buses / ferries, tours, rental cars, insurance and

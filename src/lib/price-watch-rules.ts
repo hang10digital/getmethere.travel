@@ -27,7 +27,7 @@ export const WATCH_DAYS_AHEAD = 330;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-export const isBookedPlan = (d: Pick<ItemDetails, 'confirmation' | 'booked'>) => !!d.confirmation?.trim() || !!d.booked;
+export const isBookedPlan = (d: Pick<ItemDetails, 'confirmation' | 'hasConfirmation' | 'booked'>) => !!d.confirmation?.trim() || !!d.hasConfirmation || !!d.booked;
 
 /** A stay that can still be cancelled for free today. */
 export function freeToCancel(d: ItemDetails, today: string): boolean {
