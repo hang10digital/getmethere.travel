@@ -8,18 +8,19 @@ import { HoverHint } from '@/components/hover-hint';
 import { LineIcon } from '@/components/line-icon';
 import { CompareShelf } from '@/components/compare-shelf';
 import { LookGroup, useLookPress } from '@/components/look-group';
-import { SelectField } from '@/components/select-field';
+import { FilterBar, SingleSelect } from '@/components/explore-ui';
 import { BankPrograms } from '@/components/rewards-hub';
 import { RewardsTabs } from '@/components/rewards-tabs';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Screen } from '@/components/ui';
-import { CardTile } from '@/components/wallet-ui';
+import { CardTile, MarkLogo } from '@/components/wallet-ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { CARD_GUIDES, CARD_KIND_LABELS, cardCents, cardGuideHref, cardName, feeDollars, hasLounges, SPEND_TOTAL, yearSum, type CardGuide, type CardKind, type SpendKind } from '@/lib/card-guides';
 import { loadRewardsStats, type RewardsStat } from '@/lib/api';
 import { anyPartnerCards, openApply, PARTNER_NOTE } from '@/lib/card-links';
 import { currentOffer, offerValue } from '@/lib/card-offers';
+import { rewardsById, rewardsMark } from '@/lib/rewards';
 import { usePageMeta } from '@/lib/page-meta';
 import { dollars, pointValue } from '@/lib/points';
 import { selectCurrentUser, selectMyWallet, useStore } from '@/lib/store';
@@ -28,6 +29,16 @@ import { CARDS, type CardProduct } from '@/lib/wallet';
 type Kind = 'all' | CardKind;
 type Fee = 'any' | 'none' | 'low' | 'mid' | 'premium';
 type Sort = 'offer' | 'earning' | 'fee' | 'popular' | 'votes';
+
+const KIND_ICON: Record<CardKind, React.ComponentProps<typeof LineIcon>['name']> = { bank: 'globe', cash: 'banknote', airline: 'plane', hotel: 'bed' };
+
+const SORTS: { value: Sort; label: string }[] = [
+  { value: 'offer', label: 'Best offer' },
+  { value: 'earning', label: 'Most earning' },
+  { value: 'fee', label: 'Lowest fee' },
+  { value: 'popular', label: 'In most wallets' },
+  { value: 'votes', label: 'Top voted' },
+];
 
 const KINDS: { value: Kind; label: string }[] = [
   { value: 'all', label: 'All cards' },
@@ -96,6 +107,14 @@ export default function CompareCardsScreen() {
     };
   }, []);
   const theme = useTheme();
+  const filtered = bestFor !== 'any' || kind !== 'all' || issuer !== 'all' || fee !== 'any' || lounges;
+  const clearFilters = () => {
+    setBestFor('any');
+    setKind('all');
+    setIssuer('all');
+    setFee('any');
+    setLounges(false);
+  };
   const togglePick = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MAX_COMPARE ? p : [...p, id]));
 
   const rows = useMemo<Row[]>(
@@ -176,44 +195,30 @@ export default function CompareCardsScreen() {
 
       <View style={{ gap: Spacing.three }}>
         <ThemedText type="subtitle">Every card</ThemedText>
-        <View style={[styles.toolbar, { backgroundColor: theme.backgroundElement }]}>
-          <SelectField<BestFor> label="Best for" value={bestFor} onChange={setBestFor} options={BEST_FOR.map(({ value, label }) => ({ value, label }))} width={180} />
-          <SelectField<Kind> label="Card type" value={kind} onChange={setKind} options={KINDS} width={130} />
-          <SelectField<string> label="Issuer" value={issuer} onChange={setIssuer} options={issuers} width={170} />
-          <SelectField<Fee> label="Yearly fee" value={fee} onChange={setFee} options={FEES.map(({ value, label }) => ({ value, label }))} width={120} />
-          <SelectField<Sort>
-            label="Sort by"
-            value={sort}
-            onChange={setSort}
-            options={[
-              { value: 'offer', label: 'Best offer' },
-              { value: 'earning', label: 'Most earning' },
-              { value: 'fee', label: 'Lowest fee' },
-              { value: 'popular', label: 'In most wallets' },
-              { value: 'votes', label: 'Top voted' },
-            ]}
-            width={150}
-          />
-          <Pressable onPress={() => setLounges((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: lounges }} style={styles.check}>
-            <View style={[styles.box, { borderColor: lounges ? Accent : theme.textSecondary, backgroundColor: lounges ? Accent : 'transparent' }]}>
-              {lounges ? <ThemedText style={styles.tick}>✓</ThemedText> : null}
-            </View>
-            <ThemedText type="small">Lounge access</ThemedText>
-          </Pressable>
-          <ThemedText type="small" themeColor="textSecondary" style={styles.count}>
-            {shown.length} card{shown.length === 1 ? '' : 's'}
-          </ThemedText>
-        </View>
+        <FilterBar
+          count={shown.length}
+          noun={['card', 'cards']}
+          onClear={filtered ? clearFilters : undefined}
+          sorts={SORTS}
+          sort={sort}
+          onSort={setSort}>
+          <SingleSelect label="Best for" off='any' value={bestFor} options={BEST_FOR.map(({ value, label }) => ({ value, label }))} onChange={setBestFor} />
+          <SingleSelect label="Card type" off='all' value={kind} options={KINDS} onChange={setKind} />
+          <SingleSelect label="Issuer" off='all' value={issuer} options={issuers} onChange={setIssuer} />
+          <SingleSelect label="Yearly fee" off='any' value={fee} options={FEES.map(({ value, label }) => ({ value, label }))} onChange={setFee} />
+          <SingleSelect label="Lounges" off="any" value={lounges ? 'yes' : 'any'} options={[{ value: 'any', label: 'Any' }, { value: 'yes', label: 'Lounge access' }]} onChange={(v) => setLounges(v === 'yes')} />
+        </FilterBar>
       </View>
 
       <LookGroup>
-      <View style={{ gap: Spacing.three }}>
+      <View style={{ gap: Spacing.two + 4 }}>
         {shown.map((r) => (
           <CardRow
             key={r.g.id}
             r={r}
             stat={stats.get(r.g.id)}
             wide={width >= 820}
+            phone={width < 640}
             held={!!wallet?.cards.includes(r.g.id)}
             picked={picked.includes(r.g.id)}
             full={picked.length >= MAX_COMPARE}
@@ -240,9 +245,12 @@ export default function CompareCardsScreen() {
   );
 }
 
-function CardRow({ r, stat, wide, held, picked, full, onPick }: { r: Row; stat?: RewardsStat; wide: boolean; held: boolean; picked: boolean; full: boolean; onPick: () => void }) {
+function CardRow({ r, stat, wide, phone, held, picked, full, onPick }: { r: Row; stat?: RewardsStat; wide: boolean; phone?: boolean; held: boolean; picked: boolean; full: boolean; onPick: () => void }) {
   const theme = useTheme();
   const { g, card } = r;
+  const screenW = useWindowDimensions().width;
+  const prog = rewardsById(g.program);
+  const issuerMark = prog ? rewardsMark(prog) : null;
   // Inside the page's LookGroup a row opens the card's quick look; both halves of the row are the same card.
   const press = useLookPress({ kind: 'card', id: g.id, name: cardName(card), fee: g.fee, bestFor: g.bestFor, offer: r.offerText ?? undefined, pros: g.pros.slice(0, 3), cons: g.cons.slice(0, 2) });
   const opens = (el: React.ReactElement<{ onPress?: () => void }>) =>
@@ -256,33 +264,55 @@ function CardRow({ r, stat, wide, held, picked, full, onPick }: { r: Row; stat?:
   return (
     <View style={[styles.row, { borderColor: picked ? Accent : theme.backgroundSelected }, picked && styles.rowPicked, wide && styles.rowWide]}>
       {opens(
-        <Pressable style={styles.rowMain} accessibilityRole="link" accessibilityLabel={`${cardName(card)} guide`}>
-          <CardTile card={card} width={wide ? 128 : 104} held={held} />
-          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-              {CARD_KIND_LABELS[g.kind]} · {card.issuer}
-            </ThemedText>
+        <Pressable style={[styles.rowMain, phone && styles.rowMainPhone]} accessibilityRole="link" accessibilityLabel={`${cardName(card)} guide`}>
+          <View style={phone ? { alignSelf: 'center' } : undefined}>
+            <CardTile card={card} width={wide ? 128 : phone ? Math.min(screenW - 64, 280) : 104} held={held} />
+          </View>
+          <View style={{ flex: phone ? undefined : 1, minWidth: 0, gap: phone ? 4 : 2 }}>
+            {phone ? (
+              <View style={styles.meta}>
+                <HoverHint label={CARD_KIND_LABELS[g.kind]} style={styles.stat}>
+                  <LineIcon name={KIND_ICON[g.kind]} color={theme.textSecondary} size={16} />
+                </HoverHint>
+                {r.business ? (
+                  <HoverHint label="Business card" style={styles.stat}>
+                    <LineIcon name="briefcase" color={theme.textSecondary} size={16} />
+                  </HoverHint>
+                ) : null}
+                {issuerMark ? (
+                  <HoverHint label={card.issuer} style={styles.stat}>
+                    <MarkLogo mark={issuerMark} size={18} />
+                  </HoverHint>
+                ) : null}
+                <RowStats stat={stat} inline />
+              </View>
+            ) : (
+              <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+                {CARD_KIND_LABELS[g.kind]} · {card.issuer}
+              </ThemedText>
+            )}
             <ThemedText type="smallBold" style={{ fontSize: 17 }}>
               {cardName(card)}
             </ThemedText>
             <ThemedText type="small" numberOfLines={2}>
               {g.bestFor}
             </ThemedText>
-            <RowStats stat={stat} />
+            {phone ? null : <RowStats stat={stat} />}
           </View>
         </Pressable>
       )}
       {opens(
         <Pressable style={StyleSheet.flatten([styles.facts, wide && styles.factsWide])} accessibilityRole="link" accessibilityLabel={`${cardName(card)} guide`}>
 
-          <Fact small label="Yearly fee" value={r.fee ? dollars(r.fee) : 'None'} />
-          <Fact wideCol label="Welcome offer" value={r.offerText ?? 'Check'} accent={!!r.offerText} note={r.offerWorth ? `≈ ${dollars(r.offerWorth)}` : undefined} />
-          <Fact label="Earning, less fee" value={r.yearValue !== null ? dollars(r.yearValue - r.fee) : '–'} note="before credits" />
-          <Fact small label="Lounges" value={r.lounges ? 'Yes' : 'No'} />
+          {phone ? <Fact phone={phone} full wideCol label="Welcome offer" value={r.offerText ?? 'Check'} accent={!!r.offerText} note={r.offerWorth ? `≈ ${dollars(r.offerWorth)}` : undefined} /> : null}
+          <Fact phone={phone} small label="Yearly fee" value={r.fee ? dollars(r.fee) : 'None'} />
+          {phone ? null : <Fact phone={phone} wideCol label="Welcome offer" value={r.offerText ?? 'Check'} accent={!!r.offerText} note={r.offerWorth ? `≈ ${dollars(r.offerWorth)}` : undefined} />}
+          <Fact phone={phone} label={phone ? "Net earning" : "Earning, less fee"} value={r.yearValue !== null ? dollars(r.yearValue - r.fee) : '–'} note="before credits" />
+          <Fact phone={phone} small label="Lounges" value={r.lounges ? 'Yes' : 'No'} />
         </Pressable>
       )}
       <View style={[styles.actions, wide && styles.actionsWide]}>
-        <Button label="Apply ↗" size="sm" onPress={() => openApply(g.id, g.site)} style={wide ? styles.actionBtn : undefined} />
+        <Button label="Apply ↗" size="sm" onPress={() => openApply(g.id, g.site)} style={wide ? styles.actionBtn : phone ? styles.actionPhone : undefined} />
         <Button
           label={picked ? 'Comparing' : 'Compare'}
           icon={picked ? '✓' : '+'}
@@ -290,7 +320,7 @@ function CardRow({ r, stat, wide, held, picked, full, onPick }: { r: Row; stat?:
           variant={picked ? 'primary' : 'secondary'}
           disabled={full && !picked}
           onPress={onPick}
-          style={[wide && styles.actionBtn, picked && { backgroundColor: theme.text, borderColor: theme.text }]}
+          style={[wide && styles.actionBtn, phone && styles.actionPhone, picked && { backgroundColor: theme.text, borderColor: theme.text }]}
           accessibilityLabel={picked ? `Remove ${cardName(card)} from compare` : `Add ${cardName(card)} to compare`}
         />
       </View>
@@ -302,14 +332,14 @@ function CardRow({ r, stat, wide, held, picked, full, onPick }: { r: Row; stat?:
  * The community line under a card row: its vote score and how many travellers have it in their wallet, always
  * shown (0 too) like the icon rows on other cards. Counts only, never who (rewards-stats.sql).
  */
-function RowStats({ stat }: { stat?: RewardsStat }) {
+function RowStats({ stat, inline }: { stat?: RewardsStat; inline?: boolean }) {
   const theme = useTheme();
   const ups = stat?.ups ?? 0;
   const votes = ups + (stat?.downs ?? 0);
   const percent = votes ? Math.round((ups / votes) * 100) : 0;
   const holders = stat?.holders ?? 0;
   return (
-    <View style={styles.stats}>
+    <View style={[styles.stats, inline && { marginTop: 0 }]}>
       <HoverHint label={votes ? `${percent}% voted it up (${votes} ${votes === 1 ? 'vote' : 'votes'})` : 'No votes yet · open it to vote'} style={styles.stat}>
         <LineIcon name="up" color={votes ? Accent : theme.textSecondary} fill={votes ? Accent : undefined} size={14} />
         <ThemedText type="small" themeColor={votes ? undefined : 'textSecondary'} style={styles.statNum}>
@@ -327,16 +357,19 @@ function RowStats({ stat }: { stat?: RewardsStat }) {
   );
 }
 
-function Fact({ label, value, note, accent, small, wideCol }: { label: string; value: string; note?: string; accent?: boolean; small?: boolean; wideCol?: boolean }) {
+function Fact({ label, value, note, accent, small, wideCol, phone, full }: { phone?: boolean; full?: boolean; label: string; value: string; note?: string; accent?: boolean; small?: boolean; wideCol?: boolean }) {
   return (
-    <View style={[styles.fact, small && styles.factSmall, wideCol && styles.factWide]}>
+    <View style={[styles.fact, small && styles.factSmall, wideCol && styles.factWide, phone && styles.factPhone, full && { flexBasis: '100%' }]}>
       <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
         {label}
       </ThemedText>
       <ThemedText type="smallBold" style={accent ? { color: Accent } : undefined} numberOfLines={2}>
         {value}
+        {note && phone && full ? (
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 13, fontWeight: '400' }}>{`  ${note}`}</ThemedText>
+        ) : null}
       </ThemedText>
-      {note ? (
+      {note && !phone ? (
         <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
           {note}
         </ThemedText>
@@ -351,18 +384,22 @@ const styles = StyleSheet.create({
   box: { width: 20, height: 20, borderRadius: 5, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   tick: { color: '#fff', fontSize: 13, lineHeight: 16, fontWeight: '800' },
   count: { marginLeft: 'auto', paddingBottom: 12 },
-  rowPicked: { borderWidth: 2, padding: Spacing.three - 1 },
+  rowPicked: { borderWidth: 2, padding: Spacing.two + 3 },
   bar: { position: 'absolute', left: 0, right: 0, bottom: Spacing.four, alignItems: 'center' },
   barInner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 999, paddingVertical: 8, paddingLeft: 18, paddingRight: 14, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
   barBtn: { backgroundColor: Accent, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14 },
   sortRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.two },
-  row: { borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.three },
+  row: { borderWidth: 1, borderRadius: 16, padding: Spacing.two + 4, gap: Spacing.two },
   rowWide: { flexDirection: 'row', alignItems: 'center' },
-  rowMain: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flex: 1.4, minWidth: 0 },
-  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  rowMain: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 4, flex: 1.4, minWidth: 0 },
+  rowMainPhone: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.two + 2 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: Spacing.two },
   factsWide: { flex: 1.6, flexWrap: 'nowrap' },
   fact: { minWidth: 96, flex: 1, gap: 1 },
   factSmall: { minWidth: 64, flex: 0.65 },
+  factPhone: { flexBasis: '28%', flexGrow: 1, flexShrink: 1, minWidth: 0 },
+  actionPhone: { flex: 1, justifyContent: 'center' },
   factWide: { flex: 1.35 },
   rowCheck: { height: 24, gap: 6 },
   boxSmall: { width: 16, height: 16, borderRadius: 4, borderWidth: 1.5 },
