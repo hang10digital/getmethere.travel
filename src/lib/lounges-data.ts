@@ -658,6 +658,7 @@ export const BUILT_IN_LOUNGES: Lounge[] = [
   }),
   ...MORE_LOUNGES.map((m) =>
     L(m.a, m.n, m.t, {
+      ...(m.id && { id: m.id }),
       networks: m.net ? m.net.split(' ').map((c) => NETWORK_CODES[c]) : undefined,
       status: m.st ? STATUS_CODES[m.st] : undefined,
       ticket: m.tk,
