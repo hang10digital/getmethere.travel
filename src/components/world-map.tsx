@@ -94,8 +94,14 @@ const PIN_PATHS: Record<string, string> = {
   star: 'M0 -1.3 L0.38 -0.42 L1.24 -0.4 L0.6 0.2 L0.8 1.1 L0 0.6 L-0.8 1.1 L-0.6 0.2 L-1.24 -0.4 L-0.38 -0.42Z',
   flag: 'M-0.7 1.4 L-0.7 -1.3 L1.1 -0.8 L-0.5 -0.2 L-0.5 1.4Z',
   plane: 'M0 -1.4 Q0.25 -1.4 0.25 -0.8 L0.25 -0.3 L1.4 0.3 L1.4 0.6 L0.25 0.3 L0.2 0.95 L0.55 1.2 L0.55 1.4 L0 1.25 L-0.55 1.4 L-0.55 1.2 L-0.2 0.95 L-0.25 0.3 L-1.4 0.6 L-1.4 0.3 L-0.25 -0.3 L-0.25 -0.8 Q-0.25 -1.4 0 -1.4Z',
+  sun: 'M0 -1.4 L0.3 -0.6 L1 -1 L0.6 -0.3 L1.4 0 L0.6 0.3 L1 1 L0.3 0.6 L0 1.4 L-0.3 0.6 L-1 1 L-0.6 0.3 L-1.4 0 L-0.6 -0.3 L-1 -1 L-0.3 -0.6Z',
+  tree: 'M0 -1.4 L0.9 0.2 L0.35 0.2 L1.1 1 L0.2 1 L0.2 1.5 L-0.2 1.5 L-0.2 1 L-1.1 1 L-0.35 0.2 L-0.9 0.2Z',
+  peak: 'M-1.5 1.1 L-0.4 -1.2 L0.2 -0.2 L0.7 -0.9 L1.5 1.1Z',
+  gem: 'M0 -1.4 L1.1 0 L0 1.4 L-1.1 0Z',
+  sail: 'M-0.1 -1.4 L-0.1 0.6 L-1.2 0.6Z M0.2 -1 L0.2 0.6 L1.1 0.6Z M-1.3 0.9 L1.3 0.9 L0.9 1.4 L-0.9 1.4Z',
 };
-const PIN_FILL: Record<string, string> = { heart: '#e5484d', star: '#f2b705', flag: '#e5484d', plane: '#2f6fd6' };
+const PIN_FILL: Record<string, string> = { heart: '#e5484d', star: '#f2b705', flag: '#e5484d', plane: '#2f6fd6',
+  sun: '#ffb703', tree: '#2d9d5b', peak: '#6b7a99', gem: '#3bb3e0', sail: '#1d7fb8' };
 
 /** One city pin in the chosen style. */
 function pinMark(style: string, r: number, ink: string, edge: string) {
