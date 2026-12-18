@@ -1,5 +1,6 @@
 import { BASIC_FARES } from './basic-fares';
 import { DAY_PASSES, PP_TIERS, PP_VISIT } from './lounge-passes';
+import { ESIM_SELLERS, planLabel } from './esim-prices';
 import { PET_RULES, PET_TRIPS } from './pet-rules';
 import { ROAMING_PLANS } from './phone-roaming';
 
@@ -35,6 +36,10 @@ export function widgetText(id: string): string {
         ...ROAMING_PLANS.map((p) => `${p.carrier} ${p.plan} abroad: ${p.note} After fast data runs out: ${p.after}. One week at about 1 GB a day costs $${Math.round(p.cost(7, 7))} extra; two weeks $${Math.round(p.cost(14, 14))}.`),
         'Plus taxes; outside Canada and Mexico. Verizon TravelPass is $6 a day in Canada and Mexico.',
       ].join('\n');
+    case 'esim':
+      return ESIM_SELLERS.map(
+        (s) => `${s.name} Europe eSIM (${s.countries} countries, hotspot: ${s.hotspot}): ${s.plans.map((p) => `${planLabel(p)} $${p.price}`).join('; ')}. ${s.note}`,
+      ).join('\n');
     default:
       return '';
   }

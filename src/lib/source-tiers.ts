@@ -51,7 +51,7 @@ export const TIER_1: string[] = [
   'prioritypass.com', 'loungekey.com', 'americanexpress.com', 'chase.com', 'capitalone.com', 'citi.com', 'bilt.com',
   'bankofamerica.com', 'wellsfargo.com', 'usbank.com', 'barclaycardus.com', 'discover.com',
   // Phone carriers and eSIM sellers (own prices and plan rules)
-  'verizon.com', 'att.com', 't-mobile.com', 'fi.google.com', 'airalo.com', 'holafly.com', 'saily.com', 'nomadesim.com', 'ubigi.com',
+  'verizon.com', 'att.com', 't-mobile.com', 'fi.google.com', 'airalo.com', 'holafly.com', 'saily.com', 'nomadesim.com', 'ubigi.com', 'apple.com',
   // Hotel groups and programs
   'marriott.com', 'hilton.com', 'hyatt.com', 'ihg.com', 'accor.com', 'all.accor.com', 'wyndhamhotels.com', 'choicehotels.com',
   'bestwestern.com', 'radissonhotels.com', 'fourseasons.com', 'mandarinoriental.com', 'shangri-la.com', 'peninsula.com',
