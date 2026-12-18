@@ -8,6 +8,7 @@ import { AIRLINE_NAMES, GUIDE, GUIDE_CITIES, GUIDE_NAMES } from './airport-guide
 import { listedAirline } from './airline-list';
 import { AIRPORT_PHOTOS } from './airport-photos-data';
 import { airportPassengers, type Passengers } from './airport-rank';
+import { cityAirport } from './airport-to-city';
 import { airportByCode as zoneAirport } from './flight-times';
 import { airportWhere, sameCityAirports } from './geo';
 import { isShown, withAddedSource } from './data-trust';
@@ -19,14 +20,17 @@ import { airportHref } from './page-links';
 /**
  * How sure we are of an airport's written guide (data-trust.ts). Full guides were written from the airport's
  * own site, but only its home page is saved with them: sourced (verified needs the pages each fact was
- * read on). The short guide lines were written from memory and general sources with no links: unverified, so their summary and into-town line stay hidden until the
- * weekly re-check sources them (name, city and size come from open airport data and always show).
+ * read on). Every other airport page is a Level 1 listing built from sourced open data (see below).
  */
-export const airportConfidence = (code: string): Confidence => {
-  const d = airportDetail(code);
-  // The full guide saves only the airport's home page, not the pages each fact was read on: sourced.
-  return withAddedSource('airport', code, d?.site?.url ? 'sourced' : 'unverified');
-};
+export const airportConfidence = (code: string): Confidence =>
+  // The full guide saves only the airport's home page, not the pages each fact was read on: sourced. Every
+  // other airport page is Level 1 (content-levels.ts): only facts from OurAirports and Wikidata, plus the
+  // into-town ways read on operator pages (airport-to-city.ts), so sourced too. A hand-written summary or
+  // into-town line still in airport-guide-data.ts has no source and stays hidden (HIDE_UNVERIFIED).
+  withAddedSource('airport', code, 'sourced');
+
+/** True when a hand-written guide line (summary, into town) may show: only once a source is saved for it. */
+const guideTextShown = (code: string) => !!airportDetail(code) || isShown('airport', code, withAddedSource('airport', code, 'unverified'));
 
 export type AirportInfo = {
   code: string;
@@ -83,7 +87,8 @@ export function airportInfo(raw: string | undefined): AirportInfo | null {
     return null;
   }
   const g = guideRows().get(code);
-  const showText = isShown('airport', code, airportConfidence(code));
+  const showText = guideTextShown(code);
+  const full = !!airportDetail(code);
   const info: AirportInfo = {
     code,
     name: GUIDE_NAMES[code] ?? zone?.name ?? `${where?.city ?? code} Airport`,
@@ -94,11 +99,13 @@ export function airportInfo(raw: string | undefined): AirportInfo | null {
     tz: zone?.tz,
     inGuide: !!g,
     summary: showText ? g?.summary : undefined,
-    toTown: showText ? g?.toTown : undefined,
-    airlines: g?.airlines ?? [],
+    // Into town: the hand line once sourced, else the best way read on operator pages (airport-to-city.ts).
+    toTown: (showText ? g?.toTown : undefined) ?? cityAirport(code)?.best,
+    // The guide's airline lists were checked only for the full guides; elsewhere the page uses Wikidata's hubs.
+    airlines: full ? (g?.airlines ?? []) : [],
     size: where?.size ?? 2,
     passengers: airportPassengers(code),
-    fullGuide: !!airportDetail(code),
+    fullGuide: full,
   };
   memo.set(code, info);
   return info;
