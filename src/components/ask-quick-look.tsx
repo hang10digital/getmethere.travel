@@ -43,6 +43,7 @@ import { areaHeartKey, dayHeartKey, guideHeartKey } from "@/lib/hearts";
 import { askToJoin } from "@/lib/join-prompt";
 import { standInFor } from "@/lib/stock-photos";
 import { selectCurrentUser, useStore } from "@/lib/store";
+import { usePlacePhotoLookup } from "@/lib/stored-place-photos";
 import { routeName } from "@/lib/route-name";
 import type { TripResource } from "@/lib/trip-resources";
 import type { Category, ItineraryItem } from "@/lib/types";
@@ -421,6 +422,36 @@ export function AskQuickLook({
   );
 }
 
+/**
+ * A place: the same photo its card or row shows (the card's own, else the stored place photo, the same
+ * lookup the thumbnails use), so the look never swaps in a different or stock picture while it searches.
+ */
+function PlaceLook({ card }: { card: Extract<LookCard, { kind: "place" }> }) {
+  const location = card.location ?? card.cityKey;
+  const category = card.category as Category;
+  const subtype = card.subtype ?? "other";
+  const { photo: found, settled } = usePlacePhotoLookup(
+    card.photo ? null : { title: card.name, location, category, subtype },
+  );
+  const photo = card.photo ?? found?.url;
+  const item: ItineraryItem = {
+    id: `ask-${card.cityKey}/${card.slug}`,
+    tripId: "",
+    category,
+    subtype,
+    title: card.name,
+    day: null,
+    time: null,
+    details: { location, photoUrl: photo },
+    createdBy: "",
+  };
+  const theme = useTheme();
+  // Still looking (and nothing stored to show yet): a plain box, not a stock picture that then changes.
+  if (!photo && !settled)
+    return <View style={[styles.photo, { height: 220, backgroundColor: theme.backgroundElement }]} />;
+  return <PlaceInfoSheet item={item} photoUrl={photo} onClose={() => {}} embedded />;
+}
+
 /** The card's own look: title and facts, then what's in it. */
 function Body({ card, big }: { card: LookCard; big?: boolean }) {
   if (card.kind === "question") return <QuestionLook card={card} />;
@@ -455,30 +486,7 @@ function Body({ card, big }: { card: LookCard; big?: boolean }) {
       </>
     );
   }
-  if (card.kind === "place") {
-    const item: ItineraryItem = {
-      id: `ask-${card.cityKey}/${card.slug}`,
-      tripId: "",
-      category: card.category as Category,
-      subtype: card.subtype ?? "other",
-      title: card.name,
-      day: null,
-      time: null,
-      details: {
-        location: card.location ?? card.cityKey,
-        photoUrl: card.photo,
-      },
-      createdBy: "",
-    };
-    return (
-      <PlaceInfoSheet
-        item={item}
-        photoUrl={card.photo}
-        onClose={() => {}}
-        embedded
-      />
-    );
-  }
+  if (card.kind === "place") return <PlaceLook card={card} />;
   if (card.kind === "trip") {
     const facts = [
       card.days ? `${card.days} ${card.days === 1 ? "day" : "days"}` : "",

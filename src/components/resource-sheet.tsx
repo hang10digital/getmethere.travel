@@ -305,7 +305,10 @@ function PreviewAdd({ entry: e }: { entry: Entry }) {
  */
 function PreviewOpen({ entry: e }: { entry: Entry }) {
   const push = useLookPush();
-  const look = e.look;
+  // The photo the row's thumb shows (same lookup, already loaded), so the opened place shows it at once
+  // instead of looking again and landing on a different picture.
+  const found = usePlacePhotoFor(e.photo ?? null);
+  const look = e.look && e.look.kind === 'place' && found ? { ...e.look, photo: found.url } : e.look;
   const body = (hovered?: boolean) => (
     <>
       <EntryThumb entry={e} />
