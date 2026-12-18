@@ -21,7 +21,8 @@ import { searchParams } from './explore-search-params';
 import { resetAlerts } from './fare-alerts';
 import { resetNotifications } from './notifications';
 import { resetMessages } from './messages';
-import { isSupabaseConfigured, supabase } from './supabase';
+import { isSupabaseConfigured, storedSignIn, supabase } from './supabase';
+import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import type { NewItem } from './store';
 import type { SocialCounts } from './badges';
 import { HEART_KINDS, thingId, type Heart, type Heartable, type HeartKind, type ThingStats } from './hearts';
@@ -292,12 +293,56 @@ export function startSession(): () => void {
       .then(() => loadFriends())
       .then(undefined, () => undefined);
   };
-  supabase.auth.getSession().then(({ data }) => load(data.session?.user.id ?? null, data.session?.user.email ?? '', data.session?.user.created_at));
-  const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+  // No session doesn't always mean signed out. When the sign-in has to be refreshed (the access token lasts
+  // an hour) and the refresh can't reach Supabase, say a phone coming back to a frozen tab before its network
+  // is up, Supabase hands back no session but keeps the saved sign-in. Treating that as signed out sent people
+  // to the sign-in page every time they looked away. So: signed out only when the saved sign-in is gone too
+  // (Supabase removes it when the refresh token is really rejected, or on sign-out). Otherwise stay signed in
+  // as the saved user and try the refresh again; TOKEN_REFRESHED then reloads everything.
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let retries = 0;
+  const settle = async (session: Session | null, event?: AuthChangeEvent) => {
+    if (session) {
+      clearTimeout(retryTimer);
+      retryTimer = undefined;
+      retries = 0;
+      return load(session.user.id, session.user.email ?? '', session.user.created_at);
+    }
+    const saved = event === 'SIGNED_OUT' ? null : await storedSignIn();
+    if (!saved) return load(null, '');
+    if (store.selectCurrentUser(storeSnapshot())?.id !== saved.id) await load(saved.id, saved.email, saved.joined);
+    retrySoon();
+  };
+  const retry = () => {
+    clearTimeout(retryTimer);
+    retryTimer = undefined;
+    void supabase!.auth.getSession().then(({ data }) => settle(data.session));
+  };
+  // Backs off 5s, 10s, 20s… up to 5 minutes; coming online or back to the tab tries at once.
+  const retrySoon = () => {
+    if (retryTimer) return;
+    retryTimer = setTimeout(retry, Math.min(5000 * 2 ** retries++, 300000));
+  };
+  const onBack = () => {
+    if (retryTimer && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) retry();
+  };
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    window.addEventListener('online', onBack);
+    document.addEventListener('visibilitychange', onBack);
+  }
+  supabase.auth.getSession().then(({ data }) => settle(data.session));
+  const { data } = supabase.auth.onAuthStateChange((event, session) => {
     // Defer so we don't call Supabase from inside its own auth callback.
-    setTimeout(() => load(session?.user.id ?? null, session?.user.email ?? '', session?.user.created_at), 0);
+    setTimeout(() => void settle(session, event), 0);
   });
-  return () => data.subscription.unsubscribe();
+  return () => {
+    clearTimeout(retryTimer);
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.removeEventListener('online', onBack);
+      document.removeEventListener('visibilitychange', onBack);
+    }
+    data.subscription.unsubscribe();
+  };
 }
 
 /** Signs in with email and password. In demo mode any password works. `captchaToken`: Turnstile's, when it's on. */
