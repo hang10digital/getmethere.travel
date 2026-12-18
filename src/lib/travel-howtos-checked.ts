@@ -1099,4 +1099,138 @@ const babies: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies];
+const changeFees: TravelHowto = {
+  id: 'seat-and-change-fees',
+  group: 'compare',
+  title: 'Seat selection and change fees by airline',
+  blurb: 'What it costs to change or cancel a flight on each US airline, same-day changes, how long credits last, what you’re owed when the airline changes your flight, and what seats cost.',
+  cover: { file: 'Airplane_seat_belt_1.jpg', path: 'b/bc', credit: 'Daniel Schwen, CC BY-SA' },
+  keywords: ['seat selection', 'seat fee', 'seat fees', 'pick a seat', 'choose my seat', 'change fee', 'change fees', 'cancel fee', 'cancellation fee', 'change my flight', 'cancel my flight', 'flight credit', 'future flight credit', 'ecredit', 'same day change', 'same-day standby', 'refund', 'airline refund', 'travel credit expire'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: '2026-12-18',
+  glance: [
+    { icon: 'check', label: 'Normal economy', value: 'No change fee (US trips)' },
+    { icon: 'x', label: 'Cheapest fares', value: 'Fee, or no changes' },
+    { icon: 'clock', label: 'Same day', value: '$50–$100, or free' },
+    { icon: 'wallet', label: 'Airline cancels', value: 'Cash refund if you ask' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'On a normal economy ticket for a trip starting in the US, **American, Delta, United, Alaska, JetBlue and Southwest don’t charge a change fee**: you pay only any difference in fare, and if you cancel you get a travel credit. The **cheapest fares** are different: some can’t be changed at all, and others cost **$99–$199** to cancel (American) or **$150** to change or cancel (JetBlue).' },
+        { kind: 'p', text: 'Two rules protect every ticket. You can cancel within **24 hours** of booking for a full refund on most US bookings, and if the **airline** cancels or significantly changes your flight and you don’t accept the new plan, you’re owed your money back, not a credit.' },
+      ],
+    },
+    {
+      heading: 'Changing or cancelling, airline by airline',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Normal economy', 'Same-day change', 'Cheapest fare'],
+          rows: [
+            [link('AA', 'American'), 'No fee from North or South America; up to $400 elsewhere', 'From $60', BASIC_FARES[0].short.changes],
+            [link('DL', 'Delta'), 'No fee from the US and Canada', 'From $75', 'No changes on most routes; a fee where allowed'],
+            [link('UA', 'United'), 'No fee on most domestic flights', 'Free standby for everyone', 'No changes; partial credit if you cancel'],
+            [link('AS', 'Alaska'), 'No fee', '$50 ($25 within California)', BASIC_FARES[3].short.changes],
+            [link('B6', 'JetBlue'), 'No fee', '$100 switch or standby', '$150 to change or cancel; $100 same-day switch'],
+            [link('WN', 'Southwest'), 'No fee (Choice fares)', 'Free on Choice fares', 'Only by upgrading the fare; 6-month credit'],
+            [link('F9', 'Frontier'), 'Free 60+ days out, $49 at 7–59 days, $99 within 6 days', 'Counts as within 6 days ($99)', 'Same fees; $99 to cancel. Bundles change free'],
+          ],
+          note: 'You always pay any difference in fare. Read 18 December 2026 on American’s fee list, Delta’s change page, JetBlue’s fee list and Southwest’s fare page; United from NerdWallet (October 2026); Alaska and Frontier from Upgraded Points (June 2026).',
+        },
+        { kind: 'p', text: 'Not sure the cheapest fare is worth the risk? Pick your airline below and tick “plans might change” to see what you’d give up.' },
+        { kind: 'widget', id: 'basic-fare' },
+      ],
+    },
+    {
+      heading: 'How long travel credits last',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Credit from a cancelled ticket'],
+          rows: [
+            [link('WN', 'Southwest'), '12 months from booking on Choice fares (and transferable); **6 months** on Basic'],
+            [link('DL', 'Delta'), '1 year from the original ticket date'],
+            [link('UA', 'United'), '1 year from issue'],
+            [link('AS', 'Alaska'), '12 months from the original ticket, or 30 days from cancelling if later'],
+            [link('B6', 'JetBlue'), '12 months from the original booking'],
+            [link('AA', 'American'), '1 year for AAdvantage members; 6 months if you’re not a member'],
+            [link('F9', 'Frontier'), 'Book within 90 days of getting it'],
+          ],
+          note: 'Southwest from its fare page (18 December 2026); others from The Points Guy’s April 2025 guide. Credits usually have to be used, not just booked, by the date: check yours in the airline app.',
+        },
+        { kind: 'tip', title: 'Join the loyalty program first', text: 'On American, a credit lasts twice as long if you’re an AAdvantage member, and only members can cancel Basic Economy for credit at all. Joining is free.' },
+      ],
+    },
+    {
+      heading: 'What you’re owed when the airline changes things',
+      blocks: [
+        { kind: 'p', text: 'Under the Department of Transportation’s 2024 refund rule, you’re owed a **refund** if the airline **cancels** your flight, whatever the reason, or makes a **significant change** you don’t accept, and you don’t take another flight it offers.' },
+        {
+          kind: 'checklist',
+          items: [
+            'A significant change means leaving or arriving **3+ hours** off schedule in the US, or **6+ hours** on international flights.',
+            'Also: a different departure or arrival airport, more connections, or a lower class of service.',
+            'Refunds are due within **7 business days** to a credit card, or **20 days** for other payment methods.',
+            'The airline can’t give you a voucher or credit instead of cash unless you choose to take it.',
+            'If you report a checked bag as mishandled and it’s badly late, you get the bag fee back too.',
+          ],
+        },
+        { kind: 'tip', title: 'The 24-hour rule', text: 'If you book a US flight at least 7 days before departure, you can cancel within 24 hours for a full refund (or hold the fare for 24 hours without paying, depending on the airline). It works on every fare, basic included.' },
+      ],
+    },
+    {
+      heading: 'Picking a seat',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'On the cheapest fare', 'Extra-legroom seats'],
+          rows: [
+            [link('AA', 'American'), BASIC_FARES[0].short.seat, 'Main Cabin Extra $20–$280; Preferred seats $4–$139 a flight'],
+            [link('DL', 'Delta'), BASIC_FARES[1].short.seat, 'Comfort, sold by flight'],
+            [link('UA', 'United'), BASIC_FARES[2].short.seat, 'Economy Plus, sold by flight'],
+            [link('AS', 'Alaska'), BASIC_FARES[3].short.seat, 'Premium Class, sold by flight'],
+            [link('B6', 'JetBlue'), BASIC_FARES[4].short.seat, 'EvenMore; price varies by route and fare'],
+            [link('WN', 'Southwest'), BASIC_FARES[5].short.seat, 'Extra Legroom seats, if available'],
+          ],
+          note: 'On normal economy fares a standard seat is free to choose on all six. American’s prices are from its fee list; the rest of the cheapest-fare rules are from our basic economy comparison, read 18 December 2026.',
+        },
+        { kind: 'note', title: 'Travelling with kids?', text: 'Several airlines seat children next to a parent for free even on the cheapest fares. See [family seating by airline](/how-to/family-seating-by-airline).' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Do airlines still charge change fees?', a: 'Not on normal economy tickets for trips from the US on American, Delta, United, Alaska, JetBlue or Southwest. You pay only the fare difference. Cheapest fares and some international tickets still have fees, and Frontier charges by how close to the flight you change.' },
+            { q: 'Can I get a refund instead of a credit?', a: 'If you cancel a non-refundable ticket yourself after 24 hours, you usually get a credit. If the airline cancels or significantly changes your flight and you don’t accept the alternative, you’re owed a cash refund.' },
+            { q: 'How much is a same-day change?', a: 'From $60 on American, from $75 on Delta, $50 on Alaska and $100 on JetBlue. Southwest includes it on Choice fares, and United lets anyone stand by for an earlier flight free.' },
+            { q: 'Do I have to pay to pick a seat?', a: 'Not for a standard seat on normal economy. On the cheapest fares you usually pay to choose, or get a seat free at check-in. Extra-legroom seats always cost extra unless your status covers them.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/how-to/basic-economy-compared', icon: 'sliders', title: 'Basic economy compared', note: 'What the cheapest fares leave out.' },
+    { href: '/how-to/legroom-by-airline', icon: 'expand', title: 'Legroom by airline', note: 'Seat pitch and extra-legroom seats.' },
+    { href: '/resources/tools/compensation', icon: 'shield', title: 'Delay and cancellation rights', note: 'What you’re owed in the US and EU.' },
+  ],
+  sources: [
+    { label: 'American Airlines: optional service fees', url: 'https://www.aa.com/i18n/customer-service/support/optional-service-fees.jsp' },
+    { label: 'Delta: change and cancel', url: 'https://www.delta.com/us/en/change-cancel/overview' },
+    { label: 'JetBlue: optional services and fees', url: 'https://www.jetblue.com/legal/fees' },
+    { label: 'Southwest: fare types and benefits', url: 'https://www.southwest.com/airfare-types-benefits' },
+    { label: 'US Department of Transportation: the automatic refund rule', url: 'https://www.transportation.gov/briefing-room/what-airline-passengers-need-know-about-dots-automatic-refund-rule' },
+    { label: 'US Department of Transportation: buying a ticket (24-hour rule)', url: 'https://www.transportation.gov/individuals/aviation-consumer-protection/buying-ticket' },
+    { label: 'NerdWallet: United fees (Oct 2026)', url: 'https://www.nerdwallet.com/travel/learn/what-you-need-to-know-about-united-airlines-baggage-and-other-fees' },
+    { label: 'Upgraded Points: change and cancellation fees (Jun 2026)', url: 'https://upgradedpoints.com/travel/airlines/airline-ticket-change-cancellation-fees-cash-tickets/' },
+    { label: 'The Points Guy: cancellation policies by airline (Apr 2025)', url: 'https://thepointsguy.com/guide/airline-change-and-cancellation-policies' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees];

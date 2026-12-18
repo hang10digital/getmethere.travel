@@ -39,62 +39,7 @@ const L = {
 
 export const MORE_COMPARES: TravelHowto[] = [
   // ---------------------------------------------------------------- Compare airlines
-  {
-    id: 'seat-and-change-fees',
-    group: 'compare',
-    title: 'Seat selection and change fees by airline',
-    blurb: 'What it costs to pick a seat, change a flight or cancel, on each US airline’s cheapest and standard fares.',
-    cover: { file: 'Airplane_seat_belt_1.jpg', path: 'b/bc', credit: 'Daniel Schwen, CC BY-SA' },
-    keywords: ['seat selection', 'seat fee', 'seat fees', 'pick a seat', 'choose my seat', 'change fee', 'change fees', 'cancel fee', 'cancellation fee', 'change my flight', 'cancel my flight', 'flight credit', 'future flight credit', 'ecredit', 'sit together'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'check', label: 'Main cabin changes', value: 'No fee (big US airlines)' },
-      { icon: 'x', label: 'Basic fares', value: 'Fee or no changes' },
-      { icon: 'tag', label: 'Seat fees', value: 'Extra-legroom and basic' },
-      { icon: 'users', label: 'Kids under 14', value: 'Seated free with a parent' },
-    ],
-    sections: [
-      {
-        heading: 'Changing or cancelling',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Airline', 'Standard economy', 'Cheapest fare'],
-            rows: [
-              ['[American](/airlines/AA)', 'No change fee; cancel for credit', 'No changes. Cancel for credit, minus $99–$199, only for AAdvantage members'],
-              ['[Delta](/airlines/DL)', 'No change fee; cancel for credit', 'Main Basic (bought since Nov 2025): change or cancel for $99 (US, Canada, Mexico, Caribbean) or $199'],
-              ['[United](/airlines/UA)', 'No change fee; cancel for credit', 'No changes. Cancel for credit minus $99 round trip in the US ($199 abroad)'],
-              ['[Alaska](/airlines/AS)', 'No change fee; cancel for credit', 'Saver: no changes; cancel 14+ days out for 50% credit'],
-              ['[JetBlue](/airlines/B6)', 'No change fee on Blue and up', 'Base (booked since July 30, 2026): change or cancel for $150'],
-              ['[Southwest](/airlines/WN)', 'Choice fares: free changes', 'Basic: upgrade the fare to change; cancel by 10 minutes before for credit that lasts 6 months'],
-            ],
-            note: 'Checked December 2026. You still pay any fare difference when you change. Credits usually expire after 12 months.',
-          },
-          { kind: 'tip', title: 'The 24-hour rule', text: 'On US flights booked 7+ days ahead you can cancel for a full refund within 24 hours of booking, on any fare.' },
-        ],
-      },
-      {
-        heading: 'Picking a seat',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Airline', 'Standard seat on a normal fare', 'On the cheapest fare'],
-            rows: [
-              ['[American](/airlines/AA)', 'Free; Main Cabin Extra and “preferred” seats cost extra', 'Pay to choose, or get one at check-in'],
-              ['[Delta](/airlines/DL)', 'Free; Comfort and preferred seats cost extra', 'Pay to choose on most routes, or get one at check-in'],
-              ['[United](/airlines/UA)', 'Free; Economy Plus and preferred seats cost extra', 'Pay to choose, or get one at check-in'],
-              ['[Southwest](/airlines/WN)', 'Assigned seats since January 2026; extra-legroom costs more', 'Seat given at check-in, pay to choose'],
-              ['Low-cost airlines', 'Every chosen seat costs extra', 'Random seat for free'],
-            ],
-            note: 'Seat prices change with route and demand, from a few dollars to over $100 for extra legroom.',
-          },
-          { kind: 'note', title: 'Families sit together', text: 'American, Alaska, Frontier, JetBlue and United promise to seat children 13 and under next to an adult at no extra cost, even on basic fares, when booked on the same reservation.' },
-        ],
-      },
-    ],
-    tools: [L.basic, L.legroom, L.bags],
-  },
+  checked('seat-and-change-fees'),
   checked('pets-by-airline'),
   checked('babies-by-airline'),
   {
