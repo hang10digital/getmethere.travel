@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { FilterRow, SearchBox } from '@/components/explore-ui';
-import { PlannerCard } from '@/components/planner-ui';
+import { HiddenUnlessPro, PlannerCard } from '@/components/planner-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, ErrorText, Grid, Screen } from '@/components/ui';
 import { AccentTint, Spacing } from '@/constants/theme';
@@ -28,7 +28,15 @@ function topDestinations(planners: Planner[], max = 12): string[] {
 }
 
 /** Find a travel planner (linked from Trips, the AI planner and planner pages): listed pro planners, searchable by place, specialty or language. */
-export default function PlannersScreen() {
+export default function PlannersRoute() {
+  return (
+    <HiddenUnlessPro elsewhere="/">
+      <PlannersScreen />
+    </HiddenUnlessPro>
+  );
+}
+
+function PlannersScreen() {
   usePageTitle('Find a travel planner');
   usePageMeta({ title: 'Find a travel planner', description: 'Find a professional travel planner to plan your trip, with their specialities, trips and reviews.' });
   const user = useStore(selectCurrentUser);

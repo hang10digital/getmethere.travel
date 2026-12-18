@@ -12,6 +12,7 @@ import {
 
 import { HeroTop, heroUp } from "@/components/hero-top";
 import {
+  HiddenUnlessPro,
   PlannerCover,
   PlannerFace,
   PlannerLogo,
@@ -56,7 +57,15 @@ import { usePopupEdge } from '@/hooks/use-popup-edge';
  * A listed pro planner's page: a photo-led hero with their face and logo, quick facts, what they plan,
  * trips they've made, what clients say, and a "Plan my trip" request form that needs no account.
  */
-export default function PlannerScreen() {
+export default function PlannerRoute() {
+  return (
+    <HiddenUnlessPro elsewhere="/">
+      <PlannerScreen />
+    </HiddenUnlessPro>
+  );
+}
+
+function PlannerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [page, setPage] = useState<PlannerPage | null>(null);
   const { loading, error } = useLoad(

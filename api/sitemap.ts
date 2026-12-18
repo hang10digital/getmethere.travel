@@ -27,6 +27,7 @@ import { LEARN } from '../src/lib/rewards-learn';
 import { TRAVEL_HOWTOS } from '../src/lib/travel-howtos';
 import { WHERE_LISTS } from '../src/lib/where-to-go';
 import { NEWS } from '../src/lib/news-data';
+import { PRO_VISIBLE } from '../src/lib/pro-flag';
 import { supabaseConfig } from './_profile';
 
 const SITE = 'https://getmethere.travel';
@@ -72,9 +73,9 @@ const FIXED = [
   '/rewards/airlines',
   '/rewards/awards',
   '/rewards/tools',
-  '/planners',
+  ...(PRO_VISIBLE ? ['/planners'] : []),
   '/pricing',
-  '/pro',
+  ...(PRO_VISIBLE ? ['/pro'] : []),
   '/business',
   '/support',
   '/world/lists',

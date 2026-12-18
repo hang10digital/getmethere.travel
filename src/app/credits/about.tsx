@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { PRO_VISIBLE } from '@/lib/pro-flag';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Eyebrow, Faq, Highlight, SectionHead, Tag, tint } from '@/components/pricing-ui';
@@ -100,9 +101,9 @@ export default function CreditsAboutScreen() {
             );
           })}
         </View>
-        <ThemedText type="small" themeColor="textSecondary">
+        {PRO_VISIBLE ? <ThemedText type="small" themeColor="textSecondary">
           Plan trips for clients? Professional comes with {formatCredits(ai.monthly.planner ?? 0)} credits a month, ${planById('planner').pricePerYear} a year.
-        </ThemedText>
+        </ThemedText> : null}
       </View>
 
       <View style={styles.section}>
@@ -172,7 +173,7 @@ export default function CreditsAboutScreen() {
           <Faq q="Can I use the AI on the Free plan?" a="Yes. Every AI feature works on every plan as long as you have credits. Free starts with welcome credits, and anyone can top up with a pack." />
           <Faq q="What happens when I run out?" a="Nothing you've made is touched. AI features wait until you top up or your plan's credits arrive on the 1st. Flight searches show recent prices, and you can type flights in yourself." />
           <Faq q="Why credits and not unlimited AI?" a="Every AI answer and live flight search costs us real money. Credits keep plans cheap for everyone and mean you only pay more if you use a lot." />
-          <Faq q="Can I share credits with friends on my trip?" a="Not yet. Each person uses their own credits for what they ask. Shared credits are coming for the Professional plan." />
+          <Faq q="Can I share credits with friends on my trip?" a={`Not yet. Each person uses their own credits for what they ask.${PRO_VISIBLE ? ' Shared credits are coming for the Professional plan.' : ''}`} />
         </View>
       </View>
     </Screen>

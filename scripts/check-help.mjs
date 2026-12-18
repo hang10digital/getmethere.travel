@@ -41,6 +41,8 @@ const SKIP = new Set([
   // Old URLs that redirect to Settings.
   'wallet', 'documents', 'family', 'friends', 'profile',
   'hotels', 'flights', 'clients', 'business',
+  // The Professional plan and planner directory, hidden for now (src/lib/pro-flag.ts): their lines come back with it.
+  'pro', 'planners',
 ]);
 for (const top of new Set(routes.map((r) => r.split('/')[1] ?? ''))) {
   if (!covered.has(top) && !SKIP.has(top)) {

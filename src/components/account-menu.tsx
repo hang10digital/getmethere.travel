@@ -8,7 +8,7 @@ import { formatCredits, getAiCredits, latestAiCredits, onCreditsChange, shortCre
 import { signOut } from '@/lib/api';
 import { setScheme, useScheme } from '@/lib/color-scheme';
 import { useMyBusinesses } from '@/lib/business';
-import { isPro, loadInquiries } from '@/lib/pro';
+import { isPro, loadInquiries, PRO_VISIBLE } from '@/lib/pro';
 import type { User } from '@/lib/types';
 
 import { Avatar } from './avatar';
@@ -121,7 +121,7 @@ export function AccountMenu({
     { label: 'Plan & billing', href: '/settings/account' },
     { label: 'Dark mode', toggle: true, onPress: () => setScheme(scheme === 'dark' ? 'light' : 'dark') },
     { label: 'Plans & pricing', href: '/pricing' },
-    ...(pro ? [] : [{ label: 'For travel planners', href: '/pro' } as Entry]),
+    ...(pro || !PRO_VISIBLE ? [] : [{ label: 'For travel planners', href: '/pro' } as Entry]),
     ...(owner ? [] : [{ label: 'For businesses', href: '/business' } as Entry]),
     { label: 'Help & support', href: '/support', badge: supportUnread },
     ...(isAdmin ? [{ label: 'Admin', href: '/admin', divider: true } as Entry] : []),

@@ -1,12 +1,15 @@
 import { Image } from '@/components/image';
+import { PRO_VISIBLE } from '@/lib/pro-flag';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { type Href, Redirect, router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, coverGradient, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { curatedCover } from '@/lib/city-photos';
-import { PRICE_LEVELS, type PlannerCard as Planner } from '@/lib/pro';
+import { isPro, PRICE_LEVELS, type PlannerCard as Planner } from '@/lib/pro';
+import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 
 import { Avatar } from './avatar';
 import { ThemedText } from './themed-text';
@@ -149,6 +152,7 @@ const styles = StyleSheet.create({
  */
 export function FindPlannerLink({ compact }: { compact?: boolean }) {
   const theme = useTheme();
+  if (!PRO_VISIBLE) return null;
   if (compact)
     return (
       <Pressable onPress={() => router.push('/planners')} accessibilityRole="link" hitSlop={6} style={{ alignSelf: 'flex-start' }}>
@@ -174,4 +178,17 @@ export function FindPlannerLink({ compact }: { compact?: boolean }) {
       </ThemedText>
     </Pressable>
   );
+}
+
+/**
+ * Wraps /pro and /planners pages while the Professional plan is hidden (PRO_VISIBLE in src/lib/pro-flag.ts):
+ * people already on the plan see the page as before, everyone else is sent to `elsewhere`.
+ */
+export function HiddenUnlessPro({ elsewhere, children }: { elsewhere: Href; children: ReactNode }) {
+  const user = useStore(selectCurrentUser);
+  const authReady = useStore(selectAuthReady);
+  if (PRO_VISIBLE) return <>{children}</>;
+  if (!authReady) return null;
+  if (!user || !isPro(user.plan)) return <Redirect href={elsewhere} />;
+  return <>{children}</>;
 }
