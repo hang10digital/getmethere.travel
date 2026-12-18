@@ -172,5 +172,7 @@ export function cleanStyle(s: ProfileStyle): ProfileStyle {
   const pins = (s.showcase ?? []).filter((id) => /^[a-z0-9-]{1,40}$/.test(id)).slice(0, 3);
   if (pins.length) out.showcase = pins;
   if (s.pins && s.pins !== 'dot' && PIN_STYLES.some((p) => p.id === s.pins)) out.pins = s.pins;
+  if (s.cover && COVERS.some((c) => c.id === s.cover)) out.cover = s.cover;
+  if (s.stickers === true) out.stickers = true;
   return out;
 }
