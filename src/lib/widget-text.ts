@@ -7,6 +7,7 @@ import { TTP_PROGRAMS } from './trusted-travel';
 import { STATUS_PROGRAMS } from './airline-status';
 import { airportToCityText, CITY_AIRPORTS } from './airport-to-city';
 import { TOLL_PLANS } from './rental-fees';
+import { directBack, GENIUS, HOTEL_EARN, ONE_KEY, pct } from './hotel-booking-sites';
 import { JR_PASS, JR_RIDES, yen } from './rail-passes';
 import { BUDGET_BAGS, EU_BAG_RULE, FAR_AIRPORTS } from './budget-bags';
 import { BY_GENERATION, CFAR, COMPREHENSIVE, MEDICAL_PER_DAY } from './insurance-costs';
@@ -90,6 +91,12 @@ export function widgetText(id: string): string {
       ].join('\n');
     case 'rental-tolls':
       return TOLL_PLANS.map((p) => `${p.company} ${p.program}: ${p.note}`).join('\n');
+    case 'book-direct':
+      return [
+        ...HOTEL_EARN.map((h) => `Booking direct with ${h.name}: ${h.perDollar} points a dollar at base earn, about ${pct(directBack(h.id))} back at our point values.`),
+        ...GENIUS.map((g) => `Booking.com Genius level ${g.level} (${g.needs}): ${g.discount} off select stays.`),
+        ...ONE_KEY.map((k) => `Expedia One Key ${k.tier}: ${pct(k.back)} back in OneKeyCash.`),
+      ].join('\n');
     default:
       return '';
   }

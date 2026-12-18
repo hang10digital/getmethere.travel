@@ -50,6 +50,7 @@ export const TOOL_GROUPS: { title: string; note: string; items: ToolLink[] }[] =
       { href: '/resources/tools/travel-insurance-cost', icon: 'shield', title: 'Travel insurance cost', note: 'What medical-only, comprehensive and cancel-for-any-reason plans cost.' },
       { href: '/resources/tools/phrases', icon: 'chat', title: 'Phrases to learn', note: 'Hello, thank you and the bill in 18 languages, with how to say them.' },
       { href: '/resources/tools/tipping', icon: 'banknote', title: 'Tipping by country', note: 'What to leave, with a bill splitter.' },
+      { href: '/resources/tools/book-direct', icon: 'bed', title: 'Book direct or a booking site?', note: 'Hotel points against Booking.com Genius and Expedia One Key for your stay.' },
       { href: '/resources/tools/bag-fees', icon: 'luggage', title: 'Bag fee calculator', note: 'Checked bags for the whole group, both ways.' },
       { href: '/resources/tools/passport-validity', icon: 'calendar', title: 'Passport validity check', note: 'The 6-month rule, country by country.' },
       { href: '/how-to/currency', icon: 'shuffle', title: 'Currency converter', note: 'What a price abroad is in your own money.' },

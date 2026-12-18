@@ -17,6 +17,7 @@ import { plugsLabel, POWER_SOURCE, powerFor, powerLabel } from './power-data';
 import { ROAMING_PLANS, ROAMING_READ } from './phone-roaming';
 import { CARRY_ON_ABROAD, CARRY_ON_LIMITS, CARRY_ON_READ, dimsLabel } from './carry-on';
 import { CITY_AIRPORTS, WORLD_WAYS_READ } from './airport-to-city';
+import { BOOKING_SITES_READ, directBack, GENIUS, HOTEL_EARN, ONE_KEY, pct } from './hotel-booking-sites';
 import { RENTAL_COMPANIES, RENTAL_PROGRAMS, RENTAL_READ, TOLL_PLANS } from './rental-fees';
 import { EURAIL_GLOBAL, JR_PASS, JR_RIDES, jrPassCheck, RAIL_READ, SWISS_PASS, yen } from './rail-passes';
 import { CARRY_ON_BAGS, kgFromLb, LUGGAGE_READ, usAirlinesFor, WARRANTIES } from './luggage';
@@ -4114,4 +4115,119 @@ const rentalCars: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines, luggageCompared, airportToCity, railPasses, rentalCars];
+const bookingSites: TravelHowto = {
+  id: 'hotel-booking-sites',
+  group: 'services',
+  title: 'Hotel booking sites compared: book direct, Booking.com Genius or Expedia One Key?',
+  blurb: 'What you get booking a hotel direct against Booking.com and Expedia: hotel points and elite perks, Genius discounts by level, the July 2026 One Key changes, the end of Expedia’s price guarantee, and a check that works out which pays more for your stay.',
+  cover: { file: 'Digital_nomad_telecommuting_work_on_laptop_computer.jpg', path: 'f/f3', credit: 'perzon seo, CC BY' },
+  keywords: ['booking.com', 'expedia', 'hotels.com', 'agoda', 'vrbo', 'one key', 'onekeycash', 'genius', 'booking.com genius', 'book direct', 'booking direct', 'where to book hotels', 'best site to book hotels', 'cheapest hotel site', 'hotel booking site', 'ota', 'third party booking', 'marriott points expedia', 'resort fees', 'junk fees', 'hotel price guarantee'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: BOOKING_SITES_READ,
+  glance: [
+    { icon: 'bed', label: 'Points and elite perks', value: 'Book direct' },
+    { icon: 'tag', label: 'Booking.com Genius', value: '10–20% off select stays' },
+    { icon: 'wallet', label: 'Expedia One Key', value: '1–3% back from July 2026' },
+    { icon: 'x', label: 'Gone in 2026', value: 'Expedia’s Hotel Price Guarantee' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'At a chain hotel where you collect points, **book direct**. Marriott, for one, treats stays booked through an online travel site as non-qualifying: no points and no elite benefits. At our point values, base earn alone is worth about 5–9% of the room rate, before status bonuses.' },
+        { kind: 'p', text: 'At independent hotels and apartments, a booking site can win. **Booking.com Genius** takes 10% off select stays as soon as you sign in, and up to 20% at level 3. **Expedia One Key** became less generous on July 28, 2026: base members now earn 1% in OneKeyCash (down from 2%), up to 3% at Platinum, and the Hotel Price Guarantee is gone on Expedia and Hotels.com. Since May 12, 2025, US hotel prices everywhere must show the total with mandatory fees, so comparing is easier.' },
+      ],
+    },
+    {
+      heading: 'Which pays more for your stay?',
+      blocks: [{ kind: 'widget', id: 'book-direct' }],
+    },
+    {
+      heading: 'Booking direct: what the hotel’s points are worth',
+      blocks: [
+        {
+          kind: 'bars',
+          suffix: '%',
+          items: HOTEL_EARN.map((h) => ({ label: h.name, value: Math.round(directBack(h.id) * 1000) / 10 })),
+          note: 'Value back on the room rate at base earn (no status), at our point values.',
+        },
+        { kind: 'p', text: 'Status adds more on top: a bonus of 20% to 120% at Hilton, 20% to 100% at IHG and 10% to 30% at Hyatt. At Marriott, stays booked through a travel site earn no points and get no elite benefits, so status perks like late checkout need a direct booking.' },
+      ],
+    },
+    {
+      heading: 'Booking.com Genius levels',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Level', 'How to get it', 'Stays', 'Also'],
+          rows: GENIUS.map((g) => [`**Level ${g.level}**`, g.needs, `${g.discount} off`, g.perks]),
+          note: 'From booking.com, read December 18, 2026. Discounts are on the room before taxes and fees, at stays that offer Genius.',
+        },
+      ],
+    },
+    {
+      heading: 'Expedia One Key after July 2026',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Tier', 'How to get it', 'OneKeyCash back'],
+          rows: ONE_KEY.map((k) => [`**${k.tier}**`, k.needs, pct(k.back)]),
+          note: 'On eligible non-flight bookings from July 28, 2026, from AwardWallet’s report (June 2026).',
+        },
+        { kind: 'cards', items: [
+          { icon: 'x', title: 'Price guarantee ended', tag: 'July 28, 2026', text: 'Expedia and Hotels.com dropped the Hotel Price Guarantee.' },
+          { icon: 'x', title: 'No cash back on flights', tag: 'July 28, 2026', text: 'The 0.2% OneKeyCash on Expedia flights is gone.' },
+          { icon: 'plane', title: 'Delay lounge access', tag: 'Gold and Platinum', text: 'Expedia said Gold and Platinum members would get lounge access, or $20 OneKeyCash, when a flight is delayed 90 minutes or more.' },
+        ] },
+      ],
+    },
+    {
+      heading: 'Total prices by law',
+      blocks: [
+        { kind: 'p', text: 'The FTC’s rule on unfair or deceptive fees took effect on **May 12, 2025**. It covers hotels, motels, inns and short-term and vacation rentals: any advertised price must show the total, including mandatory fees like resort fees, more prominently than other prices. Optional extras you choose can still be listed separately.' },
+      ],
+    },
+    {
+      heading: 'A simple way to choose',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Search widely', text: 'Compare the total price on a booking site and on the hotel’s own site, signed in.' },
+            { title: 'Chain hotel you collect with?', text: 'Book direct unless a site is clearly cheaper: you keep points, elite nights and perks.' },
+            { title: 'Independent hotel or apartment?', text: 'A Genius discount or OneKeyCash is often the best extra on offer.' },
+            { title: 'Prefer free cancellation', text: 'Then check again before the deadline and rebook if the price drops.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Do I get Marriott points if I book on Expedia?', a: 'No. Marriott treats stays booked through online travel sites as non-qualifying: no points and no elite benefits.' },
+            { q: 'How do you reach Booking.com Genius level 2 and 3?', a: 'Level 2 needs 5 bookings in 2 years and level 3 needs 15. Level 1 comes with signing in.' },
+            { q: 'What changed with Expedia One Key in 2026?', a: 'From July 28, 2026, Blue members earn 1% (down from 2%), Silver and Gold 2%, Platinum 3%; flights no longer earn, and the Hotel Price Guarantee ended.' },
+            { q: 'Do hotel prices have to include resort fees?', a: 'Yes, in the US since May 12, 2025: the FTC’s fee rule requires the advertised price to show the total, mandatory fees included.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/book-direct', icon: 'bed', title: 'Book direct or a site?', note: 'Points against Genius and One Key for your stay.' },
+    { href: '/how-to/hotel-programs-compared', icon: 'bed', title: 'Hotel programs compared', note: 'Points, status and perks.' },
+    { href: '/hotels', icon: 'search', title: 'Hotels', note: 'Find a hotel.' },
+  ],
+  sources: [
+    { label: 'Booking.com: Genius', url: 'https://www.booking.com/genius.html' },
+    { label: 'AwardWallet: One Key changes (Jun 2026)', url: 'https://awardwallet.com/news/hotels/one-key-expedia-changes-2026/' },
+    { label: 'The Points Guy: booking direct with Marriott (Sep 2025)', url: 'https://thepointsguy.com/loyalty-programs/booking-direct-marriott/' },
+    { label: 'Federal Register: FTC Rule on Unfair or Deceptive Fees (Jan 2025)', url: 'https://www.govinfo.gov/content/pkg/FR-2025-01-10/html/2024-30293.htm' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines, luggageCompared, airportToCity, railPasses, rentalCars, bookingSites];
