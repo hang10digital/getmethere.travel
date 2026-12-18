@@ -449,6 +449,9 @@ export function ItemForm({
   const minEndTime = time && TIME.test(time) && (!endDay || endDay === day) && !(category === 'travel' && subtype === 'flight') ? time : undefined;
   const setDay = (v: string) => {
     setDayRaw(v);
+    // A stay keeps its number of nights when its check-in moves.
+    const kept = category === 'stay' ? nightsOf(day, endDay) : 0;
+    if (kept && isIsoDate(v)) return setEndDayRaw(shiftDay(v, kept));
     const min = earliestEnd(v);
     if (min && endDay && isIsoDate(endDay) && endDay < min) setEndDayRaw(min);
   };
@@ -836,6 +839,8 @@ export function ItemForm({
   const askWhere = wiz && !!placement?.days.length && !contributor;
   const dayRow = useRef<ScrollViewInstance>(null);
   const [otherDate, setOtherDate] = useState(false);
+  // Stays: a check-out date box instead of the nights stepper (tap the check-out line).
+  const [pickCheckout, setPickCheckout] = useState(false);
   const dayLabel = (d: string) => `Day ${(placement?.days.indexOf(d) ?? -1) + 1} · ${shortDay(d)}`;
   const goesTo = !placement ? null : contributor ? (
     <ThemedText type="small" themeColor="textSecondary">
@@ -1387,8 +1392,47 @@ export function ItemForm({
               {dated ? (
                 <Row>
                   {startDateField ? <DateField label="Check-in date" value={day} onChange={setDay} /> : null}
-                  <DateField label="Check-out date" value={endDay} onChange={setEndDay} min={minEnd} />
-                  {startDateField ? null : <View style={{ flex: 1 }} />}
+                  {isIsoDate(day) && !pickCheckout ? (
+                    // How many nights, with - and + (Mark, 2026-12-18): faster than a second date box.
+                    <View style={{ flex: 1, gap: Spacing.one }}>
+                      <ThemedText type="smallBold">Nights</ThemedText>
+                      <View style={styles.nightsRow}>
+                        {([-1, 1] as const).map((step) => {
+                          const n = nightsOf(day, endDay);
+                          const off = step < 0 && n <= 1;
+                          const btn = (
+                            <Pressable
+                              key={step}
+                              disabled={off}
+                              onPress={() => setEndDayRaw(shiftDay(day, Math.max(1, n + step)))}
+                              accessibilityRole="button"
+                              accessibilityLabel={step < 0 ? 'One night less' : 'One night more'}
+                              style={({ pressed }) => [styles.nightsBtn, { borderColor: theme.backgroundSelected, backgroundColor: pressed ? theme.backgroundSelected : theme.background, opacity: off ? 0.4 : 1 }]}>
+                              <ThemedText style={{ fontSize: 20, lineHeight: 22 }}>{step < 0 ? '−' : '+'}</ThemedText>
+                            </Pressable>
+                          );
+                          return step < 0 ? (
+                            btn
+                          ) : (
+                            <View key="mid" style={styles.nightsMid}>
+                              <ThemedText type="smallBold" style={{ minWidth: 64, textAlign: 'center' }}>
+                                {n ? `${n} ${n === 1 ? 'night' : 'nights'}` : 'Pick'}
+                              </ThemedText>
+                              {btn}
+                            </View>
+                          );
+                        })}
+                        {endDay && isIsoDate(endDay) ? (
+                          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexShrink: 1 }} onPress={() => setPickCheckout(true)}>
+                            Out {shortDay(endDay)}
+                          </ThemedText>
+                        ) : null}
+                      </View>
+                    </View>
+                  ) : (
+                    <DateField label="Check-out date" value={endDay} onChange={setEndDay} min={minEnd} />
+                  )}
+                  {startDateField || (isIsoDate(day) && !pickCheckout) ? null : <View style={{ flex: 1 }} />}
                 </Row>
               ) : null}
               {more && dated ? (
@@ -1768,6 +1812,9 @@ const styles = StyleSheet.create({
   },
   categoryIcon: { fontSize: 22, lineHeight: 28 },
   categoryNarrow: { flexBasis: 60, paddingVertical: Spacing.one + 2, borderRadius: 12, borderWidth: 1.5 },
+  nightsRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 42 },
+  nightsMid: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  nightsBtn: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   segment: { flexDirection: 'row', borderWidth: 1, borderRadius: Spacing.two, padding: 2, alignSelf: 'flex-end' },
   segmentOption: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two - 1, borderRadius: Spacing.two - 2 },
 });
@@ -1780,6 +1827,8 @@ const shiftDay = (iso: string, n: number) => {
   return d.toISOString().slice(0, 10);
 };
 const MAX_CLOCK_GAP = 26 * 60;
+/** Nights between check-in and check-out (0 when there's no check-out yet). */
+const nightsOf = (from: string, to: string) => (isIsoDate(from) && isIsoDate(to) && to > from ? Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000) : 0);
 
 /** Minutes since 1970 for a local date and time, ignoring time zones. */
 function localMinutes(day: string, time: string): number {
