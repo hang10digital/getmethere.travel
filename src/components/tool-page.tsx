@@ -31,10 +31,11 @@ function useToolEntry() {
 /**
  * Shared frame for a Resources tool: back link, an icon header (group, title, one-line intro), the tool on a white
  * panel, notes (tips and links) beside it on wide screens or under it, then three more tools from the same group.
- * `wide` gives the tool the full nav width (tables), with the notes under it.
+ * `wide` gives the tool the full nav width (tables), with the notes under it. `after` (long reference tables) goes under
+ * the tool in the same column, so the side column stays short; on narrow screens it comes after the notes.
  * Checkers inside skip their own box and question line (ToolFrameProvider), so there is never a box in a box.
  */
-export function ToolPage({ title, intro, children, notes, wide }: { title: string; intro: string; children: ReactNode; notes?: ReactNode; wide?: boolean }) {
+export function ToolPage({ title, intro, children, notes, after, wide }: { title: string; intro: string; children: ReactNode; notes?: ReactNode; after?: ReactNode; wide?: boolean }) {
   const theme = useTheme();
   const width = useWindowDimensions().width;
   const phone = width < 640;
@@ -46,7 +47,6 @@ export function ToolPage({ title, intro, children, notes, wide }: { title: strin
         styles.panel,
         { backgroundColor: theme.background, borderColor: theme.backgroundSelected },
         phone && styles.panelPhone,
-        side && { flex: 1, minWidth: 0 },
       ]}>
       <ToolFrameProvider>{children}</ToolFrameProvider>
     </View>
@@ -74,7 +74,10 @@ export function ToolPage({ title, intro, children, notes, wide }: { title: strin
       </View>
       {side ? (
         <View style={styles.sideRow}>
-          {panel}
+          <View style={{ flex: 1, minWidth: 0, gap: Spacing.five }}>
+            {panel}
+            {after ? <View style={{ gap: Spacing.three }}>{after}</View> : null}
+          </View>
           <View style={styles.sideCol}>{notes}</View>
         </View>
       ) : (
@@ -83,6 +86,7 @@ export function ToolPage({ title, intro, children, notes, wide }: { title: strin
           {notes ? <View style={{ gap: Spacing.three, maxWidth: wide ? undefined : 860 }}>{notes}</View> : null}
         </>
       )}
+      {after && !side ? <View style={{ gap: Spacing.three, marginTop: Spacing.three }}>{after}</View> : null}
       {entry && entry.more.length ? (
         <View style={{ marginTop: Spacing.three }}>
           <CitySection title="More tools" more={{ href: '/resources/tools', label: 'View all' }}>

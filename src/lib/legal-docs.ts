@@ -361,7 +361,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
     title: 'Affiliate disclosure',
     summary: 'How getmethere makes money from booking links, and what that does and doesn’t change.',
     short: [
-      'Some links to book flights, hotels, tickets, cars and credit cards earn us a commission. It costs you nothing extra.',
+      'Some links to book flights, hotels, tickets, cars and credit cards, and to buy travel gear on Amazon, earn us a commission. It costs you nothing extra.',
       'Commissions never decide votes, rankings or what we write. Votes and rankings are never for sale.',
       'Businesses can pay for clearly marked Featured spots.',
     ],
@@ -378,6 +378,12 @@ export const LEGAL_DOCS: LegalDoc[] = [
           'When you tap a link to see prices or book (a flight, hotel, activity ticket, rental car or travel insurance), it may be an affiliate link. If you book, the company or network may pay us a commission. You pay the same price as you would going to them directly.',
           'We work with affiliate networks and partners such as Travelpayouts (including Aviasales), Stay22, Tiqets and car rental partners. The list changes as we join or leave programs.',
           'Your booking is with the company you book with, on their terms and prices. We don’t handle the booking or the payment, and we can’t change or cancel it for you.',
+        ],
+      },
+      {
+        heading: 'Amazon',
+        body: [
+          'As an Amazon Associate we earn from qualifying purchases. Some guides and tools have a “What we’d pack” box with a few products (plug adapters, power banks, luggage and the like) and a “Check price on Amazon” link. We only pick products with strong independent reviews, and each one links to a review. We don’t show Amazon prices; the price is whatever Amazon shows when you tap.',
         ],
       },
       {

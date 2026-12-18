@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing, WideContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { ALL_HOWTOS, howtoTab } from '@/lib/travel-howtos';
 
 import { FLIGHT_TABS } from './flight-tabs';
 import { HOTEL_TABS } from './hotel-tabs';
@@ -13,6 +14,12 @@ import { ThemedText } from './themed-text';
 import { WORLD_TABS } from './world-tabs';
 
 type Tab = { value: string; label: string; href: Href };
+
+/** The Resources tab an article sits under (a gear guide lights Gear, a plane guide Planes), by its id. */
+function howtoTabValue(id: string | undefined): string {
+  const g = id ? ALL_HOWTOS.find((h) => h.id === id) : undefined;
+  return g ? (RESOURCES_TABS.find((t) => t.href === howtoTab(g.group).href)?.value ?? 'how-tos') : 'how-tos';
+}
 
 /** Travel's own row: your trips, what you've saved (and voted on), and what you've asked us to watch. */
 export const TRAVEL_TABS: Tab[] = [
@@ -63,7 +70,7 @@ export function subTabsFor(pathname: string, programKind?: (id: string) => strin
     case 'hotel-brands':
       return { tabs: HOTEL_TABS, active: 'brands' };
     case 'how-to':
-      return { tabs: RESOURCES_TABS, active: b === 'currency' ? 'tools' : 'how-tos' };
+      return { tabs: RESOURCES_TABS, active: b === 'currency' ? 'tools' : howtoTabValue(b) };
     case 'news':
       return { tabs: RESOURCES_TABS, active: 'news' };
     case 'resources':

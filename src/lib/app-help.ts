@@ -872,6 +872,17 @@ const ALL_HELP: AppHelp[] = [
     keywords: ['tools', 'currency converter', 'time zone', 'world clock', 'plug adapter', 'visa checker', 'jet lag', 'how-tos', 'travel news', 'resources'],
     ask: 'Is there a currency converter?',
   },
+  {
+    id: 'gear-guides',
+    travel: true,
+    title: 'Travel gear guides',
+    group: 'explore',
+    path: '/resources/gear',
+    where: 'Resources → Gear',
+    how: 'Buying guides for travel adapters, power banks for flying, carry-on bags, luggage trackers, a long-haul sleep kit and packing cubes. Each pick has an independent review and a Check price on Amazon link (we earn a small commission, at no extra cost).',
+    keywords: ['gear', 'travel gear', 'packing list', 'best adapter', 'power bank', 'carry-on bag', 'luggage tracker', 'airtag', 'packing cubes', 'neck pillow', 'what to buy'],
+    ask: 'What travel adapter should I buy?',
+  },
 
   // ---------- Planners and businesses ----------
   {

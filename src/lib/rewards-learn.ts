@@ -50,6 +50,8 @@ export type LearnBlock =
   | { kind: 'card-guides'; ids: string[] }
   /** Every card we cover that gives a free checked bag, with who it covers, live from trip-cards.ts. */
   | { kind: 'free-bag-cards' }
+  /** Product picks from gear-picks.ts (GEAR ids), each with a "Check price on Amazon" link and its review. */
+  | { kind: 'gear'; ids: string[] }
   /** One of our interactive tools, inside the article. */
   | { kind: 'widget'; id: 'bag-fees' | 'carry-on' | 'basic-fare' | 'pets' | 'lounge-pass' | 'roaming' | 'esim' | 'award-nights' | 'fx-fee' | 'plugs' | 'trusted-pick' | 'card-perks' | 'insurance-cost' | 'status' | 'budget-bag' | 'airport-to-city' | 'jr-pass' | 'rental-tolls' | 'book-direct' | 'sports-gear' | 'access-notice' | 'bump-pay' | 'pregnancy-fly' };
 

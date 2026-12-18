@@ -1,5 +1,6 @@
 import { Callout, PointList } from '@/components/article-ui';
 import { BagFeeCalc } from '@/components/bag-fee-calc';
+import { GearPicks } from '@/components/gear-picks';
 import { ResourcesTabs } from '@/components/resources-tabs';
 import { ThemedText } from '@/components/themed-text';
 import { ToolPage } from '@/components/tool-page';
@@ -21,6 +22,7 @@ export default function BagFeeTool() {
         notes={
           <>
             <Callout kind="tip" title="Ways to pay nothing" text="Most airline credit cards give the cardholder (and often a few companions on the same booking) a free first bag. Elite status, first class and some fares include bags too." />
+            <GearPicks pageKey="/resources/tools/bag-fees" />
             <PointList icon="link" items={['[Checked bag fees by airline](/how-to/checked-bag-fees)', '[Carry-on sizes by airline](/how-to/carry-on-sizes)', '[Airline credit cards](/rewards/cards)']} />
             <ThemedText type="small" themeColor="textSecondary">
               US domestic economy, checked 18 December 2026. Basic Economy and some routes cost a little more; overweight bags (over 50 lb) cost extra.

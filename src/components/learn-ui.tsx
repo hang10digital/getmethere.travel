@@ -36,6 +36,7 @@ import { LoungePassCheck } from './lounge-pass-check';
 import { PetCheck } from './pet-check';
 import { CardGuideTiles } from './card-guide-tiles';
 import { CarryOnChecker } from './carry-on-checker';
+import { GearPickList } from './gear-picks';
 import { AirlineTile } from './guide-tiles';
 import { ThemedText } from './themed-text';
 import { Grid } from './ui';
@@ -84,6 +85,8 @@ export function LearnBlockView({ block }: { block: LearnBlock }) {
       return <CardGuideTiles guides={block.ids.map(cardGuide).filter((g): g is CardGuide => g !== null)} />;
     case 'free-bag-cards':
       return <FreeBagCards />;
+    case 'gear':
+      return <GearPickList ids={block.ids} />;
     case 'widget':
       return block.id === 'carry-on' ? <CarryOnChecker boxed /> : block.id === 'basic-fare' ? <BasicFareCheck /> : block.id === 'pets' ? <PetCheck /> : block.id === 'lounge-pass' ? <LoungePassCheck /> : block.id === 'roaming' ? <RoamingCheck /> : block.id === 'esim' ? <EsimCheck /> : block.id === 'award-nights' ? <AwardNightCheck /> : block.id === 'fx-fee' ? <FxFeeCheck /> : block.id === 'plugs' ? <PlugCheck /> : block.id === 'trusted-pick' ? <TrustedPick /> : block.id === 'card-perks' ? <CardPerkFinder /> : block.id === 'insurance-cost' ? <InsuranceCostCheck /> : block.id === 'status' ? <StatusCheck /> : block.id === 'budget-bag' ? <BudgetBagCheck /> : block.id === 'airport-to-city' ? <AirportToCity /> : block.id === 'jr-pass' ? <JrPassCheck /> : block.id === 'rental-tolls' ? <RentalExtrasCheck /> : block.id === 'book-direct' ? <BookDirectCheck /> : block.id === 'sports-gear' ? <SportsGearCheck /> : block.id === 'access-notice' ? <AccessNoticeCheck /> : block.id === 'bump-pay' ? <BumpPayCheck /> : block.id === 'pregnancy-fly' ? <PregnancyFlyCheck /> : <BagFeeCalc boxed />;
   }

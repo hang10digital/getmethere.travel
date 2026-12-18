@@ -1,5 +1,7 @@
 import type { LearnGuide, Tool } from './rewards-learn';
 import { isShown, readConfidence, withAddedSource } from './data-trust';
+import { GEAR_GUIDES } from './gear-guides';
+import { GEAR, type GearId } from './gear-picks';
 import { PLANE_GUIDES } from './plane-guides';
 import { CHECKED_HOWTOS } from './travel-howtos-checked';
 import { type Confidence } from './source-tiers';
@@ -24,7 +26,7 @@ import { widgetText } from './widget-text';
  * Text in blocks is plain, with **bold** and [label](/path) links.
  */
 
-export type HowtoGroup = 'before' | 'airport' | 'trip' | 'people' | 'compare' | 'services' | 'planes';
+export type HowtoGroup = 'before' | 'airport' | 'trip' | 'people' | 'compare' | 'services' | 'planes' | 'gear';
 
 export const HOWTO_GROUPS: { id: HowtoGroup; title: string; note: string }[] = [
   { id: 'before', title: 'Before you go', note: 'Insurance, documents and the paperwork worth sorting early.' },
@@ -33,6 +35,7 @@ export const HOWTO_GROUPS: { id: HowtoGroup; title: string; note: string }[] = [
   { id: 'people', title: 'Travelling with…', note: 'Pets, babies, a wheelchair, a bump, or just yourself.' },
   { id: 'compare', title: 'Compare airlines', note: 'Fees, seats, pets, babies, status and more, airline by airline. Rechecked often.' },
   { id: 'planes', title: 'Know your plane', note: 'The 13 jets you’ll fly most: seats, layout and where to sit.' },
+  { id: 'gear', title: 'Travel gear', note: 'Adapters, power banks, carry-ons, trackers and sleep kits we’d actually pack, with independent reviews.' },
   { id: 'services', title: 'Compare travel services', note: 'Hotels, cards, insurance, lounges, PreCheck and Global Entry, phones, rental cars and rail passes.' },
 ];
 
@@ -95,7 +98,8 @@ export function comparesIn(topic: CompareTopic): TravelHowto[] {
 }
 
 /** Which Resources tab an article belongs to, for back links, kickers and "more" rows. */
-export function howtoTab(group: HowtoGroup): { href: '/resources/compare' | '/resources/how-tos' | '/resources/planes'; label: string; kicker: string; more: string } {
+export function howtoTab(group: HowtoGroup): { href: '/resources/compare' | '/resources/how-tos' | '/resources/planes' | '/resources/gear'; label: string; kicker: string; more: string } {
+  if (group === 'gear') return { href: '/resources/gear', label: 'Gear', kicker: 'Travel gear', more: 'More gear guides' };
   if (group === 'planes') return { href: '/resources/planes', label: 'Planes', kicker: 'Know your plane', more: 'More planes' };
   if (COMPARE_GROUPS.includes(group)) return { href: '/resources/compare', label: 'Compare', kicker: group === 'compare' ? 'Compare airlines' : 'Compare', more: 'More comparisons' };
   return { href: '/resources/how-tos', label: 'How-tos', kicker: 'Travel how-to', more: 'More how-tos' };
@@ -162,7 +166,7 @@ const FIRST_HOWTOS: TravelHowto[] = [
 
 /** Every article: the first batch, then the second batch of how-tos and comparisons (December 2026). */
 /** Every article, shown or not (data-ledger.ts lists them all for the re-check). */
-export const ALL_HOWTOS: TravelHowto[] = [...FIRST_HOWTOS, ...MORE_HOWTOS, ...MORE_COMPARES, ...THIRD_COMPARES, ...FOURTH_COMPARES, ...PLANE_GUIDES];
+export const ALL_HOWTOS: TravelHowto[] = [...FIRST_HOWTOS, ...MORE_HOWTOS, ...MORE_COMPARES, ...THIRD_COMPARES, ...FOURTH_COMPARES, ...PLANE_GUIDES, ...GEAR_GUIDES];
 
 /**
  * How sure we are of an article (data-trust.ts): see howtoConfidence. How-tos and comparisons are only hidden
@@ -257,6 +261,12 @@ export function howtoText(g: LearnGuide, limit = 3200): string {
           if (b.note) lines.push(plain(b.note));
           break;
         }
+        case 'gear':
+          b.ids.forEach((id) => {
+            const p = id in GEAR ? GEAR[id as GearId] : undefined;
+            if (p) lines.push(`- Pick: ${p.name}: ${plain(p.why)}`);
+          });
+          break;
         case 'widget': {
           const w = widgetText(b.id);
           if (w) lines.push(w);

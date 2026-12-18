@@ -15,7 +15,7 @@ export default function ResourcesHowtos() {
     <Screen>
       <ResourcesTabs active="how-tos" intro="Short, visual guides to the travel questions everyone has." />
       <View style={{ gap: Spacing.five }}>
-        {HOWTO_GROUPS.filter((g) => !COMPARE_GROUPS.includes(g.id) && g.id !== 'planes').map((grp) => (
+        {HOWTO_GROUPS.filter((g) => !COMPARE_GROUPS.includes(g.id) && g.id !== 'planes' && g.id !== 'gear').map((grp) => (
           <CitySection key={grp.id} title={grp.title} note={grp.note}>
             <LearnTiles base="/how-to" guides={TRAVEL_HOWTOS.filter((h) => h.group === grp.id)} />
           </CitySection>
