@@ -78,7 +78,6 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
   const home = [user.homeCity, user.homeAirport ? `flies from ${user.homeAirport}` : ''].filter(Boolean).join(' · ');
   const shownTrips = [...now, ...upcoming, ...byTime.past, ...live(byTime.undated)];
   const narrow = width < 600;
-  const wide = width >= 900;
   const avatarSize = narrow ? 96 : 132;
   const peopleHref = (tab: string) => `/people/${user.id}/follows?tab=${tab}` as const;
   const first = user.name.split(' ')[0];
@@ -97,53 +96,38 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
     </View>
   ) : null;
 
-  const statTiles = [
-    <Stat key="c" n={countries} label={countries === 1 ? 'Country' : 'Countries'} sub={continents ? `${continents} ${continents === 1 ? 'continent' : 'continents'}` : undefined} />,
-    <Stat key="t" n={shownTrips.length} label={shownTrips.length === 1 ? 'Trip' : 'Trips'} />,
-    <Stat key="f" n={graph.followers.length} label={graph.followers.length === 1 ? 'Follower' : 'Followers'} href={peopleHref('followers')} />,
-    <Stat key="g" n={graph.following.length} label="Following" href={peopleHref('following')} />,
-  ];
-  // The header's right-hand card: where they are now or off to next, and the last trip they took.
-  const nextTrip = now[0] ?? upcoming[0];
-  const lastTrip = live(byTime.past)[0];
-  const glanceTrips: GlanceTripProps[] = [
-    ...(nextTrip
-      ? [
-          {
-            label: now[0] ? 'Travelling now' : 'Next trip',
-            trip: nextTrip,
-            when: now[0] ? 'Away right now' : (() => { const d = daysUntil(nextTrip.startDate!); return d !== null ? `Leaves ${countdown(d)}` : ''; })(),
-          },
-        ]
-      : []),
-    ...(lastTrip ? [{ label: 'Last trip', trip: lastTrip, when: monthYear(lastTrip.endDate ?? lastTrip.startDate!) }] : []),
-  ];
-
   const styleChips = styles_.map((s) => (
     <View key={s} style={[styles.pill, { backgroundColor: theme.backgroundElement }]}>
       <ThemedText type="small">{s}</ThemedText>
     </View>
   ));
 
+  const handleHome = [user.username ? `@${user.username}` : '', home ? `📍 ${home}` : ''].filter(Boolean).join('   ');
   const nameLines = (
     <>
-      <ThemedText type="subtitle" style={styles.name}>
-        {user.name}
-      </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        {[user.username ? `@${user.username}` : '', home ? `📍 ${home}` : ''].filter(Boolean).join('   ')}
-      </ThemedText>
-      {title ? (
-        <View style={[styles.titleRow, { borderColor: metalColor(title.metal) }]}>
-          <BadgeMedal icon={title.icon} metal={title.metal} size={20} />
-          <ThemedText type="smallBold" style={{ color: metalColor(title.metal) }}>
-            {title.name}
+      {/* Wider screens: the handle and home sit on the name's line; phones keep them on their own line. */}
+      <View style={narrow ? undefined : styles.nameRow}>
+        <ThemedText type="subtitle" style={styles.name}>
+          {user.name}
+        </ThemedText>
+        {handleHome ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {handleHome}
           </ThemedText>
-        </View>
-      ) : null}
-      {user.showRank ? (
-        <View style={{ marginTop: Spacing.one }}>
-          <RankPill report={badges} href={`/people/${user.id}/badges`} />
+        ) : null}
+      </View>
+      {/* Title and rank side by side (they wrap under each other only when there's no room). */}
+      {title || user.showRank ? (
+        <View style={styles.badgeRow}>
+          {title ? (
+            <View style={[styles.titleRow, { borderColor: metalColor(title.metal) }]}>
+              <BadgeMedal icon={title.icon} metal={title.metal} size={20} />
+              <ThemedText type="smallBold" style={{ color: metalColor(title.metal) }}>
+                {title.name}
+              </ThemedText>
+            </View>
+          ) : null}
+          {user.showRank ? <RankPill report={badges} href={`/people/${user.id}/badges`} /> : null}
         </View>
       ) : null}
       {user.bio ? <ThemedText style={styles.bio}>{user.bio}</ThemedText> : own ? <Prompt text="Add a short bio" /> : null}
@@ -197,30 +181,17 @@ export function ProfileView({ user, trips, own, actions }: { user: User; trips: 
               {rankCorner}
             </View>
             <View style={[styles.nameBlock, styles.nameBeside, { paddingTop: avatarSize / 2 + Spacing.two }]}>{nameLines}</View>
-            {wide ? (
-              // Big screens: the numbers and their latest/next trip fill the right of the header instead of
-              // a band of white space (the full-width numbers row below is dropped).
-              <View style={[styles.glanceCol, { paddingTop: avatarSize / 2 + Spacing.three }]}>
-                {actions ? <View style={styles.actions}>{actions}</View> : null}
-                <View style={[styles.glance, { backgroundColor: theme.backgroundElement }]}>
-                  <View style={styles.glanceStats}>{statTiles}</View>
-                  {glanceTrips.length ? (
-                    <View style={[styles.glanceTrips, { borderColor: theme.backgroundSelected }]}>
-                      {glanceTrips.map((g) => (
-                        <GlanceTrip key={g.label} {...g} />
-                      ))}
-                    </View>
-                  ) : null}
-                </View>
-              </View>
-            ) : actions ? (
-              <View style={[styles.actions, { paddingTop: avatarSize / 2 + Spacing.three }]}>{actions}</View>
-            ) : null}
+            {actions ? <View style={[styles.actions, { paddingTop: avatarSize / 2 + Spacing.three }]}>{actions}</View> : null}
           </View>
         )}
       </View>
 
-      {wide ? null : <View style={[styles.stats, { borderColor: theme.backgroundSelected }]}>{statTiles}</View>}
+      <View style={[styles.stats, { borderColor: theme.backgroundSelected }]}>
+        <Stat n={countries} label={countries === 1 ? 'Country' : 'Countries'} sub={continents ? `${continents} ${continents === 1 ? 'continent' : 'continents'}` : undefined} />
+        <Stat n={shownTrips.length} label={shownTrips.length === 1 ? 'Trip' : 'Trips'} />
+        <Stat n={graph.followers.length} label={graph.followers.length === 1 ? 'Follower' : 'Followers'} href={peopleHref('followers')} />
+        <Stat n={graph.following.length} label="Following" href={peopleHref('following')} />
+      </View>
 
       {now.length ? (
         <TripRow narrow={narrow} width={width}>
@@ -419,38 +390,6 @@ function NowCard({ trip }: { trip: Trip }) {
     </Link>
   );
 }
-
-type GlanceTripProps = { label: string; trip: Trip; when: string };
-
-/** One trip line in the header card: small cover, "Next trip" label, title and when. */
-function GlanceTrip({ label, trip, when }: GlanceTripProps) {
-  return (
-    <Link href={`/trips/${trip.id}`} asChild>
-      {/* One flat style object: Link asChild hands it to the <a> on web, where an array crashes the page. */}
-      <Pressable accessibilityRole="link" style={styles.glanceTrip}>
-        <View style={styles.glanceThumb}>
-          <TripCover trip={trip} height={44} />
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <ThemedText type="small" themeColor="textSecondary" style={styles.glanceLabel} numberOfLines={1}>
-            {label}
-          </ThemedText>
-          <ThemedText type="smallBold" numberOfLines={1}>
-            {trip.title}
-          </ThemedText>
-          {when ? (
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ fontSize: 12, lineHeight: 16 }}>
-              {when}
-            </ThemedText>
-          ) : null}
-        </View>
-      </Pressable>
-    </Link>
-  );
-}
-
-const monthYear = (iso: string) =>
-  new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 function Stat({ n, label, sub, href }: { n: number; label: string; sub?: string; href?: `/people/${string}` }) {
   const body = (
@@ -731,7 +670,9 @@ function Prompt({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
-  titleRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginTop: Spacing.one, borderWidth: 1.5, borderRadius: 999, paddingVertical: 2, paddingLeft: 3, paddingRight: 10 },
+  nameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: Spacing.three },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.one },
+  titleRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, borderWidth: 1.5, borderRadius: 999, paddingVertical: 2, paddingLeft: 3, paddingRight: 10 },
   yearLink: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 14, padding: Spacing.three },
   page: { gap: Spacing.five },
   banner: { borderRadius: 20, overflow: 'hidden', backgroundColor: '#1d2a30' },
@@ -748,13 +689,6 @@ const styles = StyleSheet.create({
   statLabel: { fontSize: 13 },
   statSub: { fontSize: 11, lineHeight: 14 },
   actionsNarrow: { justifyContent: 'flex-start', marginTop: Spacing.two },
-  glanceCol: { width: 330, flexShrink: 0, gap: Spacing.three },
-  glance: { borderRadius: 16, padding: Spacing.three, gap: Spacing.three },
-  glanceStats: { flexDirection: 'row' },
-  glanceTrips: { borderTopWidth: 1, paddingTop: Spacing.three, gap: Spacing.three },
-  glanceTrip: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  glanceThumb: { width: 44, height: 44, borderRadius: 10, overflow: 'hidden' },
-  glanceLabel: { textTransform: 'uppercase', letterSpacing: 0.8, fontSize: 11, lineHeight: 14 },
   statNum: { fontSize: 26, lineHeight: 32, fontWeight: '700' },
   section: { gap: Spacing.two + 4 },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
