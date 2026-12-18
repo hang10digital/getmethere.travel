@@ -224,7 +224,7 @@ const badge = (track: string, level: number, label: string) => ({
 });
 const rank = (tier: number, name: string) => ({
   rank: tier,
-  label: `Reach ${name} rank`,
+  label: `Reach ${name}`,
 });
 
 export const SKINS: Skin[] = [
