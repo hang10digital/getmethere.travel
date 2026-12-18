@@ -87,7 +87,7 @@ const DEMO_CREDITS: CreditEntry[] = [
   { id: 4, delta: -1042, reason: 'draft', note: 'Trip draft: Ten days in Tokyo and Kyoto', created_at: daysAgo(3) },
   { id: 3, delta: -66, reason: 'draft', note: 'Trip assistant: move the tea ceremony to day 4', created_at: daysAgo(3) },
   { id: 2, delta: 25000, reason: 'topup', note: 'Credit pack', created_at: daysAgo(12) },
-  { id: 1, delta: 2500, reason: 'trial', note: 'Welcome credits', created_at: daysAgo(60) },
+  { id: 1, delta: 1500, reason: 'trial', note: 'Welcome credits', created_at: daysAgo(60) },
 ];
 
 /** Your payments, newest first. Null when they can't be read (e.g. billing-history.sql hasn't run). */

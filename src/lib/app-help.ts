@@ -600,7 +600,7 @@ export const APP_HELP: AppHelp[] = [
     group: 'ai',
     path: '/credits',
     where: 'Account menu → ✨ Travel credits',
-    how: 'AI features and some live lookups use Travel credits. Paid plans get credits every month; anyone, Free included, can top up with a pack.',
+    how: 'AI features and some live lookups use Travel credits. New accounts get a one-time starter amount to try the AI, and paid plans get credits every month; anyone, Free included, can top up with a pack.',
     keywords: ['travel credits', 'credits', 'ai credits', 'out of credits', 'buy credits', 'top up', 'credit pack', 'how many credits', 'credits left'],
     ask: 'How do Travel credits work?',
   },

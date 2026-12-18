@@ -64,7 +64,7 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   model: 'claude-sonnet-5-5',
   assistantModel: 'claude-haiku-5-5',
   monthly: { free: 0, traveller: 2500, explorer: 5000, jetsetter: 12500, planner: 25000 },
-  trial: 2500,
+  trial: 1500,
   packs: [
     { price: 5, credits: 12000 },
     { price: 10, credits: 25000 },
