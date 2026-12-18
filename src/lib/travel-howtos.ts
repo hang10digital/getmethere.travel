@@ -7,6 +7,7 @@ import { MORE_COMPARES } from './travel-compare-more';
 import { FOURTH_COMPARES } from './travel-compare-fourth';
 import { THIRD_COMPARES } from './travel-compare-third';
 import { MORE_HOWTOS } from './travel-howtos-more';
+import { widgetText } from './widget-text';
 
 /**
  * General travel how-tos (Discover → How-tos, /how-to/<id>), written by us in December 2026 and laid out
@@ -1456,6 +1457,11 @@ export function howtoText(g: LearnGuide, limit = 3200): string {
           const num = (v: number) => `${b.unit ?? ''}${v}${b.suffix ?? ''}`;
           b.items.forEach((it) => lines.push(`- ${it.label}: ${num(it.value)}${it.second !== undefined && b.legend ? ` (${b.legend[0]}), ${num(it.second)} (${b.legend[1]})` : ''}`));
           if (b.note) lines.push(plain(b.note));
+          break;
+        }
+        case 'widget': {
+          const w = widgetText(b.id);
+          if (w) lines.push(w);
           break;
         }
         default:

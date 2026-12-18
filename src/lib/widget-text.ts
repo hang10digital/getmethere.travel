@@ -1,0 +1,52 @@
+import { AWARD_NIGHT_RULES } from './award-night-rules';
+import { BASIC_FARES } from './basic-fares';
+import { DAY_PASSES, PP_TIERS, PP_VISIT } from './lounge-passes';
+import { ESIM_SELLERS, planLabel } from './esim-prices';
+import { PET_RULES, PET_TRIPS } from './pet-rules';
+import { ROAMING_PLANS } from './phone-roaming';
+
+/**
+ * What an article's interactive check knows, as plain text, so Ask AI (howtoText) can answer from it too.
+ * Tables in the same article already carry most facts; this adds the rows only the widget shows.
+ */
+export function widgetText(id: string): string {
+  switch (id) {
+    case 'pets':
+      return PET_RULES.map(
+        (r) =>
+          `${r.airline} pets: fee ${r.feeText} each way; carrier ${r.carrier}; counts as ${r.countsAs}; animals ${r.animals}; hold ${r.hold}. ` +
+          PET_TRIPS.map((t) => {
+            const a = r.trips[t.id];
+            const verdict = a.ok === 'yes' ? 'yes' : a.ok === 'no' ? 'no' : a.ok === 'some' ? 'some routes' : a.ok === 'na' ? 'airline doesn’t fly it' : 'ask the airline';
+            return `${t.label}: ${verdict}${a.fee ? ` (${a.fee})` : ''}, ${a.text}`;
+          }).join(' '),
+      ).join('\n');
+    case 'basic-fare':
+      return BASIC_FARES.map(
+        (f) =>
+          `${f.airline} ${f.fare}: carry-on ${f.carryOnText}; seat ${f.seat}; boarding ${f.boarding}; changes ${f.changes}; miles ${f.miles}; upgrades ${f.upgrades}${f.kidsTogether ? `; kids ${f.kidsTogether}` : ''}; next fare up about $${f.gap} more round trip.`,
+      ).join('\n');
+    case 'lounge-pass':
+      return [
+        ...DAY_PASSES.map((d) => `${d.club} day pass: ${d.price ? `$${d.price}` : 'not sold'}. ${d.rule}.`),
+        ...PP_TIERS.map((t) => `Priority Pass ${t.name} (from 6 Jan 2027): $${t.fee} a year, ${t.included ? `${t.included} visits included, then ` : ''}$${PP_VISIT} a visit.`),
+        'Cheapest by visits a year (2027 prices): up to 4 visits United Club passes ($59) if flying United, else Priority Pass Standard; 7–13 visits Standard Plus; 14–20 visits Prestige.',
+      ].join('\n');
+    case 'roaming':
+      return [
+        ...ROAMING_PLANS.map((p) => `${p.carrier} ${p.plan} abroad: ${p.note} After fast data runs out: ${p.after}. One week at about 1 GB a day costs $${Math.round(p.cost(7, 7))} extra; two weeks $${Math.round(p.cost(14, 14))}.`),
+        'Plus taxes; outside Canada and Mexico. Verizon TravelPass is $6 a day in Canada and Mexico.',
+      ].join('\n');
+    case 'esim':
+      return ESIM_SELLERS.map(
+        (s) => `${s.name} Europe eSIM (${s.countries} countries, hotspot: ${s.hotspot}): ${s.plans.map((p) => `${planLabel(p)} $${p.price}`).join('; ')}. ${s.note}`,
+      ).join('\n');
+    case 'award-nights':
+      return [
+        ...AWARD_NIGHT_RULES.map((r) => `${r.program} free nights on points stays (${r.who}): ${r.rule} A 5-night stay gets ${r.free(5)} free, 10 nights ${r.free(10)} free.`),
+        'Hyatt, Accor, Wyndham and Choice have no free-night deal on points stays.',
+      ].join('\n');
+    default:
+      return '';
+  }
+}

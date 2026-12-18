@@ -248,7 +248,8 @@ function textPx(text: string): number {
  */
 export function columnWidths(head: string[], rows: string[][], width: number): number[] {
   const cells = head.map((_, i) => rows.map((r) => textPx(plainCell(r[i] ?? ''))));
-  const want = cells.map((c) => CELL_PAD + Math.max(0, ...c));
+  // A short column still needs room for its header's longest word ("Countries" over "41").
+  const want = cells.map((c, i) => CELL_PAD + Math.max(0, ...c, ...plainCell(head[i]).split(/[ \t\n]+/).map(textPx)));
   const min = head.map((h, i) =>
     Math.min(want[i], CELL_PAD + Math.max(textPx('$00'), ...[plainCell(h), ...rows.map((r) => plainCell(r[i] ?? ''))].flatMap((c) => c.split(/[ \t\n]+/)).map(textPx))),
   );
