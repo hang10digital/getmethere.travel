@@ -10,10 +10,16 @@ const stack: string[] = [];
 const titles = new Map<string, string>();
 
 /** Called by the root layout on every route change. Going back pops the trail; anything else pushes. */
+/** One-off form pages: once you've moved on from them, "back" skips them (a new trip's back link isn't "New trip"). */
+const PASS_THROUGH = new Set(['/trips/new', '/sign-in', '/reset-password', '/welcome']);
+
 export function recordPath(path: string) {
   if (stack[stack.length - 1] === path) return;
   if (stack.length > 1 && stack[stack.length - 2] === path) stack.pop();
-  else stack.push(path);
+  else {
+    if (PASS_THROUGH.has(stack[stack.length - 1] ?? '')) stack.pop();
+    if (stack[stack.length - 1] !== path) stack.push(path);
+  }
   if (stack.length > 40) stack.shift();
 }
 

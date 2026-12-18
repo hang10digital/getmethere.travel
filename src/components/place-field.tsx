@@ -43,7 +43,7 @@ export function PlaceField({
   onChange: (v: string) => void;
   placeholder: string;
   continents?: boolean;
-  /** Flights: list a city's airports under it, and keep an exact match in the list. */
+  /** Flights: list a city's airports under it. */
   airports?: boolean;
   known?: Set<string>;
   extra?: string[];
@@ -61,7 +61,8 @@ export function PlaceField({
       if (places.length >= 6) break;
       if (e.toLowerCase().startsWith(q) && !places.some((p) => p.label.toLowerCase() === e.toLowerCase())) places.push({ label: e });
     }
-    return airports ? places : places.filter((p) => p.label.toLowerCase() !== q);
+    // The exact match stays listed (first), so typing "Lisbon" shows Lisbon the city, not only Lisbon District.
+    return places;
   }, [focused, value, continents, airports, known, extra, idle]);
   return (
     <View style={styles.wrap}>

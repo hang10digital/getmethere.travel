@@ -214,8 +214,21 @@ export function SearchDrop({ label, value, onClear, align = 'left', children }: 
   const shift = Math.max(0, x + room - (width - 48));
   // On a crowded phone filter line: narrower, then no icon and long text cut short.
   const tight = useBarTight();
+  // On the web a tap outside closes the box AND still lands where it was aimed (a result under the box, a
+  // tab), instead of a see-through cover eating that first tap. Native keeps the cover.
+  const wrap = useRef<ComponentRef<typeof View>>(null);
+  const web = Platform.OS === 'web';
+  useEffect(() => {
+    if (!open || !web) return;
+    const outside = (e: PointerEvent) => {
+      const el = wrap.current as unknown as HTMLElement | null;
+      if (el && !el.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', outside, true);
+    return () => document.removeEventListener('pointerdown', outside, true);
+  }, [open, web]);
   return (
-    <View style={[{ zIndex: open ? 50 : 2 }, tight === 2 && { flexShrink: 1, minWidth: 44 }]} onLayout={(e) => setX(e.nativeEvent.layout.x)}>
+    <View ref={wrap} style={[{ zIndex: open ? 50 : 2 }, tight === 2 && { flexShrink: 1, minWidth: 44 }]} onLayout={(e) => setX(e.nativeEvent.layout.x)}>
       <Pressable
         onPress={() => setOpen(!open)}
         accessibilityRole="button"
@@ -237,7 +250,7 @@ export function SearchDrop({ label, value, onClear, align = 'left', children }: 
       {anchor}
       {open && (!floats || place(align, room)) ? (
         <>
-          <Pressable onPress={close} style={styles.backdrop} accessibilityLabel="Close search" />
+          {web ? null : <Pressable onPress={close} style={styles.backdrop} accessibilityLabel="Close search" />}
           <View style={[styles.menu, styles.searchMenu, place(align, room) ?? (align === 'right' ? { right: 0 } : { left: -shift }), { width: room, backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
             {children(close)}
             {v ? (

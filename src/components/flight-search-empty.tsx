@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -39,8 +39,7 @@ const placeName = (code: string) => (resolvePlace(code)?.label ?? code).replace(
 /** What the page shows until the first search: a nudge, popular routes from the traveller's airport, and recent searches. */
 export function FlightSearchEmpty({ from, onPick, onRoute }: { from: string; onPick: (code: string) => void; onRoute: (from: string, to: string) => void }) {
   const theme = useTheme();
-  const [recent, setRecent] = useState<Recent[]>([]);
-  useEffect(() => setRecent(readRecent()), []);
+  const [recent] = useState<Recent[]>(readRecent);
   const origin = originCode(from) ?? (/^[A-Za-z]{3}$/.test(from.trim()) ? from.trim().toUpperCase() : undefined);
   const popular = POPULAR.filter((c) => c !== origin).slice(0, 8);
   const chip = (label: string, onPress: () => void, key: string) => (

@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { loadItemsFor, loadMyTrips } from '@/lib/api';
-import { bestLink, type ClientLink, linkStatus, loadClientActivity, loadClients, type PlannerClient } from '@/lib/pro';
+import { bestLink, type ClientLink, isPro, linkStatus, loadClientActivity, loadClients, type PlannerClient } from '@/lib/pro';
 import { selectCurrentUser, useStore, type State } from '@/lib/store';
 import { STAGE_LABEL, tripStage } from '@/lib/trip-stage';
 import type { ItineraryItem, Trip } from '@/lib/types';
@@ -31,8 +31,11 @@ export function useClientBoard() {
   const [unread, setUnread] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
 
+  // Only planners have clients: signed out or on another plan there's nothing to load (the page shows sign-in or the upgrade).
+  const pro = isPro(user?.plan);
   const reload = useCallback(async () => {
     setError(null);
+    if (!pro) return;
     try {
       const [list] = await Promise.all([loadClients(), loadMyTrips()]);
       setClients(list);
@@ -40,7 +43,7 @@ export function useClientBoard() {
       setClients([]);
       setError((e as Error).message);
     }
-  }, []);
+  }, [pro]);
   useFocusEffect(
     useCallback(() => {
       void reload();
