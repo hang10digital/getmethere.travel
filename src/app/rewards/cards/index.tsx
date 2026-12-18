@@ -208,7 +208,7 @@ export default function CompareCardsScreen() {
       </View>
 
       <LookGroup>
-      <View style={{ gap: Spacing.three }}>
+      <View style={{ gap: Spacing.two + 4 }}>
         {shown.map((r) => (
           <CardRow
             key={r.g.id}
@@ -259,7 +259,7 @@ function CardRow({ r, stat, wide, phone, held, picked, full, onPick }: { r: Row;
     <View style={[styles.row, { borderColor: picked ? Accent : theme.backgroundSelected }, picked && styles.rowPicked, wide && styles.rowWide]}>
       {opens(
         <Pressable style={styles.rowMain} accessibilityRole="link" accessibilityLabel={`${cardName(card)} guide`}>
-          <CardTile card={card} width={wide ? 128 : 104} held={held} />
+          <CardTile card={card} width={wide ? 128 : phone ? 76 : 104} held={held} />
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
               {CARD_KIND_LABELS[g.kind]} · {card.issuer}
@@ -277,9 +277,10 @@ function CardRow({ r, stat, wide, phone, held, picked, full, onPick }: { r: Row;
       {opens(
         <Pressable style={StyleSheet.flatten([styles.facts, wide && styles.factsWide])} accessibilityRole="link" accessibilityLabel={`${cardName(card)} guide`}>
 
+          {phone ? <Fact phone={phone} full wideCol label="Welcome offer" value={r.offerText ?? 'Check'} accent={!!r.offerText} note={r.offerWorth ? `≈ ${dollars(r.offerWorth)}` : undefined} /> : null}
           <Fact phone={phone} small label="Yearly fee" value={r.fee ? dollars(r.fee) : 'None'} />
-          <Fact phone={phone} wideCol label="Welcome offer" value={r.offerText ?? 'Check'} accent={!!r.offerText} note={r.offerWorth ? `≈ ${dollars(r.offerWorth)}` : undefined} />
-          <Fact phone={phone} label="Earning, less fee" value={r.yearValue !== null ? dollars(r.yearValue - r.fee) : '–'} note="before credits" />
+          {phone ? null : <Fact phone={phone} wideCol label="Welcome offer" value={r.offerText ?? 'Check'} accent={!!r.offerText} note={r.offerWorth ? `≈ ${dollars(r.offerWorth)}` : undefined} />}
+          <Fact phone={phone} label={phone ? "Net earning" : "Earning, less fee"} value={r.yearValue !== null ? dollars(r.yearValue - r.fee) : '–'} note="before credits" />
           <Fact phone={phone} small label="Lounges" value={r.lounges ? 'Yes' : 'No'} />
         </Pressable>
       )}
@@ -329,16 +330,16 @@ function RowStats({ stat }: { stat?: RewardsStat }) {
   );
 }
 
-function Fact({ label, value, note, accent, small, wideCol, phone }: { phone?: boolean; label: string; value: string; note?: string; accent?: boolean; small?: boolean; wideCol?: boolean }) {
+function Fact({ label, value, note, accent, small, wideCol, phone, full }: { phone?: boolean; full?: boolean; label: string; value: string; note?: string; accent?: boolean; small?: boolean; wideCol?: boolean }) {
   return (
-    <View style={[styles.fact, small && styles.factSmall, wideCol && styles.factWide, phone && styles.factPhone]}>
+    <View style={[styles.fact, small && styles.factSmall, wideCol && styles.factWide, phone && styles.factPhone, full && { flexBasis: '100%' }]}>
       <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
         {label}
       </ThemedText>
       <ThemedText type="smallBold" style={accent ? { color: Accent } : undefined} numberOfLines={2}>
         {value}
       </ThemedText>
-      {note ? (
+      {note && !(phone && !full) ? (
         <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
           {note}
         </ThemedText>
@@ -353,19 +354,19 @@ const styles = StyleSheet.create({
   box: { width: 20, height: 20, borderRadius: 5, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   tick: { color: '#fff', fontSize: 13, lineHeight: 16, fontWeight: '800' },
   count: { marginLeft: 'auto', paddingBottom: 12 },
-  rowPicked: { borderWidth: 2, padding: Spacing.three - 1 },
+  rowPicked: { borderWidth: 2, padding: Spacing.two + 3 },
   bar: { position: 'absolute', left: 0, right: 0, bottom: Spacing.four, alignItems: 'center' },
   barInner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 999, paddingVertical: 8, paddingLeft: 18, paddingRight: 14, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
   barBtn: { backgroundColor: Accent, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14 },
   sortRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: Spacing.two },
-  row: { borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.three },
+  row: { borderWidth: 1, borderRadius: 16, padding: Spacing.two + 4, gap: Spacing.two },
   rowWide: { flexDirection: 'row', alignItems: 'center' },
-  rowMain: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flex: 1.4, minWidth: 0 },
-  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  rowMain: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 4, flex: 1.4, minWidth: 0 },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: Spacing.two },
   factsWide: { flex: 1.6, flexWrap: 'nowrap' },
   fact: { minWidth: 96, flex: 1, gap: 1 },
   factSmall: { minWidth: 64, flex: 0.65 },
-  factPhone: { flexBasis: '45%', flexGrow: 1, flexShrink: 1, minWidth: 0 },
+  factPhone: { flexBasis: '28%', flexGrow: 1, flexShrink: 1, minWidth: 0 },
   actionPhone: { flex: 1, justifyContent: 'center' },
   factWide: { flex: 1.35 },
   rowCheck: { height: 24, gap: 6 },

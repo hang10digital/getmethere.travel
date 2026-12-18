@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   tag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   program: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.one },
-  tile: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 4, height: '100%' },
+  tile: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: 14, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, height: '100%' },
   ideaTile: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three, borderWidth: 1, borderRadius: 14, padding: Spacing.three, height: '100%' },
   tool: { borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: 4, height: '100%' },
 });
