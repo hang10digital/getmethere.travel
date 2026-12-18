@@ -1,8 +1,6 @@
-import { CARD_GUIDES, cardGuideHref, cardName, type CardGuide } from './card-guides';
 import type { Tool } from './rewards-learn';
 import type { TravelHowto } from './travel-howtos';
 import { CHECKED_HOWTOS } from './travel-howtos-checked';
-import { cardById } from './wallet';
 
 /**
  * Fourth batch of comparisons (December 2026), for the Compare topics beyond airlines: hotel elite perks and
@@ -41,75 +39,13 @@ const L = {
 
 const CHECKED = 'December 2026';
 
-/** A card's name as a link to its guide. */
-const cardLink = (g: CardGuide) => {
-  const card = cardById(g.id);
-  return `[${card ? cardName(card) : g.id}](${cardGuideHref(g.id)})`;
-};
-const perk = (g: CardGuide, title: RegExp) => g.perks.find((p) => title.test(p.title))?.text ?? '';
-
 export const FOURTH_COMPARES: TravelHowto[] = [
   // ---------------------------------------------------------------- Hotels
   checked('hotel-elite-perks'),
   checked('hotel-award-nights'),
 
   // ---------------------------------------------------------------- Cards and cover
-  {
-    id: 'travel-card-perks',
-    group: 'services',
-    title: 'What travel cards include: lounges, free bags and hotel status',
-    blurb: 'The travel perks on every card we cover, side by side: which open lounges, which check a bag free, and which give hotel status.',
-    cover: { file: 'Bunch of credit cards (49860171753).jpg', path: '4/44', credit: 'Yuri Samoilov, CC BY' },
-    keywords: ['free checked bag', 'credit cards', 'card perks', 'travel card perks', 'credit card perks', 'credit card lounge access', 'card with lounge access', 'card with free checked bag', 'free checked bag card', 'card hotel status', 'which card for lounges', 'best travel card', 'travel credit card benefits', 'compare travel cards'],
-    checked: CHECKED,
-    updated: CHECKED,
-    glance: [
-      { icon: 'luggage', label: 'Lounges', value: `${CARD_GUIDES.filter((g) => perk(g, /^Lounges/)).length} of our cards` },
-      { icon: 'check', label: 'Free checked bag', value: 'Airline cards' },
-      { icon: 'bed', label: 'Hotel status', value: 'Hotel cards, Amex Platinum' },
-      { icon: 'wallet', label: 'Side by side', value: 'Our card compare tool' },
-    ],
-    sections: [
-      {
-        heading: 'Cards that open lounges',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Card', 'Yearly fee', 'Lounges'],
-            rows: CARD_GUIDES.filter((g) => perk(g, /^Lounges/)).map((g) => [cardLink(g), g.fee, perk(g, /^Lounges/)]),
-            note: 'From our card guides, checked December 2026. Guest rules differ by network.',
-          },
-          { kind: 'tip', title: 'Bringing guests?', text: 'Each lounge network has its own guest rules and fees. See [lounge access compared](/how-to/lounge-access-compared).' },
-        ],
-      },
-      {
-        heading: 'Cards that check a bag free',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Card', 'Yearly fee', 'Bags'],
-            rows: CARD_GUIDES.filter((g) => perk(g, /^Checked bag/)).map((g) => [cardLink(g), g.fee, perk(g, /^Checked bag/)]),
-            note: 'Usually only on the card’s own airline, and only when the ticket is paid with the card or booked under your frequent flyer number.',
-          },
-        ],
-      },
-      {
-        heading: 'Cards that give hotel status',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Card', 'Yearly fee', 'Status'],
-            rows: CARD_GUIDES.filter((g) => perk(g, /^Hotel status$/) || (g.kind === 'hotel' && perk(g, /^Status$/))).map((g) => [cardLink(g), g.fee, perk(g, /^Hotel status$/) || perk(g, /^Status$/)]),
-            note: 'From our card guides, checked December 2026.',
-          },
-          { kind: 'tip', title: 'What the tiers get you', text: 'Breakfast, upgrades and late checkout by tier: see [hotel elite perks compared](/how-to/hotel-elite-perks).' },
-          { kind: 'tip', title: 'Compare any two cards', text: 'Pick 2 to 4 cards in our [card compare tool](/rewards/cards) to see fees, earning, credits and lounges line by line.' },
-          { kind: 'note', title: 'Trip cover too', text: 'Many of these cards also cover delays, lost bags and rental cars when you pay with them. See [trip cover from your card](/how-to/card-trip-protection).' },
-        ],
-      },
-    ],
-    tools: [L.compareCards, L.bestCard, L.cardCover],
-  },
+  checked('travel-card-perks'),
   {
     id: 'travel-insurance-types',
     group: 'services',

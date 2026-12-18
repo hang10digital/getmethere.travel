@@ -238,7 +238,7 @@ export const MORE_GUIDES: CardGuide[] = [
       { title: 'Clear Plus', text: 'Up to $209 a year.' },
     ],
     perks: [
-      { icon: 'luggage', title: 'Lounges', text: 'Centurion Lounges, Delta Sky Clubs when flying Delta, Priority Pass and more.' },
+      { icon: 'luggage', title: 'Lounges', text: 'Centurion Lounges, Priority Pass, 10 Delta Sky Club visits a year when flying Delta, and more.' },
       { icon: 'bed', title: 'Hotel status', text: 'Marriott Gold and Hilton Gold.' },
       { icon: 'globe', title: 'No foreign fees', text: 'No foreign transaction fees.' },
     ],
@@ -281,7 +281,7 @@ export const MORE_GUIDES: CardGuide[] = [
       { title: 'Global Entry', text: 'Up to $120 every four years.' },
     ],
     perks: [
-      { icon: 'luggage', title: 'Lounges', text: 'Priority Pass for you and two guests, and Capital One Lounges for you.' },
+      { icon: 'luggage', title: 'Lounges', text: 'Priority Pass and Capital One Lounges.' },
       { icon: 'globe', title: 'No foreign fees', text: 'No foreign transaction fees.' },
     ],
     pros: ['2x on everything', 'Credits cover most of the fee', 'Lounges'],
@@ -357,7 +357,7 @@ export const MORE_GUIDES: CardGuide[] = [
       { title: 'Flight credit', text: '$200 after $10,000 spent in a calendar year.' },
     ],
     perks: [
-      { icon: 'luggage', title: 'Checked bag', text: 'First bag free on Delta for you and up to eight others on the booking.' },
+      { icon: 'luggage', title: 'Checked bag', text: 'First bag free on Delta for you and up to eight others on the booking; a second bag free for you on domestic Delta flights.' },
       { icon: 'tag', title: 'Cheaper awards', text: '15% off Delta award flights.' },
     ],
     pros: ['No fee the first year', 'Free checked bag', '15% off awards'],

@@ -4,6 +4,8 @@ import { BASIC_FARES, BASIC_FARES_READ } from './basic-fares';
 import { DAY_PASSES, LOUNGE_PASSES_READ, PP_TIERS, PP_VISIT, PP_VISIT_NOW } from './lounge-passes';
 import { cheapestPlan, ESIM_READ, ESIM_SELLERS } from './esim-prices';
 import { FX_READ } from './fx-fees';
+import { cardGuide, cardGuideHref, feeDollars, type CardGuide } from './card-guides';
+import { CARD_PERKS_READ, cardLinkMd, cardsWith, cardTitle, perkText } from './card-perks';
 import { TTP_PROGRAMS, TTP_READ } from './trusted-travel';
 import { countryByCode } from './countries';
 import { countryHref } from './country-links';
@@ -2801,4 +2803,143 @@ const trustedTravel: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel];
+
+const feeCell = (g: CardGuide) => (feeDollars(g) === 0 ? 'None' : `$${feeDollars(g)}`);
+
+const cardPerks: TravelHowto = {
+  id: 'travel-card-perks',
+  group: 'services',
+  title: 'Travel credit card perks compared: lounges, free bags and status',
+  blurb: 'Which travel cards open airport lounges, which check your bags free (and for how many people), and which hand you hotel or airline status, read from each issuer’s own page, with a finder to match a card to the perks you want.',
+  cover: { file: 'Bunch of credit cards (49860171753).jpg', path: '4/44', credit: 'Yuri Samoilov, CC BY' },
+  keywords: ['free checked bag', 'credit cards', 'card perks', 'travel card perks', 'credit card perks', 'credit card lounge access', 'card with lounge access', 'card with free checked bag', 'free checked bag card', 'card hotel status', 'which card for lounges', 'best travel card', 'travel credit card benefits', 'compare travel cards', 'priority pass card', 'cheapest card with lounge access', 'credit card with free bags for companions', 'credit card hotel elite status', 'sky club card', 'united club card', 'admirals club card'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: CARD_PERKS_READ,
+  glance: [
+    { icon: 'luggage', label: 'Lounges', value: `${cardsWith('lounges').length} cards we cover` },
+    { icon: 'check', label: 'Free bags', value: 'Airline cards, up to 9 people' },
+    { icon: 'bed', label: 'Hotel status', value: 'Hotel cards, Amex Platinum' },
+    { icon: 'wallet', label: 'Cheapest lounges', value: `$${feeDollars(cardsWith('lounges').filter((g) => /Priority Pass/.test(perkText(g, 'lounges')))[0])} a year` },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: '**Lounges** come with the premium cards: Priority Pass on the Chase Sapphire Reserve, Capital One Venture X, Amex Platinum, Citi Strata Elite and Bilt Palladium, plus each bank’s own lounges. The airline cards that include a full club membership are the United Club Infinite and Citi AAdvantage Executive; Delta’s Reserve gives 15 Sky Club visits a year.' },
+        { kind: 'p', text: '**Free checked bags** are the airline cards’ big perk, and they reach further than most people think. Delta, Southwest and Citi’s Executive card cover the first bag for you and up to eight others on the same booking. United covers you and one companion; Alaska’s Summit card, you and six others.' },
+        { kind: 'p', text: '**Hotel status** comes from the hotel cards (Hilton Diamond on the Aspire, Marriott Platinum on the Brilliant) and from the Amex Platinum, which gives Hilton Gold and Marriott Gold. Chase’s Sapphire Reserve adds IHG Platinum through 2027.' },
+      ],
+    },
+    {
+      heading: 'Find a card by perk',
+      blocks: [{ kind: 'widget', id: 'card-perks' }],
+    },
+    {
+      heading: 'Cards that open lounges',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Card', 'Yearly fee', 'Lounges'],
+          rows: cardsWith('lounges').map((g) => [cardLinkMd(g), feeCell(g), perkText(g, 'lounges')]),
+          note: 'From each issuer’s card page, December 2026. Priority Pass and bank lounges are for the main cardholder; guest rules differ by card and network. The Marriott Brilliant’s Priority Pass is from NerdWallet (Nov 2026), as Amex’s own page says both yes and no.',
+        },
+        {
+          kind: 'bars',
+          unit: '$',
+          items: cardsWith('lounges').filter((g) => /^Lounges/.test(g.perks.find((p) => /^Lounge|^United Club/.test(p.title))?.title ?? '')).map((g) => ({ label: cardTitle(g), value: feeDollars(g), href: cardGuideHref(g.id) })),
+          note: 'Yearly fee of each card with lounge access on every trip (not just a few passes).',
+        },
+        { kind: 'tip', title: 'Bringing guests?', text: 'Each lounge network has its own guest rules and fees. See [lounge access compared](/how-to/lounge-access-compared) and [lounge day passes](/how-to/lounge-day-passes).' },
+      ],
+    },
+    {
+      heading: 'Cards that check a bag free',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Card', 'Yearly fee', 'Free bags'],
+          rows: cardsWith('bags').map((g) => [cardLinkMd(g), feeCell(g), perkText(g, 'bags')]),
+          note: 'On the card’s own airline. Delta: up to nine bags per booking, and the second bag only for the cardholder on domestic Delta flights (from June 2026). United and Southwest: put your frequent flyer number on the booking; United also wants the ticket paid with the card. Citi AAdvantage Platinum Select terms from Thrifty Traveler (Oct 2026).',
+        },
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'luggage', title: 'A family of four, round trip', tag: '$360', text: 'Four first bags each way at $45 is $360. A Delta, Southwest or Citi AAdvantage card covers all of it, so one family trip pays a $150 fee twice over.' },
+            { icon: 'check', title: 'Just you and a partner', tag: '$180', text: 'Two bags each way at $45. Any of these cards covers both of you.' },
+          ],
+        },
+        { kind: 'tip', title: 'Bag fees by airline', text: 'What each airline charges without a card: see [checked bag fees by airline](/how-to/checked-bag-fees).' },
+      ],
+    },
+    {
+      heading: 'Cards that give hotel status',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Card', 'Yearly fee', 'Status'],
+          rows: cardsWith('hotel').map((g) => [cardLinkMd(g), feeCell(g), perkText(g, 'hotel')]),
+          note: 'From each issuer’s card page, December 2026. Elite night credits count towards the next tier up.',
+        },
+        { kind: 'tip', title: 'What the tiers get you', text: 'Breakfast, upgrades and late checkout by tier: see [hotel elite perks compared](/how-to/hotel-elite-perks).' },
+      ],
+    },
+    {
+      heading: 'Cards that help you earn airline status',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Card', 'Yearly fee', 'Status help'],
+          rows: [
+            ...cardsWith('airline').map((g) => [cardLinkMd(g), feeCell(g), perkText(g, 'airline')]),
+            ...['delta-platinum', 'delta-reserve'].map((id) => cardGuide(id)).filter((g): g is CardGuide => !!g).map((g) => [cardLinkMd(g), feeCell(g), '$2,500 Medallion Qualification Dollars a year, plus more from spending.']),
+          ],
+          note: 'Delta’s MQD Headstart and MQD Boost, United’s Premier Qualifying Points, Southwest’s tier points, Alaska’s status points and American’s Loyalty Points, from each card’s page.',
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'What’s the cheapest card with lounge access?', a: `Among the cards we cover, the ${cardTitle(cardsWith('lounges').filter((g) => /Priority Pass/.test(perkText(g, 'lounges')))[0])} at $${feeDollars(cardsWith('lounges').filter((g) => /Priority Pass/.test(perkText(g, 'lounges')))[0])} a year, with Priority Pass and Capital One Lounges. The United Explorer ($0 the first year, then $150) gives two United Club passes a year rather than a membership.` },
+            { q: 'Which card gets the most people free bags?', a: 'Delta’s Gold, Platinum and Reserve cards, the Southwest cards and the Citi AAdvantage Executive: your first bag and those of up to eight others on the same booking. Alaska’s Summit covers six others; United’s cards, one companion.' },
+            { q: 'Does the Amex Platinum get me into Delta Sky Clubs?', a: 'Ten visits a year when you’re flying Delta. The Delta Reserve gives 15, and unlimited after $75,000 spent in a year.' },
+            { q: 'Do authorized users get these perks?', a: 'Usually not the bag and status perks: Delta, United and Southwest all give them to the main cardholder (and people on their booking), not to authorized users on their own. Lounge rules for added cards vary by issuer.' },
+            { q: 'Which card gives hotel status with more than one chain?', a: 'The Amex Platinum and Business Platinum: Hilton Gold and Marriott Gold. The Chase Sapphire Reserve gives IHG Platinum through 2027.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/rewards/cards', icon: 'wallet', title: 'Compare cards', note: 'Fees, earning, credits and lounges, side by side.' },
+    { href: '/how-to/card-trip-protection', icon: 'check', title: 'Trip cover from your card', note: 'Delays, lost bags and rental cars.' },
+    { href: '/how-to/no-foreign-fee-cards', icon: 'globe', title: 'Cards with no foreign fee', note: 'What to pay with abroad.' },
+  ],
+  sources: [
+    { label: 'Chase: Sapphire Reserve', url: 'https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve' },
+    { label: 'American Express: Platinum Card', url: 'https://www.americanexpress.com/us/credit-cards/card/platinum/' },
+    { label: 'Capital One: Venture X', url: 'https://www.capitalone.com/credit-cards/venture-x/' },
+    { label: 'Citi: Strata Elite', url: 'https://www.citi.com/credit-cards/citi-strata-elite-credit-card' },
+    { label: 'Bilt: cards', url: 'https://www.bilt.com/card' },
+    { label: 'Delta: first checked bag free with Delta Amex cards', url: 'https://www.delta.com/us/en/baggage/checked-baggage/first-checked-bag-free' },
+    { label: 'American Express: Delta SkyMiles Reserve', url: 'https://www.americanexpress.com/us/credit-cards/card/delta-skymiles-reserve-american-express-card/' },
+    { label: 'Chase: United Explorer', url: 'https://creditcards.chase.com/travel-credit-cards/united/united-explorer' },
+    { label: 'Chase: United Club Card', url: 'https://creditcards.chase.com/travel-credit-cards/united/united-club' },
+    { label: 'Chase: United Quest', url: 'https://creditcards.chase.com/travel-credit-cards/united/united-quest' },
+    { label: 'Chase: Southwest Priority', url: 'https://creditcards.chase.com/travel-credit-cards/southwest/priority' },
+    { label: 'Citi: AAdvantage Executive', url: 'https://www.citi.com/credit-cards/citi-aadvantage-executive-world-legend-mastercard' },
+    { label: 'American Express: Hilton Honors Aspire', url: 'https://www.americanexpress.com/us/credit-cards/card/hilton-honors-aspire/' },
+    { label: 'American Express: Marriott Bonvoy Brilliant', url: 'https://www.americanexpress.com/us/credit-cards/card/marriott-bonvoy-brilliant/' },
+    { label: 'Chase: Marriott Bonvoy Boundless', url: 'https://creditcards.chase.com/travel-credit-cards/marriott-bonvoy/boundless' },
+    { label: 'Chase: World of Hyatt', url: 'https://creditcards.chase.com/travel-credit-cards/world-of-hyatt-credit-card' },
+    { label: 'Chase: IHG Premier', url: 'https://creditcards.chase.com/travel-credit-cards/ihg-rewards-club/premier' },
+    { label: 'NerdWallet: Atmos Rewards Summit (Nov 2026)', url: 'https://www.nerdwallet.com/credit-cards/reviews/atmos-rewards-summit' },
+    { label: 'Thrifty Traveler: Citi AAdvantage Platinum Select changes (Oct 2026)', url: 'https://thriftytraveler.com/news/credit-card/citi-aadvantage-platinum-select-changes-2026/' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks];

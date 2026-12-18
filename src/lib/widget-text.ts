@@ -4,6 +4,8 @@ import { DAY_PASSES, PP_TIERS, PP_VISIT } from './lounge-passes';
 import { ESIM_SELLERS, planLabel } from './esim-prices';
 import { FX_ROWS } from './fx-fees';
 import { TTP_PROGRAMS } from './trusted-travel';
+import { feeDollars } from './card-guides';
+import { cardsWith, cardTitle, PERK_KINDS, perkText } from './card-perks';
 import { PET_RULES, PET_TRIPS } from './pet-rules';
 import { ROAMING_PLANS } from './phone-roaming';
 
@@ -57,6 +59,8 @@ export function widgetText(id: string): string {
         ...TTP_PROGRAMS.map((p) => `${p.name}: ${p.cost}, lasts ${p.lasts}. Gets you past: ${p.skips}.${p.precheck ? ' Includes PreCheck.' : ''}`),
         'Picker rules: drive to Canada often -> NEXUS; cross the Mexico land border -> SENTRI; fly abroad at all, or a card pays the fee -> Global Entry; US flights only -> PreCheck. CLEAR+ only skips the ID line; pair it with PreCheck.',
       ].join('\n');
+    case 'card-perks':
+      return PERK_KINDS.map((k) => `${k.label}: ${cardsWith(k.id).map((g) => `${cardTitle(g)} ($${feeDollars(g)}/yr): ${perkText(g, k.id)}`).join('; ')}`).join('\n');
     default:
       return '';
   }

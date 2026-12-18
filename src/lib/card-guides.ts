@@ -147,7 +147,8 @@ const BANK_GUIDES: CardGuide[] = [
       { title: 'Global Entry or TSA PreCheck', text: 'Fee covered once every four years.' },
     ],
     perks: [
-      { icon: 'luggage', title: 'Lounges', text: 'Priority Pass Select and Chase Sapphire Lounges.' },
+      { icon: 'luggage', title: 'Lounges', text: 'Priority Pass and Chase Sapphire Lounges, each with two guests.' },
+      { icon: 'bed', title: 'Hotel status', text: 'IHG Platinum Elite through 2027.' },
       { icon: 'globe', title: 'Transfer partners', text: 'Every Chase partner, with Hyatt at 1:1.' },
       { icon: 'check', title: 'Travel protections', text: 'Primary rental car cover, trip delay cover after 6 hours, emergency medical and evacuation.' },
     ],
@@ -244,7 +245,7 @@ const BANK_GUIDES: CardGuide[] = [
       { title: 'CLEAR Plus', text: 'Up to $219 a year.' },
     ],
     perks: [
-      { icon: 'luggage', title: 'Lounges', text: 'Centurion Lounges, Priority Pass, Delta Sky Clubs when flying Delta (with limits) and more.' },
+      { icon: 'luggage', title: 'Lounges', text: 'Centurion Lounges, Priority Pass, 10 Delta Sky Club visits a year when flying Delta, and more.' },
       { icon: 'bed', title: 'Hotel status', text: 'Hilton Gold and Marriott Gold.' },
       { icon: 'globe', title: 'Transfer partners', text: 'Every Amex partner, including Delta.' },
     ],
@@ -412,7 +413,7 @@ const BANK_GUIDES: CardGuide[] = [
       { title: 'Bilt Cash (Palladium)', text: '$200 a year.' },
     ],
     perks: [
-      { icon: 'luggage', title: 'Lounges (Palladium)', text: 'Priority Pass with two guests.' },
+      { icon: 'luggage', title: 'Lounges (Palladium)', text: 'Priority Pass, on the $495 Palladium card only.' },
       { icon: 'globe', title: 'Transfer partners', text: 'Atmos, United, Hyatt, Hilton, Marriott, Flying Blue, Aeroplan and more, at 1:1.' },
       { icon: 'calendar', title: 'Rent Day', text: 'Bonuses on the 1st of each month.' },
     ],
