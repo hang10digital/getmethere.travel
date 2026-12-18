@@ -11,6 +11,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { ago } from '@/lib/admin';
 import { loadDataHealth, loadMapPoints, mapPointAction, restoreRecord, runMapCheck, runRecheck, setReportStatus, type DataHealth, type HealthReport, type MapPointRow } from '@/lib/data-health';
 import { contentLevels, LEVEL_LABEL, LEVELS, levelOf } from '@/lib/content-levels';
+import { DONE } from '@/lib/data-done';
 import { HIDE_UNVERIFIED, KIND_LABEL } from '@/lib/data-trust';
 import { hostOf } from '@/lib/source-tiers';
 
@@ -56,6 +57,10 @@ export default function AdminDataHealth() {
   const total = (k: 'verified' | 'sourced' | 'unverified' | 'removed') => counts.reduce((n, c) => n + Number(c[k] ?? 0), 0);
   const all = total('verified') + total('sourced') + total('unverified');
   const pct = (n: number) => (all ? `${Math.round((n / all) * 100)}%` : '–');
+  // Done: verified, and a full guide for kinds with levels (data-done.ts, built with the ledger). Kinds the
+  // ledger doesn't hold (places, events, cities) have no levels yet, so verified counts as done there.
+  const doneOf = (c: (typeof counts)[number]) => DONE[c.kind]?.done ?? Number(c.verified ?? 0);
+  const doneAll = counts.reduce((n, c) => n + doneOf(c), 0);
   const exceptions = (data?.reports ?? []).filter((r) => r.status === 'not_confirmed');
   const lastRun = data?.runs[0];
   const levels = contentLevels();
@@ -64,7 +69,7 @@ export default function AdminDataHealth() {
     <Screen>
       <AdminNav
         title="Data health"
-        intro="How sure we are of each fact. Verified = every fact read on the pages listed with it, on a saved date, at least one of them official. Sourced = a trusted link is saved (a home page, an organiser’s site, a reference) but it wasn’t checked fact by fact. Unverified = no source yet, and hidden from travellers where the kind says so. Every Friday the re-check confirms what it can, takes down what its source no longer backs, and applies travellers’ fixes a trusted page confirms."
+        intro="How sure we are of each fact, and how close each record is to Done: the finish line for everything we publish, meaning verified and, for kinds with levels (airports, lounges, airlines, hotel groups and brands), a full guide. Verified = every fact read on the pages listed with it, on a saved date, at least one of them official. Sourced = a trusted link is saved (a home page, an organiser’s site, a reference) but it wasn’t checked fact by fact. Unverified = no source yet, and hidden from travellers where the kind says so. Every Friday the re-check confirms what it can, takes down what its source no longer backs, and applies travellers’ fixes a trusted page confirms."
       />
       <ErrorText message={error ?? loadError} />
       {notice ? (
@@ -74,6 +79,7 @@ export default function AdminDataHealth() {
       ) : null}
 
       <StatGrid>
+        <Stat label="Done" value={doneAll.toLocaleString()} note={`${pct(doneAll)} at the finish line`} />
         <Stat label="Verified" value={total('verified').toLocaleString()} note={pct(total('verified'))} />
         <Stat label="Sourced" value={total('sourced').toLocaleString()} note={pct(total('sourced'))} />
         <Stat label="Unverified" value={total('unverified').toLocaleString()} note={pct(total('unverified'))} />
@@ -114,7 +120,7 @@ export default function AdminDataHealth() {
             <ThemedText type="smallBold" style={styles.kindCol}>
               Kind
             </ThemedText>
-            {['Verified', 'Sourced', 'Unverified', 'Down', 'Oldest check'].map((h) => (
+            {['Done', 'Verified', 'Sourced', 'Unverified', 'Down', 'Oldest check'].map((h) => (
               <ThemedText key={h} type="smallBold" style={styles.numCol}>
                 {h}
               </ThemedText>
@@ -128,6 +134,10 @@ export default function AdminDataHealth() {
                   <ThemedText type="small">{KIND_LABEL[c.kind] ?? c.kind}</ThemedText>
                   <ConfidenceBar verified={Number(c.verified)} sourced={Number(c.sourced)} total={sum} />
                 </View>
+                <ThemedText type="small" style={styles.numCol}>
+                  {doneOf(c)}
+                  {sum ? <ThemedText type="small" themeColor="textSecondary">{` (${Math.round((doneOf(c) / sum) * 100)}%)`}</ThemedText> : null}
+                </ThemedText>
                 <ThemedText type="small" style={styles.numCol}>
                   {c.verified}
                 </ThemedText>
