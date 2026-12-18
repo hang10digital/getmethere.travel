@@ -39,7 +39,7 @@ const SECTION_TITLE: Record<TripResource['kind'], string> = {
   flight: 'Flight fares',
   trip: 'Other travellers\u2019 trips',
   guide: 'Travel guides',
-  list: 'Guides',
+  list: 'Lists',
   area: 'Neighbourhoods',
   day: 'Sample days',
   city: 'Cities',

@@ -12,6 +12,7 @@ import { shortName } from '@/lib/profile';
 import { townOf } from '@/lib/suggest-day';
 import type { ItineraryItem, User } from '@/lib/types';
 
+import { HScroll } from './hscroll';
 import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 
@@ -227,7 +228,7 @@ export function IdeaTools({
     <View style={styles.wrap}>
       <View style={styles.topRow}>
         {typeTabs.length > 2 || value.type !== 'all' ? (
-          <View style={styles.types}>
+          <HScroll style={styles.typesScroll} contentContainerStyle={styles.types}>
             {typeTabs.map((t) => {
               const on = value.type === t.value;
               return (
@@ -243,7 +244,7 @@ export function IdeaTools({
                 </Pressable>
               );
             })}
-          </View>
+          </HScroll>
         ) : null}
         <View style={styles.menus}>
           {placeOptions.length >= 2 ? (
@@ -347,7 +348,9 @@ const styles = StyleSheet.create({
   wrap: { gap: Spacing.two, zIndex: 5 },
   // Chips on the left, place / who / sort menus on the right of the same row.
   topRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.three, rowGap: Spacing.one, zIndex: 5 },
-  types: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },
+  // The type tabs scroll sideways when they don't fit (phones), and shrink to the row instead of overflowing it.
+  typesScroll: { flexGrow: 1, flexShrink: 1, minWidth: 0, maxWidth: '100%' },
+  types: { flexDirection: 'row', gap: Spacing.one },
   type: { borderRadius: 999, paddingHorizontal: Spacing.two + 2, paddingVertical: 5 },
   search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 10, paddingHorizontal: Spacing.two + 2, width: '100%', maxWidth: 360, height: 36 },
   searchInput: { flex: 1, fontSize: 14, height: 34, outlineStyle: 'none' } as object,
