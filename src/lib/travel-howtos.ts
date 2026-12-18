@@ -1303,55 +1303,7 @@ const FIRST_HOWTOS: TravelHowto[] = [
     ],
     tools: [{ href: '/how-to/basic-economy-compared', icon: 'sliders', title: 'Basic fares compared', note: 'What the cheapest fares leave out.' }, T.flights, T.lounges],
   },
-  {
-    id: 'basic-economy-compared',
-    group: 'compare',
-    title: 'Basic economy compared',
-    blurb: 'What the cheapest fare leaves out on each airline: bags, seats, changes and miles.',
-    cover: { file: 'Serelo_Economy_Class_Seat.jpg', path: '8/82', credit: 'Gaudi Renanda, CC BY-SA' },
-    keywords: ['basic economy', 'basic fare', 'main basic', 'blue basic', 'is basic economy worth it', 'basic vs main', 'main cabin vs basic', 'cheapest fare', 'saver fare', 'wanna get away', 'fare classes', 'fare types'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'luggage', label: 'Strictest', value: 'United (no carry-on)' },
-      { icon: 'x', label: 'Changes', value: 'Usually not allowed' },
-      { icon: 'users', label: 'Seats', value: 'Assigned or paid' },
-      { icon: 'check', label: 'Worth it for', value: 'Solo, short, certain plans' },
-    ],
-    sections: [
-      {
-        heading: 'Side by side',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Fare', 'Full-size carry-on', 'Pick a seat', 'Changes', 'Miles'],
-            rows: [
-              ['[American](/airlines/AA) Basic Economy', 'Yes', 'For a fee', 'No', 'Reduced'],
-              ['[Delta](/airlines/DL) Main Basic', 'Yes', 'Assigned at check-in', 'No', 'Usually none'],
-              ['[United](/airlines/UA) Basic Economy', '**No**, personal item only on most US routes', 'Assigned at check-in', 'No', 'Usually none'],
-              ['[Alaska](/airlines/AS) Saver', 'Yes', 'Assigned at check-in', 'No', 'Usually none'],
-              ['[JetBlue](/airlines/B6) basic fare', 'Yes', 'For a fee', 'For a fee', 'Reduced'],
-              ['[Southwest](/airlines/WN) Basic', 'Yes', 'For a fee', 'No', 'Reduced'],
-            ],
-            note: 'For regular members on flights within the US and Canada, as of late 2026. Status members and some card holders get some of these back.',
-          },
-          { kind: 'warn', title: 'United’s carry-on rule catches people out', text: 'Bring a full-size cabin bag to the gate on a United Basic Economy ticket and you’ll pay to check it, plus a gate fee.' },
-        ],
-      },
-      {
-        heading: 'Is it worth it?',
-        blocks: [
-          {
-            kind: 'compare',
-            good: { title: 'Good fit', items: ['Solo trips where seats don’t matter', 'Short flights with only a personal item', 'Plans that won’t change', 'When the gap to the next fare is big'] },
-            poor: { title: 'Pay for the next fare up', items: ['Families who must sit together', 'Plans that might change', 'Trips where you’d check bags or pay for a seat anyway', 'Earning status or miles'] },
-          },
-          { kind: 'tip', title: 'Do the sums', text: 'Add a seat fee, a bag fee and the cost of losing the ticket if plans change. The basic fare is often only a little cheaper once you do.' },
-        ],
-      },
-    ],
-    tools: [{ href: '/how-to/checked-bag-fees', icon: 'luggage', title: 'Bag fees by airline', note: 'What each airline charges per bag.' }, { href: '/how-to/legroom-by-airline', icon: 'up', title: 'Legroom by airline', note: 'Economy and extra-legroom seats.' }, T.flights],
-  },
+  rewritten('basic-economy-compared'),
   rewritten('carry-on-sizes'),
   {
     id: 'wifi-by-airline',

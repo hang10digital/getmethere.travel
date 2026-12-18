@@ -26,7 +26,7 @@ export const TIER_1: string[] = [
   // Governments and official travel bodies (any .gov / .gov.xx / .gouv.xx / .europa.eu also counts, see below)
   'travel.state.gov', 'cbp.gov', 'tsa.gov', 'transportation.gov', 'faa.gov', 'gov.uk', 'canada.ca', 'smartraveller.gov.au', 'europa.eu', 'iata.org', 'icao.int',
   // US airlines
-  'aa.com', 'delta.com', 'united.com', 'southwest.com', 'alaskaair.com', 'jetblue.com', 'hawaiianairlines.com',
+  'aa.com', 'united.mediaroom.com', 'delta.com', 'united.com', 'southwest.com', 'alaskaair.com', 'jetblue.com', 'hawaiianairlines.com',
   'flyfrontier.com', 'spirit.com', 'suncountry.com', 'allegiantair.com',
   // Other airlines
   'aircanada.com', 'westjet.com', 'aeromexico.com', 'volaris.com', 'copaair.com', 'avianca.com', 'latamairlines.com',

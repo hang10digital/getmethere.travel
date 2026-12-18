@@ -1,4 +1,5 @@
 import { BAG_FEES, BAG_FEES_READ, BAG_FEES_VARY, HEAVY_BAG_FEES } from './bag-fees';
+import { BASIC_FARES, BASIC_FARES_READ } from './basic-fares';
 import { CARRY_ON_ABROAD, CARRY_ON_LIMITS, CARRY_ON_READ, dimsLabel } from './carry-on';
 import type { Tool } from './rewards-learn';
 import type { TravelHowto } from './travel-howtos';
@@ -315,4 +316,132 @@ const carryOnSizes: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes];
+
+const fareLink = (f: (typeof BASIC_FARES)[number]) => `${link(f.code, f.airline)} ${f.fare}`;
+
+const basicEconomy: TravelHowto = {
+  id: 'basic-economy-compared',
+  group: 'compare',
+  title: 'Basic economy compared',
+  blurb: 'What the cheapest fare leaves out on American, Delta, United, Alaska, JetBlue and Southwest: carry-ons, seats, changes, miles and upgrades, and when it’s worth booking.',
+  cover: { file: 'Serelo_Economy_Class_Seat.jpg', path: '8/82', credit: 'Gaudi Renanda, CC BY-SA' },
+  keywords: ['basic economy', 'basic fare', 'main basic', 'blue basic', 'main base', 'is basic economy worth it', 'basic vs main', 'main cabin vs basic', 'basic economy vs main cabin', 'cheapest fare', 'saver fare', 'alaska saver', 'southwest basic', 'wanna get away', 'fare classes', 'fare types', 'basic economy carry on', 'basic economy seats'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: BASIC_FARES_READ,
+  glance: [
+    { icon: 'luggage', label: 'No carry-on', value: 'United Basic Economy' },
+    { icon: 'x', label: 'Changes', value: 'Almost never' },
+    { icon: 'users', label: 'Seats', value: 'Assigned, or pay' },
+    { icon: 'tag', label: 'Typical saving', value: '$87–113 round trip' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Basic economy is the same seat on the same plane as the regular economy fare, sold with fewer rights. On every big US airline it means **no seat choice without paying**, **boarding last** and **no changes**, and on most it now means **no miles** as well. United goes furthest: its Basic Economy doesn’t include a full-size carry-on on flights within the US.' },
+        { kind: 'p', text: 'In return it’s cheaper. NerdWallet’s October 2026 comparison put the average gap to the next fare up at **$87 to $113** for a domestic round trip, depending on the airline. Whether that’s a good deal depends on what you’d otherwise pay for, so the check below runs through it for your trip.' },
+      ],
+    },
+    {
+      heading: 'Side by side',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Fare', 'Full-size carry-on', 'Seat', 'Changes', 'Miles'],
+          rows: BASIC_FARES.map((f) => [fareLink(f), f.short.carryOn, f.short.seat, f.short.changes, f.short.miles]),
+          note: 'Flights within the US, for a member with no airline status or airline credit card. Pick the airline in the check below for each rule in full. Read on each airline’s page on 18 December 2026 (United from NerdWallet’s October 2026 guide, as united.com’s pages don’t load without a browser). On tickets bought at least 7 days before departure, US rules make every airline either refund a cancellation within 24 hours or hold the fare for 24 hours.',
+        },
+        { kind: 'warn', title: 'United’s carry-on rule catches people out', text: 'On a United Basic Economy ticket within the US, only a personal item that fits under the seat is included. A full-size carry-on is allowed if you have Premier status or an eligible United card; otherwise it has to be checked and paid for.' },
+      ],
+    },
+    {
+      heading: 'Should you book basic?',
+      blocks: [
+        { kind: 'p', text: 'Pick the airline and tick what matters on this trip. The check shows which of those the cheapest fare leaves out.' },
+        { kind: 'widget', id: 'basic-fare' },
+      ],
+    },
+    {
+      heading: 'What you give up',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'users', title: 'Choosing a seat', tag: 'All six', text: 'You get whatever seat is left at or after check-in unless you pay to pick one. Groups and couples can end up apart. United seats children under 12 next to an adult in their party for free on every fare.' },
+            { icon: 'x', title: 'Changing plans', tag: 'Most', text: 'American, Delta, United and Alaska don’t allow changes after 24 hours. Southwest only lets you change by upgrading the fare. JetBlue charges $150.' },
+            { icon: 'wallet', title: 'Miles and status', tag: 'Most', text: 'American, Delta and United (for members without status or a card) give no miles. Alaska gives 30% of the miles flown, Southwest 2 points per dollar and JetBlue 1.' },
+            { icon: 'clock', title: 'Boarding', tag: 'All six', text: 'Basic fares board last, so overhead bins can be full by the time you get on.' },
+          ],
+        },
+        {
+          kind: 'table',
+          head: ['Fare', 'Boarding', 'Upgrades'],
+          rows: BASIC_FARES.map((f) => [fareLink(f), f.boarding, f.upgrades]),
+        },
+        { kind: 'note', title: 'Status doesn’t fix everything any more', text: 'From 18 May 2026, American status members on Basic Economy have to pay for seats and get no upgrades. Alaska elites on Saver fares only get upgrades in the last 2 hours before departure.' },
+      ],
+    },
+    {
+      heading: 'What it saves',
+      blocks: [
+        { kind: 'p', text: 'The average extra for the next fare up, for a domestic round trip. The real gap on your dates can be smaller or much bigger, and it’s usually bigger on international routes.' },
+        {
+          kind: 'bars',
+          unit: '$',
+          items: [...BASIC_FARES].sort((a, b) => b.gap - a.gap).map((f) => ({ label: f.airline, value: f.gap, href: `/airlines/${f.code}` })),
+          note: 'Average gap between the basic fare and the next fare up, domestic round trip, from NerdWallet (October 2026).',
+        },
+        { kind: 'tip', title: 'Do the sums', text: 'Add what you’d pay on top of the basic fare: a seat for each person who wants to sit together, a checked bag on United if your carry-on won’t fit under the seat, and the ticket itself if plans might change. On American, Basic Economy tickets bought from 18 May 2026 also pay $5 more for each checked bag. If that comes close to the gap, book the next fare up.' },
+      ],
+    },
+    {
+      heading: 'When basic is a good buy',
+      blocks: [
+        {
+          kind: 'compare',
+          good: { title: 'Good fit', items: ['Solo trips where any seat will do', 'Short flights with a carry-on (or just a personal item on United)', 'Fixed plans, like a wedding or a conference', 'Airlines where you don’t collect miles anyway'] },
+          poor: { title: 'Pay for the next fare up', items: ['Couples and groups who want to sit together', 'Plans that might move', 'United trips with a cabin bag and no status or card', 'Trips you’re flying to earn status'] },
+        },
+      ],
+    },
+    {
+      heading: 'Getting perks back with a card',
+      blocks: [
+        { kind: 'p', text: 'An airline’s own credit card brings back some of what basic leaves out. United cardholders can bring a full-size carry-on on Basic Economy and board earlier. American’s cardmembers board in their usual group and keep their free first checked bag on flights within the US and Canada. These cards are the ones we cover:' },
+        { kind: 'card-guides', ids: ['united-explorer', 'citi-aadvantage-executive', 'delta-platinum', 'alaska-atmos-summit'] },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Can I bring a carry-on in basic economy?', a: 'Yes on American, Delta, Alaska, JetBlue and Southwest. On United, Basic Economy within the US includes only a personal item unless you have Premier status or an eligible United card.' },
+            { q: 'Can I pick my seat in basic economy?', a: 'Only by paying. Otherwise the airline assigns a seat at or after check-in, and people on the same booking can be split up. United seats children under 12 next to an adult for free.' },
+            { q: 'Can I cancel a basic economy ticket?', a: 'Within 24 hours of booking you can usually cancel for a full refund, if you booked at least 7 days ahead (US rules let an airline offer a 24-hour hold instead). After that it depends: Southwest gives a credit for 6 months, Alaska a 50% credit if you cancel 14 or more days out, JetBlue a credit minus $150, and American a credit minus a fee for AAdvantage members who booked with American. United doesn’t allow it.' },
+            { q: 'Do you earn miles on basic economy?', a: 'Not on American or Delta, and not on United unless you have status or a United card. Alaska gives 30% of the miles flown, Southwest 2 points per dollar and JetBlue 1 point per dollar.' },
+            { q: 'Is basic economy worth it?', a: 'For a solo traveller with fixed plans and a bag that fits the rules, usually yes. For families, groups or anyone whose plans might change, the next fare up is often worth the $87 to $113 average difference.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    TOOLS.bagCalc,
+    TOOLS.carryOn,
+    { href: '/how-to/family-seating-by-airline', icon: 'users', title: 'Seating families together', note: 'Each airline’s rules for children.' },
+    TOOLS.cards,
+  ],
+  sources: [
+    ...BASIC_FARES.map((f) => f.source),
+    { label: 'American Airlines newsroom: bag fees and Basic Economy (Apr 2026)', url: 'https://news.aa.com/news/news-details/2026/American-Airlines-updates-bag-fees-and-Basic-Economy-fares-OPS-POL-04/default.aspx' },
+    { label: 'United: families sitting together (Feb 2023)', url: 'https://united.mediaroom.com/2023-02-20-United-Makes-It-Easier-for-Families-to-Sit-Together' },
+    { label: 'JetBlue: fares simplified', url: 'https://www.jetblue.com/flying-with-us/fares-simplified' },
+    { label: 'NerdWallet: basic economy vs main cabin (Oct 2026)', url: 'https://www.nerdwallet.com/travel/learn/basic-economy-vs-main-cabin' },
+    { label: 'US Department of Transportation: buying a ticket (24-hour rule)', url: 'https://www.transportation.gov/individuals/aviation-consumer-protection/buying-ticket' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy];
