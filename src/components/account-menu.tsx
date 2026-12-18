@@ -80,7 +80,7 @@ export function AccountMenu({
   const biz = useMyBusinesses(user.id).data;
   const owner = !!(biz && (biz.businesses.length || biz.claims.length));
   useEffect(() => {
-    if (!pro) return;
+    if (!pro || !PRO_VISIBLE) return;
     let live = true;
     void loadInquiries(user.id).then((list) => live && setNewRequests(list.filter((q) => !q.seen).length));
     return () => {
@@ -114,8 +114,9 @@ export function AccountMenu({
     { label: 'Your alerts', href: '/alerts' },
     { label: 'Your questions', href: '/world/questions?show=asked' },
     // Pro planners: their public profile, branding and trip requests.
-    ...(pro ? [{ label: 'Planner profile', href: '/pro', badge: newRequests } as Entry] : []),
-    ...(pro ? [{ label: 'Clients', href: '/clients' } as Entry] : []),
+    // Hidden while the Professional plan is tabled (PRO_VISIBLE), even for accounts on it.
+    ...(pro && PRO_VISIBLE ? [{ label: 'Planner profile', href: '/pro', badge: newRequests } as Entry] : []),
+    ...(pro && PRO_VISIBLE ? [{ label: 'Clients', href: '/clients' } as Entry] : []),
     ...(owner ? [{ label: 'Your businesses', href: '/business/dashboard' } as Entry] : []),
     { label: 'Settings', href: '/settings/profile', divider: true },
     { label: 'Plan & billing', href: '/settings/account' },
