@@ -87,7 +87,7 @@ export function PriceWatchRow({ item, cost }: { item: ItineraryItem; cost?: Item
 
   let value: string;
   if (status.kind === null) value = status.why;
-  else if (locked) value = `Traveller and up check this ${status.kind === 'flight' ? 'fare' : 'rate'} every day and tell you if it drops.`;
+  else if (locked) value = `Explorer and up check this ${status.kind === 'flight' ? 'fare' : 'rate'} every day and tell you if it drops.`;
   else if (watches.missingTable) value = 'Needs a database update (price-watch.sql).';
   else if (off) value = 'Off for this plan.';
   else if (!w?.checkedAt) value = `Watching. First check within a day, then every day until ${flight ? 'you fly' : 'free cancellation ends'}.`;
@@ -123,7 +123,7 @@ export function PriceWatchRow({ item, cost }: { item: ItineraryItem; cost?: Item
         ) : null}
         {status.kind && !locked && !off && !allPlans && !w?.checkedAt ? (
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
-            {`Free watches your next ${FREE_WATCH_LIMIT === 1 ? 'booking' : `${FREE_WATCH_LIMIT} bookings`}. Traveller and up watch every booking.`}
+            {`Free watches your next ${FREE_WATCH_LIMIT === 1 ? 'booking' : `${FREE_WATCH_LIMIT} bookings`}. Explorer and up watch every booking.`}
           </ThemedText>
         ) : null}
         {dropped && flight ? (
