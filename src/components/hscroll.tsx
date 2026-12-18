@@ -2,6 +2,7 @@ import { forwardRef, useCallback, useImperativeHandle, useRef, useState } from '
 import { Pressable, ScrollView, StyleSheet, View, type ScrollViewProps, type ScrollViewInstance } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { useDragScroll } from '@/hooks/use-drag-scroll';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -16,6 +17,7 @@ export const HScroll = forwardRef<ScrollViewInstance, ScrollViewProps>(function 
   const theme = useTheme();
   const inner = useRef<ScrollViewInstance>(null);
   useImperativeHandle(ref, () => inner.current as ScrollViewInstance);
+  useDragScroll(inner);
   const [width, setWidth] = useState(0);
   const [content, setContent] = useState(0);
   const [x, setX] = useState(0);
