@@ -64,6 +64,7 @@ export type MoreLounge = {
 
 /** Pages rows were re-read on, 18 Dec 2026: airport operators first, then the lounge network's own pages. */
 export const MORE_SOURCES: Record<string, [name: string, url: string]> = {
+  AMEX_LGW_MYN: ['American Express lounge finder: My Lounge, Gatwick North (location)', 'https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/LGW/My-Lounge-North-Terminal-YOarU7YdwV/'],
   AMEX_LGW_ASP: ['American Express lounge finder: Club Aspire, Gatwick South (location)', 'https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/LGW/Club-Aspire-South-Terminal-z8qzUK9WDr/'],
   AMEX_LGW_NO1S: ['American Express lounge finder: No1 Lounge, Gatwick South (location)', 'https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/LGW/No1-Lounges-Gatwick-South-South-Terminal-NVL51mw75a/'],
   AMEX_LGW_NO1N: ['American Express lounge finder: No1 Lounge, Gatwick North (location)', 'https://www.americanexpress.com/en-us/travel/lounges/the-platinum-card/LGW/No1-Lounges-Gatwick-North-North-Terminal-4iDBrp39kj/'],
@@ -206,7 +207,7 @@ export const MORE_LOUNGES: MoreLounge[] = [
   { a: 'LHR', n: 'Plaza Premium Lounge', t: 'Terminal 5', net: 'pp', w: 'Terminal 5, after security, Level 2, next to Gate A7', src: 'AMEX_LHR_PP5' },
   { a: 'LGW', n: 'No1 Lounge', t: 'South Terminal', net: 'pp', w: 'South Terminal, after security: entrance in the corridor between Dixons and JD Sports', src: 'AMEX_LGW_NO1S' },
   { a: 'LGW', n: 'No1 Lounge', t: 'North Terminal', net: 'pp', w: 'North Terminal departures: follow the Airline Lounges signs from the main departure hall; straight ahead after the glass double doors', src: 'AMEX_LGW_NO1N' },
-  { a: 'LGW', n: 'My Lounge', t: 'North Terminal', net: 'pp', w: 'North Terminal' },
+  { a: 'LGW', n: 'My Lounge', t: 'North Terminal', net: 'pp', w: 'North Terminal: after passport control turn left into the main departure lounge and follow the Lounges signs; on the left as you enter the Lounge Pavilion', src: 'AMEX_LGW_MYN' },
   { a: 'LGW', n: 'My Lounge', t: 'South Terminal', net: 'pp', w: 'South Terminal' },
   { a: 'LGW', n: 'Plaza Premium Lounge', t: 'North Terminal', net: 'pp', w: 'North Terminal, near Gates 45–55 and 101–103', src: 'AMEX_LGW_PPN' },
   { a: 'LGW', n: 'Club Aspire Lounge', t: 'South Terminal', net: 'pp', w: 'South Terminal, after security: up to Level 1, turn right and follow the Lounges signs (passage between Sunglasses Boutique and WHSmith)', src: 'AMEX_LGW_ASP' },
