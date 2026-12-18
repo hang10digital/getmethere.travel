@@ -389,7 +389,9 @@ export function unlockNeeds(
   if ("rank" in u || !report) return u.label;
   const t = report.tracks.find((x) => x.id === u.track);
   const b = t?.badges[Math.min(u.level, t.badges.length) - 1];
-  return b ? `Earn ${b.name}` : u.label;
+  if (!b) return u.label;
+  // Fits on one line under a picture; a long joke name ("Home for the holidays? No") falls back to the badge title.
+  return b.name.length <= 22 ? `Earn ${b.name}` : `Earn ${t!.title}`;
 }
 
 /**
