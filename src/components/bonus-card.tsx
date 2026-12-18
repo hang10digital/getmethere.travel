@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
@@ -29,6 +29,17 @@ export function BonusCard({ b }: { b: TransferBonus }) {
         {b.usual ? ` · usually ${b.usual}` : ''}
       </ThemedText>
       {b.note ? <ThemedText type="small">{b.note}</ThemedText> : null}
+      {b.sources?.length ? (
+        <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
+          Seen on{' '}
+          {b.sources.map((s, i) => (
+            <ThemedText key={s.url} type="small" style={{ fontSize: 12, color: Accent }} onPress={() => Linking.openURL(s.url)} accessibilityRole="link">
+              {s.label.split(':')[0]}
+              {i < (b.sources?.length ?? 0) - 1 ? ', ' : ''}
+            </ThemedText>
+          ))}
+        </ThemedText>
+      ) : null}
       {p.href ? (
         <Link href={p.href as never}>
           <ThemedText type="small" style={{ color: Accent }}>

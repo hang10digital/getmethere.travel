@@ -304,8 +304,9 @@ export function ledger(): LedgerRecord[] {
       key: `${b.from}>${b.to}>${b.ends}`,
       label: `${b.bonus}% ${b.from} to ${b.to}, ends ${b.ends}`,
       path: '/rewards/bonuses',
-      confidence: 'sourced',
-      sourceNote: 'Roame, AwardHack and Going trackers.',
+      confidence: b.sources?.length ? readConfidence(b.sources, BONUSES_CHECKED) : 'sourced',
+      sourceUrl: b.sources?.[0]?.url,
+      sourceNote: 'Banks show bonuses only after sign-in, so two dated trackers that agree are listed.',
       checked: BONUSES_CHECKED,
       file: 'src/lib/transfer-bonuses.ts',
     });
@@ -364,10 +365,10 @@ export function ledger(): LedgerRecord[] {
       key: code,
       label: `${name}: entry for US passports`,
       path: countryHref(code),
-      confidence: byLink(r?.link?.url, 'sourced'),
-      sourceUrl: r?.link?.url,
+      confidence: r?.source && r.read ? readConfidence([r.source, r.link, r.also].filter((x) => !!x), r.read) : byLink(r?.link?.url, 'sourced'),
+      sourceUrl: r?.source?.url ?? r?.link?.url,
       sourceNote: 'State Department country pages and the country’s own e-visa sites.',
-      checked: ENTRY_CHECKED,
+      checked: r?.read ?? ENTRY_CHECKED,
       file: 'src/lib/entry-rules.ts',
     });
   }

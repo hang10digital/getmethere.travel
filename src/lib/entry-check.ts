@@ -116,14 +116,17 @@ export function entryTodo(a: EntryAnswer): string {
   }
 }
 
+const readDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
 /** "Checked December 2026" for our own US rules, else the Passport Index date. */
 export function entrySource(a: EntryAnswer): string {
+  if (a.source === 'checked' && a.rule && 'read' in a.rule && a.rule.read) return `Read on the State Department page, ${readDay(a.rule.read)}`;
   return a.source === 'checked' ? `Checked by us, ${ENTRY_CHECKED}` : `Passport Index data, ${ENTRY_MATRIX_DATE}`;
 }
 
 /** The official link to act on: our checked link for US passports, else the IATA Travel Centre. */
 export function entryLink(a: EntryAnswer): { label: string; url: string } {
-  return a.rule?.link ?? IATA_SOURCE;
+  return a.rule?.link ?? (a.rule && 'source' in a.rule ? a.rule.source : undefined) ?? IATA_SOURCE;
 }
 
 const nameOf = (code: string) => countryByCode(code)?.name ?? code;

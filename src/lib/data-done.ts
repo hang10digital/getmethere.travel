@@ -12,7 +12,7 @@ export const DONE: Record<string, { total: number; done: number; photo?: number 
   country: { total: 126, done: 0, photo: 126 },
   'country-guide': { total: 10, done: 0 },
   'entry-matrix': { total: 199, done: 0 },
-  'entry-rule': { total: 100, done: 49 },
+  'entry-rule': { total: 100, done: 100 },
   'hotel-brand': { total: 21, done: 0, photo: 21 },
   'hotel-sub-brand': { total: 140, done: 0, photo: 24 },
   howto: { total: 54, done: 54 },
@@ -21,5 +21,5 @@ export const DONE: Record<string, { total: number; done: number; photo?: number 
   'points-howto': { total: 36, done: 32 },
   rewards: { total: 30, done: 30 },
   'sweet-spot': { total: 22, done: 22 },
-  'transfer-bonus': { total: 3, done: 0 },
+  'transfer-bonus': { total: 1, done: 0 },
 };
