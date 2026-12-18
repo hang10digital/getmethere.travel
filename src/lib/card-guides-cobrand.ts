@@ -263,7 +263,7 @@ export const COBRAND_GUIDES: CardGuide[] = [
     pros: ['Companion award works on partners and in any cabin', '3x abroad', 'Eight lounge passes'],
     cons: ['High fee for an airline card', 'Lounge passes expire each quarter'],
     worth: 'One good companion award covers the fee. Heavy spenders abroad get even more.',
-    site: 'https://www.bankofamerica.com/credit-cards/products/atmos-rewards-summit-credit-card/',
+    site: 'https://www.bankofamerica.com/credit-cards/products/alaska-airlines-infinite-credit-card/',
     checked: CHECKED,
   },
   {

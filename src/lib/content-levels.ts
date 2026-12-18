@@ -23,6 +23,7 @@ import { HOTEL_BRANDS } from './hotel-brand-data';
 import { groupFull } from './hotel-group-guide-full';
 import { brandSlug, subBrandConfidence } from './hotel-brands';
 import { SUB_BRANDS } from './hotel-sub-brand-data';
+import type { Confidence } from './source-tiers';
 import { BUILT_IN_LOUNGES } from './lounges';
 
 export type Level = 'hidden' | 'listed' | 'short' | 'full';
@@ -127,4 +128,15 @@ export function levelOf(kind: DataKind, key: string): Level | undefined {
     return l ? (loungeConfidence(l) === 'unverified' ? 'hidden' : 'listed') : undefined;
   }
   return undefined;
+}
+
+/**
+ * Done (Mark, 18 Dec 2026): the finish line every published record works towards. Verified (every fact
+ * read on the listed pages, dated, at least one official), and for kinds that have levels, a full guide.
+ * Kinds without levels (news, how-tos, comparisons, entry rules…) are whole pieces already: verified is done.
+ */
+export function isDone(kind: DataKind, key: string, confidence: Confidence): boolean {
+  if (confidence !== 'verified') return false;
+  const level = levelOf(kind, key);
+  return level === undefined || level === 'full';
 }
