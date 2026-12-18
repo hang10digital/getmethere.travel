@@ -30,8 +30,8 @@ import { ENTRY_CHECKED, ENTRY_CODES, entryFor } from './entry-rules';
 import { ENTRY_MATRIX, ENTRY_MATRIX_DATE } from './entry-matrix';
 import { HOTEL_BRANDS } from './hotel-brand-data';
 import { NEWS } from './news-data';
-import { brandSlug, hotelBrandConfidence } from './hotel-brands';
-import { SUB_BRANDS } from './hotel-sub-brand-data';
+import { brandSlug, hotelBrandConfidence, subBrandConfidence, subBrandSources } from './hotel-brands';
+import { SUB_BRANDS, SUB_BRANDS_READ } from './hotel-sub-brand-data';
 import { BUILT_IN_LOUNGES } from './lounges';
 import { REWARDS } from './rewards-data';
 import { confidenceOfTier, pickSource, tierOf, type Confidence } from './source-tiers';
@@ -175,8 +175,10 @@ export function ledger(): LedgerRecord[] {
         key: name,
         label: `${name} (${b.name})`,
         path: `/hotel-brands/${b.id}/${brandSlug(name)}`,
-        confidence: 'unverified',
-        sourceNote: 'Summary written from general sources without links.',
+        confidence: subBrandConfidence(name),
+        ...(subBrandSources(name).length
+          ? { sourceUrl: subBrandSources(name)[0], sourceNote: `Summary checked against ${subBrandSources(name).length === 1 ? 'one page' : `${subBrandSources(name).length} pages`}, the group’s own brand list first.`, checked: SUB_BRANDS_READ }
+          : { sourceNote: 'Summary written from general sources without links.' }),
         file: 'src/lib/hotel-sub-brand-data.ts',
       });
     }
