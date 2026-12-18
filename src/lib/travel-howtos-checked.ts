@@ -2095,13 +2095,13 @@ const hotelPrograms: TravelHowto = {
     {
       heading: 'Program by program',
       blocks: [
-        { kind: 'p', text: `**${programLink('marriott')}.** ${hotelProgram('marriott')?.summary ?? ''} ${hotelProgram('marriott')?.earn[0] ?? ''} Book five award nights and pay points for four.` },
-        { kind: 'p', text: `**${programLink('hilton')}.** ${hotelProgram('hilton')?.summary ?? ''} ${hotelProgram('hilton')?.earn[0] ?? ''} Status now counts spending as well as nights.` },
-        { kind: 'p', text: `**${programLink('hyatt')}.** ${hotelProgram('hyatt')?.summary ?? ''} ${hotelProgram('hyatt')?.uses[0] ?? ''} Top-tier Globalists get club lounge or full breakfast and no resort fees.` },
-        { kind: 'p', text: `**${programLink('ihg')}.** ${hotelProgram('ihg')?.summary ?? ''} ${hotelProgram('ihg')?.earn[0] ?? ''} Milestone Rewards from 20 nights let you pick perks like breakfast or lounge access.` },
-        { kind: 'p', text: `**${programLink('accor')}.** ${hotelProgram('accor')?.summary ?? ''}` },
-        { kind: 'p', text: `**${programLink('wyndham')}.** ${hotelProgram('wyndham')?.summary ?? ''} Free nights start at 5,000 points a bedroom a night.` },
-        { kind: 'p', text: `**${programLink('choice')}.** ${hotelProgram('choice')?.summary ?? ''} For 2026 every tier needs 5 fewer nights, with a new top tier, Titanium, at 55 nights.` },
+        { kind: 'p', text: `${programLink('marriott')}. ${hotelProgram('marriott')?.summary ?? ''} ${hotelProgram('marriott')?.earn[0] ?? ''} Book five award nights and pay points for four.` },
+        { kind: 'p', text: `${programLink('hilton')}. ${hotelProgram('hilton')?.summary ?? ''} ${hotelProgram('hilton')?.earn[0] ?? ''} Status now counts spending as well as nights.` },
+        { kind: 'p', text: `${programLink('hyatt')}. ${hotelProgram('hyatt')?.summary ?? ''} ${hotelProgram('hyatt')?.uses[0] ?? ''} Top-tier Globalists get club lounge or full breakfast and no resort fees.` },
+        { kind: 'p', text: `${programLink('ihg')}. ${hotelProgram('ihg')?.summary ?? ''} ${hotelProgram('ihg')?.earn[0] ?? ''} Milestone Rewards from 20 nights let you pick perks like breakfast or lounge access.` },
+        { kind: 'p', text: `${programLink('accor')}. ${hotelProgram('accor')?.summary ?? ''}` },
+        { kind: 'p', text: `${programLink('wyndham')}. ${hotelProgram('wyndham')?.summary ?? ''} Free nights start at 5,000 points a bedroom a night.` },
+        { kind: 'p', text: `${programLink('choice')}. ${hotelProgram('choice')?.summary ?? ''} For 2026 every tier needs 5 fewer nights, with a new top tier, Titanium, at 55 nights.` },
       ],
     },
     {
@@ -2124,7 +2124,10 @@ const hotelPrograms: TravelHowto = {
         {
           kind: 'table',
           head: ['Program', 'Card points that transfer in'],
-          rows: HOTEL_PROGRAMS.map((p) => [programLink(p.id), hotelProgram(p.id)?.earn[1] ?? '—']),
+          rows: HOTEL_PROGRAMS.map((p) => [
+            programLink(p.id),
+            (hotelProgram(p.id)?.earn[1] ?? '').split(/(?<=\.)\s/).filter((x) => /transfer/i.test(x)).join(' ') || '—',
+          ]),
           note: 'From each program’s own pages and the card issuers’ transfer lists, December 2026.',
         },
         { kind: 'warn', title: 'Hilton and Marriott transfers rarely pay', text: 'Hilton and Marriott points are worth well under a cent each, so moving bank points (worth about 1.5¢ or more) into them usually loses value unless there’s a transfer bonus. Hyatt at 1:1 is the usual exception.' },

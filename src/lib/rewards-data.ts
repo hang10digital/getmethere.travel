@@ -666,7 +666,7 @@ export const REWARDS: RewardsProgram[] = [
     by: 'Wyndham Hotels & Resorts',
     unit: 'points',
     summary:
-      'Wyndham’s program covers budget and mid-range brands like Wyndham, Ramada, La Quinta, Days Inn and Super 8. Free nights use a short fixed chart, so a pricey night in a city can cost few points.',
+      'Wyndham’s program covers budget and mid-range brands like Wyndham, Ramada, La Quinta, Days Inn and Super 8. Status comes quickly: Gold after 5 nights.',
     earn: [
       '10 points a dollar, or 1,000 points a stay if that’s more (5 a dollar at WaterWalk), plus 10% to 20% with status.',
       'Chase, Capital One and Bilt points transfer in 1:1; Citi too, at a rate that depends on your card.',
