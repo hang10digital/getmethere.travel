@@ -16,6 +16,14 @@ import { PET_RULES, PET_RULES_READ } from './pet-rules';
 import { plugsLabel, POWER_SOURCE, powerFor, powerLabel } from './power-data';
 import { ROAMING_PLANS, ROAMING_READ } from './phone-roaming';
 import { CARRY_ON_ABROAD, CARRY_ON_LIMITS, CARRY_ON_READ, dimsLabel } from './carry-on';
+import { CITY_AIRPORTS, WORLD_WAYS_READ } from './airport-to-city';
+import { BOOKING_SITES_READ, directBack, GENIUS, HOTEL_EARN, ONE_KEY, pct } from './hotel-booking-sites';
+import { PLANE_WIDTHS, SEAT_WIDTH_READ, US_SEATS, WHICH_LONG, WHICH_SHORT } from './seat-widths';
+import { RENTAL_COMPANIES, RENTAL_PROGRAMS, RENTAL_READ, TOLL_PLANS } from './rental-fees';
+import { EURAIL_GLOBAL, JR_PASS, JR_RIDES, jrPassCheck, RAIL_READ, SWISS_PASS, yen } from './rail-passes';
+import { ACCESS_READ, WHEELCHAIRS_MISHANDLED } from './accessible-travel';
+import { gearCheck, SPORTS_GEAR_READ, SPORTS_RULES, type SportsRule } from './sports-gear';
+import { CARRY_ON_BAGS, kgFromLb, LUGGAGE_READ, usAirlinesFor, WARRANTIES } from './luggage';
 import { POINT_VALUES } from './points';
 import { REWARDS } from './rewards-data';
 import type { Tool } from './rewards-learn';
@@ -3534,4 +3542,1104 @@ const budgetAirlines: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines];
+const luggageCompared: TravelHowto = {
+  id: 'carry-on-luggage-compared',
+  group: 'services',
+  title: 'Carry-on luggage compared: sizes, weights and warranties',
+  blurb: 'Four popular carry-ons from Monos, Away, Travelpro and Briggs & Riley measured against every big US airline’s limit, hard shell vs soft side, spinners vs two wheels, and what each brand’s warranty really covers when an airline breaks your bag.',
+  cover: { file: 'All_our_luggage.jpg', path: 'e/e4', credit: 'Kathryn Greenhill, CC BY-SA' },
+  keywords: ['luggage', 'suitcase', 'best carry on', 'best carry-on', 'best carry on luggage', 'carry on bag', 'carry-on suitcase', 'hard shell', 'hardside', 'hard sided', 'softside', 'soft sided', 'spinner', 'two wheel', 'away luggage', 'away carry on', 'monos', 'monos carry on', 'samsonite', 'travelpro', 'platinum elite', 'briggs and riley', 'briggs & riley', 'baseline', 'luggage warranty', 'lifetime warranty', 'airline damaged my bag', 'which suitcase', 'carry on that fits all airlines'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: LUGGAGE_READ,
+  glance: [
+    { icon: 'luggage', label: 'Size that fits every US airline', value: '22 × 14 × 9 in' },
+    { icon: 'globe', label: 'Fits Europe too', value: '55 × 35 × 22 cm' },
+    { icon: 'shield', label: 'Covers airline damage for life', value: 'Briggs & Riley' },
+    { icon: 'check', label: 'Measure it yourself', value: 'Labels run big' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Buy a bag that measures **22 × 14 × 9 inches or less with the wheels and handles included**. That is the carry-on limit on American, Delta, United, Alaska and JetBlue, and the roomiest airlines (Southwest, Frontier, Sun Country) allow more. If you fly in Europe too, **55 × 35 × 22 cm** (21.7 × 13.8 × 8.7 in) also meets the 55 × 40 × 23 cm limit of Lufthansa and Air Canada.' },
+        { kind: 'p', text: 'Then pick by how you travel. A hard shell protects what’s inside and wipes clean; a soft bag gives a little, often expands and usually has outside pockets. Four spinner wheels glide on airport floors; two bigger wheels cope better with kerbs and cobbles. And if you check bags often, the warranty matters more than the brand: only some cover damage done by an airline.' },
+      ],
+    },
+    {
+      heading: 'Will it fit? Four popular carry-ons against the rules',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Bag', 'Size (in)', 'Weight', 'Holds', 'Price', 'Carry-on on'],
+          rows: CARRY_ON_BAGS.map((b) => {
+            const ok = usAirlinesFor(b.inches);
+            return [
+              `[${b.brand} ${b.name}](${b.url})`,
+              `${b.inches.join(' × ')}${b.expanded ? ` (${b.expanded} deep expanded)` : ''}`,
+              `${b.lb} lb`,
+              `${b.litres} L`,
+              `$${b.price}`,
+              ok.length === CARRY_ON_LIMITS.length ? 'Every US airline we track' : ok.length ? ok.join(', ') : 'None of the big US airlines',
+            ];
+          }),
+          note: 'Sizes, weights and list prices from each brand’s own page, read December 18, 2026. Monos, Away and Travelpro say their sizes include wheels and handles; Briggs & Riley doesn’t say. “Carry-on on” compares the listed size with each airline’s limit in our carry-on size table; an expanded bag can go over.',
+        },
+        { kind: 'p', text: 'Two things stand out. Away’s Carry-On is listed at 22 × 14.4 × 9.1 in, a fraction over the 22 × 14 × 9 in limit on paper, and Travelpro’s “21-inch” Platinum Elite measures 23.5 in tall with its wheels, so it only meets the larger limits at Southwest, Frontier and Sun Country. A gate agent with a sizer can check, and a bag too big for the cabin has to go in the hold.' },
+        { kind: 'warn', title: 'Labels aren’t measurements', text: 'In a Consumer Reports test, 9 of 11 carry-ons were bigger than their makers said. “Nothing is official,” it found: measure the bag yourself, packed, wheels and handles included.' },
+        { kind: 'widget', id: 'carry-on' },
+      ],
+    },
+    {
+      heading: 'The weight you have left',
+      blocks: [
+        { kind: 'p', text: 'US airlines mostly don’t weigh carry-ons, but many abroad do, and the empty bag counts. Lufthansa allows 8 kg in economy, Wizz Air and Volotea 10 kg, and Asian budget airlines like AirAsia about 7 kg.' },
+        {
+          kind: 'bars',
+          suffix: ' kg',
+          legend: ['Empty bag', 'Left for your things'],
+          items: CARRY_ON_BAGS.map((b) => ({ label: `${b.brand}`, value: kgFromLb(b.lb), second: Math.round((8 - kgFromLb(b.lb)) * 10) / 10 })),
+          note: 'Empty weight from each brand’s page, against Lufthansa’s 8 kg economy limit.',
+        },
+        { kind: 'tip', title: 'Light matters most on strict airlines', text: 'The Monos weighs about 1.6 kg less than the Briggs & Riley.' },
+      ],
+    },
+    {
+      heading: 'Hard shell or soft side?',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'shield', title: 'Hard shell', tag: 'Protection', text: 'Protects fragile things better, wipes clean and keeps rain out better, and can’t be slit open with a blade. Polypropylene is the lightest plastic, polycarbonate the toughest.' },
+            { icon: 'luggage', title: 'Soft side', tag: 'Flexibility', text: 'Gives a little in a sizer or bin, more often expands, usually has outside pockets for a laptop or liquids, and is usually lighter and cheaper.' },
+          ],
+        },
+        { kind: 'p', text: 'Which? found in its lab tests that both kinds can be durable, so pick by use. Hard shells can scratch and, if handled roughly, dent or crack; polycarbonate resists knocks better than polypropylene, and aluminium is the toughest but heaviest and dearest. Soft bags protect fragile things less and are easier to overfill: an expanded soft carry-on is often too deep for the cabin.' },
+      ],
+    },
+    {
+      heading: 'Four wheels or two?',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'check', title: 'Spinner (four wheels)', tag: 'Airports', text: 'Turns 360° and is easiest to steer down aisles and across smooth airport floors. On a slope it can roll away, and the wheels stick out where they can snap off.' },
+            { icon: 'pin', title: 'Upright (two wheels)', tag: 'Cobbles and kerbs', text: 'Only rolls forward and back, but its bigger, recessed wheels handle kerbs and rough streets better and are protected from knocks.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Warranties: who pays when an airline breaks it',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Brand', 'How long', 'Airline damage', 'Not covered', 'Shipping'],
+          rows: WARRANTIES.map((w) => [`[${w.brand}](${w.url})`, w.length, w.airline, w.excludes, w.shipping]),
+          note: 'From each brand’s own warranty page, read December 18, 2026; Samsonite’s from Luggage Pros, a Samsonite dealer. Terms differ by collection and date of purchase: check the page for your bag.',
+        },
+        { kind: 'p', text: 'The difference that matters is the airline column. **Briggs & Riley** repairs any functional damage for the life of the bag, airline damage included. **Travelpro** covers defects for life and airline damage through its Trusted Companion Promise for a period set by the collection. **Away** fixes defects and rough-travel damage free for five years on bags bought from April 14, 2026, then charges a reasonable fee. **Monos** only covers airline damage if you buy a plan within 30 days, and **Samsonite** excludes it.' },
+        { kind: 'tip', title: 'Claim from the airline too', text: 'If a bag is damaged on a flight, report it to the airline before you leave the airport. Briggs & Riley itself suggests filing with the carrier first. See our lost and damaged luggage guide for the steps.' },
+      ],
+    },
+    {
+      heading: 'What to check before you buy',
+      blocks: [
+        {
+          kind: 'checklist',
+          items: [
+            'Measure it, packed, with wheels and handle: the size on the tag may not be the outside size.',
+            'Zips: chain zips are stronger than coil zips, which Consumer Reports found can be pulled apart with a ballpoint pen.',
+            'Wheels: they should roll smoothly and feel solid; on spinners, Consumer Reports suggests wheels held on with screws rather than rivets.',
+            'Handle: little wobble, and it should slide in and out smoothly.',
+            'Weight: if you fly airlines with a 7–10 kg limit, every kilogram of bag is a kilogram you can’t pack.',
+            'Warranty: read whether airline damage is covered and who pays shipping.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'What size carry-on fits every airline?', a: '22 × 14 × 9 in, wheels and handles included, fits every big US airline. For Europe too, choose 55 × 35 × 22 cm (21.7 × 13.8 × 8.7 in), which also meets Lufthansa’s and Air Canada’s 55 × 40 × 23 cm. Budget airlines in Europe only include a small under-seat bag.' },
+            { q: 'Is the Away Carry-On allowed on United and Delta?', a: 'Away lists it at 22 × 14.4 × 9.1 in with wheels, a fraction over the 22 × 14 × 9 in limit on paper. It fits the larger limits at Southwest, Frontier, Allegiant and Sun Country.' },
+            { q: 'Is a hard or soft suitcase better for carry-on?', a: 'Hard shells protect fragile things and keep rain out better; soft bags give a little in a sizer, often have outside pockets and usually weigh less. Which? found both can be durable.' },
+            { q: 'Which luggage warranty covers airline damage?', a: 'Briggs & Riley covers it for the life of the bag. Travelpro covers it for a time set by the collection, and Away for 5 years on bags bought from April 14, 2026. Monos only with a paid plan, and Samsonite excludes it.' },
+            { q: 'Are spinner or two-wheel bags better?', a: 'Spinners are easiest on smooth airport floors and in aisles; two-wheel bags handle kerbs and cobbles better and their recessed wheels are less likely to snap off.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/carry-on', icon: 'luggage', title: 'Carry-on size checker', note: 'Type your bag’s size, see which airlines take it.' },
+    TOOLS.carryOn,
+    { href: '/how-to/budget-airlines-europe-asia', icon: 'luggage', title: 'Budget airlines in Europe and Asia', note: 'Free bag sizes and weight limits.' },
+    TOOLS.lost,
+  ],
+  sources: [
+    ...CARRY_ON_BAGS.map((b) => ({ label: `${b.brand}: ${b.name}`, url: b.url })),
+    ...WARRANTIES.map((w) => ({ label: w.source, url: w.url })),
+    { label: 'Which?: 5 things to look for when buying a suitcase (Jan 2026)', url: 'https://www.which.co.uk/reviews/suitcases/article/hard-vs-soft-sided-suitcase-plus-two-wheels-vs-four-wheels-a6lAb3O05UHa' },
+    { label: 'Consumer Reports: how to buy luggage', url: 'https://www.consumerreports.org/luggage-stores/how-to-buy-luggage' },
+    { label: 'Lufthansa: carry-on baggage', url: 'https://www.lufthansa.com/gb/en/carry-on-baggage' },
+    { label: 'Air Canada: carry-on baggage', url: 'https://www.aircanada.com/ca/en/aco/home/plan/baggage/carry-on.html' },
+  ],
+};
+
+const cheapestUs = CITY_AIRPORTS.filter((a) => a.region === 'us');
+const worldCity = CITY_AIRPORTS.filter((a) => a.region !== 'us');
+
+const airportToCity: TravelHowto = {
+  id: 'airport-to-city',
+  group: 'services',
+  title: 'Airport to city: the fastest and cheapest ways in from 28 big airports',
+  blurb: 'Train, bus or taxi from the 17 busiest US airports and 11 big airports abroad (Heathrow, Paris CDG, Schiphol, Rome, Barcelona, Narita, Haneda, Hong Kong, Changi, Sydney and Dubai), with times and fares, plus what changed in 2026.',
+  cover: { file: 'The_Narita_Express_train_running_a_natural_woodland.JPG', path: '2/29', credit: 'Nanashinodenshaku, CC BY-SA' },
+  keywords: ['airport to city', 'airport to downtown', 'get from the airport', 'get to the city', 'airport train', 'airport express', 'heathrow express', 'elizabeth line', 'narita express', 'skyliner', 'keikyu', 'monorail', 'airtrain', 'rer b', 'roissybus', 'cdg express', 'leonardo express', 'aerobus', 'bart', 'blue line', 'marta', 'how do i get from', 'taxi from airport', 'uber from airport', 'jfk to manhattan', 'heathrow to london', 'cdg to paris', 'narita to tokyo', 'haneda to tokyo'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: WORLD_WAYS_READ,
+  glance: [
+    { icon: 'train', label: 'Fastest into London', value: 'Heathrow Express, 15 min' },
+    { icon: 'train', label: 'Paris CDG', value: 'RER B, €14' },
+    { icon: 'bus', label: 'Gone in 2026', value: 'Paris RoissyBus' },
+    { icon: 'tag', label: 'Free rides in', value: 'Boston, San Diego' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'At most big airports a train is the fastest way into the centre at rush hour and costs a fraction of a taxi. In the US, it’s quickest at Atlanta (MARTA, 20 minutes), Miami (15 minutes by Metrorail) and Boston (Blue Line, 15 minutes), and **two rides are free**: the Silver Line SL1 at Boston and the San Diego Flyer. Abroad, the express trains save the most time: Heathrow Express reaches Paddington in 15 minutes, and Hong Kong’s Airport Express reaches Central in 24.' },
+        { kind: 'p', text: 'Taxis and rideshares win for groups with bags, late at night, and where transit is slow or missing: Las Vegas has only buses (30–60 minutes) and Orlando has no train into town. Two changes to know: Paris’s **RoissyBus stopped on March 1, 2026**, and the **CDG Express** non-stop train is due to start on March 28, 2027.' },
+      ],
+    },
+    {
+      heading: 'Find your airport',
+      blocks: [{ kind: 'widget', id: 'airport-to-city' }],
+    },
+    {
+      heading: 'The 17 busiest US airports',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airport', 'Train or bus', 'Taxi or rideshare'],
+          rows: cheapestUs.map((a) => {
+            const transit = a.ways.find((w) => w.mode !== 'car' && !/Brightline|ferry/i.test(w.name));
+            const car = a.ways.find((w) => w.mode === 'car');
+            return [
+              `[${a.name}](/airports/${a.code})`,
+              transit ? `${transit.name}${transit.time ? `, ${transit.time}` : ''}${transit.cost ? `, ${transit.cost}` : ''}` : '—',
+              car?.time ?? '—',
+            ];
+          }),
+          note: 'From our airport guides, checked against each airport’s and transit agency’s own site on December 14, 2026. Times are typical, and rideshare prices change with demand.',
+        },
+        { kind: 'tip', title: 'Find the pick-up spot first', text: 'Some airports send taxis, Uber and Lyft to one lot: at Los Angeles it’s LAX-it, next to Terminal 1, with a free shuttle from every terminal. Each airport guide says where to go.' },
+      ],
+    },
+    {
+      heading: 'Big airports abroad',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airport', 'Best way in', 'Time', 'Fare'],
+          rows: worldCity.map((a) => {
+            const w = a.ways.find((x) => x.time && x.cost) ?? a.ways.find((x) => x.time || x.cost) ?? a.ways[0];
+            return [`[${a.name}](/airports/${a.code})`, w.name, w.time ?? '—', w.cost ?? '—'];
+          }),
+          note: 'Read December 18, 2026 on each train operator’s or airport’s own page where it loaded, otherwise Wikipedia; each airport in the checker above lists its own source. Adult one-way fares. Haneda’s times are the airport’s own estimates.',
+        },
+        {
+          kind: 'bars',
+          suffix: ' min',
+          items: [
+            { label: 'Heathrow Express', value: 15, href: '/airports/LHR' },
+            { label: 'Haneda Keikyu', value: 18, href: '/airports/HND' },
+            { label: 'HK Airport Express', value: 24, href: '/airports/HKG' },
+            { label: 'Elizabeth line', value: 27, href: '/airports/LHR' },
+            { label: 'Leonardo Express', value: 32, href: '/airports/FCO' },
+            { label: 'Paris RER B', value: 35, href: '/airports/CDG' },
+            { label: 'Narita Skyliner', value: 41, href: '/airports/NRT' },
+            { label: 'Heathrow Tube', value: 49, href: '/airports/LHR' },
+          ],
+          note: 'Minutes from the airport to the main city stop, the quickest trip each official page gives (Paris RER B takes 35–50).',
+        },
+      ],
+    },
+    {
+      heading: 'London Heathrow: three trains, three prices',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Train', 'To', 'Time', 'Fare'],
+          rows: [
+            ['**Heathrow Express**', 'Paddington, non-stop', '15 min (21 from T5)', '£26 on the day, £10 booked 30+ days ahead'],
+            ['**Elizabeth line**', 'Paddington, central London and east', '27 min', '£14.60 contactless'],
+            ['**Piccadilly line (Tube)**', 'West End and King’s Cross', '49 min', '£5.90 contactless'],
+          ],
+          note: 'From Heathrow Express’s own comparison, read December 18, 2026.',
+        },
+        { kind: 'p', text: 'Heathrow Express only goes to Paddington, so it wins when Paddington is close to where you’re going or you book far ahead. The Elizabeth line runs straight through central London for little over half the price, and the Tube is cheapest if time doesn’t matter.' },
+      ],
+    },
+    {
+      heading: 'Paris CDG after the RoissyBus',
+      blocks: [
+        { kind: 'p', text: 'The RoissyBus from Opéra ran from 1992 until **March 1, 2026**; Île-de-France Mobilités ended it because traffic made journeys unpredictable and riders had fallen by almost 40% since 2023. The **RER B** train is now the main way in: it serves all terminals, runs every 6 to 15 minutes from about 4:50 a.m. to midnight, and costs **€14**. Four trains an hour run non-stop to Gare du Nord.' },
+        { kind: 'p', text: 'The ride takes 35 to 50 minutes to Gare du Nord or Châtelet. Taxis charge fixed fares: €56 to the Right Bank and €65 to the Left Bank. Buses 350 (from Porte de la Chapelle, 60–80 minutes) and 351 (from Nation, 70–90 minutes) cost €2.05. From **March 28, 2027**, CDG Express is due to run non-stop to Gare de l’Est in 20 minutes every half hour, and Metro line 17 is planned to reach the airport by 2030.' },
+      ],
+    },
+    {
+      heading: 'Tokyo: Narita or Haneda?',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'plane', title: 'Haneda', tag: 'Closer', text: 'About 18 minutes to Shinagawa, 30 to Tokyo Station and 45–50 to Shibuya or Shinjuku by Keikyu or Monorail, by the airport’s own estimates.' },
+            { icon: 'train', title: 'Narita', tag: 'Further out', text: 'The Keisei Skyliner reaches Ueno in 41 minutes for ¥2,470; the JR Narita Express takes 55 minutes to an hour to Tokyo Station and runs on to Shinjuku, Shibuya and Yokohama.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Tips that save money and time',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Pay by tapping a card', text: 'London, Amsterdam and many US systems take a contactless bank card at the gate, so you don’t need a local ticket. At Schiphol, tap in at the check-in poles and remember to check out in Amsterdam.' },
+            { title: 'Book express trains ahead', text: 'Heathrow Express drops from £26 to £10 when booked 30 or more days ahead.' },
+            { title: 'Travel as a group', text: 'Rome’s Leonardo Express sells four tickets for €40 instead of €56, and one child aged 4–11 rides free with each adult.' },
+            { title: 'Count the extras', text: 'Sydney’s airport stations add a station access fee of A$18.61 to the normal Opal fare, and JFK’s AirTrain costs about $8.50 on top of the subway or LIRR.' },
+            { title: 'Use the official rank', text: 'Take taxis from the marked rank or the rideshare zone, not from anyone offering a ride inside the terminal.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'What is the cheapest way from Heathrow to central London?', a: 'The Piccadilly line on the Tube: £5.90 with a contactless card, about 49 minutes. The Elizabeth line is £14.60 and 27 minutes.' },
+            { q: 'Does the RoissyBus still run in Paris?', a: 'No. It stopped for good on March 1, 2026. Take the RER B (€14) or buses 350 and 351.' },
+            { q: 'How much is the Leonardo Express from Fiumicino?', a: '€14 one way, 32 minutes non-stop to Roma Termini, every 15 minutes.' },
+            { q: 'How do I get from JFK to Manhattan?', a: 'AirTrain to Jamaica, then the LIRR (45–50 minutes) or the subway (60–75 minutes, the cheapest way). A taxi has a $70 flat fare plus extras and takes 45–75 minutes.' },
+            { q: 'Which US airports have a free ride into town?', a: 'Boston Logan (the Silver Line SL1) and San Diego (the San Diego Flyer shuttle to the Old Town Transit Center).' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/airport-to-city', icon: 'train', title: 'Airport to city', note: 'Every way in from 28 airports.' },
+    { href: '/airports', icon: 'plane', title: 'Airport guides', note: 'Terminals, lounges, parking and more.' },
+    { href: '/resources/tools/drive-time', icon: 'car', title: 'Drive time', note: 'How long the drive takes.' },
+  ],
+  sources: [
+    ...worldCity.flatMap((a) => a.sources).filter((s, i, all) => all.findIndex((o) => o.url === s.url) === i),
+  ],
+};
+
+const classicLoop = jrPassCheck({ 'tyo-kyo': 1, 'kyo-hij': 1, 'tyo-hij': 1 });
+const railPasses: TravelHowto = {
+  id: 'rail-passes',
+  group: 'services',
+  title: 'Rail passes vs single tickets: Japan Rail Pass, Swiss Travel Pass, Eurail and Amtrak',
+  blurb: 'What each big rail pass costs now, what it covers and what it doesn’t, and the maths on whether it beats buying tickets one by one, with a Japan Rail Pass check for your own trip.',
+  cover: { file: 'Mount_Ibuki_and_N700_Series_Shinkansen.jpg', path: '7/73', credit: 'kazu2011, CC BY-SA' },
+  keywords: ['rail pass', 'jr pass', 'japan rail pass', 'is the jr pass worth it', 'jr pass price', 'eurail', 'eurail pass', 'eurail global pass', 'interrail', 'swiss travel pass', 'swiss pass', 'train pass', 'shinkansen', 'bullet train', 'nozomi', 'hikari', 'train in europe', 'train in japan', 'train in switzerland', 'amtrak pass', 'usa rail pass', 'seat reservation'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: RAIL_READ,
+  glance: [
+    { icon: 'train', label: 'JR Pass, 7 days', value: '¥50,000 online, ¥53,000 via agents' },
+    { icon: 'x', label: 'Tokyo–Kyoto–Hiroshima loop', value: `${yen(classicLoop.singles)} in single tickets` },
+    { icon: 'tag', label: 'Swiss Travel Pass, 3 days', value: 'CHF 254' },
+    { icon: 'calendar', label: 'Eurail extras', value: 'Seat reservations on fast trains' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: `A rail pass pays off when you ride a lot of long trips in a short time and want to change plans freely. For many trips it no longer does. The 7-day **Japan Rail Pass** costs ¥50,000 on the official website and ¥53,000 through travel agents since October 1, 2026, while the classic Tokyo, Kyoto, Hiroshima and back loop costs about ${yen(classicLoop.singles)} in reserved bullet train tickets. Add a second long trip, like Tokyo to Osaka and back, and the pass wins.` },
+        { kind: 'p', text: 'The **Swiss Travel Pass** is the easiest to justify, because it also covers buses, boats, city transport in over 90 towns and more than 500 museums. **Eurail** suits long, flexible trips across Europe, but fast and night trains need paid seat reservations on top. Amtrak’s **USA Rail Pass** gives 10 rides in 30 days for $499, and sometimes goes on sale for much less.' },
+      ],
+    },
+    {
+      heading: 'Is the JR Pass worth it for your trip?',
+      blocks: [{ kind: 'widget', id: 'jr-pass' }],
+    },
+    {
+      heading: 'Japan Rail Pass prices',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Pass', 'Official site', 'Travel agent', 'Green car (site)'],
+          rows: JR_PASS.map((p) => [`**${p.days} days**`, yen(p.online), yen(p.agent), yen(p.greenOnline)]),
+          note: 'Adult prices in yen from japanrailpass.net, read December 18, 2026; children 6–11 pay half. Agent prices rose on October 1, 2026; the official site kept the old prices for a limited time, with no end date announced (JNTO, April 2026).',
+        },
+        {
+          kind: 'table',
+          head: ['Bullet train, one way', 'Reserved seat', 'Nozomi ticket for pass holders'],
+          rows: JR_RIDES.map((r) => [r.label, yen(r.yen), r.nozomi ? yen(r.nozomi) : '—']),
+          note: 'Reserved Nozomi fares in regular season from Tokyo Cheapo’s fare table, matching Ekitan’s 2026 route pages (Tokyo–Osaka about ¥14,700). Kyoto–Hiroshima is Ekitan’s lowest reserved fare (up to ¥11,740). Nozomi tickets for pass holders from japan-guide.com (October 2026).',
+        },
+        { kind: 'warn', title: 'The pass doesn’t cover the fastest trains', text: 'On the Tokaido, Sanyo and Kyushu shinkansen, Nozomi and Mizuho trains need a special ticket only pass holders can buy: ¥4,960 from Tokyo to Kyoto or Osaka, ¥6,500 to Hiroshima. Or ride the Hikari, which is included: Tokyo to Kyoto takes about 2 hours 30 minutes on a Hikari against 2 hours 10–20 on a Nozomi.' },
+        {
+          kind: 'bars',
+          unit: '¥',
+          items: [
+            { label: 'Tokyo–Kyoto return', value: 14170 * 2 },
+            { label: 'Tokyo–Kyoto–Hiroshima loop', value: classicLoop.singles },
+            { label: '7-day pass (site)', value: 50000 },
+            { label: '7-day pass (agent)', value: 53000 },
+            { label: 'Loop + Osaka day trip', value: classicLoop.singles + 14720 * 2 },
+          ],
+          note: 'Single reserved tickets against the 7-day pass, in yen.',
+        },
+      ],
+    },
+    {
+      heading: 'Swiss Travel Pass',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Days', '2nd class', '1st class', 'Flex, 2nd class'],
+          rows: SWISS_PASS.map((p) => [`**${p.days}**`, `CHF ${p.second}`, `CHF ${p.first}`, `CHF ${p.flexSecond}`]),
+          note: 'Adults 25 and over, from SBB, valid to December 31, 2026. Consecutive days, or Flex days used any time within a month. Under-25s pay 30% less with the Youth pass.',
+        },
+        { kind: 'p', text: 'The pass covers unlimited trains, buses and boats, public transport in more than 90 towns and cities, free entry to more than 500 museums, the Rigi, Stanserhorn and Stoos mountain trips, and up to 50% off many other mountain excursions. Children aged 6 to 15 travel free with a parent who holds a pass, using the free Swiss Family Card.' },
+        { kind: 'tip', title: 'Pick consecutive days if you’re moving daily', text: 'The Flex pass costs CHF 20–40 more for the same number of days, so it only pays when you’ll stay put on some days.' },
+      ],
+    },
+    {
+      heading: 'Eurail Global Pass',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Pass', 'Price', 'Sale price'],
+          rows: EURAIL_GLOBAL.map((p) => [`**${p.label}**`, `$${p.full}`, `$${p.sale}`]),
+          note: 'Adult prices from eurail.com, read December 18, 2026, during a 15% sale. Youth passes are for ages 12–27 and senior passes for 60 and over.',
+        },
+        { kind: 'p', text: 'The Global Pass covers trains in 33 countries. Seat reservations aren’t included: most high-speed and night trains need one at extra cost, and popular trains fill up, so book them early. Most local and regional trains don’t need one.' },
+      ],
+    },
+    {
+      heading: 'Amtrak USA Rail Pass',
+      blocks: [
+        { kind: 'p', text: 'Ten one-way rides in coach within 30 days of your first trip, to about 500 destinations, for $499. Amtrak has run short sales, like $250 for passes bought January 14–20, 2026. You must use it within 120 days of buying, and confirm each ride with Amtrak’s RideReserve before you board. Amtrak stopped selling the California Rail Pass on August 26, 2026.' },
+      ],
+    },
+    {
+      heading: 'How to do the maths',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'List your long rides', text: 'Only count trips you’re sure of.' },
+            { title: 'Price them one by one', text: 'Use the rail operator’s own site. In Japan, reserved bullet train fares move only a few hundred yen between off-peak and peak season.' },
+            { title: 'Add the extras', text: 'Seat reservations on Eurail, Nozomi tickets on the JR Pass, and the price difference if you buy the pass from an agent.' },
+            { title: 'Then add the freedom', text: 'A pass lets you hop on without planning. If that matters to you, a small gap can be worth paying.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'How much is the Japan Rail Pass now?', a: '7 days ¥50,000, 14 days ¥80,000, 21 days ¥100,000 on the official website. Through travel agents it’s ¥53,000, ¥84,000 and ¥105,000 since October 1, 2026.' },
+            { q: 'Is the JR Pass worth it for Tokyo, Kyoto and Hiroshima?', a: `Usually not on its own: those three bullet train rides cost about ${yen(classicLoop.singles)} as reserved single tickets, less than the ¥50,000 7-day pass. Add another long trip, like a day trip to Osaka from Tokyo, and the pass comes out ahead.` },
+            { q: 'Can I ride the Nozomi with a JR Pass?', a: 'Only with a special ticket for pass holders, ¥4,960 from Tokyo to Kyoto or Osaka. The Hikari is included and is only about 20 minutes slower to Kyoto.' },
+            { q: 'What does the Swiss Travel Pass include?', a: 'Unlimited trains, buses and boats, public transport in over 90 towns, more than 500 museums, the Rigi, Stanserhorn and Stoos, and up to 50% off many other mountain trips.' },
+            { q: 'Do I need seat reservations with Eurail?', a: 'On most high-speed and night trains, yes, at extra cost. Most local and regional trains don’t need one.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/jr-pass', icon: 'train', title: 'JR Pass check', note: 'Your bullet train rides against the pass.' },
+    { href: '/resources/tools/trip-cost', icon: 'wallet', title: 'Trip cost estimator', note: 'A rough budget for any city.' },
+    { href: '/trips/ai', icon: 'lightbulb', title: 'AI trip planner', note: 'Plan a rail trip in a minute.' },
+  ],
+  sources: [
+    { label: 'Japan Rail Pass: types and prices', url: 'https://japanrailpass.net/en/purchase/price' },
+    { label: 'JNTO: Japan Rail Pass price rise, October 2026 (Apr 2026)', url: 'https://www.japan.travel/en/ca/news/price-increases-are-coming-to-the-nationwide-japan-rail-pass-2026/' },
+    { label: 'japan-guide.com: Japan Rail Pass (Oct 2026)', url: 'https://japan-guide.com/e/e2361.html' },
+    { label: 'Tokyo Cheapo: how much the shinkansen costs', url: 'https://tokyocheapo.com/travel/transport/how-much-does-it-cost-to-ride-the-shinkansen' },
+    { label: 'Ekitan: Tokyo to Osaka by shinkansen (Apr 2026)', url: 'https://ekitan.com/en/article/tokyo-to-osaka-shinkansen' },
+    { label: 'Ekitan: Tokyo to Kyoto by shinkansen (Apr 2026)', url: 'https://ekitan.com/en/article/tokyo-to-kyoto-shinkansen' },
+    { label: 'Ekitan: Kyoto to Hiroshima by shinkansen (Jul 2026)', url: 'https://ekitan.com/en/article/kyoto-to-hiroshima-shinkansen' },
+    { label: 'SBB: Swiss Travel Pass prices', url: 'https://www.sbb.ch/en/offers/buy-swiss-travel-pass' },
+    { label: 'MySwitzerland: Swiss Travel Pass', url: 'https://www.myswitzerland.com/en-ch/planning/transport/tickets-public-transport/swiss-travel-pass/' },
+    { label: 'Eurail: Global Pass', url: 'https://eurail.com/en/eurail-passes/global-pass' },
+    { label: 'Amtrak: rail passes', url: 'https://www.amtrak.com/rail-passes.html' },
+    { label: 'Amtrak: $250 USA Rail Pass sale (Jan 2026)', url: 'https://media.amtrak.com/2026/01/amtrak-offers-250-usa-rail-passes-for-a-limited-time/' },
+  ],
+};
+
+const rentalCars: TravelHowto = {
+  id: 'rental-car-companies',
+  group: 'services',
+  title: 'Rental car companies compared: who owns what, young driver and toll fees, and loyalty programs',
+  blurb: 'Enterprise, National, Alamo, Hertz, Avis and Budget side by side: who owns which brand, minimum ages and under-25 fees, extra driver rules, what each toll program really costs, and the free programs that let you skip the counter.',
+  cover: { file: 'House_parking_and_car_rental,_Prague_Airport.jpg', path: '0/08', credit: 'Pavel Hrdlička, CC BY-SA' },
+  keywords: ['rental car', 'rent a car', 'car rental', 'car hire', 'hertz', 'avis', 'enterprise', 'national', 'alamo', 'budget', 'sixt', 'europcar', 'thrifty', 'dollar', 'young driver fee', 'young renter fee', 'under 25', 'rent a car at 20', 'additional driver fee', 'spouse driver free', 'toll pass', 'platepass', 'e-toll', 'tollpass', 'emerald club', 'emerald aisle', 'gold plus rewards', 'avis preferred', 'cdw', 'collision damage waiver', 'rental car insurance credit card'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: RENTAL_READ,
+  glance: [
+    { icon: 'car', label: 'Three groups own most brands', value: 'Enterprise, Hertz, Avis Budget' },
+    { icon: 'user', label: 'Under 25 at Enterprise', value: 'About $25 a day' },
+    { icon: 'route', label: 'Toll box fees', value: '$4.95–13.99 a toll day' },
+    { icon: 'clock', label: 'Skip the counter', value: 'Free loyalty programs' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Three groups own most of the big US brands: **Enterprise Mobility** (Enterprise, National and Alamo), **Hertz** (Hertz, Dollar, Thrifty and Firefly) and **Avis Budget Group** (Avis, Budget, Payless and Zipcar). Prices move by the day, so compare them all, then add the fees below.' },
+        { kind: 'p', text: 'Three fees catch people out. Drivers under 25 pay a **young renter fee** of roughly $20–30 a day, up to $52 at some Hertz locations (Hertz waives it for AAA members aged 20–24). A **second driver** costs $15 a day at Enterprise unless it’s your spouse or partner, and is free for Hertz Gold+ and National Emerald Club members. And the **toll box** in the car adds $4.95 to $13.99 for every day you pass a toll, on top of the tolls. Join the free loyalty programs before you rent: they skip the counter and drop the extra driver fee.' },
+      ],
+    },
+    {
+      heading: 'Who owns which brand',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Group', 'Brands'],
+          rows: [
+            ['**Enterprise Mobility**', 'Enterprise, National, Alamo'],
+            ['**Hertz**', 'Hertz, Dollar, Thrifty, Firefly'],
+            ['**Avis Budget Group**', 'Avis, Budget, Payless, Zipcar'],
+            ['**Sixt**', 'Sixt, about 2,000 locations in 100+ countries'],
+            ['**Europcar Mobility Group**', 'Europcar and Goldcar; owned since July 2022 by Green Mobility Holding'],
+          ],
+          note: 'From Wikipedia, December 2026.',
+        },
+      ],
+    },
+    {
+      heading: 'Age, young driver and extra driver fees',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Company', 'Minimum age', 'Under 25 fee', 'Extra driver'],
+          rows: RENTAL_COMPANIES.map((c) => [`**${c.name}**`, c.minAge, c.young, c.extraDriver]),
+          note: 'Enterprise, Hertz and National from their own pages; Alamo, Avis and Budget under-25 fees from NerdWallet (October 2026), as those companies set the fee by location. “—” means we haven’t confirmed it yet.',
+        },
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'user', title: 'Under 25? Join AAA', tag: 'Hertz', text: 'Hertz waives the young renter fee for eligible AAA and USAA members aged 20 to 24.' },
+            { icon: 'shield', title: 'Military students', tag: 'USAA', text: 'USAA waives the fee at Avis, Budget, Enterprise and Hertz for members enrolled in military schooling, at participating US locations (NerdWallet).' },
+            { icon: 'users', title: 'Spouse drives free', tag: 'Enterprise', text: 'A spouse or domestic partner who meets the age and licence rules drives free; other drivers are $15 a day ($5 in New York).' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Toll programs: what the box in the car costs',
+      blocks: [
+        { kind: 'widget', id: 'rental-tolls' },
+        {
+          kind: 'table',
+          head: ['Company', 'Program', 'Fee', 'Unlimited option'],
+          rows: TOLL_PLANS.map((p) => [`**${p.company}**`, p.program, `$${p.perUseDay} a toll day${p.maxFee ? `, up to $${p.maxFee}` : ''}`, p.unlimited ? `$${p.unlimited[0]}–${p.unlimited[1]} a day` : '—']),
+          note: 'From Enterprise’s TollPass sheet (FY2026), Avis’s e-Toll page and PlatePass’s own site, read December 18, 2026. Fees vary by state; tolls are charged on top.',
+        },
+        { kind: 'tip', title: 'Skip the program', text: 'Avis says you avoid e-Toll fees by keeping the transponder box closed and paying cash, using your own compatible toll tag, paying the toll authority directly or avoiding toll roads.' },
+      ],
+    },
+    {
+      heading: 'Free loyalty programs',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Program', 'What you get', 'Higher tiers'],
+          rows: RENTAL_PROGRAMS.map((p) => [`**${p.program}**`, p.perk, p.next]),
+          note: 'From National’s and Hertz’s own pages and NerdWallet’s Avis Preferred guide (October 2026).',
+        },
+        { kind: 'p', text: 'All three are free, so join the one you’ll use before you book: skipping the counter saves time at busy airports. National’s Emerald Aisle is the best-known perk: book a midsize car, then take any car from the aisle at the midsize price.' },
+      ],
+    },
+    {
+      heading: 'Insurance: check your card first',
+      blocks: [
+        { kind: 'p', text: 'The counter will offer a collision damage waiver. Some travel cards cover the rental car themselves when you pay with them and decline it: Chase Sapphire Preferred and Sapphire Reserve give **primary** rental car cover, which pays before your own car insurance. Check your card’s guide to benefits before you go.' },
+        { kind: 'card-guides', ids: ['chase-sapphire-preferred', 'chase-sapphire-reserve'] },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'How old do you have to be to rent a car?', a: '21 at Enterprise and 20 at most Hertz locations. In Michigan and New York both rent from 18, and Hertz from 19 in Alabama and Nebraska. Under-25s pay a young renter fee.' },
+            { q: 'How much is the under 25 fee?', a: 'About $25 a day at Enterprise on average ($33.25 in New York for 21–24), about $20 at Alamo and $27 at Budget. Hertz sets it by location and waives it for AAA and USAA members aged 20 to 24.' },
+            { q: 'Is a spouse free as an additional driver?', a: 'At Enterprise, yes, if they meet the age and licence rules. Hertz Gold+ members and National Emerald Club members don’t pay for additional drivers.' },
+            { q: 'How much do rental car toll passes cost?', a: 'Enterprise TollPass is $4.95 per toll day up to $34.65 a rental; Avis e-Toll $6.95 per toll day up to $34.95; PlatePass (Hertz, Dollar, Thrifty) $9.99–13.99 per toll day. Tolls are extra.' },
+            { q: 'Do Hertz, Dollar and Thrifty belong to the same company?', a: 'Yes, along with Firefly. Enterprise owns National and Alamo, and Avis Budget Group owns Avis, Budget, Payless and Zipcar.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/drive-time', icon: 'car', title: 'Drive time', note: 'How long the drive is between two places.' },
+    { href: '/resources/tools/airport-to-city', icon: 'train', title: 'Airport to city', note: 'Maybe you don’t need the car at all.' },
+    { href: '/trips', icon: 'car', title: 'Need a car? on your trip', note: 'Rental links on trips with a drive.' },
+  ],
+  sources: [
+    { label: 'Enterprise: renting under 25', url: 'https://www.enterprise.com/en/help/faqs/car-rental-under-25.html' },
+    { label: 'Enterprise: additional drivers', url: 'https://www.enterprise.com/en/help/faqs/additional-driver.html' },
+    { label: 'Enterprise: TollPass (FY2026)', url: 'https://www.enterprise.com/content/dam/e-links/TollPass-fy26.pdf' },
+    { label: 'Hertz: young renters', url: 'https://www.hertz.com/us/en/products-and-services/value-added-services/united-states/young-renters' },
+    { label: 'Hertz: Gold+ Rewards', url: 'https://www.hertz.com/us/en/gold-plus-rewards/gold-plus-rewards-explained' },
+    { label: 'PlatePass: toll options', url: 'https://options.platepass.com/' },
+    { label: 'Avis: e-Toll', url: 'https://www.avis.com/en/products-and-services/services/avis-e-toll' },
+    { label: 'National: Emerald Club benefits', url: 'https://www.nationalcar.com/en/emerald-club/benefits.html' },
+    { label: 'NerdWallet: avoiding the under-25 fee (Oct 2026)', url: 'https://www.nerdwallet.com/article/travel/avoided-paying-rental-car-underage-driver-fee' },
+    { label: 'NerdWallet: Avis Preferred guide (Oct 2026)', url: 'https://www.nerdwallet.com/travel/learn/the-guide-to-the-avis-preferred-loyalty-program' },
+    { label: 'Wikipedia: Enterprise Mobility', url: 'https://en.wikipedia.org/wiki/Enterprise_Mobility' },
+    { label: 'Wikipedia: Hertz Global Holdings', url: 'https://en.wikipedia.org/wiki/Hertz_Global_Holdings' },
+    { label: 'Wikipedia: Avis Budget Group', url: 'https://en.wikipedia.org/wiki/Avis_Budget_Group' },
+    { label: 'Wikipedia: Europcar', url: 'https://en.wikipedia.org/wiki/Europcar' },
+  ],
+};
+
+const bookingSites: TravelHowto = {
+  id: 'hotel-booking-sites',
+  group: 'services',
+  title: 'Hotel booking sites compared: book direct, Booking.com Genius or Expedia One Key?',
+  blurb: 'What you get booking a hotel direct against Booking.com and Expedia: hotel points and elite perks, Genius discounts by level, the July 2026 One Key changes, the end of Expedia’s price guarantee, and a check that works out which pays more for your stay.',
+  cover: { file: 'Digital_nomad_telecommuting_work_on_laptop_computer.jpg', path: 'f/f3', credit: 'perzon seo, CC BY' },
+  keywords: ['booking.com', 'expedia', 'hotels.com', 'agoda', 'vrbo', 'one key', 'onekeycash', 'genius', 'booking.com genius', 'book direct', 'booking direct', 'where to book hotels', 'best site to book hotels', 'cheapest hotel site', 'hotel booking site', 'ota', 'third party booking', 'marriott points expedia', 'resort fees', 'junk fees', 'hotel price guarantee'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: BOOKING_SITES_READ,
+  glance: [
+    { icon: 'bed', label: 'Points and elite perks', value: 'Book direct' },
+    { icon: 'tag', label: 'Booking.com Genius', value: '10–20% off select stays' },
+    { icon: 'wallet', label: 'Expedia One Key', value: '1–3% back from July 2026' },
+    { icon: 'x', label: 'Gone in 2026', value: 'Expedia’s Hotel Price Guarantee' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'At a chain hotel where you collect points, **book direct**. Marriott, for one, treats stays booked through an online travel site as non-qualifying: no points and no elite benefits. At our point values, base earn alone is worth about 5–9% of the room rate, before status bonuses.' },
+        { kind: 'p', text: 'At independent hotels and apartments, a booking site can win. **Booking.com Genius** takes 10% off select stays as soon as you sign in, and up to 20% at level 3. **Expedia One Key** became less generous on July 28, 2026: base members now earn 1% in OneKeyCash (down from 2%), up to 3% at Platinum, and the Hotel Price Guarantee is gone on Expedia and Hotels.com. Since May 12, 2025, US hotel prices everywhere must show the total with mandatory fees, so comparing is easier.' },
+      ],
+    },
+    {
+      heading: 'Which pays more for your stay?',
+      blocks: [{ kind: 'widget', id: 'book-direct' }],
+    },
+    {
+      heading: 'Booking direct: what the hotel’s points are worth',
+      blocks: [
+        {
+          kind: 'bars',
+          suffix: '%',
+          items: HOTEL_EARN.map((h) => ({ label: h.name, value: Math.round(directBack(h.id) * 1000) / 10 })),
+          note: 'Value back on the room rate at base earn (no status), at our point values.',
+        },
+        { kind: 'p', text: 'Status adds more on top: a bonus of 20% to 120% at Hilton, 20% to 100% at IHG and 10% to 30% at Hyatt. At Marriott, stays booked through a travel site earn no points and get no elite benefits, so status perks like late checkout need a direct booking.' },
+      ],
+    },
+    {
+      heading: 'Booking.com Genius levels',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Level', 'How to get it', 'Stays', 'Also'],
+          rows: GENIUS.map((g) => [`**Level ${g.level}**`, g.needs, `${g.discount} off`, g.perks]),
+          note: 'From booking.com, read December 18, 2026. Discounts are on the room before taxes and fees, at stays that offer Genius.',
+        },
+      ],
+    },
+    {
+      heading: 'Expedia One Key after July 2026',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Tier', 'How to get it', 'OneKeyCash back'],
+          rows: ONE_KEY.map((k) => [`**${k.tier}**`, k.needs, pct(k.back)]),
+          note: 'On eligible non-flight bookings from July 28, 2026, from AwardWallet’s report (June 2026).',
+        },
+        { kind: 'cards', items: [
+          { icon: 'x', title: 'Price guarantee ended', tag: 'July 28, 2026', text: 'Expedia and Hotels.com dropped the Hotel Price Guarantee.' },
+          { icon: 'x', title: 'No cash back on flights', tag: 'July 28, 2026', text: 'The 0.2% OneKeyCash on Expedia flights is gone.' },
+          { icon: 'plane', title: 'Delay lounge access', tag: 'Gold and Platinum', text: 'Expedia said Gold and Platinum members would get lounge access, or $20 OneKeyCash, when a flight is delayed 90 minutes or more.' },
+        ] },
+      ],
+    },
+    {
+      heading: 'Total prices by law',
+      blocks: [
+        { kind: 'p', text: 'The FTC’s rule on unfair or deceptive fees took effect on **May 12, 2025**. It covers hotels, motels, inns and short-term and vacation rentals: any advertised price must show the total, including mandatory fees like resort fees, more prominently than other prices. Optional extras you choose can still be listed separately.' },
+      ],
+    },
+    {
+      heading: 'A simple way to choose',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Search widely', text: 'Compare the total price on a booking site and on the hotel’s own site, signed in.' },
+            { title: 'Chain hotel you collect with?', text: 'Book direct unless a site is clearly cheaper: you keep points, elite nights and perks.' },
+            { title: 'Independent hotel or apartment?', text: 'A Genius discount or OneKeyCash is often the best extra on offer.' },
+            { title: 'Prefer free cancellation', text: 'Then check again before the deadline and rebook if the price drops.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Do I get Marriott points if I book on Expedia?', a: 'No. Marriott treats stays booked through online travel sites as non-qualifying: no points and no elite benefits.' },
+            { q: 'How do you reach Booking.com Genius level 2 and 3?', a: 'Level 2 needs 5 bookings in 2 years and level 3 needs 15. Level 1 comes with signing in.' },
+            { q: 'What changed with Expedia One Key in 2026?', a: 'From July 28, 2026, Blue members earn 1% (down from 2%), Silver and Gold 2%, Platinum 3%; flights no longer earn, and the Hotel Price Guarantee ended.' },
+            { q: 'Do hotel prices have to include resort fees?', a: 'Yes, in the US since May 12, 2025: the FTC’s fee rule requires the advertised price to show the total, mandatory fees included.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/book-direct', icon: 'bed', title: 'Book direct or a site?', note: 'Points against Genius and One Key for your stay.' },
+    { href: '/how-to/hotel-programs-compared', icon: 'bed', title: 'Hotel programs compared', note: 'Points, status and perks.' },
+    { href: '/hotels', icon: 'search', title: 'Hotels', note: 'Find a hotel.' },
+  ],
+  sources: [
+    { label: 'Booking.com: Genius', url: 'https://www.booking.com/genius.html' },
+    { label: 'AwardWallet: One Key changes (Jun 2026)', url: 'https://awardwallet.com/news/hotels/one-key-expedia-changes-2026/' },
+    { label: 'The Points Guy: booking direct with Marriott (Sep 2025)', url: 'https://thepointsguy.com/loyalty-programs/booking-direct-marriott/' },
+    { label: 'Federal Register: FTC Rule on Unfair or Deceptive Fees (Jan 2025)', url: 'https://www.govinfo.gov/content/pkg/FR-2025-01-10/html/2024-30293.htm' },
+  ],
+};
+
+const seatWidth: TravelHowto = {
+  id: 'seat-width-by-plane',
+  group: 'compare',
+  title: 'Seat width by plane and airline: where economy is roomiest',
+  blurb: 'Economy seat width by plane and layout (A220, A330, A350, 787, A380 and more), by airline from Which?’s 2026 survey of European and long-haul airlines, and what Delta and JetBlue list on their own jets, with how to find a wider seat.',
+  cover: { file: 'Qantas_Economy_Cabin_seats.jpg', path: 'd/d1', credit: 'David Lytle, CC BY' },
+  keywords: ['seat width', 'wide seats', 'widest seats', 'widest economy seats', 'narrow seats', 'seat too narrow', 'plus size', 'plus-size', 'customer of size', 'roomiest economy', 'how wide are airplane seats', 'most comfortable economy', 'a220 seat width', '787 seat width', 'a350 seat width', '777 10 abreast', '9 abreast', 'seat width by airline'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: SEAT_WIDTH_READ,
+  glance: [
+    { icon: 'expand', label: 'Widest narrow-body', value: 'Airbus A220, 18.5 in' },
+    { icon: 'shrink', label: 'Usual 787', value: '17.5 in, 9 across' },
+    { icon: 'plane', label: 'Most long-haul airlines', value: '17–18 in' },
+    { icon: 'lightbulb', label: 'What decides it', value: 'Seats across a row' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Economy seats are mostly **17 to 18 inches** wide between the armrests, and what decides where you land is the plane and **how many seats the airline fits across a row**. The **Airbus A220** is the roomiest narrow-body at 18.5 inches (19 in the middle seat). On long flights, the **A350** (18 inches, 9 across) and **A330** (18 inches, 8 across) beat the usual 9-across **787** at 17.5 inches.' },
+        { kind: 'p', text: 'By airline, the differences are small: in Which?’s March 2026 survey of seat maps, most long-haul airlines were 17–18 inches, Delta, Aer Lingus and Cathay Pacific 18, American 17, and United 17–19 depending on the plane.' },
+      ],
+    },
+    {
+      heading: 'By plane and layout',
+      blocks: [
+        {
+          kind: 'bars',
+          suffix: ' in',
+          items: PLANE_WIDTHS.map((p) => ({ label: `${p.plane} (${p.across} across)`, value: p.inches, href: p.guide ? `/how-to/${p.guide}` : undefined })),
+          note: 'Economy seat width by plane and seats across, from each aircraft’s Wikipedia article.',
+        },
+        {
+          kind: 'table',
+          head: ['Plane', 'Layout', 'Seat width'],
+          rows: PLANE_WIDTHS.map((p) => [p.guide ? `[${p.plane}](/how-to/${p.guide})` : p.plane, p.layout, p.note]),
+          note: 'From Wikipedia’s aircraft articles, read December 18, 2026. Airlines choose their own seats, so a plane’s figure is a guide, not a promise.',
+        },
+        { kind: 'tip', title: 'Count the seats across', text: 'The same plane can be roomy or tight: a 787 with 8 across gives up to 19 inches, the usual 9 across 17.5. Check the seat map when you book: the number of seats in a row tells you more than the plane type.' },
+      ],
+    },
+    {
+      heading: 'US airlines on their own pages',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Plane', 'Economy width'],
+          rows: US_SEATS.map((s) => [`[${s.airline}](/airlines/${s.code})`, s.plane, `${s.inches} in`]),
+          note: 'From Delta’s and JetBlue’s own seat pages, read December 2026.',
+        },
+      ],
+    },
+    {
+      heading: 'Long-haul economy by airline',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Pitch (in)', 'Width (in)'],
+          rows: WHICH_LONG.map((r) => [`**${r[0]}**`, r[1], r[2]]),
+          note: 'Which?, March 2026, from AeroLOPA seat maps. Ranges cover each airline’s different planes.',
+        },
+      ],
+    },
+    {
+      heading: 'Short-haul economy in Europe',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Pitch (in)', 'Width (in)'],
+          rows: WHICH_SHORT.map((r) => [`**${r[0]}**`, r[1], r[2]]),
+          note: 'Which?, March 2026, from AeroLOPA seat maps.',
+        },
+        { kind: 'p', text: 'Low-cost airlines aren’t narrower: easyJet, Ryanair, Wizz Air and Vueling all came in at 18 inches, the same as Lufthansa. Where they save space is legroom, at 28–30 inches of pitch on Ryanair and 28–29 on Wizz Air.' },
+      ],
+    },
+    {
+      heading: 'How to get a wider seat',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Pick the plane', text: 'When two flights cost about the same, choose the A220, A330 or A350 over a 9-across 787.' },
+            { title: 'Check the seats across', text: 'Look at the seat map before you pay: fewer seats per row means wider seats.' },
+            { title: 'Look at premium economy', text: 'It’s the cabin built for more width as well as legroom: see our premium economy comparison for each airline’s seat.' },
+            { title: 'Read the policy for customers of size', text: 'If you need more room, read your airline’s policy before you fly.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Which plane has the widest economy seats?', a: 'Among narrow-bodies, the Airbus A220: 18.5 inches, 19 in the middle seat. On long-haul jets, an 8-across 787 or a 10-across A380 main deck reach about 19 inches, and the A350 and A330 give 18.' },
+            { q: 'How wide is a 787 economy seat?', a: 'About 17.5 inches in the usual 9-across layout, and up to 19 inches where an airline fits 8 across.' },
+            { q: 'Are budget airline seats narrower?', a: 'Not in Europe: Which? found easyJet, Ryanair, Wizz Air and Vueling at 18 inches, like Lufthansa. They have less legroom instead.' },
+            { q: 'How wide are economy seats on Delta?', a: 'Delta lists 18 inches on its A321neo and 17.3 on its 737-900ER. Which? put Delta’s long-haul economy at 18 inches.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/planes', icon: 'plane', title: 'Know your plane', note: 'Guides to the jets you’ll fly.' },
+    { href: '/how-to/legroom-by-airline', icon: 'expand', title: 'Legroom by airline', note: 'Seat pitch side by side.' },
+    { href: '/how-to/premium-economy-compared', icon: 'up', title: 'Premium economy compared', note: 'Wider seats, more legroom.' },
+  ],
+  sources: [
+    { label: 'Which?: which airline has the best seats (Mar 2026)', url: 'https://www.which.co.uk/reviews/airlines/article/which-airline-has-the-best-seats-a7OR14w80BFz' },
+    { label: 'Delta: Airbus A321neo', url: 'https://www.delta.com/us/en/aircraft/airbus/a321-neo' },
+    { label: 'Delta: Boeing 737-900ER', url: 'https://www.delta.com/us/en/aircraft/boeing/737-900er' },
+    { label: 'JetBlue: seats', url: 'https://www.jetblue.com/help/seats' },
+    { label: 'Wikipedia: Airbus A220', url: 'https://en.wikipedia.org/wiki/Airbus_A220' },
+    { label: 'Wikipedia: Airbus A330', url: 'https://en.wikipedia.org/wiki/Airbus_A330' },
+    { label: 'Wikipedia: Airbus A350', url: 'https://en.wikipedia.org/wiki/Airbus_A350' },
+    { label: 'Wikipedia: Airbus A380', url: 'https://en.wikipedia.org/wiki/Airbus_A380' },
+    { label: 'Wikipedia: Boeing 787', url: 'https://en.wikipedia.org/wiki/Boeing_787_Dreamliner' },
+    { label: 'Wikipedia: Boeing 777X', url: 'https://en.wikipedia.org/wiki/Boeing_777X' },
+  ],
+};
+
+const gearRow = (r: SportsRule) => {
+  const fee = BAG_FEES.find((b) => b.code === r.code);
+  return [link(r.code, r.name), fee ? `$${fee.first}` : '—', `${r.maxIn} in ${r.measure === 'linear' ? 'added up' : 'long'}`, r.overweightText.split(';')[0]];
+};
+
+const sportsGear: TravelHowto = {
+  id: 'sports-gear-by-airline',
+  group: 'compare',
+  title: 'Surfboards, skis and golf clubs by airline: fees, size limits and how to pack',
+  blurb: 'What American, Delta, Southwest, Alaska, Hawaiian, United and JetBlue charge to fly a board bag, ski bag or golf clubs, the size and weight limits that turn a bag away, and what a heavy bag really costs one way.',
+  cover: { file: 'Surfboards_in_Waikiki.JPG', path: 'e/e5', credit: 'Cristo Vlahos, CC BY-SA' },
+  keywords: ['surfboard', 'surfboards', 'surf board', 'board bag', 'fly with a surfboard', 'surfboard fee', 'surfboard bag fee', 'longboard', 'paddleboard', 'skis', 'ski bag', 'snowboard', 'snowboard bag', 'boot bag', 'golf clubs', 'golf bag', 'golf travel bag', 'sports equipment', 'sporting equipment', 'sports bag', 'oversize bag', 'oversized baggage', 'surfboard on delta', 'surfboard on alaska', 'surfboard on southwest', 'surfboard on american', 'skis on southwest'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: SPORTS_GEAR_READ,
+  glance: [
+    { icon: 'luggage', label: 'Charged as', value: 'A normal checked bag' },
+    { icon: 'sliders', label: 'Biggest bag', value: '115 in (292 cm)' },
+    { icon: 'banknote', label: 'The catch', value: 'Weight over 50 lb' },
+    { icon: 'check', label: 'Kindest to surfers', value: 'Alaska and Hawaiian' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'On American, Delta, Southwest and Alaska a board bag, ski bag or golf bag is charged **like any other checked bag**, with no oversize fee, as long as it measures no more than **115 inches (292 cm)**. On a US flight that is $45 for a first bag paid ahead (see [bag fees by airline](/how-to/checked-bag-fees)), and a free bag from an airline card or status counts too. Hawaiian has taken surfboards, bikes and golf clubs as standard checked bags on every flight since January 8, 2025.' },
+        { kind: 'p', text: 'What costs surfers and golfers money is **weight**. Most economy tickets allow 50 lb (23 kg), and a bag with two boards, fins, a wetsuit and towels, or clubs packed with clothes, goes over fast. The overweight fee is then **$30 to $200 each way on top of the bag fee**, except on Alaska, which waives it for sports gear in its own case.' },
+        { kind: 'widget', id: 'sports-gear' },
+      ],
+    },
+    {
+      heading: 'Size, weight and price side by side',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'First bag', 'Largest bag', 'Over 50 lb'],
+          rows: SPORTS_RULES.map(gearRow),
+          note: 'Read December 18, 2026 on each airline’s sports equipment page; bag prices from our bag fee table (US flights, paid ahead, no status). “Added up” = length + width + height.',
+        },
+        {
+          kind: 'bars',
+          unit: '$',
+          legend: ['Bag fee', 'Overweight fee'],
+          items: SPORTS_RULES.map((r) => {
+            const c = gearCheck(r.code, 80, 109, 60, false);
+            return { label: r.name, value: c.bagFee ?? 0, second: c.overweight ?? 0, href: `/airlines/${r.code}` };
+          }),
+          note: 'One way, for a 60 lb board bag (two boards, a wetsuit and towels) as your first checked bag.',
+        },
+        { kind: 'p', text: 'The same heavy bag costs $45 on Alaska and $145 on American, Delta or Southwest. Keep it at 50 lb or less and the price is the same everywhere: just the bag fee.' },
+      ],
+    },
+    {
+      heading: 'Surfboards',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Board rules'],
+          rows: SPORTS_RULES.map((r) => [link(r.code, r.name), `${r.surfboards}.${r.regional ? ` ${r.regional.text}.` : ''}${r.extra && r.code === 'WN' ? ` ${r.extra}` : ''}`]),
+          note: 'From each airline’s sports equipment page, read December 18, 2026.',
+        },
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'check', title: 'Hawaiian', tag: 'Standard bag since 2025', text: 'Surfboards, bikes and golf clubs fly as standard checked bags on every Hawaiian flight, to Asia, Oceania and the mainland too, and the free bags on its World Elite Mastercard can be sports gear.' },
+            { icon: 'plane', title: 'United', tag: 'Check before you book', text: 'United counts skis and snowboards as a checked bag, with no fee beyond the bag and overweight fees (TPG, Oct 2026). Its own sports page wouldn’t load for us, so we couldn’t confirm its current surfboard size limits or route rules: check it before you fly a board.' },
+            { icon: 'plane', title: 'JetBlue', tag: 'Check before you book', text: 'JetBlue’s fee page charges $150 for bags 63–80 in and doesn’t take bags over 80 in; it doesn’t say whether sports gear is exempt, and its sports page wouldn’t load for us. Ask JetBlue before you book a board.' },
+          ],
+        },
+        { kind: 'warn', title: 'Longboards and small planes', text: 'A 9′6″ board is 114 in long before the bag, so a longboard bag is at or over the 115 in limit on every airline here. On Delta Connection flights boards over 72 in (6 ft) aren’t taken at all. Fly a mainline jet, or ship or rent a longboard.' },
+      ],
+    },
+    {
+      heading: 'Skis, snowboards and golf clubs',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Skis and snowboards', 'Golf'],
+          rows: SPORTS_RULES.map((r) => [link(r.code, r.name), r.skis, r.golf]),
+          note: 'From each airline’s sports equipment page, read December 18, 2026.',
+        },
+        { kind: 'tip', title: 'Pack only ski gear in the boot bag', text: 'American, Southwest and Alaska count skis plus a boot bag as one bag and Delta weighs the two together, but Alaska charges a boot bag holding clothes as a normal bag, and American charges the two as separate bags if together they weigh over 50 lb.' },
+      ],
+    },
+    {
+      heading: 'How to pack and check in',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Use a bag made for it', text: 'Alaska only takes sports gear packed in a soft or hard case designed for it, Southwest flies boards and soft golf bags under a limited damage release, and Delta soft golf bags too, so a padded board bag, ski bag or hard golf case is worth it.' },
+            { title: 'Take the fins off', text: 'American, Southwest and Alaska ask for fins and keels to come off or be protected. Pad the nose, tail and rails.' },
+            { title: 'Weigh it at home', text: 'A luggage scale saves the overweight fee: 50 lb (23 kg) or less on every airline here.' },
+            { title: 'Measure it', text: 'Add length, width and depth of the packed bag: 115 in or less. Use the check above for your airline.' },
+            { title: 'Check the plane', text: 'Regional jets take shorter boards (Delta Connection: 72 in), so look at the aircraft before you book.' },
+            { title: 'Photo it at check-in', text: 'If it arrives damaged, report it before you leave the airport. See [lost or damaged bags](/how-to/lost-luggage).' },
+          ],
+        },
+        { kind: 'note', title: 'Wax, lighters and torches', text: 'American doesn’t allow lighters or torches for applying ski wax. Check your airline’s dangerous goods list for fuel and gas canisters.' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Does a surfboard count as a checked bag?', a: 'On American, Delta, Southwest, Alaska and Hawaiian, yes: you pay the normal checked bag fee, no oversize fee, as long as the bag is 115 in or less. A free bag from a card or status counts.' },
+            { q: 'How many boards can I put in one bag?', a: 'Delta and Alaska take up to 2 boards in one bag. American counts several boards in one bag as one item. Southwest doesn’t say.' },
+            { q: 'What does a heavy board bag cost?', a: 'For a 60 lb bag as your first bag on a US flight: $45 on Alaska (overweight fee waived for sports gear), $145 on American, Delta or Southwest ($45 bag + $100 overweight).' },
+            { q: 'Are skis and boots one bag or two?', a: 'One on American, Southwest and Alaska: skis or a board, poles and one boot bag. Delta weighs the ski bag and boot bag together against its 50 lb limit. Pack only ski gear in the boot bag, and on American keep the two under 50 lb together.' },
+            { q: 'Can I fly a surfboard to Hawaii?', a: 'Yes. Hawaiian takes surfboards as standard checked bags on every flight, and Alaska and Southwest take them as normal bags. Southwest doesn’t charge Hawaiʻi residents a bag fee for a surfboard.' },
+            { q: 'Who pays if my board is damaged?', a: 'Southwest flies surfboards, and Delta soft golf bags, under a limited damage release, so damage generally isn’t paid. A hard case, good padding and photos at check-in help; travel insurance or a card’s baggage cover may pay more.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/sports-gear', icon: 'luggage', title: 'Sports gear check', note: 'Your bag’s size and weight, every airline’s price.' },
+    TOOLS.bagCalc,
+    TOOLS.cards,
+    TOOLS.lost,
+  ],
+  sources: [
+    ...SPORTS_RULES.map((r) => r.source),
+    { label: 'Southwest: flying with skis', url: 'https://support.southwest.com/helpcenter/article/flying-with-ski-snow-bag-policy' },
+    { label: 'Southwest: flying with golf clubs', url: 'https://support.southwest.com/helpcenter/article/flying-with-golf-clubs' },
+    { label: 'Alaska Airlines: Hawaiian now takes sports equipment as standard checked bags (Jan 2025)', url: 'https://news.alaskaair.com/releases/hawaiian-airlines-now-accepting-surfboards-bicycles-and-other-sports-equipment-as-standard-checked-baggage/' },
+    { label: 'The Points Guy: United baggage fees (Oct 2026)', url: 'https://thepointsguy.com/airline/united-airlines-baggage-fees/' },
+    { label: 'JetBlue: optional services and fees', url: 'https://www.jetblue.com/legal/fees' },
+    ...BAG_FEES.filter((b) => SPORTS_RULES.some((r) => r.code === b.code)).map((b) => b.source),
+  ],
+};
+
+const accessibleTravel: TravelHowto = {
+  id: 'accessible-travel',
+  group: 'people',
+  title: 'Accessible travel: wheelchair help, your rights on planes and rooms that really work',
+  blurb: 'How to book airport and wheelchair help, how far ahead to ask in the US and Europe, what US law says about wheelchairs, seats and service dogs, which airlines damage the most wheelchairs, and how to book a hotel room that works.',
+  cover: { file: 'Happisburgh_Beach_Access_ramp_19_March_2014_(2).JPG', path: '7/77', credit: 'cheeseladder, CC BY' },
+  keywords: ['wheelchair', 'accessible', 'accessibility', 'accessible travel', 'disability', 'disabled', 'disabled traveller', 'reduced mobility', 'mobility aid', 'mobility scooter', 'power wheelchair', 'special assistance', 'airport assistance', 'wheelchair assistance', 'wheelchair at airport', 'accessible hotel', 'accessible room', 'ada room', 'service animal', 'service dog', 'blind', 'deaf', 'hidden disabilities', 'sunflower lanyard', 'tsa cares', 'air carrier access act', 'acaa', 'damaged wheelchair', 'cpap on plane', 'oxygen concentrator'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: ACCESS_READ,
+  glance: [
+    { icon: 'plane', label: 'Airport and boarding help', value: 'Free, US and EU' },
+    { icon: 'clock', label: 'Ask ahead', value: '48 hours in the EU' },
+    { icon: 'shield', label: 'TSA Cares', value: '72 hours, (855) 787-2227' },
+    { icon: 'luggage', label: 'Wheelchairs damaged (US)', value: `${WHEELCHAIRS_MISHANDLED.total.per100} in 100` },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Help getting through the airport and on and off the plane is **free** on US airlines (the Air Carrier Access Act) and on flights in the EU. Wheelchairs and other assistive devices fly free and, in the US, don’t count against your carry-on allowance.' },
+        { kind: 'p', text: 'Ask for help when you book. In the EU you must tell the airline at least **48 hours before you fly**. US airlines can’t make you give notice for wheelchair help, but they can ask for up to 48 hours for a few things, like using your own CPAP or oxygen concentrator, or a service dog’s forms. For the security line, TSA asks for **72 hours’** notice through TSA Cares.' },
+        { kind: 'widget', id: 'access-notice' },
+      ],
+    },
+    {
+      heading: 'Booking help at the airport',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Book the help with your ticket', text: 'Add it in “manage booking” or call the airline. Say whether you can walk short distances or climb steps, and whether you need help to your seat. The airline must give help to and from the plane and between flights promptly, and can’t leave a wheelchair user who can’t move around alone unattended for more than 30 minutes.' },
+            { title: 'Ask TSA for a Passenger Support Specialist', text: 'At least 72 hours before your flight, use the TSA Cares form or call (855) 787-2227. A specialist is an officer trained to help travellers with disabilities through screening; you still go through screening, and TSA doesn’t push wheelchairs (the airline does).' },
+            { title: 'Tell the airline about your wheelchair', text: 'Size, weight and battery type for a powered chair. Planes with 100 or more seats must have space in the cabin for at least one folding manual wheelchair, in a closet or strapped across a row of seats.' },
+            { title: 'Ask for the right seat', text: 'Airlines must find you a seat with a movable aisle armrest, a bulkhead or other seat with room for a service dog, more legroom for a leg that doesn’t bend, or a seat next to your companion, when you need it.' },
+            { title: 'Board early', text: 'Tell the gate agent and you can board first. Lifts or ramps must be used where the plane isn’t level with the jet bridge, and staff may never hand-carry you except in an emergency.' },
+          ],
+        },
+        { kind: 'tip', title: 'Hidden disabilities', text: 'The green Hidden Disabilities Sunflower lanyard, started at London Gatwick in 2016, tells staff you may need more time or help. Airports in the UK, much of Europe, Canada, Australia, Singapore, Japan, the UAE and some in the US use it.' },
+      ],
+    },
+    {
+      heading: 'Your rights on US flights',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'check', title: 'Information about the plane', tag: 'Ask any time', text: 'The airline must tell you about the plane on your flight, and must tell a wheelchair user about any boarding limits even if they don’t ask.' },
+            { icon: 'luggage', title: 'Assistive devices', tag: 'Free', text: 'Free to carry on and not counted against your allowance. Battery wheelchairs must be taken if they fit in the hold. Lost or damaged devices are paid for up to the original price.' },
+            { icon: 'heart', title: 'Service dogs', tag: 'DOT forms', text: 'Airlines can refuse one only for a direct threat, real disruption or misbehaviour, a legal ban, or missing DOT forms, and only after looking at the dog itself.' },
+            { icon: 'plane', title: 'On the plane', tag: 'Accessible toilet', text: 'Half the aisle seats on planes with 30+ seats have movable armrests. Planes with two aisles need an accessible toilet, and an on-board wheelchair when there is one.' },
+          ],
+        },
+        { kind: 'p', text: 'If something goes wrong, ask for the **Complaints Resolution Official (CRO)**: every US airline must have one available, in person or by phone, whenever it’s flying. Complain in writing within 45 days and the airline must answer within 30 days. DOT takes complaints within 6 months, and its disability hotline is 1-800-778-4838 (8:30 am to 5 pm Eastern, Monday to Friday).' },
+      ],
+    },
+    {
+      heading: 'Which airlines damage the most wheelchairs',
+      blocks: [
+        { kind: 'p', text: `US airlines must report every wheelchair and scooter they carry in the hold and every one they mishandle (lose, damage or delay). From ${WHEELCHAIRS_MISHANDLED.period} they carried ${WHEELCHAIRS_MISHANDLED.total.carried.toLocaleString('en-US')} and mishandled ${WHEELCHAIRS_MISHANDLED.total.mishandled.toLocaleString('en-US')}, about **${WHEELCHAIRS_MISHANDLED.total.per100} in every 100**.` },
+        {
+          kind: 'bars',
+          items: WHEELCHAIRS_MISHANDLED.rows.map((r) => ({ label: r.name, value: r.per100, href: r.code === 'G4' || r.code === 'NK' ? undefined : `/airlines/${r.code}` })),
+          note: `Wheelchairs and scooters mishandled per 100 carried in the hold, ${WHEELCHAIRS_MISHANDLED.period}, each airline with its regional partners. DOT Air Travel Consumer Report, August 2026.`,
+        },
+        { kind: 'p', text: 'Delta mishandled about 1 in 280 wheelchairs; Frontier about 1 in 66, more than four times as often.' },
+        {
+          kind: 'table',
+          head: ['2024 wheelchair rule', 'What it says'],
+          rows: [
+            ['Return a delayed chair', 'Within 24 hours (30 hours after long international flights)'],
+            ['Loaner chair', 'Airline provides and pays for one that meets your needs, or pays you back for one you find'],
+            ['Repair or replace', 'Airline arranges and pays, or pays the repairer you choose'],
+            ['Mishandling counts as a violation', 'A chair not returned as it was handed over is presumed mishandled'],
+            ['Notices at check-in and on board', 'Your rights, and whether your chair was loaded and unloaded'],
+          ],
+          note: 'DOT’s rule of December 2024 (in force from January 16, 2025). In August 2026 DOT said it won’t enforce four parts (liability for mishandled chairs, refresher training frequency, the pre-departure notices and fare difference refunds) until April 30, 2027 while it writes a second rule.',
+        },
+      ],
+    },
+    {
+      heading: 'Flying in Europe',
+      blocks: [
+        { kind: 'p', text: 'On flights in the EU, help is free, including with your bags and getting on and off the plane. Tell the airline, ticket seller or tour operator **at least 48 hours** before. Two pieces of mobility equipment fly free, plus an assistance dog and medical equipment.' },
+        { kind: 'p', text: 'You can’t be refused because of a disability unless the plane or its doors are physically too small, or safety rules stop it. In that case the airline can ask for a companion, who then pays a fare. A companion you bring should be seated next to you where possible. Airline staff don’t have to help with eating or taking medicine.' },
+        {
+          kind: 'table',
+          head: ['In the EU', 'Notice', 'Be at the meeting point'],
+          rows: [
+            ['Plane', '48 hours', 'As the airline tells you'],
+            ['Ship or ferry', '48 hours', 'As the operator tells you'],
+            ['Bus or coach (250 km+)', '36 hours', 'Up to 1 hour before'],
+            ['Train', '24 hours (36 in some countries)', 'Up to 1 hour before, or 30 minutes if no time given'],
+          ],
+          note: 'From the EU’s Your Europe page on travellers with disabilities or reduced mobility.',
+        },
+      ],
+    },
+    {
+      heading: 'Hotel rooms that really work',
+      blocks: [
+        { kind: 'p', text: 'In the US the ADA sets rules for how hotels take bookings for accessible rooms. A hotel’s reservations service must:' },
+        {
+          kind: 'checklist',
+          items: [
+            'Let you book an accessible room the same way and at the same hours as anyone else.',
+            'Describe the accessible features of the hotel and the room in enough detail for you to judge whether it works for you.',
+            'Hold accessible rooms for people who need them until every other room of that type is gone.',
+            'Block the room you booked and take it off every booking system.',
+            'Guarantee the specific accessible room you booked.',
+          ],
+        },
+        { kind: 'tip', title: 'Book through the hotel, then confirm', text: 'The guarantee applies to the hotel’s own reservations service. Book there, then call or email to confirm the room: ask for photos of the bathroom (roll-in shower or tub, grab bars, toilet height), the door widths and bed height, and whether there’s a step at the entrance.' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Is wheelchair assistance at the airport free?', a: 'Yes. US airlines must give free help to and from the plane and between flights, and EU rules make help free on flights in Europe. In the EU ask at least 48 hours ahead; US airlines can’t require notice for it, but asking when you book helps.' },
+            { q: 'Can I take my wheelchair on the plane?', a: 'US planes with 100 or more seats must have room in the cabin for at least one folding manual wheelchair. Other chairs go in the hold, free.' },
+            { q: 'What happens if my wheelchair is damaged?', a: 'US airlines pay up to the original price for lost or damaged assistive devices, must lend you a suitable chair, and must return a delayed chair within 24 hours (30 after long international flights). Report it before you leave the airport and ask for the CRO.' },
+            { q: 'Which airline is best for wheelchair users?', a: `On DOT’s count for ${WHEELCHAIRS_MISHANDLED.period}, Delta mishandled the fewest wheelchairs (0.36 in 100) and Frontier the most (1.51 in 100).` },
+            { q: 'How far ahead do I call TSA Cares?', a: 'At least 72 hours before your flight, by form or at (855) 787-2227.' },
+            { q: 'Do I need notice to fly with a CPAP or oxygen concentrator?', a: 'US airlines can ask for up to 48 hours’ notice and check-in an hour early to use one on board.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/airports', icon: 'plane', title: 'Airport guides', note: 'Terminals, lounges and getting into town.' },
+    { href: '/how-to/travel-insurance', icon: 'shield', title: 'Travel insurance', note: 'What a policy covers.' },
+    { href: '/how-to/airport-to-city', icon: 'route', title: 'Airport to city', note: 'Trains, buses and taxis from 28 big airports.' },
+  ],
+  sources: [
+    { label: 'US DOT: Airline Passengers with Disabilities Bill of Rights', url: 'https://www.transportation.gov/airconsumer/disabilitybillofrights' },
+    { label: '14 CFR 382.27: advance notice (Cornell LII)', url: 'https://www.law.cornell.edu/cfr/text/14/382.27' },
+    { label: 'TSA: passenger support', url: 'https://tsa.gov/travel/passenger-support' },
+    { label: 'US DOT: wheelchair rule announced (Dec 2024)', url: 'https://www.transportation.gov/briefing-room/secretary-buttigieg-announces-sweeping-protections-airline-passengers-disabilities' },
+    { label: 'US DOT: enforcement of wheelchair rule provisions delayed (Aug 2026)', url: 'https://www.transportation.gov/regulations/federal-register-documents/2026-15835' },
+    WHEELCHAIRS_MISHANDLED.report,
+    { label: 'Your Europe: travellers with disabilities or reduced mobility', url: 'https://europa.eu/youreurope/citizens/travel/transport-disability/reduced-mobility/indexamp_en.htm' },
+    { label: '28 CFR 36.302(e): hotel reservations (eCFR)', url: 'https://www.ecfr.gov/current/title-28/chapter-I/part-36/subpart-C' },
+    { label: 'Wikipedia: Hidden Disabilities Sunflower', url: 'https://en.wikipedia.org/wiki/Hidden_Disabilities_Sunflower' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines, luggageCompared, airportToCity, railPasses, rentalCars, bookingSites, seatWidth, sportsGear, accessibleTravel];
