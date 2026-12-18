@@ -12,7 +12,7 @@
  * Vercel Cron runs it nightly (CRON_SECRET); an admin can run it from Admin → Data health. Needs
  * SUPABASE_SERVICE_ROLE_KEY.
  */
-import { fillCountries, openMeteoHits, resolveAlong, wikidataHits, type CityHit } from '../src/lib/city-pick';
+import { fillCountries, kmBetween, openMeteoHits, resolveAlong, wikidataHits, type CityHit } from '../src/lib/city-pick';
 import { reply, rpc, serviceMe, signedInUser, type Me } from './_ai';
 
 const TIME_BUDGET_MS = 240_000;
@@ -27,6 +27,8 @@ type QueueRow = {
   modes: string[] | null;
   points: ([number, number] | null)[] | null;
   labels: string[] | null;
+  /** Each stop's state or province (null until checked after route-regions.sql). */
+  regions: (string | null)[] | null;
   locked: number[] | null;
 };
 
@@ -43,7 +45,7 @@ function cached(fn: (name: string, country?: string) => Promise<CityHit[]>, swal
 }
 
 export async function checkRoute(
-  row: Pick<QueueRow, 'names' | 'countries' | 'modes' | 'points' | 'labels' | 'locked'>,
+  row: Pick<QueueRow, 'names' | 'countries' | 'modes' | 'points' | 'labels' | 'locked'> & { regions?: QueueRow['regions'] },
   om: (n: string, c?: string) => Promise<CityHit[]>,
   wd: (n: string, c?: string) => Promise<CityHit[]>,
 ) {
@@ -53,7 +55,7 @@ export async function checkRoute(
     row.names.map(async (name, i) => {
       if (locked.has(i)) {
         const p = row.points?.[i];
-        return p ? [{ lat: p[0], lng: p[1], label: row.labels?.[i] || name, source: 'stored' as const }] : [];
+        return p ? [{ lat: p[0], lng: p[1], label: row.labels?.[i] || name, region: row.regions?.[i] || undefined, source: 'stored' as const }] : [];
       }
       const hits = await om(name, countries[i]);
       if (hits.length || row.countries[i] || !countries[i]) return hits;
@@ -69,7 +71,15 @@ export async function checkRoute(
   );
   // A locked stop the admin took off the map stays off.
   const out = points.map((p, i) => (locked.has(i) && !row.points?.[i] ? null : p));
+  // Each stop's state or province, so Explore → Routes finds "california" (list_routes). A Wikidata match has none:
+  // it borrows a GeoNames match of that name within 50 km.
+  const regions = out.map((p, i) => {
+    const at = p ?? flagged.find((f) => f.i === i)?.at;
+    if (!at) return null;
+    return at.region || cands[i].find((c) => c.region && kmBetween(c, at) < 50)?.region || null;
+  });
   return {
+    regions,
     points: out.map((p) => (p ? [Math.round(p.lat * 1e5) / 1e5, Math.round(p.lng * 1e5) / 1e5] : null)),
     labels: out.map((p, i) => p?.label ?? flagged.find((f) => f.i === i)?.at?.label ?? ''),
     flags: flagged
@@ -101,6 +111,7 @@ export async function run(svc: Me, limit = 300) {
           countries: row.countries,
           points: got.points,
           labels: got.labels,
+          regions: got.regions,
           flags: got.flags,
           locked: row.locked ?? [],
           checked_at: new Date().toISOString(),
