@@ -5,6 +5,7 @@ import { EMPTY_FILTERS, tripFacts, type TripFacts } from './explore';
 import { resolvePlace } from './geo';
 import { photoKey, placeImages } from './place-photos';
 import type { Trip } from './types';
+import './geo-now';
 
 export type CoverIdea = { url: string; credit: string };
 

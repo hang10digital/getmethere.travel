@@ -28,6 +28,7 @@ import { hotelProgramOf, programById } from '@/lib/wallet';
 import { usePageMeta } from '@/lib/page-meta';
 import type { AiField } from '@/lib/discover-ai';
 import { LookGroup } from '@/components/look-group';
+import '@/lib/geo-now';
 
 type Sort = 'picked' | 'name' | 'city' | 'class' | 'priceUp' | 'priceDown';
 /** The big chains, by loyalty program, plus everything else. */

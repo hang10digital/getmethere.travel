@@ -84,6 +84,7 @@ export function HomeSlider({ slides, bleedTop = false }: { slides: Slide[]; blee
   // the slide's link, so the click that follows it is swallowed.
   const touch = useRef<{ x: number; y: number } | null>(null);
   const swipedAt = useRef(0);
+  const mouse = useRef<number | null>(null);
   if (!n) return null;
   const go = (d: number) => setAt((i) => (i + d + n) % n);
   const current = slides[index];
@@ -117,7 +118,25 @@ export function HomeSlider({ slides, bleedTop = false }: { slides: Slide[]; blee
     Platform.OS === 'web'
       ? ({
           onMouseEnter: () => setPaused(true),
-          onMouseLeave: () => setPaused(false),
+          onMouseLeave: () => {
+            setPaused(false);
+            mouse.current = null;
+          },
+          // Drag with the mouse to change slide, like a swipe.
+          onMouseDown: (e: { button: number; clientX: number }) => {
+            if (e.button === 0) mouse.current = e.clientX;
+          },
+          onMouseUp: (e: { clientX: number }) => {
+            const from = mouse.current;
+            mouse.current = null;
+            if (from == null || n < 2) return;
+            const dx = e.clientX - from;
+            if (Math.abs(dx) > 40) {
+              swipedAt.current = Date.now();
+              go(dx < 0 ? 1 : -1);
+            }
+          },
+          onDragStart: (e: { preventDefault: () => void }) => e.preventDefault(),
           onClickCapture: (e: { preventDefault: () => void; stopPropagation: () => void }) => {
             if (Date.now() - swipedAt.current < 400) {
               e.preventDefault();

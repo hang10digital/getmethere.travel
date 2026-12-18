@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { apiBase } from './affiliate';
 import type { FlightDeal } from './deals';
 import { resolvePlace, sameCityAirports } from './geo';
+import './geo-now';
 
 type Fare = Omit<FlightDeal, 'cabin' | 'live'> & { countryCode: string; airlineCode: string; link: string };
 type Answer = { origin?: string; originCity?: string; fares?: Fare[]; error?: string };

@@ -8,6 +8,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { originCode } from '@/lib/fares';
 import { resolvePlace } from '@/lib/geo';
+import '@/lib/geo-now';
 
 const POPULAR = ['LHR', 'CDG', 'FCO', 'NRT', 'CUN', 'HNL', 'LIS', 'JFK', 'BCN', 'MEX'];
 const RECENT_KEY = 'gmt.recentFlightSearches';

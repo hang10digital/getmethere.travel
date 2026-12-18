@@ -17,6 +17,8 @@ import { ItemIcon, itemEmoji, planLabel } from './item-icon';
 import { customTitle, FlightLabel, planExtraFacts, planFacts, toBookLabel, usePlanExtras } from './plan-line';
 import { MoveToItinerary } from './move-to-itinerary';
 import { BookingTag } from './trip-todos';
+import { PlanHead } from './item-row';
+import { loungeOfItem } from '@/lib/lounges';
 import { BookNudge, bookNudge } from './book-links';
 import { WhoFaces } from './who-faces';
 import { JustChanged } from '@/components/just-changed';
@@ -171,7 +173,10 @@ export function TypeFilter({ items, value, onChange }: { items: ItineraryItem[];
   );
 }
 
-/** One tight row per item: time, title, and the essentials underneath. */
+/**
+ * One plan as a list row: exactly the top of its opened card (PlanHead), so opening it only adds the details
+ * under it. No columns: the type line (with Booked and who's going on the right), the name, one grey line.
+ */
 export function CompactRow({
   item,
   onPress,
@@ -185,41 +190,19 @@ export function CompactRow({
   selected?: boolean;
 }) {
   const theme = useTheme();
-  // Phones: the title gets two lines and the who column only shows when it's not everyone.
-  const narrow = useWindowDimensions().width < 560;
-  // The time has its own column; the type leads the facts, since a row has no type line.
-  const facts = planFacts(item, usePlanExtras(item), { label: true, when: false });
-  const when = item.category === 'stay' ? (item.time ? formatTime(item.time) : 'Stay') : formatTime(item.time);
+  const extras = usePlanExtras(item);
+  const j = item.category === 'travel' && item.subtype === 'flight' ? journey(item) : null;
+  // The same essentials as the opened card's top, Booked as a tag on the type line.
+  const meta = planFacts(item, extras, { flightDrawn: !!j, booked: false }).join(' · ');
   return (
-    <View style={[styles.compact, { borderColor: theme.backgroundSelected }, selected && [styles.compactOn, { backgroundColor: theme.backgroundElement }]]}>
-    <Pressable onPress={onPress} style={styles.compactMain} accessibilityRole="button" accessibilityState={selected === undefined ? undefined : { selected }}>
-      <View style={styles.compactTimes}>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.compactTime}>
-          {when ?? '—'}
-        </ThemedText>
-        {item.category === 'travel' && item.details.endTime ? (
-          <ThemedText type="small" themeColor="textSecondary" style={[styles.compactTime, { fontSize: 12, opacity: 0.8 }]}>
-            {`→ ${formatTime(item.details.endTime)}`}
-          </ThemedText>
-        ) : null}
+    <View style={[styles.compact, { borderBottomColor: theme.backgroundSelected }, selected && [styles.compactOn, { backgroundColor: theme.backgroundElement }]]}>
+      <View style={styles.compactRow}>
+        <Pressable onPress={onPress} style={styles.compactMain} accessibilityRole="button" accessibilityLabel={`${item.title}, show details`} accessibilityState={selected === undefined ? undefined : { selected }}>
+          <PlanHead item={item} j={j} lounge={!!loungeOfItem(item)} meta={meta} right={<BookingTag item={item} toBook={extras.toBook} />} oneLine />
+        </Pressable>
+        <TakeColumn item={item} />
       </View>
-      <View style={styles.compactIcon}>
-        <ItemIcon item={item} size={15} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <ThemedText type="smallBold" numberOfLines={narrow ? 2 : 1}>
-          {item.title}
-        </ThemedText>
-        {facts.length ? (
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {facts.join(' · ')}
-          </ThemedText>
-        ) : null}
-      </View>
-      <WhoFaces item={item} column={!narrow} notEveryone={narrow} />
-    </Pressable>
-    {onSchedule && !item.day ? <MoveToItinerary onPress={onSchedule} label="Move" /> : null}
-    <TakeColumn item={item} />
+      {onSchedule && !item.day ? <MoveToItinerary onPress={onSchedule} label="Move" /> : null}
     </View>
   );
 }
@@ -788,11 +771,11 @@ const styles = StyleSheet.create({
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   plainMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   plain: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 18, padding: Spacing.three },
-  compactMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  compact: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two, borderBottomWidth: 1 },
+  // The same padding as an opened card (ItemRow), so the top doesn't shift when a row opens.
+  compact: { paddingVertical: 12, paddingHorizontal: 15, borderBottomWidth: 1, gap: Spacing.two },
+  compactRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
+  compactMain: { flex: 1, minWidth: 0, gap: 2 },
   compactOn: { borderLeftWidth: 3, borderLeftColor: Accent, paddingLeft: Spacing.two, paddingRight: Spacing.two, borderTopLeftRadius: 4, borderBottomLeftRadius: 4 },
-  compactTimes: { width: 76 },
-  compactTime: { fontVariant: ['tabular-nums'] },
   band: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: 12, borderWidth: 1, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   bandEmoji: { fontSize: 15, lineHeight: 20 },
   planRow: { borderStyle: 'solid', paddingVertical: Spacing.three },
@@ -809,7 +792,6 @@ const styles = StyleSheet.create({
   dateNum: { color: '#11181C', fontSize: 24, lineHeight: 30, fontWeight: '800', paddingVertical: 2 },
   dayTitle: { fontSize: 17, lineHeight: 22, fontWeight: '800' },
   typeLabel: { fontSize: 11, lineHeight: 14, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
-  compactIcon: { width: 24, alignItems: 'center' },
   grid: { gap: Spacing.three },
   // Full width keeps the day in time order; 80% of the old height so each photo doesn't eat the screen.
   // Photos crop to fill, centred, so tall ones still look right.

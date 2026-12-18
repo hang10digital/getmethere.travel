@@ -9,6 +9,7 @@ import { resolvePlace, sameCityAirports } from '@/lib/geo';
 
 import { HoverHint } from './hover-hint';
 import { ThemedText } from './themed-text';
+import '@/lib/geo-now';
 
 const rank = (code: string) => {
   const i = guideCodes().indexOf(code);

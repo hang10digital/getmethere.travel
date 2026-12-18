@@ -8,6 +8,7 @@ import { cityKeyOf, dayStyles, type SampleDay } from './discover';
 import { compile, EMPTY_FILTERS, MONTH_ORDER } from './explore';
 import { searchParams } from './explore-search-params';
 import { fromIndexDay, type IndexDay } from './explore-index';
+import { loadGeo } from './geo';
 import { loadListsById, loadPublicListsPage, type TravelList } from './lists';
 import { supabase } from './supabase';
 
@@ -58,6 +59,8 @@ const orNull = <T,>(v: T[]) => (v.length ? v : null);
 
 export async function searchLists(search: ListSearch, offset: number, limit: number): Promise<ListResults> {
   const { to, sort } = search;
+  // A typed place needs the place list (geo.ts) to read it.
+  if (to.trim()) await loadGeo();
   if (supabase) {
     const { data, error } = await supabase.rpc('search_lists', {
       ...toParams(to),
@@ -118,6 +121,7 @@ export function dayTimes(times: string[]): DayTime[] {
 type DayRow = { trip_id: string; city_key: string; day_id: string; day: string; title: string; styles: string[]; items: IndexDay['items']; total: number };
 
 export async function searchDays(search: DaySearch, offset: number, limit: number): Promise<DayResults> {
+  if (search.to.trim()) await loadGeo();
   if (supabase) {
     const { data, error } = await supabase.rpc('search_days', {
       ...toParams(search.to),

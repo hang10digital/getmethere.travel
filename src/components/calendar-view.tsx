@@ -9,7 +9,7 @@ import { spanMarkers } from '@/lib/essentials';
 import { itemTime } from '@/lib/item-types';
 import type { ItineraryItem, Trip } from '@/lib/types';
 
-import { jumpTo } from './guide-ui';
+import { jumpTo } from './guide-contents';
 import { CompactRow, Expander, SpanMarkerRow } from './itinerary-views';
 import { ItemIcon } from './item-icon';
 import { localToday } from '@/lib/local-today';

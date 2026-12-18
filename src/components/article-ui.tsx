@@ -1,12 +1,12 @@
 import { Link, type Href } from 'expo-router';
-import { Fragment, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 
-import { Contents } from './guide-ui';
+import { Contents } from './guide-contents';
 import { JumpMenu } from './jump-menu';
 import { LineIcon, type LineIconName } from './line-icon';
 import { ThemedText } from './themed-text';
@@ -215,14 +215,126 @@ export function IconCards({ items }: { items: { icon: LineIconName; title: strin
  * first cell as its title, so nothing gets squeezed.
  */
 /** `flex`: a width weight per column, when some need more room than others. */
-export function InfoTable({ head, rows, note, flex: flexProp }: { head: string[]; rows: string[][]; note?: string; flex?: number[] }) {
-  // A two-column table is a label and its text: a narrow label column (about 30%), the rest for the text.
-  const flex = flexProp ?? (head.length === 2 ? [1, 2.4] : undefined);
+/** Cell text as read: [label](link) → label, no ** marks. */
+/** Sizes and amounts never split across lines in a table: "55 × 40 × 23", "23 kg", "18 May". */
+const keepTogether = (s: string) =>
+  s.replace(/ × /g, '\u00a0×\u00a0').replace(/(\d) (kg|lb|cm|in|L|hours?|days?|min)\b/g, '$1\u00a0$2');
+const plainCell = (s: string) => s.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*/g, '');
+
+// A cell's side padding in px, plus a little slack so a word that just fits never wraps.
+const CELL_PAD = Spacing.three * 2 + 6;
+const FONT = '500 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+let measureCtx: { measureText: (t: string) => { width: number } } | null | undefined;
+/** Width of `text` in table type: measured by the browser on the web, estimated elsewhere. */
+function textPx(text: string): number {
+  if (measureCtx === undefined) {
+    measureCtx = null;
+    if (typeof document !== 'undefined') {
+      const ctx = document.createElement('canvas').getContext('2d');
+      if (ctx) {
+        ctx.font = FONT;
+        measureCtx = ctx;
+      }
+    }
+  }
+  return measureCtx ? measureCtx.measureText(text).width * 1.02 : text.length * 8.8;
+}
+
+/**
+ * Column widths in px for a table `width` wide (Mark, 2026-12-18: columns as wide as what's in them, as few line
+ * breaks as possible, nothing broken mid-word). Each column starts at its longest word, headings included. Short
+ * columns then get room for two lines, then one, when that makes the table no taller; the long-text columns
+ * split whatever is left.
+ */
+export function columnWidths(head: string[], rows: string[][], width: number): number[] {
+  const cells = head.map((_, i) => rows.map((r) => textPx(plainCell(r[i] ?? ''))));
+  // A short column still needs room for its header's longest word ("Countries" over "41").
+  const want = cells.map((c, i) => CELL_PAD + Math.max(0, ...c, ...plainCell(head[i]).split(/[ \t\n]+/).map(textPx)));
+  const min = head.map((h, i) =>
+    Math.min(want[i], CELL_PAD + Math.max(textPx('$00'), ...[plainCell(h), ...rows.map((r) => plainCell(r[i] ?? ''))].flatMap((c) => c.split(/[ \t\n]+/)).map(textPx))),
+  );
+  const sum = (xs: number[]) => xs.reduce((x, y) => x + y, 0);
+  if (sum(want) <= width) return want.map((w) => w + ((width - sum(want)) * w) / sum(want));
+  // Each cell as its words' widths, to wrap the way the browser does.
+  const space = textPx(' ');
+  const words = head.map((_, i) => rows.map((r) => plainCell(r[i] ?? '').split(/[ \t\n]+/).filter(Boolean).map(textPx)));
+  const wrap = (ws: number[], room: number) => {
+    let n = 1;
+    let at = 0;
+    for (const x of ws) {
+      if (at > 0 && at + space + x > room) {
+        n++;
+        at = x;
+      } else at += (at > 0 ? space : 0) + x;
+    }
+    return n;
+  };
+  const fits = (i: number, k: number) => {
+    let lo = min[i];
+    let hi = want[i];
+    while (hi - lo > 2) {
+      const mid = (lo + hi) / 2;
+      if (words[i].every((c) => wrap(c, mid - CELL_PAD) <= k)) hi = mid;
+      else lo = mid;
+    }
+    return Math.ceil(hi);
+  };
+  // Short columns (names, figures) try two lines, then one, smallest first; a change stays only if the table
+  // as a whole gets no taller, counting each row at its tallest cell plus a little for every extra line.
+  const big = want.indexOf(Math.max(...want));
+  const long = want.map((x, i) => i === big || x > width * 0.3);
+  const finish = (ws: number[]) => {
+    const left = width - sum(ws);
+    const grow = ws.map((x, i) => (long[i] ? Math.max(1, want[i] - x) : 0));
+    return ws.map((x, i) => x + (left * grow[i]) / sum(grow));
+  };
+  const cost = (ws: number[]) => {
+    if (sum(ws) > width) return Infinity;
+    const done = finish(ws);
+    return rows.reduce((t, _, r) => {
+      const n = words.map((c, i) => wrap(c[r], done[i] - CELL_PAD));
+      return t + Math.max(1, ...n) + 0.5 * n.reduce((x, y) => x + y - 1, 0);
+    }, 0);
+  };
+  let ws = [...min];
+  let now = cost(ws);
+  const order = want.map((_, i) => i).filter((i) => !long[i]).sort((x, y) => want[x] - want[y]);
+  for (const k of [2, 1]) {
+    for (const i of order) {
+      const next = [...ws];
+      next[i] = Math.max(ws[i], k === 1 ? want[i] : fits(i, 2));
+      const c = cost(next);
+      if (c <= now) {
+        ws = next;
+        now = c;
+      }
+    }
+  }
+  return finish(ws);
+}
+
+export function InfoTable({ head, rows: given, note, flex: flexProp }: { head: string[]; rows: string[][]; note?: string; flex?: number[] }) {
+  const rows = useMemo(() => given.map((r) => r.map(keepTogether)), [given]);
+  // Columns are as wide as what's in them (Mark, 2026-12-18): long text gets the room, short figures don't.
+  const [width, setWidth] = useState(0);
+  const px = useMemo(() => (!flexProp && width ? columnWidths(head, rows, width) : null), [flexProp, width, head, rows]);
+  // The last column takes whatever rounding leaves; before the table is measured, columns share evenly.
+  const cols: ViewStyle[] = head.map((_, i) =>
+    flexProp
+      ? { flexGrow: flexProp[i], flexShrink: 1, flexBasis: 0 }
+      : px
+        ? i === head.length - 1
+          ? { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 }
+          : { flexGrow: 0, flexShrink: 0, flexBasis: px[i], width: px[i] }
+        : { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
+  );
   const theme = useTheme();
   const narrow = useWindowDimensions().width < 600;
   const line = theme.backgroundSelected;
   // Two columns with long values (airport terminals and their airlines) squeeze into a tall thin
   // column on phones, so they stack as cards too: the name, then the text under it at full width.
+  // Labels on phone cards are as wide as the longest heading, up to 130 px; the value gets the rest.
+  const labelW = Math.min(130, Math.ceil(Math.max(40, ...head.slice(1).map(textPx)) + 4));
   const longPairs = head.length === 2 && rows.some((r) => (r[1] ?? '').length > 60);
   const body =
     // Three short columns (plugs: here vs there) still fit a phone as a table; more, or long cells, stack.
@@ -235,7 +347,7 @@ export function InfoTable({ head, rows, note, flex: flexProp }: { head: string[]
               <Rich key={i} text={cell} small />
             ) : (
               <View key={i} style={styles.rowCardLine}>
-                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={{ flexBasis: 120, flexShrink: 0, maxWidth: '45%' }}>
+                <ThemedText type="small" themeColor="textSecondary" style={{ width: labelW, flexShrink: 0 }}>
                   {head[i + 1]}
                 </ThemedText>
                 <View style={{ flex: 1 }}>
@@ -247,12 +359,12 @@ export function InfoTable({ head, rows, note, flex: flexProp }: { head: string[]
         ))}
       </View>
     ) : (
-      <View style={[styles.table, { borderColor: line }]}>
+      <View style={[styles.table, { borderColor: line }]} onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
         {/* A table of label / value rows passes empty headings: no header row then. */}
         {head.some(Boolean) ? (
         <View style={[styles.tr, { backgroundColor: theme.backgroundElement }]}>
           {head.map((h, i) => (
-            <ThemedText key={`${i}:${h}`} type="smallBold" themeColor="textSecondary" style={[styles.th, i === 0 && styles.firstCol, flex?.[i] !== undefined && { flex: flex[i] }]}>
+            <ThemedText key={`${i}:${h}`} type="smallBold" themeColor="textSecondary" style={[styles.th, cols[i]]}>
               {h}
             </ThemedText>
           ))}
@@ -261,7 +373,7 @@ export function InfoTable({ head, rows, note, flex: flexProp }: { head: string[]
         {rows.map((r) => (
           <View key={r.join('|')} style={[styles.tr, { borderTopColor: line, borderTopWidth: StyleSheet.hairlineWidth }]}>
             {r.map((cell, i) => (
-              <View key={i} style={[styles.td, i === 0 && styles.firstCol, flex?.[i] !== undefined && { flex: flex[i] }]}>
+              <View key={i} style={[styles.td, cols[i]]}>
                 <Rich text={cell} small />
               </View>
             ))}
@@ -442,9 +554,8 @@ const styles = StyleSheet.create({
   tag: { borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.two, paddingVertical: 2 },
   table: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, overflow: 'hidden' },
   tr: { flexDirection: 'row' },
-  th: { flex: 1, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 13 },
-  td: { flex: 1, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, minWidth: 0 },
-  firstCol: { flex: 1.3 },
+  th: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 13 },
+  td: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2, minWidth: 0 },
   rowCard: { borderWidth: 1, borderRadius: 12, padding: Spacing.three, gap: 6 },
   rowCardLine: { flexDirection: 'row', gap: Spacing.two },
   compare: { borderWidth: 1, borderTopWidth: 3, borderRadius: 14, padding: Spacing.three, gap: Spacing.two, height: '100%' },

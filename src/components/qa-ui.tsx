@@ -36,7 +36,7 @@ import { selectCurrentUser, selectUser, useStore } from '@/lib/store';
 import { Avatar } from './avatar';
 import { RankEmblem, rankColors } from './badge-ui';
 import { CitySection } from './city-ui';
-import { ItemSheet } from './itinerary-views';
+import { ItemSheet } from './item-sheet';
 import { LineIcon } from './line-icon';
 import { LookLink } from './look-group';
 import { ThemedText } from './themed-text';

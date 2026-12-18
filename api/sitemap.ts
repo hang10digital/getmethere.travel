@@ -13,7 +13,7 @@
  */
 import { PHRASE_LANGUAGES } from '../src/lib/phrases';
 import { AIRLINE_GUIDE } from '../src/lib/airline-guide-data';
-import { allAirportCodes } from '../src/lib/airport-rank';
+import { allAirportCodes } from '../src/lib/airport-codes';
 import { AREA_SEEDS } from '../src/lib/areas-data';
 import { CARD_GUIDES } from '../src/lib/card-guides';
 import { GUIDE_SEEDS } from '../src/lib/guides-data';

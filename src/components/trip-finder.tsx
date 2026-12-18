@@ -41,6 +41,7 @@ import { ResourceSheet } from './resource-sheet';
 import { ThemedText } from './themed-text';
 import { cityStretches } from './trip-events';
 import { Button, Chip } from './ui';
+import '@/lib/geo-now';
 
 /**
  * "Find things" in a trip's Add sheet (Mark, 2026-12-17): the rest of the site, cut down to this trip. The

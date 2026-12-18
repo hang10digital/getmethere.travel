@@ -18,6 +18,7 @@ import { useButtonStyle } from './ui';
 import { HoverHint } from './hover-hint';
 import { LineIcon, type LineIconName } from './line-icon';
 import { ThemedText } from './themed-text';
+import '@/lib/geo-now';
 
 /**
  * A fare as a card: where to, price, then two icon rows (airline · stops, dates · trip length), and

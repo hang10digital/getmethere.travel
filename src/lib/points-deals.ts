@@ -58,6 +58,7 @@ const SAMPLES: Sample[] = [
 const isoIn = (days: number) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
 
 /** The sample deals, leaving from `home` (an IATA code) when given, else Los Angeles. */
+/** Reads places (geo.ts): the page calling it imports '@/lib/geo-now'. */
 export function samplePointsDeals(home?: string): PointsDeal[] {
   const from = home && /^[A-Z]{3}$/.test(home) ? home : 'LAX';
   const fromCity = resolvePlace(from)?.name ?? from;

@@ -1,43 +1,20 @@
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
-import { flightSearchUrl, hasTickets, openPartner, type LinkSource } from '@/lib/affiliate';
+import { flightSearchUrl, hasTickets, openPartner } from '@/lib/affiliate';
 import { placeKeyOf } from '@/lib/discover';
 import { itemPlaceName } from '@/lib/plan-kind';
 import { placeTickets, stayBooking } from '@/lib/place-booking';
 import { originCode } from '@/lib/fares';
 import { partnerFor } from '@/lib/partners';
-import { carPricesUrl, isCarRental } from '@/lib/rental-cars';
+import { carPricesUrl } from '@/lib/car-prices';
+import { isCarRental } from '@/lib/item-types';
 import { isBooked } from '@/lib/trip-todos';
 import type { ItineraryItem } from '@/lib/types';
 
+import { BookLinks, type BookLink } from './book-links-row';
 import { ThemedText } from './themed-text';
 
-export type BookLink = {
-  label: string;
-  url: string;
-  /** A route planner we don't earn from (Rome2Rio): shown on the opened plan only, never as the row's nudge. */
-  info?: boolean;
-};
-
-/**
- * Quiet grey booking links ("Hotels on Booking.com ↗ · Tours on GetYourGuide ↗"). They earn a
- * commission through our Travelpayouts partner links, so they stay small and never shout.
- */
-export function BookLinks({ links, source, style }: { links: BookLink[]; source: LinkSource; style?: object }) {
-  if (!links.length) return null;
-  return (
-    <View style={[styles.row, style]}>
-      {links.map((l) => (
-        <Pressable key={l.url} onPress={() => openPartner(l.url, source)} hitSlop={6} accessibilityRole="link">
-          <ThemedText type="small" themeColor="textSecondary">
-            {l.label} ↗
-          </ThemedText>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
+export { BookLinks, type BookLink };
 
 /**
  * The booking link for a plan that isn't booked yet: flights on Aviasales, stays through Stay22,
@@ -109,7 +86,6 @@ export function BookNudge({ item, light }: { item: ItineraryItem; /** On a photo
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.one },
   nudge: { flexShrink: 0, ...(Platform.OS === 'web' ? { cursor: 'pointer' } : null) } as object,
   nudgeText: { fontSize: 12, lineHeight: 16 },
   nudgeLight: { color: '#11181C', fontWeight: '600', lineHeight: 18 },

@@ -24,7 +24,7 @@ export type LearnBlock =
   /** Two or three cards side by side, each with an icon. */
   | { kind: 'cards'; items: { icon: LineIconName; title: string; text: string; tag?: string }[] }
   /** A small table; `rows` cells are plain text with **bold**. */
-  | { kind: 'table'; head: string[]; rows: string[][]; note?: string }
+  | { kind: 'table'; head: string[]; rows: string[][]; note?: string; /** Column widths, relative (InfoTable). */ flex?: number[] }
   /** Good uses against poor ones. */
   | { kind: 'compare'; good: { title: string; items: string[] }; poor: { title: string; items: string[] } }
   | { kind: 'checklist'; items: string[] }
@@ -37,7 +37,20 @@ export type LearnBlock =
   /** Which card points move to which airline and hotel, live from rewards-data.ts. */
   | { kind: 'transfers' }
   /** Our own tools, as link cards. */
-  | { kind: 'tools'; items: Tool[] };
+  | { kind: 'tools'; items: Tool[] }
+  /**
+   * A bar chart: one bar per item, or two when items carry `second` (e.g. paid ahead against paid at the
+   * airport). `unit` goes before the number ("$"), `suffix` after it (" in").
+   */
+  | { kind: 'bars'; items: { label: string; value: number; second?: number; href?: string }[]; legend?: [string, string]; unit?: string; suffix?: string; note?: string }
+  /** Airline tiles from our airline guides (IATA codes). */
+  | { kind: 'airlines'; codes: string[] }
+  /** Card guide tiles (card-guides.ts ids): art, fee, today's offer. */
+  | { kind: 'card-guides'; ids: string[] }
+  /** Every card we cover that gives a free checked bag, with who it covers, live from trip-cards.ts. */
+  | { kind: 'free-bag-cards' }
+  /** One of our interactive tools, inside the article. */
+  | { kind: 'widget'; id: 'bag-fees' | 'carry-on' | 'basic-fare' | 'pets' | 'lounge-pass' | 'roaming' | 'esim' | 'award-nights' };
 
 export type Tool = { href: string; icon: LineIconName; title: string; note: string; soon?: boolean };
 
@@ -59,6 +72,8 @@ export type LearnGuide = {
   sources?: { label: string; url: string }[];
   /** When the sources were read (ISO date). */
   checked?: string;
+  /** Travel how-tos: the day every source was read (ISO date), when `checked` holds the month shown on the page. */
+  read?: string;
 };
 
 export type LearnSection = 'start' | 'earn' | 'transfer' | 'book' | 'status' | 'hotel' | 'keep';
