@@ -16,6 +16,7 @@ import { PET_RULES, PET_RULES_READ } from './pet-rules';
 import { plugsLabel, POWER_SOURCE, powerFor, powerLabel } from './power-data';
 import { ROAMING_PLANS, ROAMING_READ } from './phone-roaming';
 import { CARRY_ON_ABROAD, CARRY_ON_LIMITS, CARRY_ON_READ, dimsLabel } from './carry-on';
+import { CITY_AIRPORTS, WORLD_WAYS_READ } from './airport-to-city';
 import { CARRY_ON_BAGS, kgFromLb, LUGGAGE_READ, usAirlinesFor, WARRANTIES } from './luggage';
 import { POINT_VALUES } from './points';
 import { REWARDS } from './rewards-data';
@@ -3681,4 +3682,160 @@ const luggageCompared: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines, luggageCompared];
+const cheapestUs = CITY_AIRPORTS.filter((a) => a.region === 'us');
+const worldCity = CITY_AIRPORTS.filter((a) => a.region !== 'us');
+
+const airportToCity: TravelHowto = {
+  id: 'airport-to-city',
+  group: 'services',
+  title: 'Airport to city: the fastest and cheapest ways in from 28 big airports',
+  blurb: 'Train, bus or taxi from the 17 busiest US airports and 11 big airports abroad (Heathrow, Paris CDG, Schiphol, Rome, Barcelona, Narita, Haneda, Hong Kong, Changi, Sydney and Dubai), with times and fares, plus what changed in 2026.',
+  cover: { file: 'The_Narita_Express_train_running_a_natural_woodland.JPG', path: '2/29', credit: 'Nanashinodenshaku, CC BY-SA' },
+  keywords: ['airport to city', 'airport to downtown', 'get from the airport', 'get to the city', 'airport train', 'airport express', 'heathrow express', 'elizabeth line', 'narita express', 'skyliner', 'keikyu', 'monorail', 'airtrain', 'rer b', 'roissybus', 'cdg express', 'leonardo express', 'aerobus', 'bart', 'blue line', 'marta', 'how do i get from', 'taxi from airport', 'uber from airport', 'jfk to manhattan', 'heathrow to london', 'cdg to paris', 'narita to tokyo', 'haneda to tokyo'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: WORLD_WAYS_READ,
+  glance: [
+    { icon: 'train', label: 'Fastest into London', value: 'Heathrow Express, 15 min' },
+    { icon: 'train', label: 'Paris CDG', value: 'RER B, €14' },
+    { icon: 'bus', label: 'Gone in 2026', value: 'Paris RoissyBus' },
+    { icon: 'tag', label: 'Free rides in', value: 'Boston, San Diego' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'At most big airports a train is the fastest way into the centre at rush hour and costs a fraction of a taxi. In the US, it’s quickest at Atlanta (MARTA, 20 minutes), Miami (15 minutes by Metrorail) and Boston (Blue Line, 15 minutes), and **two rides are free**: the Silver Line SL1 at Boston and the San Diego Flyer. Abroad, the express trains save the most time: Heathrow Express reaches Paddington in 15 minutes, and Hong Kong’s Airport Express reaches Central in 24.' },
+        { kind: 'p', text: 'Taxis and rideshares win for groups with bags, late at night, and where transit is slow or missing: Las Vegas has only buses (30–60 minutes) and Orlando has no train into town. Two changes to know: Paris’s **RoissyBus stopped on March 1, 2026**, and the **CDG Express** non-stop train is due to start on March 28, 2027.' },
+      ],
+    },
+    {
+      heading: 'Find your airport',
+      blocks: [{ kind: 'widget', id: 'airport-to-city' }],
+    },
+    {
+      heading: 'The 17 busiest US airports',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airport', 'Best way in', 'Train or bus', 'Taxi or rideshare'],
+          rows: cheapestUs.map((a) => {
+            const transit = a.ways.find((w) => w.mode !== 'car');
+            const car = a.ways.find((w) => w.mode === 'car');
+            return [
+              `[${a.name}](/airports/${a.code})`,
+              a.best,
+              transit ? `${transit.name}${transit.time ? `, ${transit.time}` : ''}${transit.cost ? `, ${transit.cost}` : ''}` : '—',
+              car?.time ?? '—',
+            ];
+          }),
+          note: 'From our airport guides, checked against each airport’s and transit agency’s own site on December 14, 2026. Times are typical, and rideshare prices change with demand.',
+        },
+        { kind: 'tip', title: 'Find the pick-up spot first', text: 'Some airports send taxis, Uber and Lyft to one lot: at Los Angeles it’s LAX-it, next to Terminal 1, with a free shuttle from every terminal. Each airport guide says where to go.' },
+      ],
+    },
+    {
+      heading: 'Big airports abroad',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airport', 'Best way in', 'Time', 'Fare'],
+          rows: worldCity.map((a) => {
+            const w = a.ways[0];
+            return [`[${a.name}](/airports/${a.code})`, w.name, w.time ?? '—', w.cost ?? '—'];
+          }),
+          note: 'Read December 18, 2026 on each train operator’s or airport’s own page where it loaded, otherwise Wikipedia; each airport in the checker above lists its own source. Adult one-way fares. Haneda’s times are the airport’s own estimates.',
+        },
+        {
+          kind: 'bars',
+          suffix: ' min',
+          items: [
+            { label: 'Heathrow Express', value: 15, href: '/airports/LHR' },
+            { label: 'Haneda to Shinagawa', value: 18, href: '/airports/HND' },
+            { label: 'Hong Kong Airport Express', value: 24, href: '/airports/HKG' },
+            { label: 'Elizabeth line', value: 27, href: '/airports/LHR' },
+            { label: 'Leonardo Express', value: 32, href: '/airports/FCO' },
+            { label: 'Skyliner to Ueno', value: 41, href: '/airports/NRT' },
+            { label: 'Piccadilly line', value: 49, href: '/airports/LHR' },
+          ],
+          note: 'Minutes from the airport to the main city stop, from each operator’s own page.',
+        },
+      ],
+    },
+    {
+      heading: 'London Heathrow: three trains, three prices',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Train', 'To', 'Time', 'Fare'],
+          rows: [
+            ['**Heathrow Express**', 'Paddington, non-stop', '15 min (21 from T5)', '£26 on the day, £10 booked 30+ days ahead'],
+            ['**Elizabeth line**', 'Paddington, central London and east', '27 min', '£14.60 contactless'],
+            ['**Piccadilly line (Tube)**', 'West End and King’s Cross', '49 min', '£5.90 contactless'],
+          ],
+          note: 'From Heathrow Express’s own comparison, read December 18, 2026.',
+        },
+        { kind: 'p', text: 'Heathrow Express only goes to Paddington, so it wins when Paddington is close to where you’re going or you book far ahead. The Elizabeth line runs straight through central London for little over half the price, and the Tube is cheapest if time doesn’t matter.' },
+      ],
+    },
+    {
+      heading: 'Paris CDG after the RoissyBus',
+      blocks: [
+        { kind: 'p', text: 'The RoissyBus from Opéra ran from 1992 until **March 1, 2026**; Île-de-France Mobilités ended it because traffic made journeys unpredictable and riders had fallen by almost 40% since 2023. The **RER B** train is now the main way in: it serves all terminals, runs every 6 to 15 minutes from about 4:50 a.m. to midnight, and costs **€14**. Four trains an hour run non-stop to Gare du Nord.' },
+        { kind: 'p', text: 'Buses 350 (from Porte de la Chapelle, 60–80 minutes) and 351 (from Nation, 70–90 minutes) take an ordinary Bus-Tram ticket. From **March 28, 2027**, CDG Express is due to run non-stop to Gare de l’Est in 20 minutes every half hour, and Metro line 17 is planned to reach the airport by 2030.' },
+      ],
+    },
+    {
+      heading: 'Tokyo: Narita or Haneda?',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'plane', title: 'Haneda', tag: 'Closer', text: 'About 18 minutes to Shinagawa, 30 to Tokyo Station and 45–50 to Shibuya or Shinjuku by Keikyu or Monorail, by the airport’s own estimates.' },
+            { icon: 'train', title: 'Narita', tag: 'Further out', text: 'The Keisei Skyliner reaches Ueno in 41 minutes for ¥2,470; the JR Narita Express takes 55 minutes to an hour to Tokyo Station and runs on to Shinjuku, Shibuya and Yokohama.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Tips that save money and time',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Pay by tapping a card', text: 'London, Amsterdam and many US systems take a contactless bank card at the gate, so you don’t need a local ticket. At Schiphol, tap in at the check-in poles and remember to check out in Amsterdam.' },
+            { title: 'Book express trains ahead', text: 'Heathrow Express drops from £26 to £10 when booked 30 or more days ahead.' },
+            { title: 'Travel as a group', text: 'Rome’s Leonardo Express sells four tickets for €40 instead of €56, and one child aged 4–11 rides free with each adult.' },
+            { title: 'Count the extras', text: 'Sydney’s airport stations add a station access fee of A$18.61 to the normal Opal fare, and JFK’s AirTrain costs about $8.50 on top of the subway or LIRR.' },
+            { title: 'Use the official rank', text: 'Take taxis from the marked rank or the rideshare zone, not from anyone offering a ride inside the terminal.' },
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'What is the cheapest way from Heathrow to central London?', a: 'The Piccadilly line on the Tube: £5.90 with a contactless card, about 49 minutes. The Elizabeth line is £14.60 and 27 minutes.' },
+            { q: 'Does the RoissyBus still run in Paris?', a: 'No. It stopped for good on March 1, 2026. Take the RER B (€14) or buses 350 and 351.' },
+            { q: 'How much is the Leonardo Express from Fiumicino?', a: '€14 one way, 32 minutes non-stop to Roma Termini, every 15 minutes.' },
+            { q: 'How do I get from JFK to Manhattan?', a: 'AirTrain to Jamaica, then the LIRR (45–50 minutes) or the subway (60–75 minutes, the cheapest way). A taxi has a $70 flat fare plus extras and takes 45–75 minutes.' },
+            { q: 'Which US airports have a free ride into town?', a: 'Boston Logan (the Silver Line SL1) and San Diego (the San Diego Flyer shuttle to the Old Town Transit Center).' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/airport-to-city', icon: 'train', title: 'Airport to city', note: 'Every way in from 28 airports.' },
+    { href: '/airports', icon: 'plane', title: 'Airport guides', note: 'Terminals, lounges, parking and more.' },
+    { href: '/resources/tools/drive-time', icon: 'car', title: 'Drive time', note: 'How long the drive takes.' },
+  ],
+  sources: [
+    ...worldCity.flatMap((a) => a.sources).filter((s, i, all) => all.findIndex((o) => o.url === s.url) === i),
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines, luggageCompared, airportToCity];

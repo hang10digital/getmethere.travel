@@ -5,6 +5,7 @@ import { ESIM_SELLERS, planLabel } from './esim-prices';
 import { FX_ROWS } from './fx-fees';
 import { TTP_PROGRAMS } from './trusted-travel';
 import { STATUS_PROGRAMS } from './airline-status';
+import { airportToCityText, CITY_AIRPORTS } from './airport-to-city';
 import { BUDGET_BAGS, EU_BAG_RULE, FAR_AIRPORTS } from './budget-bags';
 import { BY_GENERATION, CFAR, COMPREHENSIVE, MEDICAL_PER_DAY } from './insurance-costs';
 import { feeDollars } from './card-guides';
@@ -78,6 +79,8 @@ export function widgetText(id: string): string {
         ...FAR_AIRPORTS.map((a) => `${a.airport} is ${a.km} km from ${a.city}: ${a.coach}.`),
         `EU plan: ${EU_BAG_RULE}`,
       ].join('\n');
+    case 'airport-to-city':
+      return CITY_AIRPORTS.map((a) => airportToCityText(a.code)).join('\n');
     default:
       return '';
   }
