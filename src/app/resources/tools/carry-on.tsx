@@ -17,7 +17,7 @@ export default function CarryOnTool() {
   usePageMeta({ title: 'Carry-on size checker: will my bag fit?', description: 'Put in your bag’s size in inches or centimetres and see which airlines take it as a carry-on or a free personal item.' });
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         wide
         title="Carry-on size checker"

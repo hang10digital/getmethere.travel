@@ -47,7 +47,7 @@ export default function WorldClockTool() {
   };
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage wide title="World clock" intro="The time now around the world, and the best times to call home.">
         <InfoTable
           head={['Place', 'Now', 'Difference']}

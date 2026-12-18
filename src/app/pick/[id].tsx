@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Image } from '@/components/image';
 import { LineIcon } from '@/components/line-icon';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { TravelLoading } from '@/components/travel-loading';
 import { Button, ErrorText, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -100,7 +100,7 @@ export default function PickScreen() {
           <ThemedText type="small" style={styles.kicker}>
             {poll.askedBy ? `${poll.askedBy.toUpperCase()} NEEDS YOUR HELP` : 'HELP US PICK'}
           </ThemedText>
-          <ThemedText type="title" style={{ fontSize: wide ? 40 : 30, lineHeight: wide ? 46 : 36 }}>
+          <ThemedText {...heading(1)} type="title" style={{ fontSize: wide ? 40 : 30, lineHeight: wide ? 46 : 36 }}>
             {poll.question}
           </ThemedText>
           <ThemedText themeColor="textSecondary">

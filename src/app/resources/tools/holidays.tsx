@@ -23,7 +23,7 @@ export default function HolidaysTool() {
   const next = hol.data ? upcoming(hol.data).slice(0, 15) : [];
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage title="Public holidays" intro="When things close, trains fill up and hotel prices jump.">
         <SearchBox value={query} onChange={setQuery} placeholder="Search a country" compact />
         {hits.length ? (

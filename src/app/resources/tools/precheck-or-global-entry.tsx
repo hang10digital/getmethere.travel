@@ -10,7 +10,7 @@ export default function TrustedPickTool() {
   usePageMeta({ title: 'PreCheck, Global Entry, NEXUS or SENTRI: which should I get?', description: 'Answer three questions to see which US fast-lane program fits how you travel, and what it costs.' });
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         wide
         title="PreCheck or Global Entry?"

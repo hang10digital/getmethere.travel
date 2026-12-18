@@ -40,7 +40,7 @@ export default function LandingTimeTool() {
   const land = a && b && okDay && okTime ? landingTime(a, b, day, time.padStart(5, '0'), typed || null, hour12) : null;
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         title="Landing time"
         intro="What time and day you land, in local time, wherever you fly."

@@ -13,7 +13,7 @@ import { BackLink, HeroTop, heroUp } from '@/components/hero-top';
 import { LoungeCard, LoungeShelf } from '@/components/lounge-card';
 import { PhotoCredit } from '@/components/photo-credit';
 import { CardGrid, Photo } from '@/components/place-card';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -28,7 +28,7 @@ import type { FlightDeal } from '@/lib/deals';
 import { loadFareDeals } from '@/lib/fares';
 import { journey } from '@/lib/flight-times';
 import { planesNamedIn } from '@/lib/plane-guides';
-import { usePageMeta } from '@/lib/page-meta';
+import { faqLd, usePageMeta } from '@/lib/page-meta';
 import { rewardsForAirline, rewardsHref } from '@/lib/rewards';
 import { selectMyWallet, useStore } from '@/lib/store';
 import { ALLIANCE_NAMES, allianceStatus, statusIn } from '@/lib/wallet';
@@ -78,6 +78,18 @@ function AirlinePage({ a }: { a: AirlineInfo }) {
     title: `${a.name} guide: fares, bags, seats and lounges`,
     description: a.summary ?? `Fares, cabins, lounges and loyalty on ${a.name}.`,
     image: photo?.url,
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Airline',
+        name: a.name,
+        iataCode: a.code,
+        ...(a.summary ? { description: a.summary } : {}),
+        ...(site ? { url: site } : {}),
+        ...(photo?.url ? { image: photo.url } : {}),
+      },
+      ...((faq) => (faq ? [faq] : []))(faqLd(full ? full.faq : lightFaq(a, light))),
+    ],
   });
 
   const sections = full ? fullSections(a, full) : lightSections(a, light);
@@ -87,13 +99,13 @@ function AirlinePage({ a }: { a: AirlineInfo }) {
     <Screen>
       {photo ? (
         <View style={heroUp}>
-          <Photo id={`airline-${a.code}`} url={photo.url} icon="✈️" height={340} now hero />
+          <Photo id={`airline-${a.code}`} url={photo.url} icon="✈️" height={340} alt={`${a.name} plane`} now hero />
           <HeroTop links={[{ label: '← All airlines', href: '/flights/airlines' }]} title={a.name} />
           <View style={styles.heroText} pointerEvents="none">
             <View style={styles.logo}>
-              <Image source={{ uri: airlineLogoUrl(a.code) }} style={{ width: 40, height: 40 }} contentFit="contain" />
+              <Image source={{ uri: airlineLogoUrl(a.code) }} alt={`${a.name} logo`} style={{ width: 40, height: 40 }} contentFit="contain" />
             </View>
-            <ThemedText style={[styles.heroTitle, narrow && styles.heroTitleSmall]} numberOfLines={2}>
+            <ThemedText {...heading(1)} style={[styles.heroTitle, narrow && styles.heroTitleSmall]} numberOfLines={2}>
               {a.name}
             </ThemedText>
           </View>
@@ -156,10 +168,10 @@ function PlainHero({ a }: { a: AirlineInfo }) {
       <BackLink parent={{ label: 'All airlines', href: '/flights/airlines' }} title={a.name} />
       <View style={[styles.plainHero, { backgroundColor: theme.backgroundElement }]}>
         <View style={styles.plainLogo}>
-          <Image source={{ uri: airlineLogoUrl(a.code) }} style={{ width: 52, height: 52 }} contentFit="contain" />
+          <Image source={{ uri: airlineLogoUrl(a.code) }} alt={`${a.name} logo`} style={{ width: 52, height: 52 }} contentFit="contain" />
         </View>
         <View style={{ gap: 4, flexShrink: 1 }}>
-          <ThemedText type="title" style={{ fontSize: 32, lineHeight: 38 }}>
+          <ThemedText {...heading(1)} type="title" style={{ fontSize: 32, lineHeight: 38 }}>
             {a.name}
           </ThemedText>
           <ThemedText themeColor="textSecondary">{[a.code, a.country, a.listed ? allianceLabel(a.alliance) : ''].filter(Boolean).join(' · ')}</ThemedText>

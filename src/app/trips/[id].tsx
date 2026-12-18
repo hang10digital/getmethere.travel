@@ -24,7 +24,7 @@ import { FamilyFaces } from '@/components/trip-family';
 import { PrintTrip } from '@/components/print-trip';
 import { isTripOngoing, localToday, TodayView } from '@/components/today-view';
 import { JumpToToday, TodayCard, useTripNow } from '@/components/today-card';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { HeroTop } from '@/components/hero-top';
 import { TripCover } from '@/components/trip-cover';
 import { TripAuthorBar } from '@/components/trip-author';
@@ -149,7 +149,20 @@ export default function TripScreen() {
   usePageTitle(trip?.title);
   usePageMeta(
     trip && trip.visibility !== 'private'
-      ? { title: trip.title, description: `${trip.title}: a day-by-day trip plan${trip.destination ? ` for ${trip.destination}` : ''}. Copy it and make it yours on getmethere.travel.`, image: trip.coverUrl }
+      ? {
+          title: trip.title,
+          description: `${trip.title}: a day-by-day trip plan${trip.destination ? ` for ${trip.destination}` : ''}. Copy it and make it yours on getmethere.travel.`,
+          image: trip.coverUrl,
+          // Link-only trips are for people with the link, not search results.
+          noindex: trip.visibility !== 'public',
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@type': 'Trip',
+            name: trip.title,
+            ...(trip.destination ? { itinerary: { '@type': 'Place', name: trip.destination } } : {}),
+            ...(trip.coverUrl ? { image: trip.coverUrl } : {}),
+          },
+        }
       : null,
   );
   const items = useStore(selectItems(id), id);
@@ -1410,7 +1423,7 @@ export default function TripScreen() {
           {trip.startDate && trip.endDate ? (
             <ThemedText style={styles.heroDates}>{formatRange(trip.startDate, trip.endDate)}</ThemedText>
           ) : null}
-          <ThemedText style={[styles.heroTitle, phone && styles.heroTitlePhone]} numberOfLines={phone ? 2 : undefined}>
+          <ThemedText {...heading(1)} style={[styles.heroTitle, phone && styles.heroTitlePhone]} numberOfLines={phone ? 2 : undefined}>
             {trip.title}
           </ThemedText>
         </View>

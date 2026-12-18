@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { YourRequests } from '@/components/help-centre';
 import { BackLink } from '@/components/hero-top';
 import { TextArea } from '@/components/support-ui';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Button, Card, Chip, ErrorText, Field, Row, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { LIMITS } from '@/lib/limits';
@@ -65,7 +65,7 @@ export default function ContactSupportScreen() {
     <Screen>
       <BackLink parent={{ label: 'Help & support', href: '/support' }} title="Contact support" />
       <View style={{ gap: Spacing.one }}>
-        <ThemedText type="subtitle">Contact support</ThemedText>
+        <ThemedText {...heading(1)} type="subtitle">Contact support</ThemedText>
         <ThemedText themeColor="textSecondary">
           Send us a question, a problem or an idea and a real person will get back to you. Looking for how something works?{' '}
           <Link href="/support">

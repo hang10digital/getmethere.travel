@@ -12,7 +12,7 @@ import { GuideCard, guideEntries, QuickDoors } from '@/components/home-feed';
 import { LineIcon, type LineIconName } from '@/components/line-icon';
 import { CityCard } from '@/components/place-card';
 import { Shelf } from '@/components/shelf';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trip-card';
 import { Button } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -68,7 +68,7 @@ export function PublicHome() {
         <PhotoScrim reach={0.62} strong />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.12)' }]} pointerEvents="none" />
         <View style={[s.heroText, phone && { padding: Spacing.four, paddingBottom: Spacing.four }]}>
-          <ThemedText style={[s.headline, phone && { fontSize: 30, lineHeight: 35 }]}>Plan the trip.{phone ? '\n' : ' '}Go together.</ThemedText>
+          <ThemedText {...heading(1)} style={[s.headline, phone && { fontSize: 30, lineHeight: 35 }]}>Plan the trip.{phone ? '\n' : ' '}Go together.</ThemedText>
           <ThemedText style={[s.pitch, phone && { fontSize: 15, lineHeight: 21 }, onPhotoText]} numberOfLines={2}>
             Copy trips real travellers took, or let AI draft one. Flights, stays and tickets in one place.
           </ThemedText>

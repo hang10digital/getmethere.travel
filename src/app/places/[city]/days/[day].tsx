@@ -15,7 +15,7 @@ import { DayMap, type DayPin } from '@/components/day-map';
 import { cityHref } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { SaveToTripLink } from '@/components/trip-save';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -93,7 +93,7 @@ export default function SampleDayScreen() {
         </View>
         <PhotoScrim />
         <View style={styles.heroText} pointerEvents="none">
-          <ThemedText style={styles.heroTitle} numberOfLines={2}>
+          <ThemedText {...heading(1)} style={styles.heroTitle} numberOfLines={2}>
             {day.title}
           </ThemedText>
         </View>

@@ -61,7 +61,7 @@ export default function PassportValidityTool() {
   const name = countryByCode(code)?.name ?? code;
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         title="Passport validity checker"
         intro="Is your passport valid long enough for this trip?"

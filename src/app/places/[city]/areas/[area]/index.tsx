@@ -19,7 +19,7 @@ import { useAreaFeatured, useAreaScope } from '@/components/area-scope';
 import { withFeatured } from '@/components/featured';
 import { CardGrid, cityHref, placeHeart, placeHref, PlaceCard } from '@/components/place-card';
 import { StaysMap, type MapPin } from '@/components/stays-map';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
 import { SaveToTripLink } from '@/components/trip-save';
 import { usePageTitle } from '@/lib/nav-trail';
@@ -103,7 +103,7 @@ export default function AreaScreen() {
         <AreaPhoto area={area} cityName={city.name} height={300} credit />
         <HeroTop links={[{ label: `← ${city.name}`, href: cityHref(city) }, { label: 'All neighbourhoods', href: areasHref(city.key) }]} title={area.name} />
         <View style={styles.heroText}>
-          <ThemedText style={styles.heroTitle} numberOfLines={2}>
+          <ThemedText {...heading(1)} style={styles.heroTitle} numberOfLines={2}>
             {area.name}
           </ThemedText>
         </View>

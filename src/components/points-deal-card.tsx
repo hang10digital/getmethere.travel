@@ -155,7 +155,7 @@ export function PointsDealRow({ deal: d, wallet, sample }: { deal: PointsDeal; w
   return (
     <View style={[styles.row, { borderColor: theme.backgroundSelected }]}>
       <View style={styles.who}>
-        {d.airlineCode ? <Image source={{ uri: airlineLogoUrl(d.airlineCode) }} style={styles.logo} contentFit="contain" accessibilityIgnoresInvertColors /> : <View style={styles.logo} />}
+        {d.airlineCode ? <Image source={{ uri: airlineLogoUrl(d.airlineCode) }} alt={`${d.airline} logo`} style={styles.logo} contentFit="contain" accessibilityIgnoresInvertColors /> : <View style={styles.logo} />}
         <View style={{ flex: 1, gap: 1 }}>
           <View style={styles.line}>
             <ThemedText type="smallBold" style={{ fontSize: 16 }} numberOfLines={1}>

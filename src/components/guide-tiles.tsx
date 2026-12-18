@@ -53,7 +53,7 @@ export function AirlineTile({ a }: { a: AirlineInfo }) {
       <Link href={airlineHref(a.code)} asChild>
         <Pressable style={styles.airlineTile}>
           <View style={styles.logoBox}>
-            <Image source={{ uri: airlineWideLogoUrl(a.code) }} style={styles.logo} contentFit="contain" contentPosition="left" />
+            <Image source={{ uri: airlineWideLogoUrl(a.code) }} alt={`${a.name} logo`} style={styles.logo} contentFit="contain" contentPosition="left" />
           </View>
           <View style={{ gap: 2 }}>
             <ThemedText type="smallBold" style={{ fontSize: 16 }} numberOfLines={1}>

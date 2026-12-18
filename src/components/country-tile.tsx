@@ -31,7 +31,7 @@ export function CountryTile({ country: c, flight, home, note }: { country: Count
     <Link href={countryHref(c.code)} asChild>
       <Pressable style={styles.card}>
         <View>
-          <Photo id={`country:${c.code}`} url={cover?.url} icon={flag(c.code)} height={220} />
+          <Photo id={`country:${c.code}`} url={cover?.url} icon={flag(c.code)} height={220} alt={c.name} />
           {guide ? (
             <View style={styles.badge}>
               <ThemedText style={styles.badgeText}>Guide</ThemedText>

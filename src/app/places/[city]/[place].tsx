@@ -23,7 +23,7 @@ import { Comments, commentsOf, VoteArrows } from '@/components/reviews';
 import { PUBLIC_COMMENTS } from '@/lib/features';
 import { PersonRow } from '@/components/person-row';
 import { SaveToTrip } from '@/components/save-to-trip';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trip-card';
 import { Button, ErrorText, Grid, Screen } from '@/components/ui';
 import { Accent, Radius, Spacing } from '@/constants/theme';
@@ -132,6 +132,13 @@ export default function PlaceScreen() {
           title: town ? `${name}, ${town.split(',')[0]}` : name,
           description: `${name}${town ? ` in ${town.split(',')[0]}` : ''}: what travellers say, tips, photos, when to go and how to book. Add it to your trip on getmethere.travel.`,
           image: place?.photoUrl,
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@type': category === 'stay' ? (subtype === 'hotel' ? 'Hotel' : 'LodgingBusiness') : /restaurant|cafe|bar|food|eat|bakery/i.test(subtype ?? '') ? 'Restaurant' : 'TouristAttraction',
+            name,
+            ...(town ? { address: { '@type': 'PostalAddress', addressLocality: town.split(',')[0].trim() } } : {}),
+            ...(place?.photoUrl ? { image: place.photoUrl } : {}),
+          },
         }
       : null,
   );
@@ -316,9 +323,9 @@ export default function PlaceScreen() {
           </>
         ) : null}
         </HeroTop>
-        <Photo id={placeKey} url={hero?.url} icon={type.icon} height={360} standIn={category ? standInFor(category, subtype, name) : undefined} hero />
+        <Photo id={placeKey} url={hero?.url} icon={type.icon} height={360} alt={name} standIn={category ? standInFor(category, subtype, name) : undefined} hero />
         <View style={styles.heroText}>
-          <ThemedText style={styles.heroTitle} numberOfLines={2}>
+          <ThemedText {...heading(1)} style={styles.heroTitle} numberOfLines={2}>
             {name}
           </ThemedText>
         </View>

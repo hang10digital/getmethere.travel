@@ -43,7 +43,7 @@ export default function TimeZonesTool() {
   };
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         title="Time zone converter"
         intro="A time in one place, in all the others. Daylight saving is worked out for the date you pick."

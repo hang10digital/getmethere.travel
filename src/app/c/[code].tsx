@@ -9,7 +9,7 @@ import { ItemRow } from '@/components/item-row';
 import { OptionsBox } from '@/components/option-ui';
 import { localToday } from '@/lib/local-today';
 import { DayHeader } from '@/components/itinerary-views';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { TripCover } from '@/components/trip-cover';
 import { TravelLoading } from '@/components/travel-loading';
 import { Button, Card, ErrorText, Screen, Segmented } from '@/components/ui';
@@ -184,7 +184,7 @@ function ClientTripView({
       <TripCover hero trip={trip} height={mode === 'today' ? 200 : 280}>
         <View style={styles.heroBottom}>
           {trip.startDate && trip.endDate ? <ThemedText style={styles.heroDates}>{formatRange(trip.startDate, trip.endDate)}</ThemedText> : null}
-          <ThemedText style={styles.heroTitle}>{trip.title}</ThemedText>
+          <ThemedText {...heading(1)} style={styles.heroTitle}>{trip.title}</ThemedText>
           {mode === 'trip' && tripPlaces(settled(items)).length ? <ThemedText style={styles.heroDates}>{tripPlaces(settled(items)).slice(0, 5).join(' · ')}</ThemedText> : null}
         </View>
       </TripCover>

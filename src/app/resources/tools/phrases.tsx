@@ -29,7 +29,7 @@ export default function PhrasesTool() {
   const spoken = l.countries.map((c) => countryByCode(c)).filter((c): c is NonNullable<typeof c> => !!c);
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         title="Phrases to learn"
         intro="A dozen words go a long way. Hello, thank you and the bill, please in the languages travellers meet most."

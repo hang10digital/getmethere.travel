@@ -29,7 +29,8 @@ import { LineIcon, type LineIconName } from './line-icon';
 import { dayHeartKey, type Heartable } from '@/lib/hearts';
 import { BackLink } from './hero-top';
 import { AddToTripButton } from './save-to-trip';
-import { ThemedText } from './themed-text';
+import { below, heading, HeadingLevel, ThemedText, useHeadingLevel } from './themed-text';
+import { usePageMeta } from '@/lib/page-meta';
 import { Button, ErrorText } from './ui';
 
 /** The city in the url, from the public trips that go there. */
@@ -102,11 +103,13 @@ export function CityMissing({ loading, error }: { loading: boolean; error: strin
 
 /** "← Sydney" plus the page title, for the pages inside a city. */
 export function SubpageHead({ city, title, note, back }: { city: City; title: string; note?: string; back?: { label: string; href: Href } }) {
+  // The page's own usePageMeta, when it has one, runs after this and wins.
+  usePageMeta({ title: `${title} · ${city.name}`, description: note, type: 'website' });
   return (
     <View style={{ gap: Spacing.three }}>
       <BackLink parent={back ?? { label: city.name, href: cityHref(city) }} />
       <View style={{ gap: Spacing.one }}>
-        <ThemedText type="title" style={styles.pageTitle}>
+        <ThemedText type="title" style={styles.pageTitle} {...heading(1)}>
           {title}
         </ThemedText>
         {note ? <ThemedText themeColor="textSecondary">{note}</ThemedText> : null}
@@ -121,9 +124,12 @@ export function CitySection({
   note,
   more,
   action,
+  level: given,
   children,
 }: {
   title: string;
+  /** Heading level; by default from where it sits (2 at the top of a page, 3 inside another section). */
+  level?: 2 | 3 | 4;
   note?: string;
   more?: { href: Href; label: string };
   /** Something small at the right end of the title line (a search bubble). */
@@ -132,11 +138,13 @@ export function CitySection({
 }) {
   // Phones: a smaller title, and the "See all" link never squeezed onto two lines.
   const phone = useWindowDimensions().width < 600;
+  const depth = useHeadingLevel();
+  const level = given ?? depth;
   return (
     <View style={{ gap: Spacing.three, marginTop: Spacing.two }} {...({ dataSet: { jump: title } } as object)}>
       <View style={{ gap: Spacing.one }}>
         <View style={styles.sectionHead}>
-          <ThemedText type="subtitle" style={[styles.sectionTitle, phone && styles.sectionTitlePhone, { flexShrink: 1 }]}>
+          <ThemedText type="subtitle" style={[styles.sectionTitle, phone && styles.sectionTitlePhone, { flexShrink: 1 }]} {...heading(level)}>
             {title}
           </ThemedText>
           {more ? (
@@ -150,7 +158,7 @@ export function CitySection({
         </View>
         {note ? <ThemedText themeColor="textSecondary">{note}</ThemedText> : null}
       </View>
-      {children}
+      <HeadingLevel level={below(level)}>{children}</HeadingLevel>
     </View>
   );
 }

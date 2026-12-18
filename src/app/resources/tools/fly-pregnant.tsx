@@ -10,7 +10,7 @@ export default function FlyPregnantTool() {
   usePageMeta({ title: 'Can I fly pregnant? Airline week limits checker', description: 'Type how many weeks pregnant you’ll be on your flight home to see what Delta, American, Southwest, Air Canada, British Airways, Emirates and Qatar Airways allow, and when you need a doctor’s letter.' });
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         title="Can I fly pregnant?"
         intro="Week limits and paperwork, airline by airline."

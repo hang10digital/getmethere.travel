@@ -53,6 +53,7 @@ import {
 } from '@/lib/store';
 import type { ItineraryItem, Trip, User } from '@/lib/types';
 import { usePageMeta } from '@/lib/page-meta';
+import { PageH1 } from '@/components/page-h1';
 import { shuffled } from '@/lib/seeded-shuffle';
 import { LookGroup } from '@/components/look-group';
 
@@ -288,6 +289,7 @@ export default function HomeScreen() {
   return (
     <Screen>
       <LookGroup>
+      <PageH1 />
       {/* Phones: no greeting or date, so the slider starts right under the header. */}
       {phoneHome ? null : (
         <View style={s.hello}>

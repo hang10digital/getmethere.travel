@@ -6,7 +6,7 @@ import { ArticleColumns, articleStyles, Faq, PointList, type ArticleSection, typ
 import { BrandHotelList, BrandLoyalty, BrandTrips, hotelsOf, useBrandHotels } from '@/components/brand-hotels';
 import { HotelPhotoHero } from '@/components/hotel-photo-hero';
 import { BrandLogo, brandStyles, LinkPill, PillRow } from '@/components/brand-ui';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -55,7 +55,11 @@ export default function HotelSubBrandScreen() {
 function SubBrandPage({ b }: { b: SubBrand }) {
   const theme = useTheme();
   const g = b.group;
-  usePageMeta({ title: `${b.name} hotels`, description: `${b.name}, part of ${g.name}: what to expect, breakfast and rooms, ${g.loyalty ?? 'loyalty'} and where to find its hotels.` });
+  usePageMeta({
+    title: `${b.name} hotels`,
+    description: `${b.name}, part of ${g.name}: what to expect, breakfast and rooms, ${g.loyalty ?? 'loyalty'} and where to find its hotels.`,
+    jsonLd: { '@context': 'https://schema.org', '@type': 'Brand', name: b.name, parentOrganization: { '@type': 'Organization', name: g.name } },
+  });
   const isOurs = (name: string) => {
     const s = subBrandOf(name);
     return s?.name === b.name && s.group.id === g.id;
@@ -141,7 +145,7 @@ function SubBrandPage({ b }: { b: SubBrand }) {
         <View style={[brandStyles.hero, { backgroundColor: theme.backgroundElement }]}>
           <BrandLogo {...subBrandLogo(b)} name={b.name} width={132} height={84} />
           <View style={{ gap: 4, flexShrink: 1 }}>
-            <ThemedText type="title" style={brandStyles.name}>
+            <ThemedText {...heading(1)} type="title" style={brandStyles.name}>
               {b.name}
             </ThemedText>
             <ThemedText themeColor="textSecondary">

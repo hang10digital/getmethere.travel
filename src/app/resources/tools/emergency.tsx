@@ -37,7 +37,7 @@ export default function EmergencyTool() {
   );
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         title="Emergency numbers"
         intro="Who to call for police, an ambulance or a fire, wherever you are."

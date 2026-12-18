@@ -5,7 +5,7 @@ import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'reac
 
 import { Check, Eyebrow, Faq, Highlight, SectionHead, Tag, tint } from '@/components/pricing-ui';
 import { InfoHint } from '@/components/info-hint';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Chip, Screen } from '@/components/ui';
 import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -57,7 +57,7 @@ export default function PricingScreen() {
         <View style={{ alignItems: 'center' }}>
           <Eyebrow label="Plans and pricing" />
         </View>
-        <ThemedText type="title" style={[styles.heroTitle, !wide && { fontSize: 34, lineHeight: 40 }]}>
+        <ThemedText {...heading(1)} type="title" style={[styles.heroTitle, !wide && { fontSize: 34, lineHeight: 40 }]}>
           Start planning for free.
         </ThemedText>
         <ThemedText themeColor="textSecondary" style={styles.heroLead}>

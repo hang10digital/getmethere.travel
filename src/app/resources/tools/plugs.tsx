@@ -35,7 +35,7 @@ export default function PlugsTool() {
   const shown = all.filter((c) => !q.trim() || c.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         title="Plugs and voltage"
         intro="Will your plugs fit, and will your things work there?"

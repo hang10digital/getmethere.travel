@@ -107,7 +107,7 @@ export function ExperienceTile({ group, city }: { group: ExpGroup; city: City })
         href={experienceHref(city, group.key)}
         look={{ kind: 'expgroup', cityKey: city.key, cityName: city.name, key: group.key, name: group.name, standIn: group.standIn, section: group.section }}>
         <Pressable accessibilityRole="link" accessibilityLabel={`${group.name} in ${city.name}`}>
-          <Photo id={`${city.key}|${group.key}`} icon={SECTION_ICON[group.section]} height={200} standIn={group.standIn} now />
+          <Photo id={`${city.key}|${group.key}`} icon={SECTION_ICON[group.section]} height={200} alt={`${group.name} in ${city.name}`} standIn={group.standIn} now />
           <View style={styles.tileText} pointerEvents="none">
             <ThemedText style={styles.tileTitle} numberOfLines={2}>
               {group.name}
@@ -303,7 +303,7 @@ export function TicketCard({ product, city }: { product: TicketProduct; city: Ci
   return (
     <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
       <View style={styles.photo}>
-        <Photo id={product.id} icon={KIND_ICON[product.kind]} height={120} />
+        <Photo id={product.id} icon={KIND_ICON[product.kind]} height={120} alt={product.title} />
         <View style={styles.overlay}>
           <ThemedText style={styles.photoTitle} numberOfLines={2}>
             {product.title}

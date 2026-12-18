@@ -1,4 +1,4 @@
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Link, useLocalSearchParams, usePathname } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -10,13 +10,13 @@ import { HeroTop, heroUp } from '@/components/hero-top';
 import { CityMissing, useCity } from '@/components/city-ui';
 import { GuideArticle, GuideEditor, GuideEnd, guideHeart, guideMeta, MoreGuides } from '@/components/guide-ui';
 import { cityHref } from '@/components/place-card';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { SaveToTripLink } from '@/components/trip-save';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useCityAreas } from '@/lib/areas';
 import { guideKey, plainText, useGuide } from '@/lib/guides';
-import { usePageMeta } from '@/lib/page-meta';
+import { articleLd, isoDay, usePageMeta } from '@/lib/page-meta';
 
 /**
  * A neighbourhood's long-form guide, as its own article page (/places/<city>/areas/<area>/guide), so it
@@ -32,7 +32,8 @@ export default function AreaGuideScreen() {
   const key = city && area ? guideKey(city.key, area.key) : undefined;
   const guide = useGuide(key, area?.name ?? '', { includeHidden: admin });
   const [editing, setEditing] = useState(false);
-  usePageMeta(guide && city ? { title: guide.title, description: `${guide.dek} ${plainText(guide.body).slice(0, 200)}`, image: area?.photoUrl } : null);
+  const pathname = usePathname();
+  usePageMeta(guide && city ? { title: guide.title, description: guide.dek, image: area?.photoUrl, jsonLd: articleLd({ title: guide.title, description: `${guide.dek} ${plainText(guide.body).slice(0, 200)}`, image: area?.photoUrl, path: pathname, updated: isoDay(guide.updated) }) } : null);
 
   if (!city || !area) {
     return (
@@ -57,7 +58,7 @@ export default function AreaGuideScreen() {
           <AdminEditButton label={guide ? 'Edit guide' : 'Write guide'} onPress={() => setEditing(true)} />
         </HeroTop>
         <View style={styles.heroText}>
-          <ThemedText style={styles.heroTitle} numberOfLines={2}>
+          <ThemedText {...heading(1)} style={styles.heroTitle} numberOfLines={2}>
             {area.name}
           </ThemedText>
         </View>

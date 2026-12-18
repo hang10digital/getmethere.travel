@@ -9,18 +9,27 @@ import { HeroTop, heroUp } from '@/components/hero-top';
 import { NewsTiles, newsCoverUrl } from '@/components/news-ui';
 import { PhotoCredit } from '@/components/photo-credit';
 import { Photo } from '@/components/place-card';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { NEWS, NEWS_TAGS, newsById, newsCover, newsDate, newsPath } from '@/lib/news-data';
-import { usePageMeta } from '@/lib/page-meta';
+import { articleLd, isoDay, usePageMeta } from '@/lib/page-meta';
 
 /** One news post: cover, date and topic, the story in short paragraphs, what to do, sources, then more news. */
 export default function NewsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const n = newsById(id);
   const narrow = useWindowDimensions().width < 600;
-  usePageMeta(n ? { title: `${n.title} · Travel news`, description: n.summary, image: newsCoverUrl(n) } : null);
+  usePageMeta(
+    n
+      ? {
+          title: `${n.title} · Travel news`,
+          description: n.summary,
+          image: newsCoverUrl(n),
+          jsonLd: { ...articleLd({ title: n.title, description: n.summary, image: newsCoverUrl(n), path: `/news/${n.id}`, updated: isoDay(n.date) }), '@type': 'NewsArticle', ...(isoDay(n.date) ? { datePublished: isoDay(n.date) } : {}) },
+        }
+      : null,
+  );
   if (!n) {
     return (
       <Screen>
@@ -35,13 +44,13 @@ export default function NewsScreen() {
   return (
     <Screen>
       <View style={heroUp}>
-        <Photo id={`news-${n.id}`} url={newsCoverUrl(n, 1280)} icon="📰" height={260} now hero />
+        <Photo id={`news-${n.id}`} url={newsCoverUrl(n, 1280)} icon="📰" height={260} alt={n.title} now hero />
         <HeroTop links={[{ label: '← Resources', href: '/resources/news' }]} title={n.title} />
         <View style={styles.heroText}>
           <ThemedText style={styles.kicker}>
             Travel news · {n.tags.map((t) => NEWS_TAGS[t]).join(' · ')}
           </ThemedText>
-          <ThemedText style={[styles.heroTitle, narrow && styles.heroTitleSmall]} numberOfLines={3}>
+          <ThemedText {...heading(1)} style={[styles.heroTitle, narrow && styles.heroTitleSmall]} numberOfLines={3}>
             {n.title}
           </ThemedText>
         </View>

@@ -29,7 +29,7 @@ import { SaveToTripLink } from './trip-save';
 import { AreaPhoto, areaHref, areaPageHref } from './area-ui';
 import { CardGrid, PlaceCard, PlacePhoto, placeHref } from './place-card';
 import { JumpMenu } from './jump-menu';
-import { ThemedText } from './themed-text';
+import { heading, ThemedText } from './themed-text';
 import { Button, ErrorText, Field, Row, Segmented } from './ui';
 
 import { guideHref } from '@/lib/page-links';
@@ -312,7 +312,7 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
     return (
       <View key={s.id || 'intro'} nativeID={s.id || undefined} style={styles.section} {...(s.heading ? ({ dataSet: { jump: s.heading } } as object) : null)}>
         {s.heading ? (
-          <ThemedText type="subtitle" style={styles.heading}>
+          <ThemedText type="subtitle" style={styles.heading} {...heading(2)}>
             {s.heading}
           </ThemedText>
         ) : null}
@@ -553,7 +553,7 @@ export function GuideEnd({ heart, place, href, linkLabel }: { heart: Heartable; 
   return (
     <View style={[styles.end, { backgroundColor: theme.backgroundElement }]}>
       <View style={{ gap: 4 }}>
-        <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
+        <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }} {...heading(2)}>
           Going to {place}?
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
@@ -748,7 +748,7 @@ export function MoreGuides({ city, areas, skip }: { city: Pick<City, 'key' | 'na
   if (!links.length) return null;
   return (
     <View style={{ gap: Spacing.three, marginTop: Spacing.four }}>
-      <ThemedText type="subtitle">{skip ? `More ${city.name} guides` : `Neighbourhood guides`}</ThemedText>
+      <ThemedText type="subtitle" {...heading(2)}>{skip ? `More ${city.name} guides` : `Neighbourhood guides`}</ThemedText>
       <View style={styles.chips}>
         {links.map((l) => (
           <Link key={l.key} href={l.href}>

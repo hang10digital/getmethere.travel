@@ -43,7 +43,7 @@ export default function JetLagTool() {
       ];
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         title="Jet lag planner"
         intro="How long it should last, and a plan to beat it."

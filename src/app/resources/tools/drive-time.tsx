@@ -60,7 +60,7 @@ export default function DriveTimeTool() {
   const dist = (m: number) => (km ? `${Math.round(m / 1000).toLocaleString('en-US')} km` : `${Math.round((m / 1000) * KM_TO_MI).toLocaleString('en-US')} mi`);
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         title="Drive time"
         intro="How long the drive is between two places, and how far by road."

@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, usePathname } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -10,14 +10,14 @@ import { GuideArticle, GuideEditor, GuideEnd, guideHeart, guideMeta, MoreGuides 
 import { HeroTop, heroUp } from '@/components/hero-top';
 import { PhotoCredit } from '@/components/photo-credit';
 import { cityHref, Photo } from '@/components/place-card';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { SaveToTripLink } from '@/components/trip-save';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useCityAreas } from '@/lib/areas';
 import { useCityCover } from '@/lib/city-photos';
 import { guideKey, plainText, useGuide } from '@/lib/guides';
-import { usePageMeta } from '@/lib/page-meta';
+import { articleLd, isoDay, usePageMeta } from '@/lib/page-meta';
 
 /**
  * A city's long-form guide as its own article page (/places/<city>/guide). The city page keeps the
@@ -30,7 +30,8 @@ export default function CityGuideScreen() {
   const cover = useCityCover(city);
   const guide = useGuide(city ? guideKey(city.key) : undefined, city?.name ?? '', { includeHidden: admin });
   const [editing, setEditing] = useState(false);
-  usePageMeta(guide ? { title: guide.title, description: `${guide.dek} ${plainText(guide.body).slice(0, 200)}`, image: cover?.url } : null);
+  const pathname = usePathname();
+  usePageMeta(guide ? { title: guide.title, description: guide.dek, image: cover?.url, jsonLd: articleLd({ title: guide.title, description: `${guide.dek} ${plainText(guide.body).slice(0, 200)}`, image: cover?.url, path: pathname, updated: isoDay(guide.updated) }) } : null);
 
   if (!city) {
     return (
@@ -45,12 +46,12 @@ export default function CityGuideScreen() {
   return (
     <Screen>
       <View style={heroUp}>
-        <Photo id={city.key} url={cover?.url} icon="📍" height={340} hero />
+        <Photo id={city.key} url={cover?.url} icon="📍" height={340} alt={city.name} hero />
         <HeroTop links={[{ label: `← ${city.name}`, href: cityHref(city) }]}>
           <AdminEditButton label={guide ? 'Edit guide' : 'Write guide'} onPress={() => setEditing(true)} />
         </HeroTop>
         <View style={styles.heroText}>
-          <ThemedText style={styles.heroTitle} numberOfLines={2}>
+          <ThemedText {...heading(1)} style={styles.heroTitle} numberOfLines={2}>
             {city.name}
           </ThemedText>
         </View>

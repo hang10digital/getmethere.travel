@@ -10,7 +10,7 @@ import { ToolCards } from './article-ui';
 import { CitySection } from './city-ui';
 import { BackLink } from './hero-top';
 import { LineIcon } from './line-icon';
-import { ThemedText } from './themed-text';
+import { heading, ThemedText } from './themed-text';
 import { ToolFrameProvider } from './tool-frame';
 
 /** Wide enough for the tool and a notes column side by side. */
@@ -66,7 +66,7 @@ export function ToolPage({ title, intro, children, notes, after, wide }: { title
               {entry.group.toUpperCase()} TOOL
             </ThemedText>
           ) : null}
-          <ThemedText style={[styles.title, phone && styles.titlePhone]}>{title}</ThemedText>
+          <ThemedText {...heading(1)} style={[styles.title, phone && styles.titlePhone]}>{title}</ThemedText>
           <ThemedText themeColor="textSecondary" style={{ maxWidth: 760 }}>
             {intro}
           </ThemedText>

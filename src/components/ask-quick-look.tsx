@@ -822,6 +822,7 @@ function Body({ card, big }: { card: LookCard; big?: boolean }) {
           id={`exp:${card.url}`}
           icon="🎟️"
           height={200}
+          alt={card.title}
           standIn={standInFor("activity", "tour", card.title)}
           now
         />

@@ -10,7 +10,7 @@ export default function BookDirectTool() {
   usePageMeta({ title: 'Book a hotel direct or on Booking.com or Expedia?', description: 'Type the room rate and nights to compare what Marriott, Hilton, Hyatt or IHG points are worth against a Booking.com Genius discount and Expedia OneKeyCash.' });
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         wide
         title="Book direct or a booking site?"

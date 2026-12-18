@@ -7,7 +7,7 @@
  * (Amazon only allows prices from its own API), and every page that shows picks shows AMAZON_DISCLOSURE.
  */
 import type { LineIconName } from '@/components/line-icon';
-import { plugVerdict, type Power, voltageVerdict } from '@/lib/power-data';
+import { plugVerdict, type Power, voltageVerdict } from './power-data';
 
 /** Amazon Associates store/tracking ID. Public by design: it appears in every link. */
 export const AMAZON_TAG = 'ec805-20';

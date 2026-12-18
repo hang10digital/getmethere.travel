@@ -18,7 +18,7 @@ import { HowPeopleGetHere, TopRoutes } from '@/components/route-ui';
 import { CityMissing, CitySection, DayPreview, dayTripsHref, daysHref, HowPeoplePlan, listsHref, MONTH_LETTERS, type PlanStat, staysHref, thingsHref, eatHref, experiencesHref, tripsHref, useCity } from '@/components/city-ui';
 import { ExperienceTile } from '@/components/ideas-ui';
 import { CardGrid, Photo, PlaceCard } from '@/components/place-card';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
 import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -57,7 +57,21 @@ import { LookGroup } from '@/components/look-group';
 export default function CityScreen() {
   const { city, loading, error } = useCity();
   usePageTitle(city?.name);
-  usePageMeta(city ? { title: `${city.name} travel guide`, description: `Plan a trip to ${city.name}: things to do, where to eat and stay, neighbourhoods, sample days and real itineraries from travellers.` } : null);
+  usePageMeta(
+    city
+      ? {
+          title: `${city.name} travel guide`,
+          description: `Plan a trip to ${city.name}: things to do, where to eat and stay, neighbourhoods, sample days and real itineraries from travellers.`,
+          type: 'website',
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@type': ['City', 'TouristDestination'],
+            name: city.name,
+            ...(city.country ? { containedInPlace: { '@type': 'Country', name: city.country } } : {}),
+          },
+        }
+      : null,
+  );
   const areas = useCityAreas(city);
   const { lists } = useCityLists(city?.key);
   const cover = useCityCover(city);
@@ -99,12 +113,12 @@ export default function CityScreen() {
       {editingPhoto ? <CityCoverEditor city={city} current={cover} onClose={() => setEditingPhoto(false)} /> : null}
 
       <View style={heroUp}>
-        <Photo id={city.key} url={cover?.url} icon="📍" height={300} hero />
+        <Photo id={city.key} url={cover?.url} icon="📍" height={300} alt={city.country ? `${city.name}, ${city.country}` : city.name} hero />
         <HeroTop links={[{ label: '← All cities', href: '/world' }]}>
           <AdminEditButton label="Edit photo" onPress={() => setEditingPhoto(true)} />
         </HeroTop>
         <View style={styles.heroText}>
-          <ThemedText style={styles.heroTitle} numberOfLines={city.country ? 1 : 2}>
+          <ThemedText {...heading(1)} style={styles.heroTitle} numberOfLines={city.country ? 1 : 2}>
             {city.name}
           </ThemedText>
           {city.country ? (

@@ -45,7 +45,7 @@ export default function VisaChecker() {
 
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         wide
         title="Visa checker"

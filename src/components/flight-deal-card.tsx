@@ -48,7 +48,7 @@ export function FlightDealCard({ deal: d, dream, points }: { deal: FlightDeal; d
             left={
               <View style={styles.chip}>
                 {d.airlineCode ? (
-                  <Image source={{ uri: airlineLogoUrl(d.airlineCode) }} style={styles.logo} contentFit="contain" accessibilityIgnoresInvertColors />
+                  <Image source={{ uri: airlineLogoUrl(d.airlineCode) }} alt={`${d.airline} logo`} style={styles.logo} contentFit="contain" accessibilityIgnoresInvertColors />
                 ) : (
                   <LineIcon name="plane" color={theme.textSecondary} size={14} />
                 )}
@@ -117,7 +117,7 @@ export function FlightDealRow({ deal: d, dream, points, tag }: { deal: FlightDea
     <View style={[styles.listRow, { borderColor: theme.backgroundSelected }]}>
       <View style={styles.who}>
         {d.airlineCode ? (
-          <Image source={{ uri: airlineLogoUrl(d.airlineCode) }} style={styles.bigLogo} contentFit="contain" accessibilityIgnoresInvertColors />
+          <Image source={{ uri: airlineLogoUrl(d.airlineCode) }} alt={`${d.airline} logo`} style={styles.bigLogo} contentFit="contain" accessibilityIgnoresInvertColors />
         ) : (
           <View style={styles.bigLogo} />
         )}
