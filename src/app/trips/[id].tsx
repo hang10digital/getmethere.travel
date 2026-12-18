@@ -354,6 +354,8 @@ export default function TripScreen() {
     link?: boolean;
     /** The general + Add (not a day's own +): a new stay starts on the first nights with nowhere to sleep. */
     auto?: boolean;
+    /** A quick-start button on an empty trip: the Add wizard opens on this kind. */
+    type?: 'travel' | 'stay' | 'activity';
   }>({ day: null, idea: false });
   const [coverBusy, setCoverBusy] = useState(false);
   // Options the group votes on: the plan being compared with another, the upsell when the trip has no
@@ -1839,8 +1841,39 @@ export default function TripScreen() {
 
       {tab === 'itinerary' && !ownLayout && view !== 'calendar' && (
         <View style={{ gap: Spacing.three }}>
-          {days.length === 0 &&
-            (editable ? (
+          {editable && !contributor && items.length === 0 ? (
+            // An empty trip, with or without dates (Mark, 2026-12-18): one tap to the big pieces.
+            <Card style={{ alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.four }}>
+              <ThemedText style={{ fontSize: 32, lineHeight: 38 }}>🧳</ThemedText>
+              <ThemedText type="smallBold" style={{ fontSize: 18 }}>
+                Nothing planned yet
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary" style={{ textAlign: 'center' }}>
+                Start with the big pieces. Find them here, or add ones you&apos;ve booked.
+              </ThemedText>
+              <View style={styles.quickStart}>
+                {(
+                  [
+                    ['travel', '✈️ Flights'],
+                    ['stay', '🏨 Where to stay'],
+                    ['activity', '📍 Things to do'],
+                  ] as const
+                ).map(([type, label]) => (
+                  <Button
+                    key={type}
+                    label={label}
+                    variant="secondary"
+                    onPress={() => {
+                      setAddDefaults({ day: days.includes(addToday) ? addToday : null, idea: false, auto: true, type });
+                      setAdding(true);
+                    }}
+                  />
+                ))}
+              </View>
+              <Button label="+ Add anything" variant="tertiary" onPress={addNew} style={{ alignSelf: "center" }} />
+            </Card>
+          ) : days.length === 0 ? (
+            editable ? (
               <Card style={{ alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.five }}>
                 <ThemedText style={{ fontSize: 32, lineHeight: 38 }}>🧳</ThemedText>
                 <ThemedText type="smallBold" style={{ fontSize: 18 }}>
@@ -1853,7 +1886,8 @@ export default function TripScreen() {
               </Card>
             ) : (
               <ThemedText themeColor="textSecondary">Nothing scheduled yet.</ThemedText>
-            ))}
+            )
+          ) : null}
           {days.map((day, index) => {
             const dayItems = shown.filter((i) => i.day === day).sort(byTime);
             // Items that span days show up on every day they cover: stays each night and at check-out,
@@ -2199,7 +2233,7 @@ export default function TripScreen() {
                     )
                   : undefined
               }
-              key={`${addDefaults.day}-${addDefaults.time}-${addDefaults.idea}-${addDefaults.optionOf?.id ?? ''}-${addDefaults.preset ? 'car' : ''}-${addDefaults.link ? 'link' : ''}`}
+              key={`${addDefaults.type ?? ''}-${addDefaults.day}-${addDefaults.time}-${addDefaults.idea}-${addDefaults.optionOf?.id ?? ''}-${addDefaults.preset ? 'car' : ''}-${addDefaults.link ? 'link' : ''}`}
               startWithLink={addDefaults.link}
               linkForm={
                 isPlanner && !addDefaults.optionOf && !addDefaults.preset ? (
@@ -2219,6 +2253,7 @@ export default function TripScreen() {
               defaultCategory={addDefaults.optionOf?.category}
               defaultSubtype={addDefaults.optionOf?.subtype}
               defaultDay={addDefaults.day}
+              startType={addDefaults.type}
               openNights={addDefaults.auto ? openNights(items, days, { from: days.includes(addToday) ? addToday : undefined }) : null}
               defaultTime={addDefaults.time}
               defaultCurrency={newPriceCurrency}
@@ -2321,6 +2356,7 @@ function Tabs({ tabs, value, onChange }: { tabs: { value: Tab; label: string }[]
 /** Where a day happens: its plans' places in order, else where you sleep. */
 
 const styles = StyleSheet.create({
+  quickStart: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: Spacing.two, marginTop: Spacing.one },
   checkSheet: { gap: Spacing.three, borderRadius: 20, padding: Spacing.four, width: '100%', maxWidth: 560, alignSelf: 'center' },
   checkSheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.five },

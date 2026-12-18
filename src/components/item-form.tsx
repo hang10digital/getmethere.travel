@@ -72,6 +72,7 @@ export function ItemForm({
   preset,
   defaultDay,
   openNights,
+  startType,
   defaultTime,
   onSave,
   onCancel,
@@ -136,6 +137,8 @@ export function ItemForm({
   defaultDay?: string | null;
   /** The first nights with nowhere to sleep: where a new stay starts (check-in and check-out). */
   openNights?: { day: string; endDay: string } | null;
+  /** The wizard skips "what kind?" and starts on this kind (the empty trip's quick-start buttons). */
+  startType?: Category;
   /** For a new item: a starting time, e.g. after the day's last plan. */
   defaultTime?: string;
   /** Saves the item; a new item's id comes back so picked tickets can be attached to it. */
@@ -746,6 +749,14 @@ export function ItemForm({
       setEndTime('');
     } else if (!day && defaultDay) setDay(defaultDay);
   };
+  // Opened from a quick-start button: straight to that kind's next step.
+  const startedType = useRef(false);
+  useEffect(() => {
+    if (!wiz || !startType || startedType.current) return;
+    startedType.current = true;
+    chooseType(startType);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on open
+  }, []);
   const shortDay = (iso: string) =>
     new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
   const ideaDateFields = (

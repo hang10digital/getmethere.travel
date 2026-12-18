@@ -198,11 +198,11 @@ export function TripFinder({
   const q = query.trim();
   const scope = useMemo(() => searchScope(here, cities), [here, cities]);
   useEffect(() => {
-    if (q.length < 2 || !scope) return;
+    if (q.length < 2) return;
     let live = true;
     const category = focus === 'stay' || focus === 'activity' ? focus : undefined;
     const t = setTimeout(() => {
-      void Promise.all(scope.near.map((near) => searchCatalog(q, { near, limit: 10, category }))).then((all) => {
+      void Promise.all(scope.near.map((near) => searchCatalog(q, { near: near || undefined, limit: 10, category }))).then((all) => {
         if (!live) return;
         const seen = new Set<string>();
         const hits = all.flat().filter((h) => scope.fits(h) && !seen.has(h.placeKey) && seen.add(h.placeKey));
@@ -222,9 +222,9 @@ export function TripFinder({
     const local = (focus === 'stay' ? [sections.stays] : Object.entries(sections).filter(([k]) => focus !== 'activity' || k !== 'stays').map(([, v]) => v))
       .flat()
       .filter((e) => fits(e) && !seen.has(e.name.toLowerCase()) && seen.add(e.name.toLowerCase()));
-    const more = (catalog?.q === q && catalog.key === scope?.key ? catalog.hits : []).filter((c) => !seen.has(c.name.toLowerCase())).map(catalogEntry);
+    const more = (catalog?.q === q && catalog.key === scope.key ? catalog.hits : []).filter((c) => !seen.has(c.name.toLowerCase())).map(catalogEntry);
     return [...local, ...more].slice(0, 30);
-  }, [q, sections, catalog, focus, scope?.key]);
+  }, [q, sections, catalog, focus, scope.key]);
 
   // Already on the trip (same name), so it isn't added twice by mistake.
   const onTrip = (name: string) => {
@@ -252,14 +252,18 @@ export function TripFinder({
   const townStop = (e: Entry) => {
     const town = cityKeyOf(e.plans?.[0]?.details.location ?? undefined);
     const own = stopOf(cities.find((c) => c.key === town));
-    return own.length ? own : stopOf(here);
+    if (own.length) return own;
+    const tab = stopOf(here);
+    // One town on a trip with dates but no plans yet: every day of the trip is in it.
+    return tab.length || cities.length > 1 ? tab : days;
   };
   // A stay goes on for its nights: the first nights in that town with nowhere to sleep yet, else the
   // town's whole stretch (switching hotels). Not a one-night stay on whatever day the sheet opened on.
   const nightsFor = (e: Entry): { day: string; endDay: string } | null => {
     if (e.plans?.[0]?.category !== 'stay' || rowPicked) return null;
     const stop = townStop(e);
-    if (stop.length < 2) return null;
+    // A trip with dates but no towns yet: its first open nights, from today on during the trip.
+    if (stop.length < 2) return days.length > 1 ? openNights(items, days, { from: days.includes(today) ? today : undefined }) : null;
     return openNights(items, days, { from: stop[0], to: stop[stop.length - 1] }) ?? { day: stop[0], endDay: stop[stop.length - 1] };
   };
   const dayFor = (e: Entry): string | null => {
@@ -644,7 +648,7 @@ export function TripFinder({
         />
       ) : searched ? (
         <>
-          {list(searched, catalog?.q === q && catalog.key === scope?.key ? `Nothing called “${q}” near ${here?.name ?? 'here'} yet.` : 'Searching…')}
+          {list(searched, catalog?.q === q && catalog.key === scope.key ? `Nothing called “${q}” near ${here?.name ?? 'here'} yet.` : 'Searching…')}
           {askRow}
         </>
       ) : kind === 'top' ? (
@@ -713,8 +717,9 @@ export function TripFinder({
  * the trip's own cities plus anything our map puts inside that country. Catalog hits from anywhere else
  * are dropped.
  */
-function searchScope(here: TripCity | undefined, cities: TripCity[]): { key: string; near: string[]; fits: (h: CatalogPlace) => boolean } | undefined {
-  if (!here) return undefined;
+function searchScope(here: TripCity | undefined, cities: TripCity[]): { key: string; near: string[]; fits: (h: CatalogPlace) => boolean } {
+  // No town picked yet (a brand new trip): search everywhere, as before.
+  if (!here) return { key: '', near: [''], fits: () => true };
   const cityOfHit = (h: CatalogPlace) => h.placeKey.slice(0, h.placeKey.indexOf('/'));
   const wide = resolvePlace(here.name, { gazetteer: false });
   if (!wide || wide.kind === 'city' || wide.kind === 'airport')
