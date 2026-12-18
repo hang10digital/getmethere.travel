@@ -44,6 +44,10 @@
       "destination": "/api/trip-calendar?t=:token"
     },
     {
+      "source": "/google:code.html",
+      "destination": "/api/site-verify?f=google:code.html"
+    },
+    {
       "source": "/llms.txt",
       "destination": "/api/llms"
     },
@@ -232,6 +236,9 @@
     "api/points-watch.ts": {
       "includeFiles": ".env",
       "maxDuration": 120
+    },
+    "api/site-verify.ts": {
+      "includeFiles": ".env"
     }
   },
   "crons": [

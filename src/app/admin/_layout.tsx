@@ -4,6 +4,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Card, Screen } from '@/components/ui';
 import { useIsAdmin } from '@/lib/admin';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
+import { markAdminBrowser } from '@/lib/tracking';
 
 /**
  * Admin area. This check only decides what to render: every admin read and write is a database
@@ -27,5 +28,7 @@ export default function AdminLayout() {
       </Screen>
     );
   }
+  // Admins' visits shouldn't count in Analytics or the Pixel (Admin → Tracking can turn this browser back on).
+  markAdminBrowser();
   return <Stack screenOptions={{ headerShown: false }} />;
 }

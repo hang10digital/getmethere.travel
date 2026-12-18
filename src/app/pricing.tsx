@@ -13,10 +13,13 @@ import { BUSINESS_PRICE_LABEL } from '@/lib/business';
 import { creditsInPlainTerms, draftCredits, useAiSettings } from '@/lib/ai-settings';
 import { formatCredits } from '@/lib/ai-trip';
 import { canSwitchPlanInApp, setPlan } from '@/lib/api';
-import { BIG_GROUP_LINE, COMPARE, FEATURE_HINTS, MONTHLY_ALLOWANCE, planById, TRAVELLER_PLANS as PLANS, USE_CREDITS, type CompareValue, type Plan } from '@/lib/plans';
+import { BIG_GROUP_LINE, COMPARE, FEATURE_HINTS, FOUNDING_OFFER, onFoundingPrice, MONTHLY_ALLOWANCE, planById, TRAVELLER_PLANS as PLANS, USE_CREDITS, type CompareValue, type Plan } from '@/lib/plans';
 import { selectCurrentUser, useStore } from '@/lib/store';
 import type { PlanId } from '@/lib/types';
 import { usePageMeta } from '@/lib/page-meta';
+
+/** "$19, $39 or $79". */
+const listOf = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`);
 
 /** The plan we point most people to. */
 const RECOMMENDED: PlanId = 'explorer';
@@ -64,9 +67,9 @@ export default function PricingScreen() {
       </View>
 
       <View style={styles.highlights}>
-        <Highlight icon="👥" eyebrow="Traveller · $19 a year" title="Plan it together" text="Invite up to 10 people, vote on options, split costs and settle up. Joining is free for everyone you invite." />
-        <Highlight icon="✈️" eyebrow="Explorer · $39 a year" title="Never miss a change" text="Alerts for gap nights, clashes and price drops, live gate and delay updates, and booking emails added for you." />
-        <Highlight icon="💎" eyebrow="Jetsetter · $99 a year" title="Get more from your points" text="Alerts for transfer bonuses, better card offers and expiring points, plus room for 150 trips and 50 people." />
+        <Highlight icon="👥" eyebrow={`Traveller · $${planById('traveller').pricePerYear} a year`} title="Plan it together" text="Invite up to 10 people, vote on options, split costs and settle up. Joining is free for everyone you invite." />
+        <Highlight icon="✈️" eyebrow={`Explorer · $${planById('explorer').pricePerYear} a year`} title="Never miss a change" text="Alerts for gap nights, clashes and price drops, live gate and delay updates, and booking emails added for you." />
+        <Highlight icon="💎" eyebrow={`Jetsetter · $${planById('jetsetter').pricePerYear} a year`} title="Get more from your points" text="Alerts for transfer bonuses, better card offers and expiring points, plus room for 150 trips and 50 people." />
       </View>
 
       {show === 'trips' && user?.plan === 'free' ? (
@@ -74,6 +77,17 @@ export default function PricingScreen() {
           <ThemedText type="smallBold">{`You’ve used the ${planById('free').tripLimit} trips that come with Free.`}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             Past trips count too, and you keep them all. Traveller plans up to 25 trips, and Explorer up to 50 and watches them for you.
+          </ThemedText>
+        </View>
+      ) : null}
+
+      {FOUNDING_OFFER ? (
+        <View style={[styles.limitNote, { borderColor: `${Accent}40`, backgroundColor: `${Accent}0F` }]}>
+          <ThemedText type="smallBold">Founding member prices, for a limited time</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {`Join now and pay ${listOf(PLANS.filter(onFoundingPrice).map((p) => `$${p.pricePerYear}`))} a year instead of ${listOf(
+              PLANS.filter(onFoundingPrice).map((p) => `$${p.listPricePerYear}`),
+            )}. Your price stays locked for as long as you stay subscribed.`}
           </ThemedText>
         </View>
       ) : null}
@@ -136,6 +150,12 @@ export default function PricingScreen() {
       <View style={styles.section}>
         <SectionHead title="Questions" />
         <View style={styles.faq}>
+          {FOUNDING_OFFER ? (
+            <Faq
+              q="What is a founding price?"
+              a="Paid plans cost less while we're new. Subscribe now and you keep that price for as long as your plan stays active, even after prices go up for new members. If you cancel and come back later, you pay the price at that time."
+            />
+          ) : null}
           <Faq q="Do trips I'm invited to count toward my limit?" a="No. Only trips you own count. Join as many friends' trips as you like." />
           <Faq q="Does everyone on a trip need a paid plan?" a="No. One paid planner can invite the whole group. Friends on Free can join, plan, vote and comment." />
           <Faq q="Are the points guides free?" a="Yes. Program guides, how-tos and the Wallet (type in your cards, status and balances) are free for everyone. Points deals, calculators and balances that update from statement emails come with Explorer and up." />
@@ -216,6 +236,7 @@ function PlanCard({
   const canChoose = !current && (free ? !signedIn || canSwitchPlanInApp : canSwitchPlanInApp);
   const label = current ? 'Your plan' : free ? (signedIn ? 'Choose Free' : 'Start free') : canSwitchPlanInApp ? `Choose ${p.name}` : 'Coming soon';
   const highlight = recommended && !current;
+  const founding = onFoundingPrice(p);
   return (
     <View
       style={[
@@ -236,12 +257,21 @@ function PlanCard({
       </ThemedText>
       <View style={styles.priceRow}>
         <ThemedText style={styles.price}>${p.pricePerYear}</ThemedText>
+        {founding ? (
+          <ThemedText themeColor="textSecondary" accessibilityLabel={`Regular price $${p.listPricePerYear}`} style={styles.listPrice}>
+            ${p.listPricePerYear}
+          </ThemedText>
+        ) : null}
         <ThemedText type="small" themeColor="textSecondary" style={{ marginBottom: 8 }}>
           {free ? 'forever' : '/ year'}
         </ThemedText>
       </View>
-      <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: -Spacing.two }} numberOfLines={1}>
-        {free ? 'No card needed' : `About $${(p.pricePerYear / 12).toFixed(2)}/mo, billed yearly`}
+      <ThemedText
+        type={founding ? 'smallBold' : 'small'}
+        themeColor={founding ? undefined : 'textSecondary'}
+        style={[{ marginTop: -Spacing.two }, founding && { color: Accent }]}
+        numberOfLines={1}>
+        {free ? 'No card needed' : founding ? 'Founding price, locked in' : `About $${(p.pricePerYear / 12).toFixed(2)}/mo, billed yearly`}
       </ThemedText>
 
       <Pressable
@@ -353,6 +383,11 @@ function CompareTable({ aiCell }: { aiCell: (id: PlanId) => string }) {
               </ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
                 {p.pricePerYear === 0 ? '$0' : `$${p.pricePerYear}/yr`}
+                {onFoundingPrice(p) ? (
+                  <ThemedText type="small" themeColor="textSecondary" style={{ textDecorationLine: 'line-through', opacity: 0.7 }}>
+                    {` $${p.listPricePerYear}`}
+                  </ThemedText>
+                ) : null}
               </ThemedText>
             </View>
           ))}
@@ -401,6 +436,7 @@ const styles = StyleSheet.create({
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, minHeight: 26 },
   priceRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
   price: { fontSize: 44, lineHeight: 50, fontWeight: '700', letterSpacing: -1 },
+  listPrice: { fontSize: 22, lineHeight: 28, marginBottom: 7, textDecorationLine: 'line-through', opacity: 0.7 },
   cta: { borderRadius: Radius.button, paddingVertical: 12, alignItems: 'center' },
   checkRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
   checkMark: { width: 18, textAlign: 'center' },

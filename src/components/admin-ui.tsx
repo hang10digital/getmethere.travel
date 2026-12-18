@@ -51,6 +51,7 @@ const SECTIONS: AdminSection[] = [
     label: 'Setup',
     tabs: [
       { href: '/admin/status', label: 'Status' },
+      { href: '/admin/tracking', label: 'Tracking' },
       { href: '/admin/ai', label: 'AI' },
       { href: '/admin/activity', label: 'Activity' },
     ],

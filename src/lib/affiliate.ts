@@ -9,6 +9,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
 import { supabase } from './supabase';
+import { trackEvent } from './tracking';
 import { ticketForExperience } from './ticket-catalog';
 
 const SITE_URL = process.env.EXPO_PUBLIC_SITE_URL ?? 'https://getmetheretravel1.vercel.app';
@@ -33,6 +34,7 @@ export function logPartnerClick(url: string, source?: LinkSource) {
   } catch {
     return;
   }
+  trackEvent('partner_click', { brand, source });
   supabase.rpc('log_partner_click', { brand, source: source ?? null }).then(
     () => undefined,
     () => undefined,

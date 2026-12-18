@@ -1,6 +1,6 @@
 /// <reference types="node" />
 /**
- * Site switches set in Admin → Status (site_settings in admin-tools.sql), for server functions.
+ * Site switches set in Admin → Status (site_switches table), for server functions.
  * Falls back to the code defaults in src/lib/pro-flag.ts when the table isn't there or can't be read.
  * Cached for a minute per server instance.
  */
@@ -16,7 +16,7 @@ async function settings(): Promise<Record<string, unknown>> {
   const c = supabaseConfig();
   if (c) {
     try {
-      const res = await fetch(`${c.url}/rest/v1/site_settings?select=key,value`, { headers: { apikey: c.key, authorization: `Bearer ${c.key}` } });
+      const res = await fetch(`${c.url}/rest/v1/site_switches?select=key,value`, { headers: { apikey: c.key, authorization: `Bearer ${c.key}` } });
       if (res.ok) for (const r of (await res.json()) as { key: string; value: unknown }[]) values[r.key] = r.value;
     } catch {
       // Keep the defaults.

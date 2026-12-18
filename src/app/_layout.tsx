@@ -23,6 +23,7 @@ import { loadSiteContent, usePageContentVersion } from '@/lib/site-content';
 import { loadSiteSettings } from '@/lib/site-settings';
 import { loadTicketLinks } from '@/lib/ticket-links';
 import { SiteBannerBar } from '@/components/site-banner';
+import { TrackingHost } from '@/components/tracking-host';
 
 export default function RootLayout() {
   const scheme = useScheme();
@@ -86,6 +87,8 @@ export default function RootLayout() {
         <BottomTabs />
         {/* New accounts: opens the first-run welcome once (src/app/welcome.tsx). */}
         <WelcomeHost />
+        {/* Admin → Tracking tags (GA4, Tag Manager, Meta Pixel, pasted code) and the cookie banner. */}
+        <TrackingHost />
       </ThemedView>
     </ThemeProvider>
   );
