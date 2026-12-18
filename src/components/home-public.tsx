@@ -1,3 +1,4 @@
+import { PhotoScrim, onPhotoText } from '@/components/photo-scrim';
 import { Image } from '@/components/image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link, router } from 'expo-router';
@@ -61,22 +62,18 @@ export function PublicHome() {
   return (
     <>
       {/* Phones: edge to edge and up to the header, like the signed-in slider. */}
-      <View style={[s.hero, { height: phone ? 440 : wide ? 500 : 460 }, phone && { borderRadius: 0, marginHorizontal: -Spacing.four, marginTop: -Spacing.four }]}>
+      <View style={[s.hero, { height: phone ? 360 : wide ? 500 : 460 }, phone && { borderRadius: 0, marginHorizontal: -Spacing.four, marginTop: -Spacing.four }]}>
         <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
         {photo ? <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} /> : null}
-        <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0.78)']} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+        <PhotoScrim reach={0.65} />
         <View style={[s.heroText, phone && { padding: Spacing.four, paddingBottom: Spacing.five }]}>
-          <ThemedText style={s.kicker}>TRIP PLANNING FOR PEOPLE WHO LOVE TO TRAVEL</ThemedText>
           <ThemedText style={[s.headline, phone && { fontSize: 34, lineHeight: 39 }]}>Plan the trip. Find the deal. Go together.</ThemedText>
-          <ThemedText style={[s.pitch, phone && { fontSize: 15, lineHeight: 21 }]}>
-            Copy trips real travellers took, get a whole itinerary from the AI Planner, and keep flights, stays and tickets in one place. Free to start.
-          </ThemedText>
-          <View style={[s.ctas, { justifyContent: 'flex-start' }]}>
+          <View style={[s.ctas, { justifyContent: 'flex-start', alignItems: 'center' }]}>
             <Pressable accessibilityRole="button" onPress={() => router.push('/sign-in')} style={s.ctaPrimary}>
-              <ThemedText style={s.ctaPrimaryText}>Create a free account</ThemedText>
+              <ThemedText style={s.ctaPrimaryText}>Start free</ThemedText>
             </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => router.push('/trips/ai')} style={s.ctaGhost}>
-              <ThemedText style={s.ctaGhostText}>✨ Plan with AI</ThemedText>
+            <Pressable accessibilityRole="link" onPress={() => router.push('/trips/ai')} hitSlop={8}>
+              <ThemedText style={s.ctaLink}>✨ Plan with AI</ThemedText>
             </Pressable>
           </View>
         </View>
@@ -178,11 +175,12 @@ const s = StyleSheet.create({
   hero: { borderRadius: 24, overflow: 'hidden', backgroundColor: '#1d2a30', justifyContent: 'flex-end' },
   heroText: { padding: Spacing.five, paddingBottom: Spacing.six, gap: Spacing.two, maxWidth: 760 },
   kicker: { color: 'rgba(255,255,255,0.9)', fontSize: 12, lineHeight: 16, fontWeight: '800', letterSpacing: 1.3 },
-  headline: { color: '#ffffff', fontSize: 50, lineHeight: 56, fontWeight: '800' },
+  headline: { color: '#ffffff', ...onPhotoText, fontSize: 50, lineHeight: 56, fontWeight: '800' },
   pitch: { color: 'rgba(255,255,255,0.92)', fontSize: 17, lineHeight: 24, maxWidth: 600 },
   ctas: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: Spacing.three, marginTop: Spacing.two },
   ctaPrimary: { backgroundColor: Accent, borderRadius: 12, paddingHorizontal: 20, paddingVertical: 13 },
   ctaPrimaryText: { color: '#ffffff', fontSize: 16, lineHeight: 20, fontWeight: '700' },
+  ctaLink: { color: '#ffffff', fontSize: 16, lineHeight: 20, fontWeight: '700', ...onPhotoText },
   ctaGhost: { backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 12, paddingHorizontal: 20, paddingVertical: 13 },
   ctaGhostText: { color: '#10302a', fontSize: 16, lineHeight: 20, fontWeight: '700' },
   steps: { flexDirection: 'row', gap: Spacing.three },

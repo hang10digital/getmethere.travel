@@ -136,7 +136,7 @@ export function BottomTabs() {
       <View
         accessibilityRole="tablist"
         style={[styles.bar, { height: TAB_BAR + insets.bottom, paddingBottom: insets.bottom, backgroundColor: theme.background, borderTopColor: theme.backgroundSelected }]}>
-        <Tab label="Travel" icon="route" on={trips && !alerts} badge={waiting} onPress={() => go('/trips')} />
+        <Tab label="Travel" icon="route" on={trips && !alerts} badge={waiting} onPress={() => (user ? go('/trips') : askToJoin({ reason: 'trips', resume: () => router.push('/trips' as never) }))} />
         {/* In a section, the tab names it (Hotels, Flights...), so you always know where you are. */}
         <Tab label={cur?.label ?? 'Browse'} icon={cur?.icon ?? 'compass'} on={!!section || sheet} onPress={() => setSheet(true)} />
         <Pressable
