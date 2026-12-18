@@ -42,4 +42,4 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## App help map (keep it current)
 
-Ask AI answers "where is… / can I… / what plan do I need" questions, and Help & support shows quick answers, from `src/lib/app-help.ts`. Whenever you add, move, rename or remove a feature or page, or change which plans get it, add, fix or remove its line there (where it is in the words on screen, a one-line how-to, plan gates from `plans.ts`). Then run `npm run check:help` with typecheck and lint: it fails when a help line opens a page that no longer exists, or a new top-level page has no line.
+Ask AI answers "where is… / can I… / what plan do I need" questions, and the Help & support articles (/support/articles/<id>) are built, from `src/lib/app-help.ts`. Whenever you add, move, rename or remove a feature or page, or change which plans get it, add, fix or remove its line there (where it is in the words on screen, a one-line how-to, plan gates from `plans.ts`). Then run `npm run check:help` with typecheck and lint: it fails when a help line opens a page that no longer exists, or a new top-level page has no line.

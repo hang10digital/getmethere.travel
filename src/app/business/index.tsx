@@ -415,7 +415,7 @@ function FindYourPlace() {
       {q.trim().length >= 3 && searched === q.trim() && !shown.length ? (
         <ThemedText type="small" themeColor="textSecondary">
           No place by that name yet. A place gets a page once a traveller adds it to a trip; until then, write to us through{' '}
-          <Link href="/support">
+          <Link href="/support/contact">
             <ThemedText type="small" style={{ color: Accent }}>
               Help & support
             </ThemedText>

@@ -5,8 +5,8 @@ import type { PlanId } from './types';
 /**
  * The app help map: every feature someone might ask "where is…" or "can I…" about, the page it lives on, who can
  * use it and a one-line how-to. Ask AI answers "how do I use getmethere" questions from it (api/ask.ts: free,
- * instant answers with an Open card, and the app_help tool for mixed questions), and Help & support (/support)
- * shows it as quick answers above the contact form.
+ * instant answers with an Open card, and the app_help tool for mixed questions), and the Help centre (/support)
+ * shows each line as a help article (/support/articles/<id>), grouped into topics (/support/topics/<group>).
  *
  * KEEP IT CURRENT: when you add, move or rename a feature (or change who can use it), add or fix its line here.
  * Plan gates come from the constants in plans.ts, so they follow the code. Only list what the code does today.
@@ -15,18 +15,22 @@ import type { PlanId } from './types';
  */
 export type HelpGroup = 'account' | 'profile' | 'trips' | 'together' | 'ai' | 'flights' | 'points' | 'alerts' | 'explore' | 'pros';
 
-export const HELP_GROUPS: { id: HelpGroup; label: string }[] = [
-  { id: 'trips', label: 'Planning trips' },
-  { id: 'together', label: 'Travelling together' },
-  { id: 'ai', label: '✨ AI and Travel credits' },
-  { id: 'profile', label: 'Your profile' },
-  { id: 'account', label: 'Account, plan and settings' },
-  { id: 'flights', label: 'Flights and hotels' },
-  { id: 'points', label: 'Points, wallet and documents' },
-  { id: 'alerts', label: 'Alerts' },
-  { id: 'explore', label: 'Exploring' },
-  { id: 'pros', label: 'Planners and businesses' },
+export const HELP_GROUPS: { id: HelpGroup; label: string; note: string }[] = [
+  { id: 'trips', label: 'Planning trips', note: 'Making a trip, adding plans, ideas, the itinerary and trip tools.' },
+  { id: 'together', label: 'Travelling together', note: 'Inviting people, roles, chat, polls and splitting costs.' },
+  { id: 'ai', label: '✨ AI and Travel credits', note: 'The AI trip planner, Ask AI and how Travel credits work.' },
+  { id: 'profile', label: 'Your profile', note: 'Your public profile, travel map, badges and who sees what.' },
+  { id: 'account', label: 'Account, plan and settings', note: 'Signing in, your plan and billing, preferences and your data.' },
+  { id: 'flights', label: 'Flights and hotels', note: 'Searching flights and hotels, lounges, airports and booking.' },
+  { id: 'points', label: 'Points, wallet and documents', note: 'Your cards and status, points tools and travel documents.' },
+  { id: 'alerts', label: 'Alerts', note: 'Fare alerts, notifications and what we tell you about.' },
+  { id: 'explore', label: 'Exploring', note: 'Cities, places, lists, sample days, guides and saving things.' },
+  { id: 'pros', label: 'Planners and businesses', note: 'Tools for travel planners and claiming a business listing.' },
 ];
+
+/** Help centre pages: /support/topics/<group> and /support/articles/<id>. */
+export const helpTopicPath = (g: HelpGroup) => `/support/topics/${g}`;
+export const helpArticlePath = (h: Pick<AppHelp, 'id'>) => `/support/articles/${h.id}`;
 
 export type AppHelp = {
   id: string;
@@ -227,9 +231,9 @@ const ALL_HELP: AppHelp[] = [
     id: 'support',
     title: 'Help & support',
     group: 'account',
-    path: '/support',
-    where: 'Account menu → Help & support, or the footer on any page',
-    how: 'Send us a question, a problem or an idea and a real person replies. Your requests and our replies stay on that page.',
+    path: '/support/contact',
+    where: 'Account menu → Help & support → Contact support, or the footer on any page',
+    how: 'Help & support has help articles by topic. To reach a person, tap Contact support and send a question, a problem or an idea; your requests and our replies stay on that page.',
     keywords: ['support', 'contact', 'contact you', 'contact us', 'help', 'report a bug', 'bug', 'problem with the app', 'something is broken', 'talk to a person', 'customer service', 'feedback', 'suggestion', 'feature request'],
     ask: 'How do I contact support?',
   },
@@ -981,5 +985,5 @@ export function appHelpText(h: AppHelp, plan?: string | null): string {
   return [`${h.title}. Where: ${h.where}.`, h.how, gate ? `Plans: ${gate}.${plan ? ` ${planLine(h, plan)}` : ''}` : 'Plans: every plan.'].join(' ');
 }
 
-/** Lines for the Help & support page: popular ones first. */
+/** Popular questions on the Help centre home. */
 export const POPULAR_HELP = ['profile', 'share-trip', 'invite', 'documents', 'new-trip', 'add-plans', 'email-in', 'plan', 'credits', 'delete-account', 'fare-alerts', 'print'];

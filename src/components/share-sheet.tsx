@@ -360,7 +360,7 @@ export function ShareSheet({
               compact
               icon="👥"
               plans={cap! < 20 ? 'Explorer and Jetsetter' : cap! < 50 ? 'Jetsetter' : 'Big groups'}
-              secondary={cap! >= 50 ? { label: 'Get in touch', href: '/support?from=big-group' } : undefined}
+              secondary={cap! >= 50 ? { label: 'Get in touch', href: '/support/contact?from=big-group' } : undefined}
               title={`This trip is full: ${headcount.count} of ${cap} people`}
               text={
                 cap! < 20
