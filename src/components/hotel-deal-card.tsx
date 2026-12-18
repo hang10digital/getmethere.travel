@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { CardStats } from '@/components/card-stats';
 import { DealCard, usePlanTrip } from '@/components/deal-card';
+import { HoverHint } from '@/components/hover-hint';
 import { LineIcon, type LineIconName } from '@/components/line-icon';
 import { useThingStats } from '@/components/heart-button';
 import { Photo, standInFor } from '@/components/place-card';
@@ -35,13 +36,7 @@ export function HotelDealCard({ deal: d, wallet, dream, hasCityPage }: { deal: H
       badge={dream ? '★ Dream list' : undefined}
       facts={d.note}
       book={booking ? { label: booking.label, onPress: () => openPartner(booking.url, 'hotels') } : undefined}
-      extra={
-        chain?.status ? (
-          <ThemedText type="small" numberOfLines={1} style={{ color: Accent }}>
-            You earn {chain.program.name} points here
-          </ThemedText>
-        ) : null
-      }
+      titleMark={chain?.status ? <EarnCheck program={chain.program.name} status={chain.status} /> : null}
       tripTitle={`${d.city} trip`}
       items={hotelDealItems(d)}
       heart={{ kind: 'place', key: placeKeyOf(d.name, d.city), name: d.name, category: 'stay', subtype: sub, location: d.city }}
@@ -52,6 +47,19 @@ export function HotelDealCard({ deal: d, wallet, dream, hasCityPage }: { deal: H
       look={hotelLook(d)}
       more={hasCityPage ? { href: `/places/${citySlug(cityKeyOf(d.city) ?? d.city)}/stays`, label: `${d.city} hotels` } : undefined}
     />
+  );
+}
+
+/**
+ * A small green check right after the hotel's name when your Wallet has its chain: hovering it says
+ * "You earn Marriott Bonvoy points here", so the card needs no extra line and the buttons stay put.
+ */
+function EarnCheck({ program, status }: { program: string; status: string }) {
+  const label = `You earn ${program} points here${status === 'member' ? '' : ` (${status} status)`}`;
+  return (
+    <HoverHint label={label} style={styles.earn}>
+      <LineIcon name="check" color="#fff" size={11} />
+    </HoverHint>
   );
 }
 
@@ -145,6 +153,7 @@ function Pill({ icon, text, accent }: { icon?: LineIconName; text: string; accen
 }
 
 const styles = StyleSheet.create({
+  earn: { width: 16, height: 16, borderRadius: 8, backgroundColor: Accent, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
