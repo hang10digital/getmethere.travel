@@ -36,7 +36,7 @@ export const PLANS: Plan[] = [
     pricePerYear: 0,
     tripLimit: 3,
     audience: 'Find, book and try planning',
-    features: ['Up to 3 trips', "Join friends' trips", '1 fare alert', '50 MB files per trip', 'Itinerary, budget, map', 'Trip check on the trip', 'AI planner and Ask AI', 'Flight and hotel search', 'Deals and booking links', 'Travel-day reminders', 'Wallet: cards and status'],
+    features: ['Up to 3 trips', "Join friends' trips", '1 fare alert', '50 MB files per trip', 'Itinerary, budget, map', 'Route builder', 'Trip check on the trip', 'AI planner and Ask AI', 'Flight and hotel search', 'Deals and booking links', 'Travel-day reminders', 'Wallet: cards and status'],
   },
   {
     id: 'traveller',
@@ -108,6 +108,7 @@ export const COMPARE: CompareSection[] = [
     title: 'Plan your trips',
     rows: [
       { label: 'Trips you own', hint: 'Past trips count too. Trips you were invited to never count.', values: { free: '3', traveller: '25', explorer: '50', jetsetter: '150', planner: '1,000' } },
+      { label: 'Route builder: cities, nights and the hops between', hint: 'Lay out which towns to stay in, for how many nights and how you get between them, on a map. Then make it a trip.', values: all() },
       { label: 'Itinerary: day by day, calendar, Today', values: all() },
       { label: 'Flights, stays and transport', hint: 'With times, codes, terminals and layovers.', values: all() },
       { label: 'Ideas, moved onto a day in one tap', values: all() },
@@ -158,6 +159,7 @@ export const COMPARE: CompareSection[] = [
     rows: [
       { label: 'Travel credits included', hint: 'Anyone can top up with a credit pack, Free included.', values: all('') },
       { label: 'AI trip planner', hint: 'Draft a whole trip, then change it by chat.', values: all() },
+      { label: 'AI route builder', hint: 'Describe the trip and AI suggests the towns, nights and how to get between them. A few Travel credits a route.', values: all() },
       { label: 'Ask AI: travel questions', hint: 'Answers with real flights, hotels and places, from the ✨ bubble on every page. They link to our guides and your own trips.', values: all() },
       { label: 'Trip assistant', hint: 'Ask about your trip; it suggests and fixes plans.', values: all() },
       { label: 'Forward booking emails into trips', hint: 'We read flights, stays and tickets and file them for you to add. Uses a few Travel credits per email.', values: pts() },
@@ -326,6 +328,7 @@ const n = (v: number) => v.toLocaleString('en-US');
 const A = MONTHLY_ALLOWANCE;
 export const FEATURE_HINTS: Record<string, string> = {
   'Up to 3 trips': 'Trips you own, past ones included. Trips you were invited to and archived trips never count.',
+  'Route builder': 'Pick the towns, nights in each and how you get between them on a map, or let AI suggest a route. Then make it a trip.',
   'Trip check on the trip': 'Finds nights with no stay, gaps between towns and clashes when you open a trip. Explorer and up also get alerts.',
   'Deals and booking links': 'Flight deals, hotel prices and tickets, with links to book. Always free.',
   "Join friends' trips": 'Joining a trip is free on every plan. Inviting people needs a paid plan.',
