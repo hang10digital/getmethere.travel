@@ -177,7 +177,7 @@ function CardPage({ g, card }: { g: CardGuide; card: CardProduct }) {
     <Screen overlay={phone ? <ApplyBar name={card.name} offer={offer} label="Apply" onApply={apply} /> : undefined}>
       <BackLink parent={{ label: 'Cards', href: '/rewards/cards' }} title={card.name} />
       <View style={[brandStyles.hero, { backgroundColor: theme.backgroundElement }]}>
-        <CardTile card={card} width={width < 520 ? 150 : 220} held={mine} />
+        <CardTile card={card} width={width < 520 ? 150 : 260} held={mine} />
         <View style={{ gap: 6, flexShrink: 1, flexGrow: 1, flexBasis: 240 }}>
           <ThemedText type="small" themeColor="textSecondary">
             Credit card · {card.issuer}
@@ -187,6 +187,8 @@ function CardPage({ g, card }: { g: CardGuide; card: CardProduct }) {
           </ThemedText>
           <ThemedText themeColor="textSecondary">{g.fee}</ThemedText>
           <RewardsStats kind="card" id={g.id} />
+        </View>
+        <View style={{ gap: Spacing.two, flexShrink: 1, flexGrow: 1, flexBasis: 260, maxWidth: phone ? undefined : 380, marginLeft: phone ? 0 : 'auto' }}>
           {offer ? (
             <View style={[styles.offerPill, { backgroundColor: AccentTint }]}>
               <ThemedText type="smallBold" style={{ color: Accent }}>
