@@ -62,11 +62,12 @@ export function PublicHome() {
   return (
     <>
       {/* Phones: edge to edge and up to the header, like the signed-in slider. */}
-      <View style={[s.hero, { height: phone ? 380 : wide ? 500 : 460 }, phone && { borderRadius: 0, marginHorizontal: -Spacing.four, marginTop: -Spacing.four }]}>
+      <View style={[s.hero, { height: phone ? 420 : wide ? 500 : 460 }, phone && { borderRadius: 0, marginHorizontal: -Spacing.four, marginTop: -Spacing.four }]}>
         <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
         {photo ? <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} /> : null}
-        <PhotoScrim reach={0.8} strong />
-        <View style={[s.heroText, phone && { padding: Spacing.four, paddingBottom: Spacing.five }]}>
+        <PhotoScrim reach={0.62} strong />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.12)' }]} pointerEvents="none" />
+        <View style={[s.heroText, phone && { padding: Spacing.four, paddingBottom: Spacing.four }]}>
           <ThemedText style={[s.headline, phone && { fontSize: 30, lineHeight: 35 }]}>Plan the trip.{phone ? '\n' : ' '}Go together.</ThemedText>
           <ThemedText style={[s.pitch, phone && { fontSize: 15, lineHeight: 21 }, onPhotoText]} numberOfLines={2}>
             Copy trips real travellers took, or let AI draft one. Flights, stays and tickets in one place.
