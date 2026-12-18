@@ -30,6 +30,7 @@ import type { TripRole, User, Visibility } from '@/lib/types';
 import { HScroll } from '@/components/hscroll';
 import { ClientPicker } from '@/components/client-ui';
 import { isPro } from '@/lib/pro';
+import { useClientsOnTrips } from '@/lib/site-settings';
 
 const EMOJIS = ['✈️', '🏝️', '🏔️', '🗺️', '🏙️', '🚗', '🎒', '🌋'];
 const VISIBILITY: { value: Visibility; label: string }[] = [
@@ -50,6 +51,8 @@ export function NewTripForm({ to, client, onClose }: { to?: string; client?: str
   const users = useStore(selectUsers);
   const friendships = useStore(selectFriendships);
   const theme = useTheme();
+  // Planner clients stay off (like the trip Clients tab) until the site switch turns them on.
+  const clientsSwitch = useClientsOnTrips();
   const wide = useWindowDimensions().width >= 960 && !sheet;
   // ?to=San%20Diego (from a guide's "Start a trip") fills in the destination and a title.
   // ?client=<id> (Clients page, a trip request) starts it for one of a planner's clients.
@@ -119,7 +122,7 @@ export function NewTripForm({ to, client, onClose }: { to?: string; client?: str
         plannedStart: dates.plannedStart,
         plannedEnd: dates.plannedEnd,
         roughMonth: dates.roughMonth,
-        clientId: isPro(user.plan) ? clientId : undefined,
+        clientId: clientsSwitch && isPro(user.plan) ? clientId : undefined,
       });
       // People are added as invited; they answer Going, Maybe or Can't make it.
       const friends = friendLists(friendships, user.id).friends;
@@ -179,7 +182,7 @@ export function NewTripForm({ to, client, onClose }: { to?: string; client?: str
     <View style={{ gap: Spacing.five }}>
       <Field label="Trip name" value={title} onChangeText={setTypedTitle} placeholder="Summer in Portugal" autoFocus onSubmitEditing={submit} maxLength={LIMITS.tripTitle} />
 
-      {isPro(user.plan) ? (
+      {clientsSwitch && isPro(user.plan) ? (
         <Section label="For a client?" hint="Optional. The trip shows up with them on your Clients page, and their link is named for them.">
           <ClientPicker value={clientId} onChange={(c) => setClientId(c?.id)} />
         </Section>
