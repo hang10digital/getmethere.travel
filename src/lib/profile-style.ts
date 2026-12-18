@@ -111,6 +111,31 @@ export const PIN_STYLES: PinStyle[] = [
     label: 'Star',
     unlock: badge('wonders', 1, 'See a wonder of the world'),
   },
+  {
+    id: 'sun',
+    label: 'Sun',
+    unlock: badge('beaches', 1, 'Spend a day at a beach'),
+  },
+  {
+    id: 'tree',
+    label: 'Tree',
+    unlock: badge('national-parks', 1, 'Visit a national park'),
+  },
+  {
+    id: 'peak',
+    label: 'Peak',
+    unlock: badge('volcanoes', 1, 'Visit a volcano'),
+  },
+  {
+    id: 'gem',
+    label: 'Gem',
+    unlock: badge('continents', 2, 'Continents, level 2'),
+  },
+  {
+    id: 'sail',
+    label: 'Sail',
+    unlock: badge('cruises', 1, 'Go on a cruise'),
+  },
 ];
 
 export type Cover = { id: string; label: string; source: number; unlock: Unlock };
@@ -130,6 +155,16 @@ export const COVERS: Cover[] = [
   cover('savanna', 'Savanna', require('@/assets/covers/savanna.png'), badge('wildlife', 2, 'Wildlife in the wild, level 2')),
   cover('northern', 'Northern sky', require('@/assets/covers/northern.png'), badge('northern-lights', 1, 'See the northern lights')),
   cover('worldmap', 'World map', require('@/assets/covers/worldmap.png'), badge('continents', 3, 'Continents, level 3')),
+  cover('volcano', 'Volcano', require('@/assets/covers/volcano.png'), badge('volcanoes', 1, 'Visit a volcano')),
+  cover('falls', 'Waterfall', require('@/assets/covers/falls.png'), badge('waterfalls', 1, 'See a waterfall')),
+  cover('castle', 'Castle', require('@/assets/covers/castle.png'), badge('castles', 1, 'Visit a castle or palace')),
+  cover('snowy', 'Ski village', require('@/assets/covers/snowy.png'), badge('ski', 1, 'Hit the slopes')),
+  cover('vineyard', 'Vineyard', require('@/assets/covers/vineyard.png'), badge('wineries', 1, 'Visit a winery')),
+  cover('lighthouse', 'Lighthouse coast', require('@/assets/covers/lighthouse.png'), badge('lighthouses', 1, 'Visit a lighthouse')),
+  cover('canyon', 'Canyon', require('@/assets/covers/canyon.png'), badge('canyons', 1, 'See a canyon or gorge')),
+  cover('starry', 'Starry night', require('@/assets/covers/starry.png'), badge('stargazing', 1, 'Go stargazing')),
+  cover('glacier', 'Glacier', require('@/assets/covers/glacier.png'), badge('glaciers', 1, 'See a glacier')),
+  cover('temple', 'Temple', require('@/assets/covers/temple.png'), badge('sacred', 1, 'Visit a temple or church')),
 ];
 
 export const coverOf = (style: ProfileStyle | undefined) => COVERS.find((c) => c.id === style?.cover);

@@ -16,7 +16,7 @@ type Res = {
   json: (b: unknown) => void;
 };
 
-const KEY = process.env.STAY22_API_KEY ?? '';
+const KEY = (process.env.STAY22_API_KEY ?? '').trim();
 const AID = process.env.EXPO_PUBLIC_STAY22_AID ?? process.env.STAY22_AID ?? '';
 const BASE = process.env.STAY22_API_URL ?? 'https://api.stay22.com/v3/accommodations';
 const CACHE = 10 * 60;

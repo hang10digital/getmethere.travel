@@ -9,8 +9,8 @@
  */
 import { json } from './_travelpayouts';
 
-const UNSPLASH = process.env.UNSPLASH_ACCESS_KEY ?? '';
-const PEXELS = process.env.PEXELS_API_KEY ?? '';
+const UNSPLASH = (process.env.UNSPLASH_ACCESS_KEY ?? '').trim();
+const PEXELS = (process.env.PEXELS_API_KEY ?? '').trim();
 const MONTH = 30 * 24 * 3600;
 // Unsplash asks for these on every link back to it and its photographers.
 const UTM = 'utm_source=getmethere&utm_medium=referral';
