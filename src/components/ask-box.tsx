@@ -117,8 +117,10 @@ export function AskBox({ place }: { place?: string }) {
 /** The signed-out box: looks like the real one, greyed, with a lock; every tap asks them to join. */
 function LockedAskBox({ place, ideas, onTap }: { place?: string; ideas: string[]; onTap: (q: string) => void }) {
   const theme = useTheme();
+  // Phones: edge to edge like the real box, so the page padding isn't doubled.
+  const phone = useWindowDimensions().width < 500;
   return (
-    <View style={[styles.box, { backgroundColor: theme.backgroundElement }]}>
+    <View style={[styles.box, phone && styles.boxPhone, { backgroundColor: theme.backgroundElement }]}>
       <View style={styles.head}>
         <ThemedText style={{ fontSize: 18 }}>💬</ThemedText>
         <ThemedText type="smallBold" style={{ fontSize: 16, flexShrink: 1 }}>

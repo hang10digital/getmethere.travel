@@ -8,6 +8,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { usePopupEdge } from '@/hooks/use-popup-edge';
 import { useIsAdmin } from '@/lib/admin';
 import { memberOf } from '@/lib/group';
+import { askToJoin } from '@/lib/join-prompt';
 import { useNotifications } from '@/lib/notifications';
 import { canCreateTrip } from '@/lib/plans';
 import { useTabPlusOverride } from '@/lib/tab-plus';
@@ -135,7 +136,7 @@ export function BottomTabs() {
       <View
         accessibilityRole="tablist"
         style={[styles.bar, { height: TAB_BAR + insets.bottom, paddingBottom: insets.bottom, backgroundColor: theme.background, borderTopColor: theme.backgroundSelected }]}>
-        <Tab label="Travel" icon="route" on={trips && !alerts} badge={waiting} onPress={() => go('/trips')} />
+        <Tab label="Travel" icon="route" on={trips && !alerts} badge={waiting} onPress={() => (user ? go('/trips') : askToJoin({ reason: 'trips', resume: () => router.push('/trips' as never) }))} />
         {/* In a section, the tab names it (Hotels, Flights...), so you always know where you are. */}
         <Tab label={cur?.label ?? 'Browse'} icon={cur?.icon ?? 'compass'} on={!!section || sheet} onPress={() => setSheet(true)} />
         <Pressable
@@ -155,7 +156,8 @@ export function BottomTabs() {
           </>
         ) : (
           <>
-            <Tab label="Search" icon="search" on={false} onPress={() => undefined} hidden />
+            {/* Alerts stays in the bar signed out so the tabs don't shift; tapping it invites them to join. */}
+            <Tab label="Alerts" icon="bell" on={false} onPress={() => askToJoin({ reason: 'alert', resume: () => router.push('/notifications' as never) })} />
             <Tab label="Sign in" icon="users" on={pathname === '/sign-in'} onPress={() => go('/sign-in')} />
           </>
         )}
