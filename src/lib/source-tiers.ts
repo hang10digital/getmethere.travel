@@ -65,7 +65,7 @@ export const TIER_1: string[] = [
   'monos.com', 'awaytravel.com', 'travelpro.com', 'briggs-riley.com', 'samsonite.com',
   // Tourism boards and venues (a venue's own site is tier 1 for its own facts; add it here when used)
   'japan.travel', 'myswitzerland.com', 'parisjetaime.com',
-  'visitcalifornia.com', 'sandiego.org', 'nps.gov', 'si.edu', 'unesco.org', 'whc.unesco.org',
+  'visitcalifornia.com', 'sandiego.org', 'tatnews.org', 'nps.gov', 'si.edu', 'unesco.org', 'whc.unesco.org',
   // Product makers, for their own specs (gear guides)
   'anker.com', 'apple.com', 'travelpro.com', 'humangear.com', 'eaglecreek.com', 'loopearplugs.com', 'sony.co.uk', 'sony.com',
 ];

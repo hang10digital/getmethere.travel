@@ -156,7 +156,9 @@ const POSTS: NewsPost[] = [
       { label: 'AwardWallet news roundup, December 5, 2026', url: 'https://awardwallet.com/news/travel-news-roundup-december-5-2026/' },
       { label: 'Business Traveller, December 2026', url: 'https://www.businesstraveller.com/news/cathay-pacific-jfk-lounge-terminal-6/' },
       { label: 'Lounge Frog, December 3, 2026', url: 'https://www.loungefrog.com/news/jfk-terminal-6-opens-december-3-2026-lounges-aer-lingus-cathay-lufthansa-air-india-horizons' },
+      { label: 'JFK Airport (Port Authority): Terminal 6 opening advisory', url: 'https://www.jfkairport.com/alerts-advisories/terminal-6-opening' },
     ],
+    checked: '2026-12-18',
     more: { label: 'JFK airport guide', href: '/airports/JFK' },
   },
   {
@@ -515,7 +517,9 @@ const POSTS: NewsPost[] = [
     sources: [
       { label: 'Axios Houston, October 22, 2026', url: 'https://www.axios.com/local/houston/2026/10/22/united-airlines-terminal-b-iah-bush-airport' },
       { label: 'TravelPulse October roundup, 2026', url: 'https://www.travelpulse.com/news/airlines-airports/futuristic-aircraft-fuel-costs-hurting-airline-profits-and-top-air-travel-stories-of-october-2026' },
+      { label: 'United: new concourse at Houston IAH opens (October 21, 2026)', url: 'https://united.mediaroom.com/2026-10-21-United-Opens-New-Concourse-at-George-Bush-Intercontinental-Airport-with-More-Gates,-Local-Restaurants-and-the-Largest-Airline-Club-in-the-Americas' },
     ],
+    checked: '2026-12-18',
     more: { label: 'Houston IAH airport guide', href: '/airports/IAH' },
   },
   {
@@ -533,7 +537,7 @@ const POSTS: NewsPost[] = [
     when: 'Since September 15, 2026',
     who: 'US, UK, Canadian and other visitors to Thailand',
     background: [
-      'Thailand raised visa-free stays to 60 days in 2024 to bring tourists back after the pandemic. On May 19, 2026 the cabinet decided to scale that back.',
+      'Thailand raised visa-free stays to 60 days in 2024 to bring tourists back after the pandemic. In May 2026 the cabinet approved scaling that back.',
     ],
     affects: [
       'Most short holidays aren’t affected. Long-stay travellers, digital nomads and people doing several weeks of island hopping now need an extension or a visa.',
@@ -547,7 +551,10 @@ const POSTS: NewsPost[] = [
     sources: [
       { label: 'Travel Off Path, September 2026', url: 'https://www.traveloffpath.com/thailand-officially-cuts-visa-free-stay-for-american-tourists-starting-sept-15/' },
       { label: 'Wikipedia: Visa policy of Thailand', url: 'https://en.wikipedia.org/wiki/Visa_policy_of_Thailand' },
+      { label: 'Tourism Authority of Thailand: new 30-day and 15-day visa exemption rules from 15 September', url: 'https://www.tatnews.org/2026/09/thailand-introduces-new-30-day-and-15-day-visa-exemption-rules-from-15-september/' },
+      { label: 'Thai Ministry of Foreign Affairs: list of 30-day visa-exempt countries', url: 'https://image.mfa.go.th/mfa/0/7pRkP4tkCe/Visa_update_2569/%E0%B8%9C.30.pdf' },
     ],
+    checked: '2026-12-18',
     more: { label: 'Thailand travel info', href: '/countries/thailand' },
   },
   {
@@ -622,7 +629,7 @@ const POSTS: NewsPost[] = [
     title: 'What changed for travellers in December 2026',
     summary: 'Our monthly roundup: JFK’s new Terminal 6, Asiana joining Korean Air, China’s visa-free extension, Christmas strikes in Europe, A220 flights held in freezing fog, and points changes from Hyatt, Bilt, Hilton and Priority Pass.',
     body: [
-      '**Flights.** From December 14, an FAA safety order stops Airbus A220s taking off in freezing fog with low visibility. Delta, JetBlue and Breeze fly the A220 in the US, so winter-morning flights from fog-prone airports such as Salt Lake City can be held. [Read more](/news/faa-a220-freezing-fog).',
+      '**Flights.** From December 14, an FAA safety order stops Airbus A220s taking off in freezing fog with visibility under 500 feet. Delta, JetBlue and Breeze fly the A220 in the US, so winter-morning flights from fog-prone airports such as Salt Lake City can be held. [Read more](/news/faa-a220-freezing-fog).',
       '**Points and miles.** Etihad Guest miles now move to World of Hyatt at 2.5 to 1, and each program earns in the other ([read more](/news/hyatt-etihad-two-way-transfers)). Bilt added Lufthansa Miles & More as a transfer partner ([read more](/news/bilt-adds-miles-and-more)).',
       '**New partnerships.** Qatar Airways Privilege Club members can now earn Avios on IndiGo flights in and from India, and IndiGo BluChip members earn on Qatar Airways. Turkish Airlines and Malaysia Airlines now earn in each other’s programs on some routes.',
       '**Airports and lounges.** JFK’s new Terminal 6 opened on December 3 as Terminal 7 closed, and Cathay Pacific moved in with its first New York lounge on December 15 ([read more](/news/jfk-terminal-6-opens)).',
@@ -656,7 +663,7 @@ const POSTS: NewsPost[] = [
   {
     id: 'hyatt-etihad-two-way-transfers',
     cover: { file: 'Etihad_Airways_Airbus_A380-861_at_Finkenwerder.jpg', path: 'd/dc', credit: 'Lars Hentschel, CC BY-SA' },
-    date: '2026-12-12',
+    date: '2026-12-10',
     title: 'World of Hyatt and Etihad Guest now transfer both ways',
     summary: 'Etihad Guest miles can now move to World of Hyatt points at 2.5 to 1, and members of each program earn in the other.',
     body: [
@@ -668,9 +675,13 @@ const POSTS: NewsPost[] = [
     who: "Etihad Guest and World of Hyatt members",
     background: ["Most hotel and airline programs only let points flow one way, so a two-way link is unusual. Hyatt already sent points to a handful of airlines, usually at a poor rate, mostly so members could top up an airline account for one award.", "Etihad Guest is the program of Etihad Airways, based in Abu Dhabi. Its miles are mostly earned by flying Etihad and its partners, or by moving points from bank programs such as Citi ThankYou and Capital One."],
     affects: ["Anyone with Etihad Guest miles that are close to expiring, or too few to book a flight, now has somewhere to put them. Hyatt members who fly Etihad now earn Hyatt points on those trips too, once they reach Discoverist status."],
-    steps: ["Check your Etihad Guest balance and expiry date first.", "Work out what the miles would get you: 2.5 Etihad miles make 1 Hyatt point, so 25,000 miles become 10,000 Hyatt points, about a Category 1–2 free night.", "Move only what you can’t use for a flight. Transfers can’t be reversed.", "Link the two accounts if you want to earn in both from 2027."],
+    steps: ["Check your Etihad Guest balance and expiry date first.", "Work out what the miles would get you: 2.5 Etihad miles make 1 Hyatt point, so 25,000 miles become 10,000 Hyatt points, about a Category 1–2 free night.", "Move only what you can’t use for a flight. Transfers can’t be reversed.", "Link the two accounts to earn in both; the 90-day status challenge opens in 2027."],
     tags: ['rewards'],
-    sources: [{ label: 'AwardWallet news roundup, December 12, 2026', url: 'https://awardwallet.com/news/travel-news-roundup-december-12-2026' }],
+    sources: [
+      { label: 'Etihad: Etihad Guest and World of Hyatt launch loyalty collaboration (December 10, 2026)', url: 'https://www.etihad.com/en/news/etihad-guest-and-world-of-hyatt-launch-loyalty-collaboration-unlocking-more-ways-for-members-to-be-rewarded-across-flights-and-stays' },
+      { label: 'AwardWallet news roundup, December 12, 2026', url: 'https://awardwallet.com/news/travel-news-roundup-december-12-2026' },
+    ],
+    checked: '2026-12-18',
     more: { label: 'World of Hyatt guide', href: '/rewards/hyatt' },
   },
   {
@@ -695,9 +706,9 @@ const POSTS: NewsPost[] = [
     cover: { file: 'Delta_Air_Lines_Airbus_A220-100_N108DQ_approaching_LaGuardia_Airport.jpg', path: 'c/c1', credit: 'Adam Moreira, CC BY-SA' },
     date: '2026-12-14',
     title: 'Airbus A220 flights may be held in freezing fog this winter',
-    summary: 'An FAA safety order stops A220s taking off in freezing fog with low visibility, from December 14, 2026. Delta, JetBlue and Breeze fly the A220 in the US.',
+    summary: 'An FAA safety order stops A220s taking off in freezing fog with visibility under 500 feet (150 m), from December 14, 2026. Delta, JetBlue and Breeze fly the A220 in the US.',
     body: [
-      'The order follows concerns that the A220’s engines can stall when taking off in icing. Other planes can still leave, so A220 flights may be delayed or cancelled while the rest of the airport runs normally.',
+      'The order, an airworthiness directive covering 228 US-registered A220s, follows engine stalls on the ground in freezing fog as the engines spooled up for take-off; the FAA warns this could mean a loss of thrust on both engines. Other planes can still leave, so A220 flights may be delayed or cancelled while the rest of the airport runs normally.',
       'Freezing fog usually forms in the morning and lifts later in the day. Delta, which flies the most A220s, says it expects a limited impact. Salt Lake City has the most daily A220 departures.',
     ],
     action: 'Flying from a fog-prone airport this winter? A later flight, or one on a different plane type, is less likely to be held.',
@@ -706,11 +717,12 @@ const POSTS: NewsPost[] = [
     background: ["The Airbus A220 is a small single-aisle jet, with about 100 to 150 seats, used on shorter routes. It used to be called the Bombardier C Series.", "An airworthiness directive is a safety order from the FAA that airlines must follow. This one limits A220 take-offs in freezing fog with low visibility until a lasting fix is in place."],
     affects: ["In the US, Delta, JetBlue and Breeze fly the A220. A held flight is most likely early in the morning at airports that get freezing fog, such as Salt Lake City and others in the mountain West and Northeast in winter.", "If your flight is cancelled, US rules entitle you to a refund if you choose not to travel, and most airlines rebook you on the next flight at no extra cost."],
     steps: ["Check your aircraft type on your booking or the airline app. It will say A220, A220-100 or A220-300.", "On winter mornings from fog-prone airports, consider a later flight or one on another plane.", "Turn on flight alerts in the airline app so you hear about a hold or cancellation first."],
-    checked: '2026-12-17',
+    checked: '2026-12-18',
     tags: ['airlines', 'airports'],
     sources: [
       { label: 'InsideFlyer, December 1, 2026', url: 'https://www.insideflyer.com/posts/faa-restricts-a220-takeoffs-in-freezing-fog/' },
       { label: 'TheTravel, December 3, 2026', url: 'https://www.thetravel.com/faa-new-rule-threatens-flight-cancellations-for-2-million-delta-air-lines-passengers-starting-december-14/' },
+      { label: 'Federal Register: airworthiness directive for Airbus Canada BD-500 (A220) airplanes (November 27, 2026)', url: 'https://www.govinfo.gov/content/pkg/FR-2026-11-27/html/2026-24137.htm' },
     ],
     more: { label: 'Delayed or cancelled flight: your rights', href: '/how-to/flight-delays-and-cancellations' },
   },
@@ -792,19 +804,20 @@ const POSTS: NewsPost[] = [
     title: 'EU passenger rights reform adopted, from 2027',
     summary: 'After 13 years of talks the EU adopted changes to its flight delay rules. Compensation stays at €250–€600 for arrivals three or more hours late.',
     body: [
-      'The new rules are expected to apply from the second half of 2027. A small personal item (up to 40 × 30 × 15 cm) will be free on every fare, and airlines must show prices with cabin bags included by default.',
+      'The new law, Regulation (EU) 2026/2202, was signed on September 16, 2026 and entered into force on October 22, 2026; airlines then have 12 months to adapt, so it applies from late October 2027. A small personal item (up to 40 × 30 × 15 cm) will be free on every fare, and airlines must show prices with cabin bags included by default.',
       'Plans for automatic payouts were dropped; airlines must instead explain how to claim.',
     ],
-    when: "Expected second half of 2027",
+    when: "From late October 2027",
     who: "Travellers flying in, from or to Europe on EU airlines",
     background: ["EU261 is the European law that pays travellers when flights are cancelled or arrive three or more hours late for reasons the airline controls. It covers flights leaving the EU on any airline, and flights into the EU on EU airlines.", "The reform was first proposed in 2013. Earlier drafts would have raised the delay needed for compensation to five hours or more; the version adopted keeps three hours."],
     affects: ["Until the new rules apply, nothing changes: you can still claim €250, €400 or €600 depending on distance. Once they do, the free personal item will be set at 40 × 30 × 15 cm on every fare, and prices will have to show cabin bags by default."],
     steps: ["Keep claiming under today’s rules for any delay of three hours or more.", "Save your boarding pass and any messages from the airline about the reason for the delay.", "Claim directly with the airline first; you don’t need a claims company."],
-    checked: '2026-12-17',
+    checked: '2026-12-18',
     tags: ['rules', 'airlines'],
     sources: [
       { label: 'Euronews, July 22, 2026', url: 'https://www.euronews.com/my-europe/2026/07/22/air-passengers-rights-airlines-have-12-months-to-adopt-new-rules' },
       { label: 'Flight-delayed.com, updated November 2026', url: 'https://www.flight-delayed.com/en/news/2026/06/12/eu-air-passenger-rights-reform-agreement' },
+      { label: 'EUR-Lex: Regulation (EU) 2026/2202 (dates of signature and entry into force)', url: 'https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32026R2202' },
     ],
     more: { label: 'Your rights when flights go wrong', href: '/how-to/flight-delays-and-cancellations' },
   },
@@ -819,12 +832,13 @@ const POSTS: NewsPost[] = [
     who: "Anyone who held a Spirit booking or Free Spirit points",
     background: ["Spirit was the biggest US ultra-low-cost airline, known for very low fares with fees for almost everything else, from carry-on bags to seat choice. It filed for bankruptcy twice in two years before it stopped flying."],
     affects: ["Spirit bookings and Free Spirit points no longer work. On many routes, especially in Florida, the Caribbean and Latin America, fewer seats and fewer low fares are on sale than before."],
-    steps: ["If you paid for a cancelled Spirit flight by card, ask your card issuer about a refund (a chargeback).", "For cheap fares now, compare Frontier, Allegiant, Breeze and Sun Country, and the basic economy fares on the big airlines."],
-    checked: '2026-12-17',
+    steps: ["If you paid for a cancelled Spirit flight by card, ask your card issuer for a chargeback: the US Fair Credit Billing Act protects card payments.", "Otherwise you can file a proof of claim with the bankruptcy court, though it can take a long time and may pay only part of the fare.", "Check whether your travel insurance covers an airline that stops flying (often called insolvency or service cessation).", "For cheap fares now, compare Frontier, Allegiant, Breeze and Sun Country, and the basic economy fares on the big airlines."],
+    checked: '2026-12-18',
     tags: ['airlines'],
     sources: [
       { label: 'KPBS / NPR, May 2, 2026', url: 'https://www.kpbs.org/news/economy/2026/05/01/spirit-airlines-ceases-operations-after-escalating-financial-struggles' },
       { label: 'ElevenFlo, updated December 2026', url: 'https://elevenflo.com/blog/spirit-airlines' },
+      { label: 'US DOT: consumer advisory on Spirit Airlines operations (May 2026)', url: 'https://www.transportation.gov/sites/dot.gov/files/2026-05/Consumer%20Advisory%20-%20Spirit%20Airlines.pdf' },
     ],
     more: { label: 'Bag fees by airline', href: '/how-to/checked-bag-fees' },
   },
@@ -841,7 +855,7 @@ const POSTS: NewsPost[] = [
     background: ["US airlines last raised bag fees across the board in early 2024. This round followed higher fuel prices in early 2026, with one airline moving first and the rest following within days."],
     affects: ["A round trip with one checked bag each way now costs about $90 in fees on the big airlines, and about $110 with two bags each way. Members with elite status, and many airline credit card holders, still check bags free."],
     steps: ["Pay for bags online when you check in. United and American charge $5 more at the airport.", "Check whether your airline credit card gives a free first bag, often for everyone on the same booking.", "Travel carry-on only where you can, but note basic economy on United allows a personal item only."],
-    checked: '2026-12-17',
+    checked: '2026-12-18',
     tags: ['airlines'],
     sources: [
       { label: 'Afar, April 2026', url: 'https://www.afar.com/magazine/united-and-jetblue-airlines-to-raise-baggage-fees' },
@@ -849,6 +863,11 @@ const POSTS: NewsPost[] = [
       
       { label: 'TravelTourister, April 11, 2026', url: 'https://www.traveltourister.com/news/airline-baggage-fees-2026-full-list-how-to-avoid-paying/' },
       { label: 'Ratepunk, updated December 2026', url: 'https://www.ratepunk.com/blog/checked-bag-fees' },
+      { label: 'American Airlines: checked bag policy', url: 'https://www.aa.com/i18n/travel-info/baggage/checked-baggage-policy.jsp' },
+      { label: 'Delta: baggage and travel fees', url: 'https://www.delta.com/us/en/baggage/overview' },
+      { label: 'Southwest: optional travel charges', url: 'https://www.southwest.com/html/customer-service/travel-fees.html' },
+      { label: 'Alaska Airlines: update on bag fees', url: 'https://news.alaskaair.com/on-the-record/update-on-bag-fees/' },
+      { label: 'JetBlue: optional services and fees', url: 'https://www.jetblue.com/legal/fees' },
     ],
     more: { label: 'Bag fees by airline', href: '/how-to/checked-bag-fees' },
   },
