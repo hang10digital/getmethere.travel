@@ -21,6 +21,7 @@ import { BOOKING_SITES_READ, directBack, GENIUS, HOTEL_EARN, ONE_KEY, pct } from
 import { PLANE_WIDTHS, SEAT_WIDTH_READ, US_SEATS, WHICH_LONG, WHICH_SHORT } from './seat-widths';
 import { RENTAL_COMPANIES, RENTAL_PROGRAMS, RENTAL_READ, TOLL_PLANS } from './rental-fees';
 import { EURAIL_GLOBAL, JR_PASS, JR_RIDES, jrPassCheck, RAIL_READ, SWISS_PASS, yen } from './rail-passes';
+import { gearCheck, SPORTS_GEAR_READ, SPORTS_RULES, type SportsRule } from './sports-gear';
 import { CARRY_ON_BAGS, kgFromLb, LUGGAGE_READ, usAirlinesFor, WARRANTIES } from './luggage';
 import { POINT_VALUES } from './points';
 import { REWARDS } from './rewards-data';
@@ -4355,4 +4356,139 @@ const seatWidth: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines, luggageCompared, airportToCity, railPasses, rentalCars, bookingSites, seatWidth];
+const gearRow = (r: SportsRule) => {
+  const fee = BAG_FEES.find((b) => b.code === r.code);
+  return [link(r.code, r.name), fee ? `$${fee.first}` : '—', `${r.maxIn} in ${r.measure === 'linear' ? 'added up' : 'long'}`, r.overweightText.split(';')[0]];
+};
+
+const sportsGear: TravelHowto = {
+  id: 'sports-gear-by-airline',
+  group: 'compare',
+  title: 'Surfboards, skis and golf clubs by airline: fees, size limits and how to pack',
+  blurb: 'What American, Delta, Southwest, Alaska, Hawaiian, United and JetBlue charge to fly a board bag, ski bag or golf clubs, the size and weight limits that turn a bag away, and what a heavy bag really costs one way.',
+  cover: { file: 'Surfboards_in_Waikiki.JPG', path: 'e/e5', credit: 'Cristo Vlahos, CC BY-SA' },
+  keywords: ['surfboard', 'surfboards', 'surf board', 'board bag', 'fly with a surfboard', 'surfboard fee', 'surfboard bag fee', 'longboard', 'paddleboard', 'skis', 'ski bag', 'snowboard', 'snowboard bag', 'boot bag', 'golf clubs', 'golf bag', 'golf travel bag', 'sports equipment', 'sporting equipment', 'sports bag', 'oversize bag', 'oversized baggage', 'surfboard on delta', 'surfboard on alaska', 'surfboard on southwest', 'surfboard on american', 'skis on southwest'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: SPORTS_GEAR_READ,
+  glance: [
+    { icon: 'luggage', label: 'Charged as', value: 'A normal checked bag' },
+    { icon: 'sliders', label: 'Biggest bag', value: '115 in (292 cm)' },
+    { icon: 'banknote', label: 'The catch', value: 'Weight over 50 lb' },
+    { icon: 'check', label: 'Kindest to surfers', value: 'Alaska and Hawaiian' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'On American, Delta, Southwest and Alaska a board bag, ski bag or golf bag is charged **like any other checked bag**, with no oversize fee, as long as it measures no more than **115 inches (292 cm)**. On a US flight that is $45 for a first bag paid ahead (see [bag fees by airline](/how-to/checked-bag-fees)), and a free bag from an airline card or status counts too. Hawaiian has taken surfboards, bikes and golf clubs as standard checked bags on every flight since January 8, 2025.' },
+        { kind: 'p', text: 'What costs surfers and golfers money is **weight**. Most economy tickets allow 50 lb (23 kg), and a bag with two boards, fins, a wetsuit and towels, or clubs packed with clothes, goes over fast. The overweight fee is then **$30 to $200 each way on top of the bag fee**, except on Alaska, which waives it for sports gear in its own case.' },
+        { kind: 'widget', id: 'sports-gear' },
+      ],
+    },
+    {
+      heading: 'Size, weight and price side by side',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'First bag', 'Largest bag', 'Over 50 lb'],
+          rows: SPORTS_RULES.map(gearRow),
+          note: 'Read December 18, 2026 on each airline’s sports equipment page; bag prices from our bag fee table (US flights, paid ahead, no status). “Added up” = length + width + height.',
+        },
+        {
+          kind: 'bars',
+          unit: '$',
+          legend: ['Bag fee', 'Overweight fee'],
+          items: SPORTS_RULES.map((r) => {
+            const c = gearCheck(r.code, 80, 109, 60, false);
+            return { label: r.name, value: c.bagFee ?? 0, second: c.overweight ?? 0, href: `/airlines/${r.code}` };
+          }),
+          note: 'One way, for a 60 lb board bag (two boards, a wetsuit and towels) as your first checked bag.',
+        },
+        { kind: 'p', text: 'The same heavy bag costs $45 on Alaska and $145 on American, Delta or Southwest. Keep it at 50 lb or less and the price is the same everywhere: just the bag fee.' },
+      ],
+    },
+    {
+      heading: 'Surfboards',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Board rules'],
+          rows: SPORTS_RULES.map((r) => [link(r.code, r.name), `${r.surfboards}.${r.regional ? ` ${r.regional.text}.` : ''}${r.extra && r.code === 'WN' ? ` ${r.extra}` : ''}`]),
+          note: 'From each airline’s sports equipment page, read December 18, 2026.',
+        },
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'check', title: 'Hawaiian', tag: 'Standard bag since 2025', text: 'Surfboards, bikes and golf clubs fly as standard checked bags on every Hawaiian flight, to Asia, Oceania and the mainland too, and the free bags on its World Elite Mastercard can be sports gear.' },
+            { icon: 'plane', title: 'United', tag: 'Check before you book', text: 'United counts skis and snowboards as a checked bag, with no fee beyond the bag and overweight fees (TPG, Oct 2026). Its own sports page wouldn’t load for us, so we couldn’t confirm its current surfboard size limits or route rules: check it before you fly a board.' },
+            { icon: 'plane', title: 'JetBlue', tag: 'Check before you book', text: 'JetBlue’s fee page charges $150 for bags 63–80 in and doesn’t take bags over 80 in; it doesn’t say whether sports gear is exempt, and its sports page wouldn’t load for us. Ask JetBlue before you book a board.' },
+          ],
+        },
+        { kind: 'warn', title: 'Longboards and small planes', text: 'A 9′6″ board is 114 in long before the bag, so a longboard bag is at or over the 115 in limit on every airline here. On Delta Connection flights boards over 72 in (6 ft) aren’t taken at all. Fly a mainline jet, or ship or rent a longboard.' },
+      ],
+    },
+    {
+      heading: 'Skis, snowboards and golf clubs',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Skis and snowboards', 'Golf'],
+          rows: SPORTS_RULES.map((r) => [link(r.code, r.name), r.skis, r.golf]),
+          note: 'From each airline’s sports equipment page, read December 18, 2026.',
+        },
+        { kind: 'tip', title: 'Pack only ski gear in the boot bag', text: 'American, Southwest and Alaska count skis plus a boot bag as one bag and Delta weighs the two together, but Alaska charges a boot bag holding clothes as a normal bag, and American charges the two as separate bags if together they weigh over 50 lb.' },
+      ],
+    },
+    {
+      heading: 'How to pack and check in',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Use a bag made for it', text: 'Alaska only takes sports gear packed in a soft or hard case designed for it, Southwest flies boards and soft golf bags under a limited damage release, and Delta soft golf bags too, so a padded board bag, ski bag or hard golf case is worth it.' },
+            { title: 'Take the fins off', text: 'American, Southwest and Alaska ask for fins and keels to come off or be protected. Pad the nose, tail and rails.' },
+            { title: 'Weigh it at home', text: 'A luggage scale saves the overweight fee: 50 lb (23 kg) or less on every airline here.' },
+            { title: 'Measure it', text: 'Add length, width and depth of the packed bag: 115 in or less. Use the check above for your airline.' },
+            { title: 'Check the plane', text: 'Regional jets take shorter boards (Delta Connection: 72 in), so look at the aircraft before you book.' },
+            { title: 'Photo it at check-in', text: 'If it arrives damaged, report it before you leave the airport. See [lost or damaged bags](/how-to/lost-luggage).' },
+          ],
+        },
+        { kind: 'note', title: 'Wax, lighters and torches', text: 'American doesn’t allow lighters or torches for applying ski wax. Check your airline’s dangerous goods list for fuel and gas canisters.' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Does a surfboard count as a checked bag?', a: 'On American, Delta, Southwest, Alaska and Hawaiian, yes: you pay the normal checked bag fee, no oversize fee, as long as the bag is 115 in or less. A free bag from a card or status counts.' },
+            { q: 'How many boards can I put in one bag?', a: 'Delta and Alaska take up to 2 boards in one bag. American counts several boards in one bag as one item. Southwest doesn’t say.' },
+            { q: 'What does a heavy board bag cost?', a: 'For a 60 lb bag as your first bag on a US flight: $45 on Alaska (overweight fee waived for sports gear), $145 on American, Delta or Southwest ($45 bag + $100 overweight).' },
+            { q: 'Are skis and boots one bag or two?', a: 'One on American, Southwest and Alaska: skis or a board, poles and one boot bag. Delta weighs the ski bag and boot bag together against its 50 lb limit. Pack only ski gear in the boot bag, and on American keep the two under 50 lb together.' },
+            { q: 'Can I fly a surfboard to Hawaii?', a: 'Yes. Hawaiian takes surfboards as standard checked bags on every flight, and Alaska and Southwest take them as normal bags. Southwest doesn’t charge Hawaiʻi residents a bag fee for a surfboard.' },
+            { q: 'Who pays if my board is damaged?', a: 'Southwest flies surfboards, and Delta soft golf bags, under a limited damage release, so damage generally isn’t paid. A hard case, good padding and photos at check-in help; travel insurance or a card’s baggage cover may pay more.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/resources/tools/sports-gear', icon: 'luggage', title: 'Sports gear check', note: 'Your bag’s size and weight, every airline’s price.' },
+    TOOLS.bagCalc,
+    TOOLS.cards,
+    TOOLS.lost,
+  ],
+  sources: [
+    ...SPORTS_RULES.map((r) => r.source),
+    { label: 'Southwest: flying with skis', url: 'https://support.southwest.com/helpcenter/article/flying-with-ski-snow-bag-policy' },
+    { label: 'Southwest: flying with golf clubs', url: 'https://support.southwest.com/helpcenter/article/flying-with-golf-clubs' },
+    { label: 'Alaska Airlines: Hawaiian now takes sports equipment as standard checked bags (Jan 2025)', url: 'https://news.alaskaair.com/releases/hawaiian-airlines-now-accepting-surfboards-bicycles-and-other-sports-equipment-as-standard-checked-baggage/' },
+    { label: 'The Points Guy: United baggage fees (Oct 2026)', url: 'https://thepointsguy.com/airline/united-airlines-baggage-fees/' },
+    { label: 'JetBlue: optional services and fees', url: 'https://www.jetblue.com/legal/fees' },
+    ...BAG_FEES.filter((b) => SPORTS_RULES.some((r) => r.code === b.code)).map((b) => b.source),
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines, luggageCompared, airportToCity, railPasses, rentalCars, bookingSites, seatWidth, sportsGear];
