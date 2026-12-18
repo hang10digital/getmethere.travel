@@ -19,7 +19,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { EMPTY_FILTERS, tripFacts } from '@/lib/explore';
 import { useLoad } from '@/hooks/use-load';
-import { loadItemsFor, loadMyTrips, loadUnreadComments, setRsvp, updateTrip } from '@/lib/api';
+import { loadItemsFor, loadMyTrips, loadUnreadComments, setRsvp } from '@/lib/api';
 import { memberOf, ROLE_LABEL, RSVP_CHOICES, RSVP_LABEL } from '@/lib/group';
 import { canCreateTrip, planById } from '@/lib/plans';
 import { selectAuthReady, selectCurrentUser, selectMyTripsAll, selectOwnedTripCount, selectUnread, selectUnreadMentions, useStore } from '@/lib/store';
