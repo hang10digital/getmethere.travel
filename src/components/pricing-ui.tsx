@@ -22,7 +22,8 @@ export function Eyebrow({ label }: { label: string }) {
   );
 }
 
-export function Highlight({ icon, title, text, tag, basis }: { icon: string; title: string; text: string; tag?: string; basis?: number }) {
+/** `eyebrow` is a quiet line above the title (e.g. which plan it comes with), instead of a green tag. */
+export function Highlight({ icon, title, text, tag, eyebrow, basis }: { icon: string; title: string; text: string; tag?: string; eyebrow?: string; basis?: number }) {
   const theme = useTheme();
   return (
     <View style={[styles.highlight, { backgroundColor: theme.backgroundElement }, basis ? { flexBasis: basis } : null]}>
@@ -30,6 +31,11 @@ export function Highlight({ icon, title, text, tag, basis }: { icon: string; tit
         <ThemedText style={{ fontSize: 22, lineHeight: 28 }}>{icon}</ThemedText>
       </View>
       <View style={{ flex: 1, gap: 2 }}>
+        {eyebrow ? (
+          <ThemedText type="smallBold" themeColor="textSecondary" style={{ fontSize: 12, lineHeight: 16, letterSpacing: 0.6, textTransform: 'uppercase' }}>
+            {eyebrow}
+          </ThemedText>
+        ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' }}>
           <ThemedText type="smallBold" style={{ fontSize: 16 }}>
             {title}
