@@ -174,7 +174,7 @@ export function DealCard({
         {rows ??
           (heart ? (
             more ? (
-              // The "All hotels in…" link sits at the end of the icon row, right above Plan this trip.
+              // The "Lisbon hotels" link sits at the end of the icon row, right above Plan this trip.
               <View style={styles.statsRow}>
                 <HeartStats heart={heart} />
                 <MoreLink more={more} />
@@ -207,7 +207,7 @@ export function DealCard({
   );
 }
 
-/** A quiet link such as "All hotels in Lisbon →". */
+/** A quiet link such as "Lisbon hotels →". */
 function MoreLink({ more }: { more: { href: Href; label: string } }) {
   return (
     <Link href={more.href}>
