@@ -597,6 +597,104 @@ add('legend', 'Legend', 'm', 3, bg('#fceabb', '#f8b500',
     top='<path d="M64 74 L64 40 L80 56 L100 32 L120 56 L136 40 L136 74Z" fill="#f2c14e" stroke="#c9952a" stroke-width="2.5" stroke-linejoin="round"/>'
         '<circle cx="100" cy="58" r="5" fill="#e5484d"/><circle cx="78" cy="64" r="3.5" fill="#3a86ff"/><circle cx="122" cy="64" r="3.5" fill="#2a9d8f"/>')
 
+# ---------------------------------------------------------------- more choices for the top ranks (two extra per rank 6-10)
+add('cartographer', 'Cartographer', 'f', 1, bg('#f3e3c3', '#d9b77a',
+    '<path d="M10 30 Q50 20 70 50 T130 60 T190 40" stroke="#8a6b3c" stroke-width="2" stroke-dasharray="5 5" fill="none" opacity="0.6"/>'
+    '<path d="M150 150 L170 170 M170 150 L150 170" stroke="#c0392b" stroke-width="4" stroke-linecap="round" opacity="0.7"/>'),
+    body('#2a6f6f', collar='#f1e3d3', extra='<g transform="rotate(-20 150 175)"><rect x="120" y="166" width="60" height="18" rx="9" fill="#f3e3c3" stroke="#8a6b3c" stroke-width="2"/>'
+         '<circle cx="122" cy="175" r="9" fill="#e9d6a8" stroke="#8a6b3c" stroke-width="2"/></g>'),
+    '#8b3a1e', f='long',
+    top='<ellipse cx="96" cy="64" rx="44" ry="16" fill="#7b2d26" transform="rotate(-8 96 64)"/><circle cx="76" cy="52" r="5" fill="#7b2d26"/>'
+        '<path d="M130 56 Q150 30 160 20 Q150 40 136 60Z" fill="#fff" stroke="#c9a54a" stroke-width="1.5"/>')
+
+add('voyager', 'Voyager', 'm', 4, bg('#1d3557', '#457b9d',
+    '<path d="M0 170 Q25 162 50 170 T100 170 T150 170 T200 170 L200 200 L0 200Z" fill="#a8dadc" opacity="0.3"/>'
+    '<path d="M150 40 L150 100 M150 44 L176 70 L150 70Z" stroke="#f1faee" stroke-width="2" fill="#f1faee" opacity="0.5"/>'),
+    body('#7b2d26', collar='#f1faee', extra=''.join(f'<circle cx="{x}" cy="{y}" r="3" fill="#f2c14e"/>' for x, y in [(90, 176), (90, 190), (110, 176), (110, 190)])
+         + '<g transform="rotate(-25 40 170)"><rect x="20" y="164" width="50" height="10" rx="3" fill="#c9a54a"/><rect x="62" y="161" width="10" height="16" rx="2" fill="#8a6b3c"/></g>'),
+    '#2b1d14', f='ponytail', bm='stache',
+    top='<path d="M50 78 Q60 40 100 46 Q140 40 150 78 Q100 60 50 78Z" fill="#1d1d24"/>'
+        '<path d="M50 78 Q100 60 150 78 Q100 70 50 78Z" fill="#c9a54a"/><path d="M100 46 L94 34 L106 34Z" fill="#1d1d24"/>'
+        '<circle cx="100" cy="56" r="5" fill="#f1faee"/>')
+
+add('firstclass', 'First class', 'f', 2, bg('#2b2d42', '#8d99ae',
+    '<rect x="140" y="110" width="40" height="70" rx="10" fill="#edf2f4" opacity="0.15"/>'
+    '<path d="M150 50 L154 60 L164 62 L156 68 L158 78 L150 72 L142 78 L144 68 L136 62 L146 60Z" fill="#f2c14e" opacity="0.6"/>'),
+    body('#edf2f4', extra='<path d="M70 150 Q100 166 130 150 L126 205 L74 205Z" fill="#2b2d42"/><path d="M96 150 L100 160 L104 150Z" fill="#ef233c"/>'
+         '<g transform="translate(148 132)"><path d="M0 0 L16 0 L12 20 L4 20Z" fill="#fff" opacity="0.6"/><path d="M2 6 L14 6 L12 18 L4 18Z" fill="#f2c14e"/><path d="M8 20 L8 36 M2 36 L14 36" stroke="#fff" stroke-width="2.5"/></g>'),
+    '#1d1d24', f='bob',
+    top='<rect x="66" y="66" width="68" height="18" rx="9" fill="#ef233c"/>'
+        '<path d="M74 74 Q82 80 90 74 M110 74 Q118 80 126 74" stroke="#2b2d42" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
+        '<path d="M66 75 L60 80 M134 75 L140 80" stroke="#2b2d42" stroke-width="3"/>')
+
+add('aviator', 'Aviator', 'm', 5, bg('#ffd6a5', '#e76f51',
+    '<path d="M20 60 L60 40 L66 46 L28 66Z" fill="#fff" opacity="0.4"/><ellipse cx="160" cy="160" rx="40" ry="12" fill="#fff" opacity="0.5"/>'),
+    body('#6f4518', collar='#d4a373', extra='<path d="M70 150 Q100 170 130 150 Q140 180 160 205 L150 205 Q130 180 118 166 Q100 174 82 166Z" fill="#fefae0"/>'),
+    '#2b1d14', f='long', bm='stubble',
+    top='<path d="M60 100 Q56 48 100 46 Q144 48 140 100 L130 100 Q132 70 100 68 Q68 70 70 100Z" fill="#8b5a2b"/>'
+        '<path d="M60 100 L56 118 L70 116 L70 100Z M140 100 L144 118 L130 116 L130 100Z" fill="#8b5a2b"/>'
+        '<path d="M62 70 L138 70" stroke="#5b3a1e" stroke-width="6"/>'
+        '<circle cx="84" cy="66" r="12" fill="#a9def9" stroke="#c9a54a" stroke-width="4"/><circle cx="116" cy="66" r="12" fill="#a9def9" stroke="#c9a54a" stroke-width="4"/>'
+        '<path d="M78 62 L82 59 M110 62 L114 59" stroke="#fff" stroke-width="2" stroke-linecap="round"/>')
+
+add('wanderer', 'Wanderer', 'm', 2, bg('#bc6c25', '#fefae0',
+    '<path d="M0 160 L40 120 L80 150 L130 100 L200 160 L200 200 L0 200Z" fill="#dda15e" opacity="0.6"/>'),
+    body('#606c38', extra='<path d="M30 205 Q40 150 100 150 Q160 150 170 205Z" fill="#bc6c25"/>'
+         + ''.join(f'<path d="M{x} 160 L{x+8} 176 L{x+16} 160" stroke="#fefae0" stroke-width="3" fill="none"/>' for x in (48, 76, 108, 136))
+         + ''.join(f'<path d="M{x} 186 L{x+8} 196 L{x+16} 186" stroke="#283618" stroke-width="3" fill="none"/>' for x in (44, 76, 108, 140))),
+    '#3b2a20', f='long', bm='full',
+    top='<ellipse cx="100" cy="74" rx="66" ry="12" fill="#6b4226"/><path d="M68 74 Q68 42 100 40 Q132 42 132 74Z" fill="#7f5539"/>'
+        '<path d="M68 66 Q100 72 132 66 L132 72 Q100 78 68 72Z" fill="#283618"/>'
+        '<path d="M124 66 Q140 40 150 30 Q146 50 130 68Z" fill="#e76f51"/><path d="M128 64 Q140 46 148 36" stroke="#fefae0" stroke-width="1.5" fill="none"/>')
+
+add('pincollector', 'Pin collector', 'f', 6, bg('#90e0ef', '#0077b6',
+    '<circle cx="164" cy="160" r="26" fill="#caf0f8" opacity="0.4"/><path d="M138 160 L190 160 M164 134 Q150 160 164 186 Q178 160 164 134" stroke="#fff" stroke-width="2" fill="none" opacity="0.6"/>'),
+    body('#ffb703', extra='<path d="M60 146 Q100 172 140 146 L140 162 Q100 186 60 162Z" fill="#e63946"/>'
+         + ''.join(f'<circle cx="{x}" cy="{y}" r="6" fill="{c}" stroke="#fff" stroke-width="1.5"/>' for x, y, c in [(70, 180, '#2a9d8f'), (130, 184, '#f72585'), (100, 194, '#3a86ff')])),
+    '#1d1d24', m='curly', f='afro',
+    top='<path d="M62 84 Q62 48 100 46 Q138 48 138 84Z" fill="#023e8a"/><path d="M62 84 Q40 84 34 92 Q60 92 74 86Z" fill="#03045e"/>'
+        + ''.join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{c}"/>' for x, y, r, c in [(80, 64, 6, '#e63946'), (100, 56, 5, '#ffb703'), (118, 66, 6, '#2a9d8f'), (92, 74, 4, '#fff'), (128, 52, 4, '#f72585')])
+        + '<rect x="104" y="70" width="12" height="8" rx="1" fill="#fff"/><path d="M104 74 L116 74 M110 70 L110 78" stroke="#e63946" stroke-width="2"/>')
+
+add('timetraveller', 'Time traveller', 'm', 1, bg('#3c1053', '#ad5389',
+    '<circle cx="160" cy="150" r="28" fill="none" stroke="#ffd166" stroke-width="3" opacity="0.5"/><path d="M160 130 L160 150 L174 158" stroke="#ffd166" stroke-width="3" fill="none" opacity="0.5"/>'
+    + ''.join(f'<path d="M{x} {y} l3 -8 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3Z" fill="#fff" opacity="0.6"/>' for x, y in [(30, 40), (176, 50), (24, 150)])),
+    body('#6d4c41', collar='#ffd166', extra='<path d="M100 160 L100 205" stroke="#c9a54a" stroke-width="3"/><path d="M100 176 Q120 180 120 196" stroke="#c9a54a" stroke-width="2" fill="none"/>'
+         '<circle cx="120" cy="198" r="6" fill="#ffd166" stroke="#c9a54a" stroke-width="2"/>'),
+    '#e8e4dc', m='curly', f='curlylong', bm='stache',
+    top='<rect x="70" y="20" width="60" height="52" rx="4" fill="#2b2b33"/><ellipse cx="100" cy="72" rx="46" ry="8" fill="#2b2b33"/>'
+        '<rect x="70" y="54" width="60" height="10" fill="#c9a54a"/><circle cx="84" cy="59" r="3" fill="#2b2b33"/>'
+        '<circle cx="104" cy="59" r="7" fill="#4cc9f0" stroke="#c9a54a" stroke-width="3"/><circle cx="122" cy="59" r="7" fill="#4cc9f0" stroke="#c9a54a" stroke-width="3"/>')
+
+add('deepdiver', 'Deep diver', 'f', 3, bg('#03045e', '#0096c7',
+    ''.join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="none" stroke="#caf0f8" stroke-width="2" opacity="0.7"/>' for x, y, r in [(160, 40, 6), (170, 20, 4), (150, 14, 3), (30, 60, 5)])
+    + '<g transform="translate(30 150)"><ellipse cx="0" cy="0" rx="14" ry="8" fill="#ffb703"/><path d="M12 0 L22 -7 L22 7Z" fill="#ffb703"/><circle cx="-7" cy="-2" r="2" fill="#03045e"/></g>'),
+    body('#7f5539', extra='<rect x="60" y="150" width="80" height="12" rx="4" fill="#c9a54a"/>' + ''.join(f'<circle cx="{x}" cy="156" r="3" fill="#8a6b3c"/>' for x in (68, 84, 100, 116, 132))),
+    '#5a3825', f='bob',
+    top='<circle cx="100" cy="96" r="54" fill="#c9a54a" fill-opacity="0.0" stroke="#c9a54a" stroke-width="12"/>'
+        '<circle cx="100" cy="96" r="58" fill="none" stroke="#8a6b3c" stroke-width="2"/>'
+        '<circle cx="100" cy="96" r="44" fill="#90e0ef" fill-opacity="0.18"/>'
+        + ''.join(f'<circle cx="{100+58*c:.0f}" cy="{96+58*s:.0f}" r="7" fill="#c9a54a" stroke="#8a6b3c" stroke-width="2"/>' for c, s in [(0, -1), (0.87, -0.5), (-0.87, -0.5)])
+        + '<path d="M72 70 Q80 58 96 54" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.7"/>')
+
+add('laurel', 'Laurel crown', 'f', 5, bg('#fff1c1', '#f8b500',
+    ''.join(f'<path d="M100 100 L{x} {y}" stroke="#fff" stroke-width="10" opacity="0.25"/>' for x, y in [(0, 0), (100, -20), (200, 0), (220, 100), (-20, 100)])),
+    body('#fdfcdc', extra='<path d="M30 205 Q40 160 100 150 L150 205Z" fill="#e9d8a6"/><path d="M60 156 L150 205" stroke="#c9952a" stroke-width="6"/>'
+         '<circle cx="64" cy="158" r="7" fill="#f2c14e" stroke="#c9952a" stroke-width="2"/>'),
+    '#2b1d14', m='curly', f='curlylong', bm='full',
+    top=''.join(f'<ellipse cx="{100+s*x}" cy="{y}" rx="9" ry="4.5" fill="#d4a017" stroke="#a87a00" stroke-width="1" transform="rotate({s*r} {100+s*x} {y})"/>'
+                for s in (-1, 1) for x, y, r in [(40, 84, -70), (38, 72, -55), (32, 62, -40), (22, 54, -25), (10, 50, -10)])
+        + '<path d="M60 86 Q62 56 96 50 M140 86 Q138 56 104 50" stroke="#a87a00" stroke-width="2.5" fill="none"/>')
+
+add('phoenix', 'Phoenix', 'm', 6, bg('#370617', '#dc2f02',
+    ''.join(f'<path d="M{x} 200 Q{x-10} {y+30} {x} {y} Q{x+10} {y+30} {x} 200Z" fill="#ffba08" opacity="0.35"/>' for x, y in [(20, 120), (180, 110), (40, 150), (160, 150)])),
+    body('#9d0208', extra='<path d="M30 205 Q20 150 60 140 L100 205Z M170 205 Q180 150 140 140 L100 205Z" fill="#e85d04"/>'
+         '<path d="M70 150 Q100 166 130 150" stroke="#ffba08" stroke-width="5" fill="none"/><path d="M100 160 L106 172 L100 184 L94 172Z" fill="#ffba08"/>'),
+    '#1d1d24', m='buzz', f='bun',
+    top=''.join(f'<path d="M100 74 Q{100+dx*0.6} {60} {100+dx} {y} Q{100+dx*0.9} {70} 100 76Z" fill="{c}"/>' for dx, y, c in
+                [(-46, 40, '#e85d04'), (46, 40, '#e85d04'), (-30, 24, '#f48c06'), (30, 24, '#f48c06'), (-12, 12, '#ffba08'), (12, 12, '#ffba08'), (0, 6, '#fff3b0')])
+        + '<path d="M64 80 Q100 66 136 80 L136 86 Q100 74 64 86Z" fill="#ffba08"/><circle cx="100" cy="76" r="5" fill="#9d0208" stroke="#ffba08" stroke-width="2"/>')
+
 
 if __name__ == '__main__':
     if sys.argv[1] == '--ts':
