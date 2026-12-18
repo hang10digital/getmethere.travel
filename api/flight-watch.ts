@@ -195,7 +195,7 @@ function travellerNote(e: FlightEvent, w: WatchRow, live: FlightLive, seg: Seg):
       return {
         ...base,
         title: `${n} to ${to} is delayed ${fmtMins(e.minutes)}`,
-        body: `Now leaves ${leaves}${was ? ` (was ${was})` : ''}${lands ? `, lands ${lands}` : ''}.${e.minutes >= 150 ? ' If it lands 3 hours late you may be owed money or a refund: see Your rights on the trip.' : ''}`,
+        body: `Now leaves ${leaves}${was ? ` (was ${was})` : ''}${lands ? `, lands ${lands}` : ''}.${e.minutes >= 150 ? ' If it lands 3 hours late you may be owed money or a refund: see Your rights on the trip, where you can claim free or have a claims company do it for you.' : ''}`,
         key: `flight:${w.key}:delay:${Math.round(e.minutes / 15) * 15}`,
         email: true,
       };
@@ -206,7 +206,7 @@ function travellerNote(e: FlightEvent, w: WatchRow, live: FlightLive, seg: Seg):
       return {
         ...base,
         title: `${n} to ${to} is cancelled`,
-        body: 'Ask the airline to rebook you, or for a refund if you don’t fly. Your rights are on the trip page.',
+        body: 'Ask the airline to rebook you, or for a refund if you don’t fly. Your rights are on the trip page, with how to claim free or through a claims company.',
         key: `flight:${w.key}:cancel`,
         email: true,
       };

@@ -2,8 +2,10 @@ import { View } from 'react-native';
 
 import { Callout, PointList } from '@/components/article-ui';
 import { EsimCheck } from '@/components/esim-check';
+import { EsimSellerList } from '@/components/partner-links';
 import { GearPicks } from '@/components/gear-picks';
 import { ResourcesTabs } from '@/components/resources-tabs';
+import { ThemedText } from '@/components/themed-text';
 import { RoamingCheck } from '@/components/roaming-check';
 import { ToolPage } from '@/components/tool-page';
 import { Screen } from '@/components/ui';
@@ -33,6 +35,10 @@ export default function PhoneAbroadTool() {
         <View style={{ gap: Spacing.four }}>
           <RoamingCheck />
           <EsimCheck />
+          <View style={{ gap: Spacing.two }}>
+            <ThemedText type="smallBold">Where to buy one</ThemedText>
+            <EsimSellerList source="esim" />
+          </View>
         </View>
       </ToolPage>
     </Screen>

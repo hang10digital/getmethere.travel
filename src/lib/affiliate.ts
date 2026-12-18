@@ -18,7 +18,7 @@ const SITE_URL = process.env.EXPO_PUBLIC_SITE_URL ?? 'https://getmetheretravel1.
 export const apiBase = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : SITE_URL);
 
 /** Where the link was tapped, for Travelpayouts stats: "flights", "city", "trip". */
-export type LinkSource = 'flights' | 'hotels' | 'city' | 'place' | 'trip' | 'cards' | 'gear' | 'airport' | 'guide';
+export type LinkSource = 'flights' | 'hotels' | 'city' | 'place' | 'trip' | 'cards' | 'gear' | 'esim' | 'claims' | 'airport' | 'guide';
 
 export const partnerUrl = (url: string, source?: LinkSource) =>
   `${apiBase()}/api/go?u=${encodeURIComponent(url)}${source ? `&s=${source}` : ''}`;
