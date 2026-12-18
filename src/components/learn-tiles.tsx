@@ -18,7 +18,7 @@ export function LearnTiles({ guides, max = 3, base = '/rewards/learn' }: { guide
         <Link key={g.id} href={`${base}/${g.id}` as Href} asChild>
           <Pressable style={styles.tile}>
             <View style={styles.photo}>
-              <Photo id={`learn-${g.id}`} url={learnCover(g, 960)} icon="✈️" height={150} now />
+              <Photo id={`learn-${g.id}`} url={learnCover(g, 960)} icon="✈️" height={150} now alt={g.title} />
             </View>
             <View style={{ gap: 2 }}>
               <ThemedText type="smallBold" style={{ fontSize: 16 }} numberOfLines={2}>

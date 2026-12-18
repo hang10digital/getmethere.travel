@@ -35,7 +35,7 @@ import type { LookCard } from './ask-quick-look';
 /** Cards with a badge over the photo's top-left corner (Your votes) push the stock photo credit below it. */
 export const PhotoTagBelowBadge = createContext(false);
 
-export function Photo({ id, url, icon, height, standIn, now, tag = true, hero = false }: { id: string; url?: string; icon: string; height: number; standIn?: string; now?: boolean; /** Off for small thumbnails, where the stock photo credit can't fit. */ tag?: boolean; /** A page cover with the title over it: the stronger shared shade (PhotoScrim). */ hero?: boolean }) {
+export function Photo({ id, url, icon, height, standIn, now, tag = true, hero = false, alt }: { id: string; url?: string; icon: string; height: number; standIn?: string; now?: boolean; /** What the photo shows (alt text for search engines and screen readers): the place's name. */ alt?: string; /** Off for small thumbnails, where the stock photo credit can't fit. */ tag?: boolean; /** A page cover with the title over it: the stronger shared shade (PhotoScrim). */ hero?: boolean }) {
   // `now`: nothing else is looking for a photo (an experience, not a place), so don't wait for one.
   const [waited, setWaited] = useState(!!now);
   // Give the place's own photo a moment to be found before showing a stand-in.
@@ -54,7 +54,7 @@ export function Photo({ id, url, icon, height, standIn, now, tag = true, hero = 
       <LinearGradient colors={coverGradient(id)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.fallback}>
         {!shown && <ThemedText style={{ fontSize: height * 0.28, lineHeight: height * 0.36 }}>{icon}</ThemedText>}
       </LinearGradient>
-      {shown ? <Image source={{ uri: shown }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
+      {shown ? <Image source={{ uri: shown }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} alt={alt ? (stock ? `Stock photo standing in for ${alt}` : alt) : undefined} /> : null}
       {hero ? (
         <PhotoScrim />
       ) : (
@@ -123,6 +123,7 @@ export function PlacePhoto({ place, id, height }: { place: PhotoSubject; id?: st
       icon={subtypeOf(place.category, place.subtype).icon}
       height={height}
       standIn={standInFor(place.category, place.subtype, place.title)}
+      alt={[place.title, place.location?.split(',')[0]].filter(Boolean).join(', ')}
     />
   );
 }
@@ -243,7 +244,7 @@ export function CityCard({ city, note, noteLines = 1 }: { city: CitySummary; not
     <Link href={cityHref(city)} asChild>
       <Pressable style={styles.card}>
         <View>
-          <Photo id={city.key} url={cover?.url} icon="📍" height={220} />
+          <Photo id={city.key} url={cover?.url} icon="📍" height={220} alt={city.name} />
           <View style={styles.overlay}>
             {city.country ? (
               <ThemedText style={styles.kicker} numberOfLines={1}>

@@ -128,7 +128,7 @@ function Country({ code }: { code: string }) {
     <Screen>
       <View style={heroUp}>
         {cover ? (
-          <Photo id={`country:${code}`} url={cover.url} icon="🌍" height={300} hero />
+          <Photo id={`country:${code}`} url={cover.url} icon="🌍" height={300} hero alt={name} />
         ) : (
           <View style={[styles.flagBand, { backgroundColor: theme.backgroundElement }]}>
             <ThemedText style={styles.bigFlag}>{flag(code)}</ThemedText>

@@ -316,7 +316,7 @@ export default function PlaceScreen() {
           </>
         ) : null}
         </HeroTop>
-        <Photo id={placeKey} url={hero?.url} icon={type.icon} height={360} standIn={category ? standInFor(category, subtype, name) : undefined} hero />
+        <Photo id={placeKey} url={hero?.url} icon={type.icon} height={360} standIn={category ? standInFor(category, subtype, name) : undefined} hero alt={[name, town].filter(Boolean).join(', ')} />
         <View style={styles.heroText}>
           <ThemedText style={styles.heroTitle} numberOfLines={2}>
             {name}

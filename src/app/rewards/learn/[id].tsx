@@ -50,7 +50,7 @@ export default function LearnScreen() {
   return (
     <Screen>
       <View style={heroUp}>
-        <Photo id={`learn-${g.id}`} url={learnCover(g)} icon="✈️" height={320} now hero />
+        <Photo id={`learn-${g.id}`} url={learnCover(g)} icon="✈️" height={320} now hero alt={g.title} />
         <HeroTop links={[{ label: '← How-tos', href: '/rewards/learn' }]} title={g.title} />
         <View style={styles.heroText}>
           <ThemedText style={styles.kicker}>Points how-to</ThemedText>

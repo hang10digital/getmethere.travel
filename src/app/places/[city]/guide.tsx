@@ -45,7 +45,7 @@ export default function CityGuideScreen() {
   return (
     <Screen>
       <View style={heroUp}>
-        <Photo id={city.key} url={cover?.url} icon="📍" height={340} hero />
+        <Photo id={city.key} url={cover?.url} icon="📍" height={340} hero alt={city.name} />
         <HeroTop links={[{ label: `← ${city.name}`, href: cityHref(city) }]}>
           <AdminEditButton label={guide ? 'Edit guide' : 'Write guide'} onPress={() => setEditing(true)} />
         </HeroTop>

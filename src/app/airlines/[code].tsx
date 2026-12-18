@@ -87,7 +87,7 @@ function AirlinePage({ a }: { a: AirlineInfo }) {
     <Screen>
       {photo ? (
         <View style={heroUp}>
-          <Photo id={`airline-${a.code}`} url={photo.url} icon="✈️" height={340} now hero />
+          <Photo id={`airline-${a.code}`} url={photo.url} icon="✈️" height={340} now hero alt={`${a.name} plane`} />
           <HeroTop links={[{ label: '← All airlines', href: '/flights/airlines' }]} title={a.name} />
           <View style={styles.heroText} pointerEvents="none">
             <View style={styles.logo}>

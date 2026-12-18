@@ -99,7 +99,7 @@ export default function CityScreen() {
       {editingPhoto ? <CityCoverEditor city={city} current={cover} onClose={() => setEditingPhoto(false)} /> : null}
 
       <View style={heroUp}>
-        <Photo id={city.key} url={cover?.url} icon="📍" height={300} hero />
+        <Photo id={city.key} url={cover?.url} icon="📍" height={300} hero alt={city.name} />
         <HeroTop links={[{ label: '← All cities', href: '/world' }]}>
           <AdminEditButton label="Edit photo" onPress={() => setEditingPhoto(true)} />
         </HeroTop>

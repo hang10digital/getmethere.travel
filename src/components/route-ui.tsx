@@ -144,7 +144,7 @@ export function RouteCard({
   const body = (
       <>
         <View>
-          <Photo id={`route:${route.key}`} url={photo?.url} icon="🗺️" height={180} />
+          <Photo id={`route:${route.key}`} url={photo?.url} icon="🗺️" height={180} alt={i >= 0 ? route.names[i] : undefined} />
           <View style={styles.overlay}>
             <ThemedText style={[styles.kicker, onPhotoText]} numberOfLines={1}>
               {[countries.slice(0, 3).join(' · '), `${route.stops.length} stops`].filter(Boolean).join(' · ')}

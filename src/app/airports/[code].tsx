@@ -173,7 +173,7 @@ function AirportPage({ a }: { a: AirportInfo }) {
       {/* One cover box whatever we have, so nothing jumps when the photo list loads: the photo, else a calm plain cover. */}
       <View style={heroUp}>
         {photo ? (
-          <Photo id={`airport-${a.code}`} url={commonsUrl(photo)} icon="✈️" height={narrow ? 260 : 340} now hero />
+          <Photo id={`airport-${a.code}`} url={commonsUrl(photo)} icon="✈️" height={narrow ? 260 : 340} now hero alt={a.name} />
         ) : (
           <View style={[styles.plain, { height: narrow ? 260 : 340 }]}>
             {world !== undefined ? (

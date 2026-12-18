@@ -12,6 +12,8 @@ const up = (px: number, steps: number[]) => steps.find((s) => s >= px) ?? steps[
 export function sizedPhotoUrl(url: string, px: number): string {
   try {
     if (url.startsWith('https://images.unsplash.com/')) {
+      // WebP or AVIF where the browser takes it (smaller than JPEG): older stock answers forced fm=jpg.
+      url = url.replace(/([?&])fm=jpg(&|$)/, '$1auto=format$2');
       // Change only the width, keeping every other parameter exactly as Unsplash gave it.
       const now = Number(url.match(/[?&]w=(\d+)/)?.[1]) || 0;
       const want = up(px, STEPS);

@@ -97,7 +97,7 @@ export function EventCard({ event: e, cityName, occurrence, showPlace, note }: {
         href={eventHref(e)}
         look={{ kind: 'event', id: e.id, cityKey: e.cityKey, name: e.name, dates, place: eventPlaceLabel(e), eventKind: kind.label, summary: e.summary, photo: e.photoUrl, cost: cost || undefined, location: e.location }}>
         <Pressable accessibilityLabel={`${e.name}, ${dates}`}>
-          <Photo id={e.id} url={e.photoUrl} icon={eventIcon(e)} height={THING_PHOTO} now />
+          <Photo id={e.id} url={e.photoUrl} icon={eventIcon(e)} height={THING_PHOTO} now alt={e.name} />
           {on ? (
             <View style={styles.onNow} pointerEvents="none">
               <ThemedText style={styles.onNowText}>On now</ThemedText>
@@ -230,7 +230,7 @@ function MonthEvent({
     <View style={guideStyles.month}>
       <Link href={eventHref(e)} asChild>
         <Pressable accessibilityLabel={`${MONTH_ORDER[month - 1]}: ${e.name}, ${dates}`} style={guideStyles.monthPhoto}>
-          <Photo id={e.id} url={e.photoUrl} icon={eventIcon(e)} height={124} now />
+          <Photo id={e.id} url={e.photoUrl} icon={eventIcon(e)} height={124} now alt={e.name} />
           <View style={guideStyles.monthTag} pointerEvents="none">
             <ThemedText style={guideStyles.monthTagText}>{MONTHS_SHORT[month - 1]}</ThemedText>
           </View>

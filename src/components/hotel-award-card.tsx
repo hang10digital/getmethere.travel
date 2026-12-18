@@ -163,7 +163,7 @@ export function HotelAwardCard({ stay: s, wallet, sample }: { stay: AwardStay; w
       <View>
         <Link href={href} asChild>
           <Pressable>
-            <Photo id={s.id} url={photo?.url} icon="🏨" height={180} standIn={standInFor('stay', 'hotel', s.name)} />
+            <Photo id={s.id} url={photo?.url} icon="🏨" height={180} standIn={standInFor('stay', 'hotel', s.name)} alt={`${s.name}, ${s.city}`} />
           </Pressable>
         </Link>
         <AddToTripButton items={itemsOf(s)} newTripTitle={`${s.city} trip`} />

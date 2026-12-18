@@ -55,7 +55,7 @@ export default function HowtoScreen() {
   return (
     <Screen>
       <View style={heroUp}>
-        <Photo id={`howto-${g.id}`} url={learnCover(g)} icon="✈️" height={320} now hero />
+        <Photo id={`howto-${g.id}`} url={learnCover(g)} icon="✈️" height={320} now hero alt={g.title} />
         <HeroTop links={[{ label: `← ${tab.label}`, href: tab.href }]} title={g.title} />
         <View style={styles.heroText}>
           <ThemedText style={styles.kicker}>{tab.kicker}</ThemedText>

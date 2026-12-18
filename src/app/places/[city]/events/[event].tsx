@@ -85,7 +85,7 @@ export default function EventScreen() {
   return (
     <Screen>
       <View style={heroUp}>
-        <Photo id={e.id} url={e.photoUrl} icon={eventIcon(e)} height={340} now hero />
+        <Photo id={e.id} url={e.photoUrl} icon={eventIcon(e)} height={340} now hero alt={e.name} />
         <HeroTop
           links={[
             city ? { label: `← ${city.name}`, href: cityHref(city) } : { label: '← Events', href: '/world/events' },

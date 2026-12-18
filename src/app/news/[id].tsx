@@ -35,7 +35,7 @@ export default function NewsScreen() {
   return (
     <Screen>
       <View style={heroUp}>
-        <Photo id={`news-${n.id}`} url={newsCoverUrl(n, 1280)} icon="📰" height={260} now hero />
+        <Photo id={`news-${n.id}`} url={newsCoverUrl(n, 1280)} icon="📰" height={260} now hero alt={n.title} />
         <HeroTop links={[{ label: '← Resources', href: '/resources/news' }]} title={n.title} />
         <View style={styles.heroText}>
           <ThemedText style={styles.kicker}>

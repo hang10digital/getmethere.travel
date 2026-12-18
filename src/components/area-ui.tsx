@@ -52,7 +52,7 @@ export function AreaPhoto({ area, cityName, height, credit }: { area: CityArea; 
     return () => clearTimeout(t);
   }, []);
   const stock = useStockPhoto(`${photoName(area)} ${cityName}`, !!area.photoUrl || !!found || !settled);
-  const photo = <Photo id={area.key} url={area.photoUrl ?? found?.url ?? stock?.url} icon="🏘️" height={height} hero={credit} />;
+  const photo = <Photo id={area.key} url={area.photoUrl ?? found?.url ?? stock?.url} icon="🏘️" height={height} hero={credit} alt={`${area.name}, ${cityName}`} />;
   const shown = area.photoUrl ? null : (found ?? stock);
   if (!credit || !shown?.credit) return photo;
   // The area's own page credits the photographer (Unsplash and Pexels ask for it, as do free licences).

@@ -190,7 +190,7 @@ export function SavedCard({ heart: h, icon, standIn }: { heart: Heart; icon: str
     <Link href={heartHref(h) as Href} asChild>
       <Pressable style={styles.card}>
         <View>
-          <Photo id={h.key} url={h.photoUrl ?? found?.url} icon={icon} height={180} standIn={standIn} />
+          <Photo id={h.key} url={h.photoUrl ?? found?.url} icon={icon} height={180} standIn={standIn} alt={h.name} />
           {['list', 'day', 'area', 'city', 'guide'].includes(h.kind) ? <AddToTripButton thing={h} /> : null}
           <View style={styles.overlay}>
             <ThemedText style={styles.title} numberOfLines={2}>
@@ -223,7 +223,7 @@ export function SavedPlaceCard({ heart: h }: { heart: Heart }) {
     <Link href={href} asChild>
       <Pressable style={styles.card}>
         <View>
-          <Photo id={h.key} url={found?.url ?? h.photoUrl} icon={subtypeOf(category, subtype).icon} height={180} standIn={standInFor(category, subtype, h.name)} />
+          <Photo id={h.key} url={found?.url ?? h.photoUrl} icon={subtypeOf(category, subtype).icon} height={180} standIn={standInFor(category, subtype, h.name)} alt={h.name} />
           <AddToTripButton thing={h} />
           <View style={styles.overlay}>
             <ThemedText style={styles.title} numberOfLines={2}>
