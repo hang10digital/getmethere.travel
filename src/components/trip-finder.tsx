@@ -12,11 +12,12 @@ import { eventCityOf, nextOccurrence, occurrencesBetween, rangeLabel, useEventsF
 import { formatDay } from '@/lib/dates';
 import { cityKeyFromParam, cityKeyOf, type City, type Place } from '@/lib/discover';
 import { findAirport } from '@/lib/flight-times';
-import { airportWhere, resolvePlace, searchPlaces, type Place as GeoPlace } from '@/lib/geo';
+import { airportWhere, placeOf, resolvePlace, searchPlaces, type Place as GeoPlace } from '@/lib/geo';
 import { CABIN_LABELS, legItem, searchUseNote, useFlightSearch, type RouteSearch, type SearchFlight } from '@/lib/flight-search';
 import { guideFor, guideKey } from '@/lib/guides';
 import { useHotelSearch, type HotelResult } from '@/lib/hotel-search';
 import { subtypeOf } from '@/lib/item-types';
+import { suggestDay } from '@/lib/suggest-day';
 import { loadCityLists, type TravelList } from '@/lib/lists';
 import { formatTime } from '@/lib/prefs';
 import { cityStays } from '@/lib/stays';
@@ -187,20 +188,29 @@ export function TripFinder({
 
   const sections = useMemo(() => buildSections(city, here, events, lists && here && lists.key === here.key ? lists.lists : [], trip, days), [city, here, events, lists, trip, days]);
 
-  // Search: what's loaded for this city first, then our whole catalog near it.
-  const [catalog, setCatalog] = useState<{ q: string; hits: CatalogPlace[] } | null>(null);
+  // Search: what's loaded for this city first, then our catalog in this trip's places only (Mark, 2026-12-18:
+  // "museum" on a Spain trip showed Salzburg and Bogotá). A city tab keeps that city; a country or region tab
+  // (the trip's destination) keeps the trip's own cities and anywhere inside that country.
+  const [catalog, setCatalog] = useState<{ q: string; key: string; hits: CatalogPlace[] } | null>(null);
   const q = query.trim();
+  const scope = useMemo(() => searchScope(here, cities), [here, cities]);
   useEffect(() => {
-    if (q.length < 2) return;
+    if (q.length < 2 || !scope) return;
     let live = true;
+    const category = focus === 'stay' || focus === 'activity' ? focus : undefined;
     const t = setTimeout(() => {
-      void searchCatalog(q, { near: here?.name, limit: 10, category: focus === 'stay' || focus === 'activity' ? focus : undefined }).then((hits) => live && setCatalog({ q, hits }));
+      void Promise.all(scope.near.map((near) => searchCatalog(q, { near, limit: 10, category }))).then((all) => {
+        if (!live) return;
+        const seen = new Set<string>();
+        const hits = all.flat().filter((h) => scope.fits(h) && !seen.has(h.placeKey) && seen.add(h.placeKey));
+        setCatalog({ q, key: scope.key, hits });
+      });
     }, 250);
     return () => {
       live = false;
       clearTimeout(t);
     };
-  }, [q, here?.name, focus]);
+  }, [q, scope, focus]);
   const searched = useMemo(() => {
     if (q.length < 2) return null;
     const words = q.toLowerCase().split(/\s+/);
@@ -209,9 +219,9 @@ export function TripFinder({
     const local = (focus === 'stay' ? [sections.stays] : Object.entries(sections).filter(([k]) => focus !== 'activity' || k !== 'stays').map(([, v]) => v))
       .flat()
       .filter((e) => fits(e) && !seen.has(e.name.toLowerCase()) && seen.add(e.name.toLowerCase()));
-    const more = (catalog?.q === q ? catalog.hits : []).filter((c) => !seen.has(c.name.toLowerCase())).map(catalogEntry);
+    const more = (catalog?.q === q && catalog.key === scope?.key ? catalog.hits : []).filter((c) => !seen.has(c.name.toLowerCase())).map(catalogEntry);
     return [...local, ...more].slice(0, 30);
-  }, [q, sections, catalog, focus]);
+  }, [q, sections, catalog, focus, scope?.key]);
 
   // Already on the trip (same name), so it isn't added twice by mistake.
   const onTrip = (name: string) => {
@@ -219,6 +229,31 @@ export function TripFinder({
     return items.find((i) => i.title.trim().toLowerCase() === n || i.details.placeName?.trim().toLowerCase() === n);
   };
   const dayName = (day: string) => (days.includes(day) ? `Day ${days.indexOf(day) + 1}` : formatDay(day));
+
+  // Which day "+ Day N" puts a thing on (Mark, 2026-12-18: it said Day 11 on every town). The day picked in
+  // the "Add to" row wins; otherwise a day the trip spends in that thing's town (or the picked tab's town),
+  // the lightest free one still ahead, and the day the sheet was opened on only when it's one of those.
+  const [rowPicked, setRowPicked] = useState(false);
+  const today = new Date().toISOString().slice(0, 10);
+  // The trip's days in one town (empty when the trip has no days there, or the "town" is the whole trip).
+  const stopOf = (c: TripCity | undefined) => {
+    if (!c?.from) return [];
+    const stop = days.filter((d) => d >= c.from! && d <= (c.to ?? c.from!));
+    return stop.length < days.length || cities.length === 1 ? stop : [];
+  };
+  const dayFor = (e: Entry): string | null => {
+    if (rowPicked) return toDay;
+    const plan = e.plans?.[0];
+    const town = cityKeyOf(plan?.details.location ?? undefined);
+    const own = stopOf(cities.find((c) => c.key === town));
+    const stop = own.length ? own : stopOf(here);
+    if (!stop.length) return toDay;
+    if (toDay && stop.includes(toDay)) return toDay;
+    const ahead = stop.filter((d) => d >= today);
+    const pool = ahead.length ? ahead : stop;
+    const idea = { ...(plan ?? { category: 'activity', title: e.name, details: {} }), id: 'find', tripId: trip.id, day: null, time: null, createdBy: '' } as ItineraryItem;
+    return suggestDay(idea, items, pool) ?? pool[0] ?? null;
+  };
 
   const add = async (e: Entry, day?: string | null) => {
     setBusy(e.id);
@@ -233,7 +268,7 @@ export function TripFinder({
       const plans: NewItem[] = [];
       for (const [n, p] of (e.plans ?? []).entries()) {
         // Dated things (flights) keep their day; the rest go to the day picked above, or Ideas.
-        const plan = ideasOnly ? { ...p, day: null } : p.day ? p : { ...p, day: day === undefined ? toDay : day };
+        const plan = ideasOnly ? { ...p, day: null } : p.day ? p : { ...p, day: day === undefined ? dayFor(e) : day };
         const id = await addItem(trip.id, plan);
         ids.push(id);
         plans.push(plan);
@@ -320,7 +355,7 @@ export function TripFinder({
           ? `On ${dayName(already.day)}`
           : 'In your ideas'
         : null;
-    const canPickDay = done && !done.saved && !done.day && !ideasOnly && done.ids.length === 1;
+    const canPickDay = done && !done.saved && !ideasOnly && done.ids.length === 1 && !e.plans?.[0]?.day;
     return (
       <View key={e.id} style={[styles.row, index > 0 && { borderTopWidth: 1, borderColor: theme.backgroundElement }]}>
         <Pressable
@@ -344,7 +379,7 @@ export function TripFinder({
                 {status}
                 {canPickDay ? (
                   <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }} onPress={() => setPicking(e)}>
-                    {'  ·  Pick a day'}
+                    {done?.day ? '  ·  Change day' : '  ·  Pick a day'}
                   </ThemedText>
                 ) : null}
               </ThemedText>
@@ -387,9 +422,9 @@ export function TripFinder({
           <ThemedText type="small" style={{ color: Accent, fontWeight: '600', flexShrink: 1 }} numberOfLines={1}>
             ✓ {done.saved ? 'Saved to Resources' : done.day ? `Added to ${dayName(done.day)}` : 'Added to Ideas'}
           </ThemedText>
-          {!done.saved && !done.day && !ideasOnly && done.ids.length === 1 ? (
+          {!done.saved && !ideasOnly && done.ids.length === 1 && !e.plans?.[0]?.day ? (
             <ThemedText type="small" style={{ color: Accent, fontWeight: '600' }} onPress={() => setPicking(e)}>
-              · Pick a day
+              {done.day ? '· Change day' : '· Pick a day'}
             </ThemedText>
           ) : null}
           <View style={{ flex: 1 }} />
@@ -408,13 +443,14 @@ export function TripFinder({
       );
     if (e.resource) return <Button label="Save to this trip" size={size} variant="secondary" onPress={() => void add(e)} />;
     const dated = e.plans?.[0]?.day;
+    const best = dated || ideasOnly ? null : dayFor(e);
     return (
       <View style={styles.actRow}>
         {ideasOnly ? null : (
           <Button
-            label={dated ? 'Add to itinerary' : toDay ? `+ ${dayName(toDay)}` : '+ Itinerary'}
+            label={dated ? 'Add to itinerary' : best ? `+ ${dayName(best)}` : '+ Itinerary'}
             size={size}
-            onPress={() => (dated || toDay ? void add(e, dated ? undefined : toDay) : days.length ? setPlacing(e) : void add(e, null))}
+            onPress={() => (dated || best ? void add(e, dated ? undefined : best) : days.length ? setPlacing(e) : void add(e, null))}
           />
         )}
         {dated ? null : <Button label="💡 Ideas" size={size} variant="secondary" onPress={() => void add(e, null)} />}
@@ -553,9 +589,10 @@ export function TripFinder({
             Add to
           </ThemedText>
           <HScroll style={{ flex: 1 }} contentContainerStyle={{ gap: Spacing.one }}>
-            <Chip label="💡 Ideas" selected={!toDay} onPress={() => setToDay(null)} />
+            <Chip label="✨ Best day" selected={!rowPicked} onPress={() => setRowPicked(false)} />
+            <Chip label="💡 Ideas" selected={rowPicked && !toDay} onPress={() => { setToDay(null); setRowPicked(true); }} />
             {days.map((d, n) => (
-              <Chip key={d} label={`Day ${n + 1} · ${shortRange(d)}`} selected={d === toDay} onPress={() => setToDay(d)} />
+              <Chip key={d} label={`Day ${n + 1} · ${shortRange(d)}`} selected={rowPicked && d === toDay} onPress={() => { setToDay(d); setRowPicked(true); }} />
             ))}
           </HScroll>
         </View>
@@ -577,7 +614,7 @@ export function TripFinder({
         />
       ) : searched ? (
         <>
-          {list(searched, catalog?.q === q ? `Nothing called “${q}” near ${here?.name ?? 'here'} yet.` : 'Searching…')}
+          {list(searched, catalog?.q === q && catalog.key === scope?.key ? `Nothing called “${q}” near ${here?.name ?? 'here'} yet.` : 'Searching…')}
           {askRow}
         </>
       ) : kind === 'top' ? (
@@ -639,6 +676,26 @@ export function TripFinder({
       ) : null}
     </View>
   );
+}
+
+/**
+ * Where a search in the finder may look: the picked city, or for a country/region tab (a trip to "Spain")
+ * the trip's own cities plus anything our map puts inside that country. Catalog hits from anywhere else
+ * are dropped.
+ */
+function searchScope(here: TripCity | undefined, cities: TripCity[]): { key: string; near: string[]; fits: (h: CatalogPlace) => boolean } | undefined {
+  if (!here) return undefined;
+  const cityOfHit = (h: CatalogPlace) => h.placeKey.slice(0, h.placeKey.indexOf('/'));
+  const wide = resolvePlace(here.name, { gazetteer: false });
+  if (!wide || wide.kind === 'city' || wide.kind === 'airport')
+    return { key: here.key, near: [here.name], fits: (h) => cityOfHit(h) === here.key };
+  const own = cities.filter((c) => c.key !== here.key);
+  const ownKeys = new Set(own.map((c) => c.key));
+  return {
+    key: here.key,
+    near: [here.name, ...own.map((c) => c.name)].slice(0, 6),
+    fits: (h) => ownKeys.has(cityOfHit(h)) || !!placeOf(h.location ?? cityOfHit(h))?.keys.includes(wide.key),
+  };
 }
 
 const PICKED = (tripId: string) => `gmt.findCities.${tripId}`;
