@@ -78,6 +78,8 @@ const FIXED = [
   ...(PRO_VISIBLE ? ['/pro'] : []),
   '/business',
   '/support',
+  '/legal',
+  ...['privacy', 'terms', 'cookies', 'affiliates', 'ai', 'payments', 'community'].map((d) => `/legal/${d}`),
   '/world/lists',
   '/world/days',
 ];

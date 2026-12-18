@@ -64,6 +64,13 @@ export default function SupportScreen() {
       <View style={{ gap: Spacing.one }}>
         <ThemedText type="subtitle">Help & support</ThemedText>
         <ThemedText themeColor="textSecondary">Find where things are below, or send us a note and a real person will get back to you.</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          Privacy, terms, refunds and community rules are on our{' '}
+          <Link href="/legal" style={{ color: Accent }}>
+            Legal and privacy
+          </Link>{' '}
+          pages.
+        </ThemedText>
       </View>
 
       <HelpAnswers signedIn={!!user} />

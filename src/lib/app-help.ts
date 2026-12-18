@@ -233,6 +233,16 @@ const ALL_HELP: AppHelp[] = [
     keywords: ['support', 'contact', 'contact you', 'contact us', 'help', 'report a bug', 'bug', 'problem with the app', 'something is broken', 'talk to a person', 'customer service', 'feedback', 'suggestion', 'feature request'],
     ask: 'How do I contact support?',
   },
+  {
+    id: 'legal',
+    title: 'Privacy, terms and legal pages',
+    group: 'account',
+    path: '/legal',
+    where: 'Footer → Privacy, Terms, Cookies or Legal (also Settings → Account and Help & support)',
+    how: 'Read the privacy policy, terms of service, cookies, affiliate disclosure, AI and credits terms, payments and refunds, and community rules. Each starts with a short version.',
+    keywords: ['privacy', 'privacy policy', 'terms', 'terms of service', 'terms and conditions', 'cookies', 'cookie policy', 'legal', 'gdpr', 'ccpa', 'refund policy', 'refunds', 'affiliate', 'affiliate disclosure', 'community rules', 'community guidelines', 'do you sell my data', 'my data'],
+    ask: 'Do you sell my data?',
+  },
 
   // ---------- Planning trips ----------
   {
