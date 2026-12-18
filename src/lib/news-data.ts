@@ -313,7 +313,7 @@ const POSTS: NewsPost[] = [
     when: 'From January 5, 2027',
     who: 'Asia Miles members booking partner airlines',
     background: [
-      'Asia Miles is Cathay Pacific’s loyalty program, and one of the few airline programs that every big US bank transfers points to. It prices awards by distance, with separate charts for Cathay flights and partner flights.',
+      'Asia Miles is Cathay Pacific’s loyalty program, and Amex, Capital One, Citi and Bilt points all transfer to it. It prices awards by distance, with separate charts for Cathay flights and partner flights.',
       'Cathay’s notice gives no reason for the change.',
     ],
     affects: [
