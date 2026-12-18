@@ -62,12 +62,15 @@ export function PublicHome() {
   return (
     <>
       {/* Phones: edge to edge and up to the header, like the signed-in slider. */}
-      <View style={[s.hero, { height: phone ? 360 : wide ? 500 : 460 }, phone && { borderRadius: 0, marginHorizontal: -Spacing.four, marginTop: -Spacing.four }]}>
+      <View style={[s.hero, { height: phone ? 380 : wide ? 500 : 460 }, phone && { borderRadius: 0, marginHorizontal: -Spacing.four, marginTop: -Spacing.four }]}>
         <LinearGradient colors={['#0B5D73', '#0E9F8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
         {photo ? <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} /> : null}
-        <PhotoScrim reach={0.65} />
+        <PhotoScrim reach={0.8} strong />
         <View style={[s.heroText, phone && { padding: Spacing.four, paddingBottom: Spacing.five }]}>
-          <ThemedText style={[s.headline, phone && { fontSize: 34, lineHeight: 39 }]}>Plan the trip. Find the deal. Go together.</ThemedText>
+          <ThemedText style={[s.headline, phone && { fontSize: 30, lineHeight: 35 }]}>Plan the trip.{phone ? '\n' : ' '}Go together.</ThemedText>
+          <ThemedText style={[s.pitch, phone && { fontSize: 15, lineHeight: 21 }, onPhotoText]} numberOfLines={2}>
+            Copy trips real travellers took, or let AI draft one. Flights, stays and tickets in one place.
+          </ThemedText>
           <View style={[s.ctas, { justifyContent: 'flex-start', alignItems: 'center' }]}>
             <Pressable accessibilityRole="button" onPress={() => router.push('/sign-in')} style={s.ctaPrimary}>
               <ThemedText style={s.ctaPrimaryText}>Start free</ThemedText>
@@ -176,7 +179,7 @@ const s = StyleSheet.create({
   heroText: { padding: Spacing.five, paddingBottom: Spacing.six, gap: Spacing.two, maxWidth: 760 },
   kicker: { color: 'rgba(255,255,255,0.9)', fontSize: 12, lineHeight: 16, fontWeight: '800', letterSpacing: 1.3 },
   headline: { color: '#ffffff', ...onPhotoText, fontSize: 50, lineHeight: 56, fontWeight: '800' },
-  pitch: { color: 'rgba(255,255,255,0.92)', fontSize: 17, lineHeight: 24, maxWidth: 600 },
+  pitch: { color: '#ffffff', fontSize: 17, lineHeight: 24, maxWidth: 600 },
   ctas: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: Spacing.three, marginTop: Spacing.two },
   ctaPrimary: { backgroundColor: Accent, borderRadius: 12, paddingHorizontal: 20, paddingVertical: 13 },
   ctaPrimaryText: { color: '#ffffff', fontSize: 16, lineHeight: 20, fontWeight: '700' },
