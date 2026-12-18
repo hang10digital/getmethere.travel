@@ -1581,9 +1581,12 @@ export async function createTrip(input: store.NewTrip): Promise<Trip> {
   if (!supabase) return store.createTrip(input);
   const user = store.selectCurrentUser(storeSnapshot());
   if (!user) throw new Error('Sign in first.');
-  const { data, error } = await db()
-    .from('trips')
-    .insert({
+  // The id is made here so a retry can't make a second trip: phones (Safari) sometimes drop a request on
+  // a stale connection ("TypeError: Load failed") or leave it hanging. Each try gets 12 seconds; if the
+  // first one did save, the retry hits the same id and we read that trip back instead.
+  const id = newUuid();
+  const row = {
+      id,
       owner_id: user.id,
       title: clip(input.title.trim(), LIMITS.tripTitle),
       visibility: input.visibility,
@@ -1595,13 +1598,47 @@ export async function createTrip(input: store.NewTrip): Promise<Trip> {
       ...(input.roughMonth && !input.plannedStart ? { rough_month: input.roughMonth } : {}),
       ...(input.stage ? { stage: input.stage } : {}),
       ...(input.clientId ? { client_id: input.clientId } : {}),
-    })
-    .select(TRIP_SELECT)
-    .single<TripRow>();
-  fail(error);
+    };
+  let data: TripRow | null = null;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await db().from('trips').insert(row).select(TRIP_SELECT).abortSignal(AbortSignal.timeout(12_000)).single<TripRow>();
+      if (res.error?.code === '23505' && attempt > 1) {
+        // Saved on the try that dropped: read it back.
+        const again = await db().from('trips').select(TRIP_SELECT).eq('id', id).single<TripRow>();
+        fail(again.error);
+        data = again.data;
+      } else {
+        // A dropped connection comes back as an error too (supabase-js turns fetch failures into one).
+        if (res.error && attempt < 2 && isNetworkError(res.error.message)) continue;
+        fail(res.error);
+        data = res.data;
+      }
+      break;
+    } catch (e) {
+      if (attempt < 2 && isNetworkError((e as Error).message)) continue;
+      throw isNetworkError((e as Error).message) ? new Error('Couldn\u2019t reach the server. Check your connection and try again.') : e;
+    }
+  }
   cacheTripRows([data!]);
   trackEvent('create_trip');
   return toTrip(data!);
+}
+
+/** A fetch that never got an answer (Safari "Load failed", Chrome "Failed to fetch", a timeout or abort). */
+const isNetworkError = (m: string) => /load failed|failed to fetch|network|timed? ?out|abort/i.test(m);
+
+/** A random UUID (crypto.randomUUID where there is one, else built from getRandomValues). */
+function newUuid(): string {
+  const c = globalThis.crypto;
+  if (c?.randomUUID) return c.randomUUID();
+  const b = new Uint8Array(16);
+  if (c?.getRandomValues) c.getRandomValues(b);
+  else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
 export async function updateTrip(id: string, patch: TripPatch) {

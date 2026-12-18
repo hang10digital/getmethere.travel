@@ -1,6 +1,6 @@
 import { Image } from '@/components/image';
 import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
@@ -30,6 +30,7 @@ import type { TripRole, User, Visibility } from '@/lib/types';
 import { HScroll } from '@/components/hscroll';
 import { ClientPicker } from '@/components/client-ui';
 import { isPro } from '@/lib/pro';
+import { useClientsOnTrips } from '@/lib/site-settings';
 
 const EMOJIS = ['✈️', '🏝️', '🏔️', '🗺️', '🏙️', '🚗', '🎒', '🌋'];
 const VISIBILITY: { value: Visibility; label: string }[] = [
@@ -50,6 +51,12 @@ export function NewTripForm({ to, client, onClose }: { to?: string; client?: str
   const users = useStore(selectUsers);
   const friendships = useStore(selectFriendships);
   const theme = useTheme();
+  // Planner clients stay off (like the trip Clients tab) until the site switch turns them on.
+  const clientsSwitch = useClientsOnTrips();
+  // Start downloading the trip page's code now, so after Start planning it opens without a wait.
+  useEffect(() => {
+    void import('@/app/trips/[id]').catch(() => undefined);
+  }, []);
   const wide = useWindowDimensions().width >= 960 && !sheet;
   // ?to=San%20Diego (from a guide's "Start a trip") fills in the destination and a title.
   // ?client=<id> (Clients page, a trip request) starts it for one of a planner's clients.
@@ -119,7 +126,7 @@ export function NewTripForm({ to, client, onClose }: { to?: string; client?: str
         plannedStart: dates.plannedStart,
         plannedEnd: dates.plannedEnd,
         roughMonth: dates.roughMonth,
-        clientId: isPro(user.plan) ? clientId : undefined,
+        clientId: clientsSwitch && isPro(user.plan) ? clientId : undefined,
       });
       // People are added as invited; they answer Going, Maybe or Can't make it.
       const friends = friendLists(friendships, user.id).friends;
@@ -179,13 +186,13 @@ export function NewTripForm({ to, client, onClose }: { to?: string; client?: str
     <View style={{ gap: Spacing.five }}>
       <Field label="Trip name" value={title} onChangeText={setTypedTitle} placeholder="Summer in Portugal" autoFocus onSubmitEditing={submit} maxLength={LIMITS.tripTitle} />
 
-      {isPro(user.plan) ? (
+      {clientsSwitch && isPro(user.plan) ? (
         <Section label="For a client?" hint="Optional. The trip shows up with them on your Clients page, and their link is named for them.">
           <ClientPicker value={clientId} onChange={(c) => setClientId(c?.id)} />
         </Section>
       ) : null}
 
-      <Section label="Where to?" hint="The main place you're going. It picks your cover photo and a name; stops fill in as you add plans.">
+      <Section above label="Where to?" hint="The main place you're going. It picks your cover photo and a name; stops fill in as you add plans.">
         <View style={{ zIndex: 30 }}>
           <PlaceField
             label="To"
@@ -365,9 +372,10 @@ export function NewTripForm({ to, client, onClose }: { to?: string; client?: str
   );
 }
 
-function Section({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function Section({ label, hint, children, above }: { label: string; hint?: string; children: React.ReactNode; above?: boolean }) {
   return (
-    <View style={{ gap: Spacing.two }}>
+    // `above`: a section with a drop-down list sits over the sections after it (else they draw over the list).
+    <View style={[{ gap: Spacing.two }, above ? { zIndex: 30 } : null]}>
       <ThemedText type="smallBold">{label}</ThemedText>
       {hint ? (
         <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: -4 }}>

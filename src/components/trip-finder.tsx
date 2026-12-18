@@ -1070,8 +1070,8 @@ function FlightFinder({ trip, cities, people, home, row }: { trip: Trip; cities:
         <AirportField label="To" value={to} onChange={setTo} placeholder="NRT" style={styles.flightField} />
       </View>
       <View style={styles.flightRow}>
-        <DateField label="Out" value={depart} onChange={setDepart} />
-        <DateField label="Back (optional)" value={ret} onChange={setRet} />
+        <DateField label="Departure date" value={depart} onChange={setDepart} />
+        <DateField label="Return date (optional)" value={ret} onChange={setRet} />
       </View>
       <Button block label={loading && search ? 'Searching…' : 'Search flights'} onPress={go} disabled={!from || !to || !depart || (loading && !!search)} />
       {search && !loading && answer ? (

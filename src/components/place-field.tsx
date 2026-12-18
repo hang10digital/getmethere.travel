@@ -94,7 +94,7 @@ export function PlaceField({
       </View>
       {hints.length > 0 && (
         // Wider than the box, so names and details fit on a line (never wider than the screen).
-        <View style={[styles.list, inlineHints ? styles.inline : { minWidth: Math.min(440, width - 32) }, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+        <View style={[styles.list, inlineHints ? styles.inline : width < 640 ? styles.phoneList : { minWidth: Math.min(440, width - 32) }, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
           {hints.map((h) => (
             <Pressable
               key={h.label}
@@ -137,6 +137,8 @@ const styles = StyleSheet.create({
   box: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: 999, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two + 2 },
   label: { minWidth: 36, flexShrink: 0 },
   input: { flex: 1, minWidth: 0, fontSize: 16, paddingVertical: 2, outlineStyle: 'none' } as object,
+  // Phones: exactly under the box, so it never runs off the right edge.
+  phoneList: { left: 0, right: 0 },
   list: { position: 'absolute', top: '100%', left: Spacing.three, marginTop: 4, borderWidth: 1, borderRadius: 14, paddingVertical: Spacing.one, zIndex: 20 },
   inline: { position: 'relative', top: 0, left: 0, marginTop: Spacing.one, borderWidth: 0, paddingVertical: 0 },
   option: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
