@@ -30,7 +30,7 @@ export default function FlightDistanceTool() {
   const d = a && b ? distance(a.code, b.code) : null;
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         title="Flight distance and CO₂"
         intro="How far, how long and how much carbon, between any two airports."

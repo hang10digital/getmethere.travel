@@ -6,7 +6,7 @@ import { BackLink } from '@/components/hero-top';
 import { brandStyles, LinkPill, LoyaltyBox, PillRow, PlainPill, QuietLinks } from '@/components/brand-ui';
 import { sweetSpotsFor } from '@/lib/sweet-spots';
 import { ArticleColumns, articleStyles, Callout, Compare, Faq, IconCards, InfoTable, PointList, Rich, StatBox, Steps, TextCards, ToolsEnd, type ArticleSection, type GlanceFact, type ToolLink } from '@/components/article-ui';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { CardTile, MarkLogo, StatusBadge } from '@/components/wallet-ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -22,7 +22,7 @@ import { learnById } from '@/lib/rewards-learn';
 import { selectMyWallet, useStore } from '@/lib/store';
 import { ALLIANCE_NAMES, currenciesOf, statusIn, type Wallet } from '@/lib/wallet';
 import { tierMetal } from '@/lib/wallet-art';
-import { usePageMeta } from '@/lib/page-meta';
+import { articleLd, usePageMeta } from '@/lib/page-meta';
 import { SomethingWrong } from '@/components/something-wrong';
 
 /**
@@ -47,7 +47,11 @@ export default function RewardsProgramScreen() {
 }
 
 function ProgramPage({ r }: { r: RewardsProgram }) {
-  usePageMeta({ title: `${r.name} guide`, description: `${r.name}: what the points are worth, how to earn them, status tiers and the best ways to spend them.` });
+  usePageMeta({
+    title: `${r.name} guide`,
+    description: `${r.name}: what the points are worth, how to earn them, status tiers and the best ways to spend them.`,
+    jsonLd: articleLd({ title: `${r.name} guide`, description: `${r.name}: what the points are worth, how to earn them, status tiers and the best ways to spend them.`, path: `/rewards/${r.id}`, section: 'Points and miles' }),
+  });
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const wallet = useStore(selectMyWallet);
@@ -221,7 +225,7 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
           <ThemedText type="small" themeColor="textSecondary">
             {KIND_LABEL[r.kind]}
           </ThemedText>
-          <ThemedText type="title" style={brandStyles.name}>
+          <ThemedText {...heading(1)} type="title" style={brandStyles.name}>
             {r.name}
           </ThemedText>
           <ThemedText themeColor="textSecondary">{r.by}</ThemedText>

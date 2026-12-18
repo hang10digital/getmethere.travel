@@ -133,7 +133,7 @@ export function DealCard({
       <View>
         <Linked href={href} press={press}>
           <View>
-            <Photo id={id} url={photoUrl} icon={icon} height={photoHeight} standIn={place ? standInFor(place.category, place.subtype, place.title) : undefined} />
+            <Photo id={id} url={photoUrl} icon={icon} height={photoHeight} alt={title} standIn={place ? standInFor(place.category, place.subtype, place.title) : undefined} />
             {off >= 10 ? <OffBadge off={off} /> : null}
             {photoBadges ? (
               <View style={styles.photoBadges} pointerEvents="none">

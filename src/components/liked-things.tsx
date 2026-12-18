@@ -190,7 +190,7 @@ export function SavedCard({ heart: h, icon, standIn }: { heart: Heart; icon: str
     <Link href={heartHref(h) as Href} asChild>
       <Pressable style={styles.card}>
         <View>
-          <Photo id={h.key} url={h.photoUrl ?? found?.url} icon={icon} height={180} standIn={standIn} alt={h.name} />
+          <Photo id={h.key} url={h.photoUrl ?? found?.url} icon={icon} height={180} alt={h.name} standIn={standIn} />
           {['list', 'day', 'area', 'city', 'guide'].includes(h.kind) ? <AddToTripButton thing={h} /> : null}
           <View style={styles.overlay}>
             <ThemedText style={styles.title} numberOfLines={2}>
@@ -223,7 +223,7 @@ export function SavedPlaceCard({ heart: h }: { heart: Heart }) {
     <Link href={href} asChild>
       <Pressable style={styles.card}>
         <View>
-          <Photo id={h.key} url={found?.url ?? h.photoUrl} icon={subtypeOf(category, subtype).icon} height={180} standIn={standInFor(category, subtype, h.name)} alt={h.name} />
+          <Photo id={h.key} url={found?.url ?? h.photoUrl} icon={subtypeOf(category, subtype).icon} height={180} alt={h.name} standIn={standInFor(category, subtype, h.name)} />
           <AddToTripButton thing={h} />
           <View style={styles.overlay}>
             <ThemedText style={styles.title} numberOfLines={2}>
@@ -269,7 +269,7 @@ export function SavedRow({ heart: h, icon, standIn, meta, href }: { heart: Heart
     <Link href={link as Href} asChild>
       <Pressable style={StyleSheet.flatten([styles.row, { borderBottomColor: theme.backgroundSelected }])}>
         <View style={styles.thumb}>
-          <Photo id={h.key} url={isPlace ? (found?.url ?? h.photoUrl) : (h.photoUrl ?? found?.url)} icon={icon} height={64} standIn={standIn} tag={false} />
+          <Photo id={h.key} url={isPlace ? (found?.url ?? h.photoUrl) : (h.photoUrl ?? found?.url)} icon={icon} height={64} alt={h.name} standIn={standIn} tag={false} />
         </View>
         <View style={styles.rowText}>
           <ThemedText type="smallBold" numberOfLines={1} style={{ fontSize: 16 }}>

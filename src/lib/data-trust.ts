@@ -40,7 +40,8 @@ export type DataKind =
   | 'news'
   | 'event'
   | 'place'
-  | 'city';
+  | 'city'
+  | 'city-guide';
 
 export const KIND_LABEL: Record<DataKind, string> = {
   lounge: 'Lounges',
@@ -65,6 +66,7 @@ export const KIND_LABEL: Record<DataKind, string> = {
   event: 'City events',
   place: 'Places',
   city: 'Cities',
+  'city-guide': 'City and area guides',
 };
 
 /**
@@ -98,6 +100,8 @@ export const HIDE_UNVERIFIED: Record<DataKind, boolean> = {
   event: true,
   place: false,
   city: false,
+  // Written guides stay up while they're sourced; unsourced ones are first in the weekly queue.
+  'city-guide': false,
 };
 
 /** What a traveller can say is wrong, per kind, for the correction form. "Something else" is always added. */
@@ -124,6 +128,7 @@ export const FIELDS: Record<DataKind, string[]> = {
   event: ['Dates', 'Where', 'Cost', 'It has stopped'],
   place: ['Name', 'Address', 'Hours', 'Website', 'It has closed', 'Photo'],
   city: ['Name', 'Country', 'Photo'],
+  'city-guide': ['A place', 'A fact', 'Getting around'],
 };
 
 export const recordId = (kind: DataKind, key: string) => `${kind}:${key}`;

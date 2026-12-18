@@ -27,12 +27,13 @@ export const REWARDS_TABS: { value: RewardsTab; label: string; href: Href }[] = 
  * Sweet spots, How-tos and Tools. Each is its
  * own page. The row scrolls sideways when it's too long for a phone.
  */
-export function RewardsTabs({ active, intro }: { active: RewardsTab; intro?: string }) {
+export function RewardsTabs({ active, intro, titled }: { active: RewardsTab; intro?: string; /** The page shows its own h1. */ titled?: boolean }) {
   const theme = useTheme();
   return (
     <ExploreTabs
       active="rewards"
       intro={intro}
+      titled={titled}
       sub={
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.scroll, { borderBottomColor: theme.backgroundSelected }]} contentContainerStyle={styles.row} accessibilityRole="tablist">
           {REWARDS_TABS.map((t) => {

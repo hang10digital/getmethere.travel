@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Check, Eyebrow, Faq, Highlight, SectionHead, Tag, tint } from '@/components/pricing-ui';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -39,7 +39,7 @@ export function ProSales({ user }: { user: User | null }) {
       <View style={[styles.hero, wide && styles.heroWide]}>
         <View style={[styles.heroText, wide && { flex: 1.15 }]}>
           <Eyebrow label="For travel planners" />
-          <ThemedText type="title" style={[styles.heroTitle, !wide && { fontSize: 34, lineHeight: 40 }]}>
+          <ThemedText {...heading(1)} type="title" style={[styles.heroTitle, !wide && { fontSize: 34, lineHeight: 40 }]}>
             Plan trips for clients, under your own name.
           </ThemedText>
           <ThemedText themeColor="textSecondary" style={styles.heroLead}>

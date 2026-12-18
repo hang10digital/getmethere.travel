@@ -9,7 +9,7 @@ import {
   sortByDone,
 } from "@/components/badge-ui";
 import { BackLink } from "@/components/hero-top";
-import { ThemedText } from "@/components/themed-text";
+import { heading, ThemedText } from "@/components/themed-text";
 import { Chip, ChipRow, ErrorText, Grid, Screen } from "@/components/ui";
 import { Spacing } from "@/constants/theme";
 import { useBadgeReport } from "@/hooks/use-badge-report";
@@ -82,7 +82,7 @@ export default function AllBadgesScreen() {
       />
       <View style={styles.head}>
         <View style={{ flexShrink: 1, gap: 2 }}>
-          <ThemedText type="subtitle" style={styles.title}>
+          <ThemedText {...heading(1)} type="subtitle" style={styles.title}>
             All badges
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">

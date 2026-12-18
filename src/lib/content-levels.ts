@@ -18,27 +18,60 @@ import { airportDetail } from './airport-details-data';
 import { airportInfo } from './airport-guide';
 import { airportPassengers, passengersShort } from './airport-rank';
 import { cityAirport } from './airport-to-city';
+import { countryByCode } from './countries';
+import { COUNTRY_FACTS } from './country-facts';
+import { AREA_SEEDS } from './areas-data';
+import { COUNTRY_GUIDE_SEEDS } from './country-guides-data';
+import { countryHref } from './country-links';
 import { loungeConfidence, type DataKind } from './data-trust';
+import { GUIDE_SEEDS } from './guides-data';
 import { HOTEL_BRANDS } from './hotel-brand-data';
 import { groupFull } from './hotel-group-guide-full';
 import { brandSlug, subBrandConfidence } from './hotel-brands';
 import { SUB_BRANDS } from './hotel-sub-brand-data';
+import { slug } from './slug';
+import type { Confidence } from './source-tiers';
 import { BUILT_IN_LOUNGES } from './lounges';
 
-export type Level = 'hidden' | 'listed' | 'short' | 'full';
-export const LEVELS: Level[] = ['listed', 'short', 'full', 'hidden'];
-export const LEVEL_LABEL: Record<Level, string> = { hidden: 'Hidden', listed: 'Listed', short: 'Short guide', full: 'Full guide' };
+export type Level = 'hidden' | 'listed' | 'short' | 'regular' | 'full';
+export const LEVELS: Level[] = ['listed', 'short', 'regular', 'full', 'hidden'];
+export const LEVEL_LABEL: Record<Level, string> = { hidden: 'Hidden', listed: 'Listed', short: 'Short guide', regular: 'Regular guide', full: 'Full guide' };
+
+/**
+ * Places (Mark, 18 Dec 2026): not every place needs a long article. Each place aims for the size that covers
+ * what people want to know about it, judged against what the top search results cover, with no word counts:
+ * Short for cafés, restaurants, bars, stays, tours and lessons and most small sights; Regular for museums and
+ * better-known sights; Full for the big museums, parks and icons. A place is done once it's verified at its size.
+ * `fame` is the number of Wikipedia languages with an article on it (Wikidata sitelinks).
+ */
+export type PlaceSize = 'short' | 'regular' | 'full';
+export function placeSize(p: { category?: string | null; subtype?: string | null; fame?: number | null }): PlaceSize {
+  if (p.category === 'stay' || p.subtype === 'food' || p.subtype === 'nightlife') return 'short';
+  const fame = p.fame ?? 0;
+  if (fame >= 30) return 'full';
+  if (p.subtype === 'museum' || fame >= 8) return 'regular';
+  return 'short';
+}
 
 export type LevelItem = { key: string; label: string; path: string; level: Level; /** Why it's next: "84M passengers". */ why?: string };
-export type LevelGroup = { kind: DataKind; label: string; counts: Record<Level, number>; total: number; next: LevelItem[] };
+export type LevelGroup = {
+  kind: DataKind | 'city' | 'area';
+  label: string;
+  counts: Record<Level, number>;
+  total: number;
+  next: LevelItem[];
+  /** Places: how many aim for each size (their finish line), next to where they are now. */
+  aim?: Partial<Record<Level, number>>;
+};
 
-const zero = (): Record<Level, number> => ({ hidden: 0, listed: 0, short: 0, full: 0 });
+export const zeroLevels = (): Record<Level, number> => ({ hidden: 0, listed: 0, short: 0, regular: 0, full: 0 });
+const zero = zeroLevels;
 
-function group(kind: DataKind, label: string, items: LevelItem[], rank: (i: LevelItem) => number): LevelGroup {
+export function group(kind: LevelGroup['kind'], label: string, items: LevelItem[], rank: (i: LevelItem) => number): LevelGroup {
   const counts = zero();
   for (const i of items) counts[i.level] += 1;
   // Next up: the lowest level first (hidden, then listed, then short), busiest first within it.
-  const order: Record<Level, number> = { hidden: 0, listed: 1, short: 2, full: 3 };
+  const order: Record<Level, number> = { hidden: 0, listed: 1, short: 2, regular: 3, full: 4 };
   const next = items
     .filter((i) => i.level !== 'full')
     .sort((a, b) => order[a.level] - order[b.level] || rank(b) - rank(a))
@@ -110,16 +143,50 @@ function hotels(): LevelGroup {
   return group('hotel-brand', 'Hotel groups and brands', items, (i) => -items.indexOf(i));
 }
 
+/** Countries: a written country guide (country-guides-data) is the full guide; facts alone are listed. */
+const countryLevel = (code: string): Level => (COUNTRY_GUIDE_SEEDS[`country:${code}`] ? 'full' : 'listed');
+
+function countries(): LevelGroup {
+  const codes = Object.keys(COUNTRY_FACTS);
+  const items: LevelItem[] = codes.map((code) => ({
+    key: code,
+    label: countryByCode(code)?.name ?? code,
+    path: countryHref(code),
+    level: countryLevel(code),
+  }));
+  return group('country', 'Countries', items, (i) => -codes.indexOf(i.key));
+}
+
+/** Neighbourhoods (areas-data.ts): a written neighbourhood guide is the full guide; the one-line blurb is listed. */
+function areas(): LevelGroup {
+  const items: LevelItem[] = [];
+  for (const [city, seeds] of Object.entries(AREA_SEEDS)) {
+    for (const a of seeds) {
+      const s = slugOf(a.name);
+      items.push({ key: `${city}|${s}`, label: `${a.name} (${titleCase(city)})`, path: `/places/${slugOf(city)}/areas/${s}`, level: GUIDE_SEEDS[`${city}|${s}`] ? 'full' : 'listed' });
+    }
+  }
+  return group('area', 'Neighbourhoods', items, (i) => -items.indexOf(i));
+}
+
+const slugOf = (x: string) => slug(x) || encodeURIComponent(x);
+const titleCase = (x: string) => x.replace(/\b\w/g, (c) => c.toUpperCase());
+
+/** Cities: a written city guide (guides-data.ts) is the full guide; every other city page is listed facts and places. */
+export const cityLevel = (cityKey: string): Level => (GUIDE_SEEDS[cityKey] ? 'full' : 'listed');
+export const cityPath = (cityKey: string) => `/places/${slugOf(cityKey)}`;
+
 let memo: LevelGroup[] | null = null;
 /** Counts and next-up lists for every kind that has levels. */
 export function contentLevels(): LevelGroup[] {
-  return (memo ??= [airports(), lounges(), airlines(), hotels()]);
+  return (memo ??= [airports(), lounges(), airlines(), hotels(), countries(), areas()]);
 }
 
 /** A record's level, for the rows on Data health; undefined for kinds without levels. */
 export function levelOf(kind: DataKind, key: string): Level | undefined {
   if (kind === 'airport') return airportLevel(key);
   if (kind === 'airline') return AIRLINE_FULL[key] ? 'full' : 'listed';
+  if (kind === 'country') return countryLevel(key);
   if (kind === 'hotel-brand') return groupFull(key) ? 'full' : 'listed';
   if (kind === 'hotel-sub-brand') return subBrandConfidence(key) === 'unverified' ? 'listed' : 'short';
   if (kind === 'lounge') {
@@ -127,4 +194,25 @@ export function levelOf(kind: DataKind, key: string): Level | undefined {
     return l ? (loungeConfidence(l) === 'unverified' ? 'hidden' : 'listed') : undefined;
   }
   return undefined;
+}
+
+/**
+ * The level a kind is finished at: the size its pages deserve. Hotel brands and lounges need the practical
+ * facts, not a long article; places pick their own size with placeSize(); everything else with levels ends
+ * at a full guide.
+ */
+export const TOP_LEVEL: Partial<Record<LevelGroup['kind'], Level>> = { 'hotel-sub-brand': 'short', lounge: 'short' };
+
+/**
+ * Done (Mark, 18 Dec 2026): the finish line every published record works towards. Verified (every fact
+ * read on the listed pages, dated, at least one official), and for kinds that have levels, written at the
+ * size it deserves (its top level). Kinds without levels (news, how-tos, comparisons, entry rules…) are
+ * whole pieces already: verified is done.
+ */
+export function isDone(kind: DataKind, key: string, confidence: Confidence): boolean {
+  if (confidence !== 'verified') return false;
+  const level = levelOf(kind, key);
+  if (level === undefined) return true;
+  const order = LEVELS.indexOf(level);
+  return level !== 'hidden' && level !== 'listed' && order >= LEVELS.indexOf(TOP_LEVEL[kind] ?? 'full');
 }

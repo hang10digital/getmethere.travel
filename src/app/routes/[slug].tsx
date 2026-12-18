@@ -8,7 +8,7 @@ import { cityHref, Photo } from '@/components/place-card';
 import { HeartButton } from '@/components/heart-button';
 import { RouteGrid, routeThing } from '@/components/route-ui';
 import { pickTripFor } from '@/components/trip-save';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
 import { Button, ErrorText, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
@@ -111,7 +111,7 @@ function RoutePage({ route, parent }: { route: Route; parent: { label: string; h
         <ThemedText type="small" themeColor="textSecondary">
           {[countries.join(' · '), `${route.stops.length} stops`].filter(Boolean).join(' · ')}
         </ThemedText>
-        <ThemedText type="title" style={styles.title}>
+        <ThemedText {...heading(1)} type="title" style={styles.title}>
           {title}
         </ThemedText>
       </View>

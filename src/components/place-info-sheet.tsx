@@ -107,7 +107,7 @@ export function PlaceInfoSheet({
   const body = (
       <View style={{ gap: Spacing.three, padding: phone && !embedded ? Spacing.two : 0 }}>
         <View style={styles.photo}>
-          <Photo id={placeKey} url={photo} icon={type.icon} height={220} standIn={standInFor(category, subtype, name)} />
+          <Photo id={placeKey} url={photo} icon={type.icon} height={220} alt={name} standIn={standInFor(category, subtype, name)} />
           {embedded ? null : (
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={8} style={styles.close}>
               <LineIcon name="x" color="#ffffff" size={16} />

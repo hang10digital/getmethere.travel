@@ -325,7 +325,7 @@ export function canCreateTrip(plan: PlanId, ownedTripCount: number): boolean {
 const n = (v: number) => v.toLocaleString('en-US');
 const A = MONTHLY_ALLOWANCE;
 export const FEATURE_HINTS: Record<string, string> = {
-  'Up to 3 trips': 'Trips you own, past ones included. Trips you were invited to never count.',
+  'Up to 3 trips': 'Trips you own, past ones included. Trips you were invited to and archived trips never count.',
   'Trip check on the trip': 'Finds nights with no stay, gaps between towns and clashes when you open a trip. Explorer and up also get alerts.',
   'Deals and booking links': 'Flight deals, hotel prices and tickets, with links to book. Always free.',
   "Join friends' trips": 'Joining a trip is free on every plan. Inviting people needs a paid plan.',

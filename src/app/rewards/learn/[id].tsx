@@ -8,11 +8,11 @@ import { LearnBlockView } from '@/components/learn-ui';
 import { LearnTiles } from '@/components/learn-tiles';
 import { PhotoCredit } from '@/components/photo-credit';
 import { Photo } from '@/components/place-card';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { CitySection } from '@/components/city-ui';
 import { Accent, Spacing } from '@/constants/theme';
-import { usePageMeta } from '@/lib/page-meta';
+import { faqsIn, guideLd, isoDay, usePageMeta } from '@/lib/page-meta';
 import { LEARN, learnById, learnCover, learnCoverPage, learnMinutes } from '@/lib/rewards-learn';
 
 /**
@@ -24,7 +24,16 @@ export default function LearnScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const g = learnById(id);
   const narrow = useWindowDimensions().width < 600;
-  usePageMeta(g ? { title: `${g.title} · Points how-to`, description: g.blurb, image: learnCover(g, 960) } : null);
+  usePageMeta(
+    g
+      ? {
+          title: `${g.title} · Points how-to`,
+          description: g.blurb,
+          image: learnCover(g, 960),
+          jsonLd: guideLd({ title: g.title, description: g.blurb, image: learnCover(g, 960), path: `/rewards/learn/${g.id}`, updated: isoDay(g.updated), section: 'Points and miles', faqs: faqsIn(g.sections) }),
+        }
+      : null,
+  );
   if (!g) {
     return (
       <Screen>
@@ -50,11 +59,11 @@ export default function LearnScreen() {
   return (
     <Screen>
       <View style={heroUp}>
-        <Photo id={`learn-${g.id}`} url={learnCover(g)} icon="✈️" height={320} now hero alt={g.title} />
+        <Photo id={`learn-${g.id}`} url={learnCover(g)} icon="✈️" height={320} alt={g.title} now hero />
         <HeroTop links={[{ label: '← How-tos', href: '/rewards/learn' }]} title={g.title} />
         <View style={styles.heroText}>
           <ThemedText style={styles.kicker}>Points how-to</ThemedText>
-          <ThemedText style={[styles.heroTitle, narrow && styles.heroTitleSmall]} numberOfLines={3}>
+          <ThemedText {...heading(1)} style={[styles.heroTitle, narrow && styles.heroTitleSmall]} numberOfLines={3}>
             {g.title}
           </ThemedText>
         </View>

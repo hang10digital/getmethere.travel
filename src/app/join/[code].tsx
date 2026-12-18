@@ -2,7 +2,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { TripCover } from '@/components/trip-cover';
 import { Button, ErrorText, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -58,7 +58,7 @@ export default function JoinScreen() {
           {preview.startDate && preview.endDate ? (
             <ThemedText style={styles.dates}>{formatRange(preview.startDate, preview.endDate)}</ThemedText>
           ) : null}
-          <ThemedText style={styles.title}>{preview.title}</ThemedText>
+          <ThemedText {...heading(1)} style={styles.title}>{preview.title}</ThemedText>
         </View>
       </TripCover>
       <ThemedText themeColor="textSecondary">

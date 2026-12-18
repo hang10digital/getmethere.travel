@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { ArticleList, articlesIn, ContactBand, TopicCards, TopicIcon } from '@/components/help-centre';
 import { BackLink } from '@/components/hero-top';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { HELP_GROUPS, type HelpGroup } from '@/lib/app-help';
@@ -24,7 +24,7 @@ export default function HelpTopicScreen() {
       <View style={styles.head}>
         <TopicIcon group={g.id} size={22} />
         <View style={{ flex: 1, gap: 2 }}>
-          <ThemedText type="subtitle">{label}</ThemedText>
+          <ThemedText {...heading(1)} type="subtitle">{label}</ThemedText>
           <ThemedText themeColor="textSecondary">
             {g.note} {items.length} articles.
           </ThemedText>

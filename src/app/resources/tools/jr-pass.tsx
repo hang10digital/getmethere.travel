@@ -10,7 +10,7 @@ export default function JrPassTool() {
   usePageMeta({ title: 'Is the Japan Rail Pass worth it? JR Pass calculator', description: 'Count your bullet train rides to see what they cost as single tickets against the 7-, 14- and 21-day Japan Rail Pass.' });
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         wide
         title="Japan Rail Pass check"

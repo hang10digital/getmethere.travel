@@ -3,7 +3,7 @@ import { useProVisible } from '@/lib/site-settings';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Eyebrow, Faq, Highlight, SectionHead, Tag, tint } from '@/components/pricing-ui';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Button, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -36,7 +36,7 @@ export default function CreditsAboutScreen() {
         <View style={{ alignItems: 'center' }}>
           <Eyebrow label="✨ Travel credits" />
         </View>
-        <ThemedText type="title" style={[styles.heroTitle, !wide && { fontSize: 34, lineHeight: 40 }]}>
+        <ThemedText {...heading(1)} type="title" style={[styles.heroTitle, !wide && { fontSize: 34, lineHeight: 40 }]}>
           Pay for the clever bits only when you use them.
         </ThemedText>
         <ThemedText themeColor="textSecondary" style={styles.heroLead}>

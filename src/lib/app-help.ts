@@ -451,7 +451,7 @@ const ALL_HELP: AppHelp[] = [
     onTrip: true,
     tripTab: 'settings',
     where: 'On a trip → Trip settings',
-    how: 'In Trip settings, Archive tucks a trip away from My travel and Home (it still opens by link), and Delete trip removes it for good.',
+    how: 'In Trip settings, Archive locks a trip away: it is kept, but nobody (you or anyone on it) can open or change it, and it stops counting toward your trip limit, profile numbers and badges. Bring it back from My travel → Archived with Unarchive (you need room under your trip limit). Delete trip removes it for good.',
     keywords: ['archive', 'delete a trip', 'delete my trip', 'remove a trip', 'hide a trip', 'unarchive'],
     ask: 'How do I delete a trip?',
   },

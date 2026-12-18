@@ -26,7 +26,7 @@ export default function SunriseTool() {
   const sun = a && ok ? sunTimes(a.code, date) : null;
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage title="Sunrise and sunset" intro="For sunrise hikes, golden hour photos and long summer evenings.">
         <Row style={{ gap: Spacing.three, alignItems: 'flex-start', flexWrap: 'wrap' }}>
           <AirportField label="Place" value={place} onChange={setPlace} placeholder="City or airport" style={{ flex: 1, minWidth: 220 }} />

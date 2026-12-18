@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { TripCover } from '@/components/trip-cover';
 import { Button, ErrorText, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -96,7 +96,7 @@ export default function InviteScreen() {
       {preview.tripId ? (
         <TripCover trip={{ id: preview.tripId, coverUrl: preview.coverUrl, coverEmoji: preview.coverEmoji ?? '✈️' }} height={300}>
           <View style={styles.overlay}>
-            <ThemedText style={styles.title}>{preview.tripTitle}</ThemedText>
+            <ThemedText {...heading(1)} style={styles.title}>{preview.tripTitle}</ThemedText>
           </View>
         </TripCover>
       ) : null}

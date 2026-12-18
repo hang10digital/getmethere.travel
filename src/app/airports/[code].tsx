@@ -18,7 +18,7 @@ import { LoungeCard, LoungeShelf } from '@/components/lounge-card';
 import { CardGrid, Photo } from '@/components/place-card';
 import { PlaceMap } from '@/components/place-map';
 import { AirportRentalCars } from '@/components/rental-car-ui';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -50,6 +50,7 @@ import { useLiveFares } from '@/lib/fares';
 import { placeOf } from '@/lib/geo';
 import { loungesAt } from '@/lib/lounges';
 import { usePageMeta } from '@/lib/page-meta';
+import { airportCoords } from '@/lib/airport-coords';
 import { formatTime, usePrefs } from '@/lib/prefs';
 import { SomethingWrong } from '@/components/something-wrong';
 import '@/lib/geo-now';
@@ -103,6 +104,19 @@ function AirportPage({ a }: { a: AirportInfo }) {
     title: `${a.name} (${a.code}) · Airport guide`,
     description: d?.intro ?? a.summary ?? `${a.name}: getting there, lounges and cheap flights from ${a.code}.`,
     image: photo ? commonsUrl(photo, 960) : undefined,
+    jsonLd: (() => {
+      const at = airportCoords(a.code);
+      return {
+        '@context': 'https://schema.org',
+        '@type': 'Airport',
+        name: a.name,
+        iataCode: a.code,
+        ...(photo ? { image: commonsUrl(photo, 960) } : {}),
+        ...(d?.intro ?? a.summary ? { description: d?.intro ?? a.summary } : {}),
+        address: { '@type': 'PostalAddress', addressLocality: a.city, ...(a.region ? { addressRegion: a.region } : {}), ...(a.country ? { addressCountry: a.country } : {}) },
+        ...(at ? { geo: { '@type': 'GeoCoordinates', latitude: at[0], longitude: at[1] } } : {}),
+      };
+    })(),
   });
 
   const us = a.country === 'United States';
@@ -173,7 +187,7 @@ function AirportPage({ a }: { a: AirportInfo }) {
       {/* One cover box whatever we have, so nothing jumps when the photo list loads: the photo, else a calm plain cover. */}
       <View style={heroUp}>
         {photo ? (
-          <Photo id={`airport-${a.code}`} url={commonsUrl(photo)} icon="✈️" height={narrow ? 260 : 340} now hero alt={a.name} />
+          <Photo id={`airport-${a.code}`} url={commonsUrl(photo)} icon="✈️" height={narrow ? 260 : 340} alt={a.name} now hero />
         ) : (
           <View style={[styles.plain, { height: narrow ? 260 : 340 }]}>
             {world !== undefined ? (
@@ -191,7 +205,7 @@ function AirportPage({ a }: { a: AirportInfo }) {
           <ThemedText style={styles.kicker}>
             {a.code} · {airportPlace(a)}
           </ThemedText>
-          <ThemedText style={[styles.heroTitle, narrow && styles.heroTitleSmall]} numberOfLines={2}>
+          <ThemedText {...heading(1)} style={[styles.heroTitle, narrow && styles.heroTitleSmall]} numberOfLines={2}>
             {a.name}
           </ThemedText>
         </View>
@@ -416,7 +430,7 @@ function AirlineChips({ names, codes }: { names?: string[]; codes?: string[] }) 
       {items.map(({ code, name }) => {
         const inner = (
           <>
-            {code ? <Image source={{ uri: airlineLogoUrl(code) }} style={styles.logo} contentFit="contain" /> : <LineIcon name="plane" color={theme.textSecondary} size={16} />}
+            {code ? <Image source={{ uri: airlineLogoUrl(code) }} alt="" style={styles.logo} contentFit="contain" /> : <LineIcon name="plane" color={theme.textSecondary} size={16} />}
             <ThemedText type="small">{name}</ThemedText>
           </>
         );

@@ -14,7 +14,7 @@ import { useContentVotes } from '@/hooks/use-content-votes';
 import { experienceHeartKey } from '@/lib/hearts';
 import { CardGrid, cityHref, Photo, PlaceCard } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
 import { usePageTitle } from '@/lib/nav-trail';
 import { Screen } from '@/components/ui';
@@ -78,10 +78,10 @@ export default function ExperienceScreen() {
   return (
     <Screen>
       <View style={heroUp}>
-        <Photo id={`${city.key}|${group.key}`} icon={experienceIcon(group)} height={300} standIn={group.standIn} now hero />
+        <Photo id={`${city.key}|${group.key}`} icon={experienceIcon(group)} height={300} alt={`${group.name} in ${city.name}`} standIn={group.standIn} now hero />
         <HeroTop links={[{ label: `← ${city.name}`, href: cityHref(city) }, { label: 'All experiences', href: experiencesHref(city) }]} />
         <View style={styles.heroText} pointerEvents="none">
-          <ThemedText style={styles.heroTitle} numberOfLines={2}>
+          <ThemedText {...heading(1)} style={styles.heroTitle} numberOfLines={2}>
             {group.name}
           </ThemedText>
         </View>

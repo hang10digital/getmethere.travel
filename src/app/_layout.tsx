@@ -17,6 +17,7 @@ import { startSession } from '@/lib/api';
 import { useScheme } from '@/lib/color-scheme';
 import { usePrefsVersion } from '@/lib/prefs';
 import { recordPath } from '@/lib/nav-trail';
+import { useSiteMeta } from '@/lib/page-meta';
 import { loadDataStatus } from '@/lib/data-status';
 import { loadSiteContent, usePageContentVersion } from '@/lib/site-content';
 import { loadSiteSettings } from '@/lib/site-settings';
@@ -28,6 +29,8 @@ export default function RootLayout() {
   const scheme = useScheme();
   const pathname = usePathname();
   useEffect(() => recordPath(pathname), [pathname]);
+  // Site defaults + this address as canonical on pages that don't set their own tags.
+  useSiteMeta();
   useEffect(() => startSession(), []);
   useDragScroll();
   // These three are background top-ups (admin edits, re-check records, ticket matches; all cached in the

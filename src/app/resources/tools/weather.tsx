@@ -26,7 +26,7 @@ export default function WeatherTool() {
   const u = celsius ? '°C' : '°F';
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         title="Weather by month"
         intro="Average highs, lows and rainy days, from official climate records."

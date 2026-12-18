@@ -89,7 +89,7 @@ export function ExperienceLook({ card }: { card: ExpLookCard }) {
     <>
       <View style={styles.photo}>
         {/* Same id and stand-in as the card, so it's the same picture. */}
-        <Photo id={`${card.cityKey}|${card.key}`} icon={experienceIcon(card)} height={200} standIn={card.standIn} now />
+        <Photo id={`${card.cityKey}|${card.key}`} icon={experienceIcon(card)} height={200} alt={card.name} standIn={card.standIn} now />
       </View>
       <View style={{ gap: 4 }}>
         <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>

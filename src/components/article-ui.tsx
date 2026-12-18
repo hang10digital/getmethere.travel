@@ -1,15 +1,16 @@
-import { Link, type Href } from 'expo-router';
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Link, usePathname, type Href } from 'expo-router';
+import { createContext, Fragment, useContext, useMemo, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
+import { autoLink, type LinkClaims } from '@/lib/auto-links';
 
 import { Contents } from './guide-contents';
 import { JumpMenu } from './jump-menu';
 import { LineIcon, type LineIconName } from './line-icon';
-import { ThemedText } from './themed-text';
+import { heading, HeadingLevel, ThemedText } from './themed-text';
 import { Grid } from './ui';
 
 /**
@@ -32,18 +33,36 @@ export const sectionId = (heading: string) =>
 
 /** The reading layout: intro, sections and an end, with the facts and contents beside them on wide screens. */
 /** `rail`: extra boxes for the side column on wide screens (after the sections elsewhere). */
-export function ArticleColumns({ intro, glance, sections, end, rail }: { intro?: ReactNode; glance?: GlanceFact[]; sections: ArticleSection[]; end?: ReactNode; rail?: ReactNode }) {
+/** Inside an article, Rich links the first mention of airlines, airports and programs we have pages for. */
+const AutoLinks = createContext<{ claims: LinkClaims; self: string } | null>(null);
+
+/** Turns on automatic links (lib/auto-links.ts) for the Rich text inside it. ArticleColumns does this. */
+export function AutoLinkScope({ children }: { children: ReactNode }) {
+  const self = usePathname();
+  const value = useMemo(() => ({ claims: new Map() as LinkClaims, self }), [self]);
+  return <AutoLinks.Provider value={value}>{children}</AutoLinks.Provider>;
+}
+
+export function ArticleColumns(props: { intro?: ReactNode; glance?: GlanceFact[]; sections: ArticleSection[]; end?: ReactNode; rail?: ReactNode }) {
+  return (
+    <AutoLinkScope>
+      <Columns {...props} />
+    </AutoLinkScope>
+  );
+}
+
+function Columns({ intro, glance, sections, end, rail }: { intro?: ReactNode; glance?: GlanceFact[]; sections: ArticleSection[]; end?: ReactNode; rail?: ReactNode }) {
   const wide = useWindowDimensions().width >= 1000;
   const box = glance?.length ? <GlanceBox facts={glance} twoUp={!wide} /> : null;
   const contents = sections.filter((s) => s.heading);
   const body = sections.map((s) => (
     <View key={s.id} nativeID={s.id} style={styles.section} {...(s.heading ? ({ dataSet: { jump: s.heading } } as object) : null)}>
       {s.heading ? (
-        <ThemedText type="subtitle" style={styles.heading}>
+        <ThemedText type="subtitle" style={styles.heading} {...heading(2)}>
           {s.heading}
         </ThemedText>
       ) : null}
-      {s.body}
+      <HeadingLevel level={s.heading ? 3 : 2}>{s.body}</HeadingLevel>
     </View>
   ));
   if (wide) {
@@ -105,8 +124,10 @@ export function GlanceBox({ facts, twoUp, title = 'At a glance' }: { facts: Glan
 }
 
 /** Plain text with **bold** and [label](/path) links. */
-export function Rich({ text, style, small }: { text: string; style?: object; small?: boolean }) {
+export function Rich({ text: given, style, small }: { text: string; style?: object; small?: boolean }) {
   const base = small ? styles.smallBody : styles.body;
+  const scope = useContext(AutoLinks);
+  const text = scope ? autoLink(given, scope.claims, scope.self) : given;
   const parts = text.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/g).filter(Boolean);
   return (
     <ThemedText style={[base, style]}>
@@ -170,7 +191,7 @@ export function Steps({ items }: { items: { title: string; text: string }[] }) {
             {i < items.length - 1 ? <View style={[styles.stepLine, { backgroundColor: theme.backgroundSelected }]} /> : null}
           </View>
           <View style={[styles.stepCard, { borderColor: theme.backgroundSelected }]}>
-            <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+            <ThemedText type="smallBold" style={{ fontSize: 16 }} {...heading(3)}>
               {s.title}
             </ThemedText>
             <Rich text={s.text} small />
@@ -200,7 +221,7 @@ export function IconCards({ items }: { items: { icon: LineIconName; title: strin
               </View>
             ) : null}
           </View>
-          <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+          <ThemedText type="smallBold" style={{ fontSize: 16 }} {...heading(3)}>
             {c.title}
           </ThemedText>
           <Rich text={c.text} small />
@@ -482,7 +503,7 @@ export function ToolsEnd({ title = 'Put it to use', items }: { title?: string; i
   const theme = useTheme();
   return (
     <View style={[styles.end, { backgroundColor: theme.backgroundElement }]}>
-      <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
+      <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }} {...heading(2)}>
         {title}
       </ThemedText>
       <View style={[styles.endInner]}>
@@ -615,7 +636,7 @@ export function Faq({ items }: { items: { q: string; a: string }[] }) {
     <View style={[listStyles.box, { borderColor: theme.backgroundSelected }]}>
       {items.map((it, i) => (
         <View key={it.q} style={[faqStyles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.backgroundSelected }]}>
-          <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+          <ThemedText type="smallBold" style={{ fontSize: 16 }} {...heading(3)}>
             {it.q}
           </ThemedText>
           <Rich text={it.a} small />

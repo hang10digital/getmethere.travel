@@ -34,7 +34,7 @@ export default function CompensationTool() {
   const claim = claimLink(airline.trim());
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         title="Delay compensation checker"
         intro="What you may be owed for a late or cancelled flight, and how to claim."

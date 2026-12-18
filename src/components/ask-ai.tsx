@@ -1456,7 +1456,7 @@ function FlightRow({ f, tag, party, border }: { f: SearchFlight; tag?: string; p
     });
   return (
     <View style={[styles.flightRow, { borderTopColor: border }]}>
-      {f.airlineCode ? <Image source={{ uri: airlineLogoUrl(f.airlineCode) }} style={styles.logo} contentFit="contain" /> : <View style={styles.logo} />}
+      {f.airlineCode ? <Image source={{ uri: airlineLogoUrl(f.airlineCode) }} alt={`${f.airlineCode} logo`} style={styles.logo} contentFit="contain" /> : <View style={styles.logo} />}
       <View style={{ flex: 1, gap: 2 }}>
         <ThemedText type="smallBold">
           {t(f.out.depart)}

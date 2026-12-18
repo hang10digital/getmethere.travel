@@ -10,11 +10,11 @@ import { LearnBlockView } from '@/components/learn-ui';
 import { LearnTiles } from '@/components/learn-tiles';
 import { PhotoCredit } from '@/components/photo-credit';
 import { Photo } from '@/components/place-card';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { CitySection } from '@/components/city-ui';
 import { Accent, Spacing } from '@/constants/theme';
-import { usePageMeta } from '@/lib/page-meta';
+import { faqsIn, guideLd, isoDay, usePageMeta } from '@/lib/page-meta';
 import { learnCover, learnCoverPage, learnMinutes } from '@/lib/rewards-learn';
 import { howtoById, howtoKind, howtoTab, TRAVEL_HOWTOS } from '@/lib/travel-howtos';
 import { SomethingWrong } from '@/components/something-wrong';
@@ -28,7 +28,16 @@ export default function HowtoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const g = howtoById(id);
   const narrow = useWindowDimensions().width < 600;
-  usePageMeta(g ? { title: `${g.title} · Travel how-to`, description: g.blurb, image: learnCover(g, 960) } : null);
+  usePageMeta(
+    g
+      ? {
+          title: `${g.title} · Travel how-to`,
+          description: g.blurb,
+          image: learnCover(g, 960),
+          jsonLd: guideLd({ title: g.title, description: g.blurb, image: learnCover(g, 960), path: `/how-to/${g.id}`, updated: isoDay(g.read ?? g.checked ?? g.updated), section: howtoTab(g.group).label, faqs: faqsIn(g.sections) }),
+        }
+      : null,
+  );
   if (!g) {
     return (
       <Screen>
@@ -55,11 +64,11 @@ export default function HowtoScreen() {
   return (
     <Screen>
       <View style={heroUp}>
-        <Photo id={`howto-${g.id}`} url={learnCover(g)} icon="✈️" height={320} now hero alt={g.title} />
+        <Photo id={`howto-${g.id}`} url={learnCover(g)} icon="✈️" height={320} alt={g.title} now hero />
         <HeroTop links={[{ label: `← ${tab.label}`, href: tab.href }]} title={g.title} />
         <View style={styles.heroText}>
           <ThemedText style={styles.kicker}>{tab.kicker}</ThemedText>
-          <ThemedText style={[styles.heroTitle, narrow && styles.heroTitleSmall]} numberOfLines={3}>
+          <ThemedText {...heading(1)} style={[styles.heroTitle, narrow && styles.heroTitleSmall]} numberOfLines={3}>
             {g.title}
           </ThemedText>
         </View>

@@ -16,7 +16,7 @@ export default function PassportWaitTool() {
   usePageMeta({ title: 'US passport processing times', description: 'How long a US passport takes right now, routine vs expedited, plus mailing time and what to do if you travel within 14 days.' });
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         title="US passport wait times"
         intro="How long a new passport or renewal takes right now."

@@ -13,6 +13,7 @@
  *   - Written from memory or "public sources" with nothing named: unverified, hidden where HIDE_UNVERIFIED says.
  * Catalog places and city events live in the database; data-health.sql grades them there.
  */
+import { GUIDE_SEEDS } from './guides-data';
 import { AIRLINE_FULL } from './airline-guide-full';
 import { airlineLight } from './airline-guide-light';
 import { airlineConfidence, airlineInfo, airlineListCodes } from './airline-guide';
@@ -179,6 +180,23 @@ export function ledger(): LedgerRecord[] {
       checked: full?.checked,
       expect: a?.loyalty ? [a.loyalty.split(' ')[0]] : undefined,
       file: full ? 'src/lib/airline-guide-full.ts' : 'src/lib/airline-guide-data.ts',
+    });
+  }
+
+  // City and neighbourhood guides (guides-data.ts): written in Dec 2026 from official and encyclopaedic
+  // pages, but no links were saved, so they're unverified until a pass lists their sources.
+  for (const [key, g] of Object.entries(GUIDE_SEEDS)) {
+    const [city, area] = key.split('|');
+    const slug = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    out.push({
+      kind: 'city-guide',
+      key,
+      label: g.title ?? `${area ? `${area} (${city})` : city} guide`,
+      path: area ? `/places/${slug(city)}/areas/${area}/guide` : `/places/${slug(city)}/guide`,
+      confidence: 'unverified',
+      sourceNote: 'Written from official and encyclopaedic pages (Dec 2026); sources not saved yet.',
+      checked: g.updated,
+      file: 'src/lib/guides-data.ts',
     });
   }
 

@@ -595,7 +595,7 @@ export const AIRLINE_FULL: Record<string, AirlineFull> = {
   SQ: {
     checked: DEC,
     wifiShort: 'Free for KrisFlyer members',
-    site: 'https://www.singaporeair.com',
+    site: 'https://www.singaporeair.com/en_UK/us/home/',
     bestFor: 'Long-haul trips to and through Singapore, and travellers after excellent service in every cabin.',
     pros: ['Free Wi-Fi for KrisFlyer members in every cabin', 'The world\'s longest nonstop flights, to New York', 'Book the Cook meals in premium cabins'],
     cons: ['Fares are often higher than rivals', 'Lite fares are strict', 'Its new cabins don\'t arrive until 2027'],

@@ -7,7 +7,7 @@ import { CitySection } from '@/components/city-ui';
 import { LearnTiles } from '@/components/learn-tiles';
 import { LineIcon } from '@/components/line-icon';
 import { BestCardTool, StatusTool, TransferTool, ValuesTable, ValueTool, WorthTool } from '@/components/points-tools';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { ToolRail } from '@/components/tools-rail';
 import { Screen } from '@/components/ui';
 import { PointsUpsell } from '@/components/upgrade-card';
@@ -53,7 +53,7 @@ export default function PointsToolScreen() {
         </View>
         <View style={{ gap: 2, flexShrink: 1 }}>
           <ThemedText style={[styles.kicker, { color: theme.textSecondary }]}>Points tool</ThemedText>
-          <ThemedText type="title" style={width < 600 ? styles.titleSmall : undefined}>
+          <ThemedText {...heading(1)} type="title" style={width < 600 ? styles.titleSmall : undefined}>
             {tool.title}
           </ThemedText>
         </View>

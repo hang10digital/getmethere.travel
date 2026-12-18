@@ -24,7 +24,7 @@ import { FamilyFaces } from '@/components/trip-family';
 import { PrintTrip } from '@/components/print-trip';
 import { isTripOngoing, localToday, TodayView } from '@/components/today-view';
 import { JumpToToday, TodayCard, useTripNow } from '@/components/today-card';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { HeroTop } from '@/components/hero-top';
 import { TripCover } from '@/components/trip-cover';
 import { TripAuthorBar } from '@/components/trip-author';
@@ -65,6 +65,7 @@ import { isPro } from '@/lib/pro';
 import { useClientsOnTrips } from '@/lib/site-settings';
 import { removeTripResource, sampleDaySource, useTripResources, type TripResource } from '@/lib/trip-resources';
 import { NotFoundView } from '@/components/not-found-view';
+import { ArchivedTripView } from '@/components/archived-trip';
 import { MakeItYours } from '@/components/join-sheet';
 import { TravelLoading } from '@/components/travel-loading';
 import { useLoad } from '@/hooks/use-load';
@@ -149,7 +150,20 @@ export default function TripScreen() {
   usePageTitle(trip?.title);
   usePageMeta(
     trip && trip.visibility !== 'private'
-      ? { title: trip.title, description: `${trip.title}: a day-by-day trip plan${trip.destination ? ` for ${trip.destination}` : ''}. Copy it and make it yours on getmethere.travel.`, image: trip.coverUrl }
+      ? {
+          title: trip.title,
+          description: `${trip.title}: a day-by-day trip plan${trip.destination ? ` for ${trip.destination}` : ''}. Copy it and make it yours on getmethere.travel.`,
+          image: trip.coverUrl,
+          // Link-only trips are for people with the link, not search results.
+          noindex: trip.visibility !== 'public',
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@type': 'Trip',
+            name: trip.title,
+            ...(trip.destination ? { itinerary: { '@type': 'Place', name: trip.destination } } : {}),
+            ...(trip.coverUrl ? { image: trip.coverUrl } : {}),
+          },
+        }
       : null,
   );
   const items = useStore(selectItems(id), id);
@@ -201,6 +215,7 @@ export default function TripScreen() {
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [titleSaved, setTitleSaved] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [confirmingArchive, setConfirmingArchive] = useState(false);
   const [online, setOnline] = useState<string[]>([]);
   const isPlanner = !!trip && canEditTrip(trip, user?.id ?? null);
   // Contributors add ideas (and change their own) and vote, but don't change the itinerary.
@@ -389,6 +404,10 @@ export default function TripScreen() {
   if ((!trip || !canView) && (loading || !authReady)) return <Screen><TravelLoading /></Screen>;
   if (!trip || !canView) {
     return <NotFoundView title="Trip not found" message="It may be private, or it was deleted." />;
+  }
+  // Archived trips are locked away (trip-archive-lock.sql): the owner gets Unarchive / Delete, everyone else a dead end.
+  if (trip.archived) {
+    return trip.ownerId === user?.id ? <ArchivedTripView trip={trip} /> : <NotFoundView title="Trip not found" message="It may be private, or it was deleted." />;
   }
 
   const editable = canEditTrip(trip, user?.id ?? null);
@@ -1410,7 +1429,7 @@ export default function TripScreen() {
           {trip.startDate && trip.endDate ? (
             <ThemedText style={styles.heroDates}>{formatRange(trip.startDate, trip.endDate)}</ThemedText>
           ) : null}
-          <ThemedText style={[styles.heroTitle, phone && styles.heroTitlePhone]} numberOfLines={phone ? 2 : undefined}>
+          <ThemedText {...heading(1)} style={[styles.heroTitle, phone && styles.heroTitlePhone]} numberOfLines={phone ? 2 : undefined}>
             {trip.title}
           </ThemedText>
         </View>
@@ -1496,15 +1515,6 @@ export default function TripScreen() {
       ) : null}
 
       <ErrorText message={error} />
-
-      {trip.archived ? (
-        <Row style={{ alignItems: 'center', justifyContent: 'space-between' }}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Archived: tucked away from My travel and Home, still open by link.
-          </ThemedText>
-          {isOwner ? <Button label="Unarchive" variant="secondary" onPress={() => run(() => updateTrip(trip.id, { archived: false }))} /> : null}
-        </Row>
-      ) : null}
 
       {/* Someone else's trip (often opened from a post): copy it and plan it yourself. Signed out, that starts with an account. */}
       {!onTrip && authReady ? (
@@ -2105,11 +2115,20 @@ export default function TripScreen() {
               {/* Title + button on one line, the note full width under it (no squeezed two-column text on phones). */}
               <View style={{ gap: 2 }}>
                 <Row style={{ alignItems: 'center', justifyContent: 'space-between' }}>
-                  <ThemedText type="smallBold">{trip.archived ? 'Archived' : 'Archive trip'}</ThemedText>
-                  <Button label={trip.archived ? 'Unarchive' : 'Archive'} size="sm" variant="secondary" onPress={() => run(() => updateTrip(trip.id, { archived: !trip.archived }))} />
+                  <ThemedText type="smallBold">Archive trip</ThemedText>
+                  {confirmingArchive ? (
+                    <Row style={{ alignItems: 'center' }}>
+                      <Button label="Cancel" size="sm" variant="tertiary" onPress={() => setConfirmingArchive(false)} />
+                      <Button label="Archive and lock" size="sm" variant="secondary" onPress={() => run(() => updateTrip(trip.id, { archived: true }))} />
+                    </Row>
+                  ) : (
+                    <Button label="Archive" size="sm" variant="secondary" onPress={() => setConfirmingArchive(true)} />
+                  )}
                 </Row>
                 <ThemedText type="small" themeColor="textSecondary">
-                  Tucks it away from My travel and Home. Still open by link, and still counts toward your limit and profile.
+                  {confirmingArchive
+                    ? `Lock "${trip.title}" away for everyone on it? Nobody can open or change it until you unarchive it from My travel → Archived.`
+                    : "Keeps the trip but locks it for everyone: nobody can open or change it, and it stops counting toward your trip limit, profile numbers and badges. Unarchive it any time you have room."}
                 </ThemedText>
               </View>
               <View style={[styles.settingsDivider, { backgroundColor: theme.backgroundSelected }]} />

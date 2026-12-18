@@ -3,7 +3,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ArticleList, articlesIn, ContactBand, helpGroup } from '@/components/help-centre';
 import { BackLink } from '@/components/hero-top';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Button, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -36,7 +36,7 @@ export default function HelpArticleScreen() {
 
   const article = (
     <View style={{ gap: Spacing.four }}>
-      <ThemedText type="subtitle">{help.ask}</ThemedText>
+      <ThemedText {...heading(1)} type="subtitle">{help.ask}</ThemedText>
       <ThemedText style={{ fontSize: 18, lineHeight: 28 }}>{help.how}</ThemedText>
 
       <View style={[styles.box, { backgroundColor: theme.backgroundElement }]}>

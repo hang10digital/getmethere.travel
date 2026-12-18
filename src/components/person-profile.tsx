@@ -14,6 +14,7 @@ import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { loadFollows, loadProfile } from '@/lib/api';
 import { usePageTitle } from '@/lib/nav-trail';
+import { usePageMeta } from '@/lib/page-meta';
 import { canSeeProfile } from '@/lib/profile';
 import { friendStatus, selectCurrentUser, selectFriendships, selectUser, useStore, type State } from '@/lib/store';
 
@@ -25,6 +26,17 @@ export function PersonProfile({ id }: { id: string }) {
   const user = useStore(selectUser(id), id);
   const me = useStore(selectCurrentUser);
   usePageTitle(user?.name);
+  usePageMeta(
+    user
+      ? {
+          title: `${user.name} · Traveller`,
+          description: user.bio || `${user.name}'s trips, places and travel map${user.homeCity ? `, from ${user.homeCity}` : ''}, on getmethere.travel.`,
+          image: user.avatarUrl,
+          type: 'website',
+          jsonLd: { '@context': 'https://schema.org', '@type': 'ProfilePage', mainEntity: { '@type': 'Person', name: user.name, ...(user.avatarUrl ? { image: user.avatarUrl } : {}) } },
+        }
+      : null,
+  );
   const friendships = useStore(selectFriendships);
   const trips = useStore(
     (s: State) =>

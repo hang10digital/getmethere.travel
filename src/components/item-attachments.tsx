@@ -9,6 +9,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { type Attachment, attachmentUrl, isPdf, pickAndAttach, removeAttachment, useAttachmentUrl } from '@/lib/attachments';
 import type { ItineraryItem } from '@/lib/types';
 
+import { LineIcon } from './line-icon';
 import { ThemedText } from './themed-text';
 
 /** Adding a ticket or file to an item: the paperclip in the card's action row. */
@@ -158,19 +159,30 @@ function AttachmentViewer({
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={[styles.viewer, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+        {/* Close is a round button on its own; Open is the one filled button; Remove is quiet and red. */}
         <View style={styles.bar}>
-          <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
-            <ThemedText style={styles.barText}>✕</ThemedText>
+          <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" style={styles.close}>
+            <LineIcon name="x" color="#ffffff" size={18} />
           </Pressable>
           <ThemedText style={[styles.barText, styles.barTitle]} numberOfLines={1}>
             {a.name}
             {attachments.length > 1 ? `  ·  ${index + 1} of ${attachments.length}` : ''}
           </ThemedText>
-          <Pressable onPress={openOutside} hitSlop={8} accessibilityRole="button">
-            <ThemedText style={styles.barAction}>{Platform.OS === 'web' ? 'Open in new tab' : 'Open'}</ThemedText>
+        </View>
+        <View style={styles.actions}>
+          <Pressable
+            onPress={openOutside}
+            accessibilityRole="button"
+            accessibilityLabel={Platform.OS === 'web' ? 'Open in a new tab' : 'Open'}
+            style={({ pressed }) => [styles.pill, styles.openPill, pressed && { opacity: 0.85 }]}>
+            <ThemedText style={[styles.pillText, { color: '#111111' }]}>{Platform.OS === 'web' ? 'Open in new tab ↗' : 'Open ↗'}</ThemedText>
           </Pressable>
-          <Pressable onPress={remove} hitSlop={8} accessibilityRole="button">
-            <ThemedText style={[styles.barAction, { color: confirming ? '#FF6B6B' : 'rgba(255,255,255,0.7)' }]}>
+          <Pressable
+            onPress={remove}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.pill, styles.removePill, confirming && styles.removeConfirm, pressed && { opacity: 0.85 }]}>
+            <LineIcon name="trash" color={confirming ? '#ffffff' : '#FF8A8A'} size={15} />
+            <ThemedText style={[styles.pillText, { color: confirming ? '#ffffff' : '#FF8A8A' }]}>
               {confirming ? 'Tap again to remove' : 'Remove'}
             </ThemedText>
           </Pressable>
@@ -185,7 +197,9 @@ function AttachmentViewer({
             ) : (
               <Pressable onPress={openOutside} style={styles.pdfOpen} accessibilityRole="button">
                 <ThemedText style={{ fontSize: 56, lineHeight: 64 }}>📄</ThemedText>
-                <ThemedText style={styles.barText}>Tap to open the PDF</ThemedText>
+                <View style={[styles.pill, styles.openPill]}>
+                  <ThemedText style={[styles.pillText, { color: '#111111' }]}>Open the PDF ↗</ThemedText>
+                </View>
               </Pressable>
             )
           ) : (
@@ -236,7 +250,13 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   barText: { color: '#ffffff', fontSize: 15, lineHeight: 22 },
   barTitle: { flex: 1, fontWeight: '600' },
-  barAction: { color: 'rgba(255,255,255,0.85)', fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  close: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: Spacing.three, height: 36 },
+  pillText: { fontSize: 14, lineHeight: 20, fontWeight: '700' },
+  openPill: { backgroundColor: '#ffffff' },
+  removePill: { borderWidth: 1, borderColor: 'rgba(255,138,138,0.5)', marginLeft: 'auto' },
+  removeConfirm: { backgroundColor: '#D64545', borderColor: '#D64545' },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   full: { width: '100%', height: '100%' },
   pdfOpen: { alignItems: 'center', gap: Spacing.two, padding: Spacing.four },

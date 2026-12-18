@@ -21,12 +21,13 @@ export const HOTEL_TABS: { value: HotelTab; label: string; href: '/hotels' | '/h
  * Search (every hotel in a place, with prices for your dates), Points (award stays, then hotel programs),
  * Brands (hotel groups and their brands) and Rewards (programs, tools, how-tos). The row scrolls sideways on a narrow phone. Each is its own page, so every tab has a link.
  */
-export function HotelTabs({ active, intro }: { active: HotelTab; intro?: string }) {
+export function HotelTabs({ active, intro, titled }: { active: HotelTab; intro?: string; /** The page shows its own h1. */ titled?: boolean }) {
   const theme = useTheme();
   return (
     <ExploreTabs
       active="hotels"
       intro={intro}
+      titled={titled}
       sub={
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.scroll, { borderBottomColor: theme.backgroundSelected }]} contentContainerStyle={styles.row} accessibilityRole="tablist">
           {HOTEL_TABS.map((t) => {

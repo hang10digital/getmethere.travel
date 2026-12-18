@@ -10,7 +10,7 @@ import { Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { loadFollows, loadMyTrips, loadProfile } from '@/lib/api';
 import { profilePath } from '@/lib/profile';
-import { selectAuthReady, selectCurrentUser, selectMyTripsAll, useStore } from '@/lib/store';
+import { selectAuthReady, selectCurrentUser, selectMyTrips, useStore } from '@/lib/store';
 import type { User } from '@/lib/types';
 
 /**
@@ -21,7 +21,7 @@ import type { User } from '@/lib/types';
 export default function AccountScreen() {
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
-  const trips = useStore(selectMyTripsAll);
+  const trips = useStore(selectMyTrips);
   useLoad(() => Promise.all([loadMyTrips(), user ? loadProfile(user.id) : null, user ? loadFollows(user.id) : null]), user?.id ?? '');
   if (!authReady) return null;
   if (!user) return <Redirect href="/sign-in" />;

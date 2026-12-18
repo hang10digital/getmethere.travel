@@ -48,6 +48,50 @@
       "destination": "/api/site-verify?f=google:code.html"
     },
     {
+      "source": "/llms.txt",
+      "destination": "/api/llms"
+    },
+    {
+      "source": "/how-to/:id",
+      "destination": "/api/content-page?p=/how-to/:id"
+    },
+    {
+      "source": "/rewards/learn/:id",
+      "destination": "/api/content-page?p=/rewards/learn/:id"
+    },
+    {
+      "source": "/airports/:code",
+      "destination": "/api/content-page?p=/airports/:code"
+    },
+    {
+      "source": "/airlines/:code",
+      "destination": "/api/content-page?p=/airlines/:code"
+    },
+    {
+      "source": "/news/:id",
+      "destination": "/api/content-page?p=/news/:id"
+    },
+    {
+      "source": "/places/:city/guide",
+      "destination": "/api/content-page?p=/places/:city/guide"
+    },
+    {
+      "source": "/countries/:country/guide",
+      "destination": "/api/content-page?p=/countries/:country/guide"
+    },
+    {
+      "source": "/places/:city",
+      "destination": "/api/content-page?p=/places/:city"
+    },
+    {
+      "source": "/places/:city/:place",
+      "destination": "/api/content-page?p=/places/:city/:place"
+    },
+    {
+      "source": "/lists/:id",
+      "destination": "/api/content-page?p=/lists/:id"
+    },
+    {
       "source": "/((?!_expo/|assets/|api/).*)",
       "destination": "/index.html"
     }

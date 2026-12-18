@@ -10,7 +10,7 @@ export default function AirportToCityTool() {
   usePageMeta({ title: 'Airport to city: train, bus or taxi from 28 big airports', description: 'Pick an airport to see every way into town, with journey times and fares: the 17 busiest US airports, Heathrow, Paris CDG, Schiphol, Rome, Tokyo, Hong Kong, Singapore, Sydney and Dubai.' });
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         wide
         title="Airport to city"

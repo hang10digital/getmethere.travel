@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 
 import {
@@ -27,7 +27,7 @@ import {
 import { ThemedText } from "@/components/themed-text";
 import { ErrorText, Screen } from "@/components/ui";
 import { WorldTabs } from "@/components/world-tabs";
-import { Spacing } from "@/constants/theme";
+import { Accent, Spacing } from "@/constants/theme";
 import { useDebounced } from "@/hooks/use-debounced";
 import { useLoad } from "@/hooks/use-load";
 import { AI_JUDGE_MAX, type AiField } from "@/lib/discover-ai";
@@ -110,6 +110,24 @@ export default function RoutesScreen() {
       return { rows: r.routes, total: r.total };
     },
   );
+  // From / To found nothing: few routes start or end in a traveller's home town (a trip's home is left off its
+  // route), so offer the routes that pass through it instead (Mark, 2026-12-18: "san diego returned zero").
+  const endWord = (fromQ || toQ).trim();
+  const [through, setThrough] = useState<{ word: string; total: number } | null>(null);
+  const noneFound = !found.loading && found.total === 0 && !found.error;
+  useEffect(() => {
+    if (!noneFound || !endWord) return;
+    let live = true;
+    searchRoutes({ ...search, words: [search.words, endWord].filter(Boolean).join(" "), from: "", to: "" }, 0, 1)
+      .then((r) => live && setThrough({ word: endWord, total: r.total }))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [noneFound, endWord, JSON.stringify(search)]);
+  const throughCount = noneFound && through?.word === endWord ? through.total : 0;
+
   const filtered = !!(
     words ||
     country ||
@@ -127,7 +145,7 @@ export default function RoutesScreen() {
       key: "words",
       label: "Search",
       kind: "text",
-      hint: "A city or country name that must be on the route. One word or name only",
+      hint: "A city, state or country name that must be on the route. One word or name only",
       get: () => words,
       set: setWords,
     },
@@ -144,7 +162,7 @@ export default function RoutesScreen() {
       key: "from",
       label: "From",
       kind: "text",
-      hint: "City, country or continent the route starts in. Usually empty",
+      hint: "City, state, country or continent the route starts in. Usually empty",
       get: () => from,
       set: setFrom,
     },
@@ -152,7 +170,7 @@ export default function RoutesScreen() {
       key: "to",
       label: "To",
       kind: "text",
-      hint: "City, country or continent the route ends in. Usually empty",
+      hint: "City, state, country or continent the route ends in. Usually empty",
       get: () => to,
       set: setTo,
     },
@@ -268,7 +286,7 @@ export default function RoutesScreen() {
                       autoFocus
                       value={words}
                       onChange={setWords}
-                      placeholder="A city or country on the route"
+                      placeholder="A city, state or country on the route"
                       onSubmit={close}
                     />
                   )}
@@ -284,7 +302,7 @@ export default function RoutesScreen() {
                       autoFocus
                       value={from}
                       onChange={setFrom}
-                      placeholder="Starts in a city, country or continent"
+                      placeholder="Starts in a city, state, country or continent"
                       onSubmit={close}
                     />
                   )}
@@ -296,7 +314,7 @@ export default function RoutesScreen() {
                       autoFocus
                       value={to}
                       onChange={setTo}
-                      placeholder="Ends in a city, country or continent"
+                      placeholder="Ends in a city, state, country or continent"
                       onSubmit={close}
                     />
                   )}
@@ -388,6 +406,22 @@ export default function RoutesScreen() {
           {filtered
             ? "No routes like that yet. Try fewer filters."
             : "No routes yet. They appear as travellers share trips with three or more stops."}
+          {throughCount > 0 ? (
+            <>
+              {" "}
+              <ThemedText
+                style={{ color: Accent, fontWeight: "600" }}
+                onPress={() => {
+                  setWords([words.trim(), endWord].filter(Boolean).join(" "));
+                  setFrom("");
+                  setTo("");
+                }}
+              >
+                {throughCount === 1 ? "1 route goes" : `${throughCount} routes go`}{" "}
+                through {endWord} →
+              </ThemedText>
+            </>
+          ) : null}
         </ThemedText>
       ) : null}
       {fit ? <AiPicksHead ai={ai} noun="routes" /> : null}

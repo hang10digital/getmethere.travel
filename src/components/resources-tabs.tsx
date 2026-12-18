@@ -24,12 +24,13 @@ export const RESOURCES_TABS: { value: ResourcesTab; label: string; href: Href }[
  * Home (slider + a taste of everything), How-tos, Compare (airlines and travel services) and News.
  * Each is its own page; the row scrolls sideways on a phone.
  */
-export function ResourcesTabs({ active, intro }: { active: ResourcesTab; intro?: string }) {
+export function ResourcesTabs({ active, intro, titled }: { active: ResourcesTab; intro?: string; /** The page shows its own h1. */ titled?: boolean }) {
   const theme = useTheme();
   return (
     <ExploreTabs
       active="resources"
       intro={intro}
+      titled={titled}
       sub={
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.scroll, { borderBottomColor: theme.backgroundSelected }]} contentContainerStyle={styles.row} accessibilityRole="tablist">
           {RESOURCES_TABS.map((t) => {

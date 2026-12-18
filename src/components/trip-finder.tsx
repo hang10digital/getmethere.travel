@@ -905,7 +905,7 @@ function CardPhoto({ entry: e }: { entry: Entry }) {
   const found = usePlacePhotoFor(e.photoUrl ? null : (e.photo ?? null));
   const url = e.photoUrl?.startsWith('https://') ? e.photoUrl : found?.url;
   const p = e.plans?.[0];
-  return <Photo id={e.id} url={url} icon={e.icon} height={130} standIn={p ? standInFor(p.category, p.subtype, e.name) : undefined} now={!e.photo} tag={false} />;
+  return <Photo id={e.id} url={url} icon={e.icon} height={130} alt={e.name} standIn={p ? standInFor(p.category, p.subtype, e.name) : undefined} now={!e.photo} tag={false} />;
 }
 
 type RowFn = (e: Entry, index: number) => React.ReactNode;
