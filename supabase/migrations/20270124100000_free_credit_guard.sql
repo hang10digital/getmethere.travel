@@ -16,9 +16,21 @@
 --    lookups, live searches and voice clips. Once the day's free use costs that much, free use pauses until
 --    midnight UTC (ai_begin 'free_paused', usage_allow via 'paused'). Paying travellers are never affected,
 --    and the site-wide budget stays as it was.
+-- 4. Email tricks (Mark, 2026-12-18):
+--    - email_key() also folds Yahoo's disposable addresses (name-anything@yahoo.com → name@yahoo.com) and
+--      Fastmail's subdomain addresses (anything@name.fastmail.com → name@fastmail.com), so they can't make
+--      extra accounts. Existing accounts that now share a key are grandfathered (still work, listed in
+--      Admin → Safety "Shared inboxes"), exactly like email-aliases.sql.
+--    - Spam forwarders (33mail, Spamgourmet and the like) join the throwaway list.
+--    - Email relay services (Firefox Relay, DuckDuckGo, SimpleLogin, addy.io, Proton Pass, Apple Hide My
+--      Email): still allowed, but their welcome credits wait like a held account's (a week + a trip or list).
+--    - Busy small domains: more than 3 new accounts from one domain that isn't a big mail provider in a day
+--      (a catch-all custom domain) are held, like more than 5 from one network.
+--    - add_blocked_email_domains(): the monthly refresh (api/email-domains-refresh.ts, Vercel Cron) adds new
+--      throwaway domains from the community list.
 --
--- Needs ai-guard.sql, usage-allowance.sql, account-trust.sql, billing-history.sql and points-statements.sql
--- first. Safe to run more than once.
+-- Needs ai-guard.sql, usage-allowance.sql, account-trust.sql, billing-history.sql, points-statements.sql,
+-- email-aliases.sql and blocked-email-domains.sql first. Safe to run more than once.
 
 begin;
 
@@ -47,7 +59,39 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.is_free_tier(uuid) from public, anon, authenticated;
 
--- Whether this account gets its welcome credits now.
+-- Email relay services: real privacy-minded people use them, but each gives endless fresh addresses, so
+-- their welcome credits wait (trial_ready). Subdomains count (name.anonaddy.com).
+create table if not exists public.relay_email_domains (
+  domain text primary key check (domain = lower(domain) and char_length(domain) between 3 and 253),
+  service text,
+  added_at timestamptz not null default now()
+);
+alter table public.relay_email_domains enable row level security;
+revoke all on public.relay_email_domains from public, anon, authenticated;
+insert into public.relay_email_domains (domain, service) values
+  ('mozmail.com', 'Firefox Relay'), ('relay.firefox.com', 'Firefox Relay'),
+  ('duck.com', 'DuckDuckGo Email Protection'),
+  ('simplelogin.com', 'SimpleLogin'), ('simplelogin.co', 'SimpleLogin'), ('simplelogin.fr', 'SimpleLogin'),
+  ('aleeas.com', 'SimpleLogin'), ('slmail.me', 'SimpleLogin'), ('silomails.com', 'SimpleLogin'),
+  ('anonaddy.com', 'addy.io'), ('anonaddy.me', 'addy.io'), ('addy.io', 'addy.io'),
+  ('passmail.net', 'Proton Pass'), ('passmail.com', 'Proton Pass'), ('passinbox.com', 'Proton Pass'), ('passfwd.com', 'Proton Pass'),
+  ('privaterelay.appleid.com', 'Apple Hide My Email')
+on conflict (domain) do nothing;
+
+/** Whether this email's domain (or a domain above it) is an email relay service. */
+create or replace function public.email_is_relay(p_email text)
+returns boolean
+language sql stable security definer set search_path to '' as $$
+  with parts as (select string_to_array(lower(trim(split_part(p_email, '@', 2))), '.') as p)
+  select exists (
+    select 1 from parts, generate_series(1, greatest(array_length(parts.p, 1) - 1, 0)) as i
+    where array_to_string(parts.p[i:], '.') in (select r.domain from public.relay_email_domains r)
+  )
+$$;
+revoke all on function public.email_is_relay(text) from public, anon, authenticated;
+
+-- Whether this account gets its welcome credits now. Held accounts (busy network or busy domain) and relay
+-- addresses wait until the account is a week old and has done something real, or an admin trusts it.
 create or replace function public.trial_ready(uid uuid)
 returns boolean
 language sql stable security definer set search_path = public as $$
@@ -55,7 +99,11 @@ language sql stable security definer set search_path = public as $$
      and not exists (select 1 from user_suspensions s where s.user_id = uid)
      and exists (select 1 from account_ips a where a.user_id = uid)
      and (
-       not exists (select 1 from account_trust t where t.user_id = uid and t.status = 'held')
+       exists (select 1 from account_trust t where t.user_id = uid and t.status = 'trusted' and t.set_by is not null)
+       or (
+         not exists (select 1 from account_trust t where t.user_id = uid and t.status = 'held')
+         and not coalesce((select public.email_is_relay(u.email) from auth.users u where u.id = uid), false)
+       )
        or (
          coalesce((select u.created_at <= now() - interval '7 days' from auth.users u where u.id = uid), false)
          and (exists (select 1 from trips t where t.owner_id = uid)
@@ -287,10 +335,118 @@ begin
   return jsonb_build_object(
     'pending', coalesce(pending, 0),
     'confirmed', coalesce(confirmed, false),
-    'held', exists (select 1 from account_trust t where t.user_id = me and t.status = 'held'));
+    'held', exists (select 1 from account_trust t where t.user_id = me and t.status = 'held')
+            or coalesce((select public.email_is_relay(u.email) from auth.users u where u.id = me), false));
 end $$;
 revoke all on function public.my_trial_status() from public, anon;
 grant execute on function public.my_trial_status() to authenticated;
+
+-- 4. Email tricks -----------------------------------------------------------------------------------
+
+-- Same as email-aliases.sql, plus Yahoo's "-keyword" disposable addresses (Yahoo names can't contain "-")
+-- and Fastmail's subdomain addresses.
+create or replace function public.email_key(p_email text)
+returns text
+language sql immutable parallel safe
+set search_path to ''
+as $$
+  with e as (select lower(trim(p_email)) as v),
+       p as (
+         select split_part(e.v, '@', 1) as local_part,
+                case when split_part(e.v, '@', 2) = 'googlemail.com' then 'gmail.com' else split_part(e.v, '@', 2) end as host
+         from e
+         where e.v like '%_@_%'
+       ),
+       f as (
+         -- anything@name.fastmail.com → name@fastmail.com
+         select case when p.host ~ '^[a-z0-9-]+\.(fastmail\.com|fastmail\.fm)$' then split_part(p.host, '.', 1) else p.local_part end as local_part,
+                case when p.host ~ '^[a-z0-9-]+\.(fastmail\.com|fastmail\.fm)$' then substr(p.host, strpos(p.host, '.') + 1) else p.host end as host
+         from p
+       ),
+       k as (select split_part(f.local_part, '+', 1) as local_part, f.host from f)
+  select case
+           when k.host = 'gmail.com' then replace(k.local_part, '.', '') || '@' || k.host
+           when k.host ~ '^(yahoo\.[a-z.]+|ymail\.com|rocketmail\.com)$' and k.local_part like '_%-%' then split_part(k.local_part, '-', 1) || '@' || k.host
+           else k.local_part || '@' || k.host
+         end
+  from k
+$$;
+revoke all on function public.email_key(text) from public;
+grant execute on function public.email_key(text) to anon, authenticated;
+
+-- Re-key existing accounts. Where two now share a key, the oldest keeps it and the others are
+-- grandfathered (they still sign in; Admin → Safety lists them). Grandfather first so the unique index holds.
+with fresh as (
+  select k.user_id, public.email_key(u.email) as new_key,
+         row_number() over (partition by public.email_key(u.email) order by k.grandfathered, u.created_at, u.id) as rn
+    from public.account_email_keys k join auth.users u on u.id = k.user_id
+   where u.email is not null
+)
+update public.account_email_keys k set grandfathered = true, updated_at = now()
+  from fresh where fresh.user_id = k.user_id and fresh.rn > 1 and not k.grandfathered;
+update public.account_email_keys k set email_key = public.email_key(u.email)
+  from auth.users u
+ where u.id = k.user_id and u.email is not null and k.email_key is distinct from public.email_key(u.email);
+
+-- Spam forwarders: endless addresses that forward anywhere. Subdomains count (name.33mail.com).
+insert into public.blocked_email_domains (domain) values
+  ('33mail.com'), ('spamgourmet.com'), ('spamgourmet.net'), ('spamgourmet.org'), ('spamex.com'),
+  ('mailnull.com'), ('sneakemail.com'), ('mailmoat.com')
+on conflict (domain) do nothing;
+
+/** The monthly refresh adds new throwaway domains (never removes, never a relay service). Returns how many were new. */
+create or replace function public.add_blocked_email_domains(p_domains text[])
+returns int
+language plpgsql security definer set search_path to '' as $$
+declare n int;
+begin
+  insert into public.blocked_email_domains (domain)
+  select distinct lower(trim(d)) from unnest(p_domains[1:50000]) as d
+   where lower(trim(d)) ~ '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'
+     and char_length(trim(d)) between 3 and 253
+     and lower(trim(d)) not in (select r.domain from public.relay_email_domains r)
+  on conflict (domain) do nothing;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function public.add_blocked_email_domains(text[]) from public, anon, authenticated;
+grant execute on function public.add_blocked_email_domains(text[]) to service_role;
+
+-- Busy small domains. A catch-all custom domain gives endless addresses (a1@, a2@...): more than 3 new
+-- accounts in a day from one domain that isn't a big mail provider are held (votes don't count, welcome
+-- credits wait), like more than 5 from one network. Admins trust them in Admin → Safety.
+create or replace function public.big_mail_provider(p_host text)
+returns boolean
+language sql immutable parallel safe set search_path to '' as $$
+  select lower(p_host) ~ '^(gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|windowslive|icloud|me|mac|aol|aim|proton|protonmail|pm|gmx|web|mail|email|yandex|zoho|qq|163|126|yeah|sina|naver|daum|hanmail|libero|virgilio|orange|wanadoo|free|laposte|sfr|t-online|freenet|bluewin|seznam|wp|o2|onet|interia|rambler|bk|inbox|list|ukr|rediffmail|fastmail|hey|tutanota|tuta|comcast|att|sbcglobal|bellsouth|verizon|cox|charter|spectrum|earthlink|optonline|shaw|rogers|sympatico|telus|btinternet|sky|virginmedia|talktalk|ntlworld|bigpond|optusnet|xtra|telstra)(\.[a-z]{2,3}){1,2}$'
+$$;
+
+create index if not exists account_email_keys_domain_time
+  on public.account_email_keys (split_part(email_key, '@', 2), updated_at desc);
+
+create or replace function public.email_domain_burst()
+returns trigger
+language plpgsql security definer set search_path to '' as $$
+declare
+  host text := lower(split_part(coalesce(new.email, ''), '@', 2));
+  same int;
+begin
+  if host = '' or public.big_mail_provider(host) or public.email_is_relay(new.email) then return new; end if;
+  select count(*) into same
+    from public.account_email_keys k join auth.users u on u.id = k.user_id
+   where split_part(k.email_key, '@', 2) = host and k.updated_at > now() - interval '1 day' and u.created_at > now() - interval '1 day';
+  if same > 3 then
+    insert into public.account_trust (user_id, status, reason)
+    values (new.id, 'held', 'One of ' || same || ' new accounts from ' || host || ' in a day')
+    on conflict (user_id) do nothing;
+  end if;
+  return new;
+end $$;
+revoke all on function public.email_domain_burst() from public, anon, authenticated;
+-- Named to run after email_alias_guard (triggers fire in name order), so this account's key row exists.
+drop trigger if exists email_domain_burst on auth.users;
+drop trigger if exists email_zz_domain_burst on auth.users;
+create trigger email_zz_domain_burst after insert on auth.users for each row execute function public.email_domain_burst();
 
 commit;
 
