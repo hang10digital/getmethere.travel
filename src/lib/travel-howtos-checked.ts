@@ -3602,9 +3602,11 @@ const luggageCompared: TravelHowto = {
       heading: 'Hard shell or soft side?',
       blocks: [
         {
-          kind: 'compare',
-          good: { title: 'Hard shell', items: ['Protects fragile things better', 'Wipes clean and keeps rain out better', 'Can’t be slit open with a blade', 'Lighter models now exist (polypropylene is the lightest plastic)'] },
-          poor: { title: 'Soft side', items: ['Gives a little when you squeeze it into a sizer or bin', 'More models expand', 'Outside pockets for a laptop or liquids are common', 'Usually lighter and cheaper'] },
+          kind: 'cards',
+          items: [
+            { icon: 'shield', title: 'Hard shell', tag: 'Protection', text: 'Protects fragile things better, wipes clean and keeps rain out better, and can’t be slit open with a blade. Polypropylene is the lightest plastic, polycarbonate the toughest.' },
+            { icon: 'luggage', title: 'Soft side', tag: 'Flexibility', text: 'Gives a little in a sizer or bin, more often expands, usually has outside pockets for a laptop or liquids, and is usually lighter and cheaper.' },
+          ],
         },
         { kind: 'p', text: 'Which? found in its lab tests that both kinds can be durable, so pick by use. Hard shells can scratch and, if handled roughly, dent or crack; polycarbonate resists knocks better than polypropylene, and aluminium is the toughest but heaviest and dearest. Soft bags protect fragile things less and are easier to overfill: an expanded soft carry-on is often too deep for the cabin.' },
       ],
@@ -3718,13 +3720,12 @@ const airportToCity: TravelHowto = {
       blocks: [
         {
           kind: 'table',
-          head: ['Airport', 'Best way in', 'Train or bus', 'Taxi or rideshare'],
+          head: ['Airport', 'Train or bus', 'Taxi or rideshare'],
           rows: cheapestUs.map((a) => {
-            const transit = a.ways.find((w) => w.mode !== 'car');
+            const transit = a.ways.find((w) => w.mode !== 'car' && !/Brightline|ferry/i.test(w.name));
             const car = a.ways.find((w) => w.mode === 'car');
             return [
               `[${a.name}](/airports/${a.code})`,
-              a.best,
               transit ? `${transit.name}${transit.time ? `, ${transit.time}` : ''}${transit.cost ? `, ${transit.cost}` : ''}` : '—',
               car?.time ?? '—',
             ];
@@ -3741,7 +3742,7 @@ const airportToCity: TravelHowto = {
           kind: 'table',
           head: ['Airport', 'Best way in', 'Time', 'Fare'],
           rows: worldCity.map((a) => {
-            const w = a.ways[0];
+            const w = a.ways.find((x) => x.time && x.cost) ?? a.ways.find((x) => x.time || x.cost) ?? a.ways[0];
             return [`[${a.name}](/airports/${a.code})`, w.name, w.time ?? '—', w.cost ?? '—'];
           }),
           note: 'Read December 18, 2026 on each train operator’s or airport’s own page where it loaded, otherwise Wikipedia; each airport in the checker above lists its own source. Adult one-way fares. Haneda’s times are the airport’s own estimates.',
@@ -3751,14 +3752,15 @@ const airportToCity: TravelHowto = {
           suffix: ' min',
           items: [
             { label: 'Heathrow Express', value: 15, href: '/airports/LHR' },
-            { label: 'Haneda to Shinagawa', value: 18, href: '/airports/HND' },
-            { label: 'Hong Kong Airport Express', value: 24, href: '/airports/HKG' },
+            { label: 'Haneda Keikyu', value: 18, href: '/airports/HND' },
+            { label: 'HK Airport Express', value: 24, href: '/airports/HKG' },
             { label: 'Elizabeth line', value: 27, href: '/airports/LHR' },
             { label: 'Leonardo Express', value: 32, href: '/airports/FCO' },
-            { label: 'Skyliner to Ueno', value: 41, href: '/airports/NRT' },
-            { label: 'Piccadilly line', value: 49, href: '/airports/LHR' },
+            { label: 'Paris RER B', value: 35, href: '/airports/CDG' },
+            { label: 'Narita Skyliner', value: 41, href: '/airports/NRT' },
+            { label: 'Heathrow Tube', value: 49, href: '/airports/LHR' },
           ],
-          note: 'Minutes from the airport to the main city stop, from each operator’s own page.',
+          note: 'Minutes from the airport to the main city stop, the quickest trip each official page gives (Paris RER B takes 35–50).',
         },
       ],
     },
@@ -3782,7 +3784,7 @@ const airportToCity: TravelHowto = {
       heading: 'Paris CDG after the RoissyBus',
       blocks: [
         { kind: 'p', text: 'The RoissyBus from Opéra ran from 1992 until **March 1, 2026**; Île-de-France Mobilités ended it because traffic made journeys unpredictable and riders had fallen by almost 40% since 2023. The **RER B** train is now the main way in: it serves all terminals, runs every 6 to 15 minutes from about 4:50 a.m. to midnight, and costs **€14**. Four trains an hour run non-stop to Gare du Nord.' },
-        { kind: 'p', text: 'Buses 350 (from Porte de la Chapelle, 60–80 minutes) and 351 (from Nation, 70–90 minutes) take an ordinary Bus-Tram ticket. From **March 28, 2027**, CDG Express is due to run non-stop to Gare de l’Est in 20 minutes every half hour, and Metro line 17 is planned to reach the airport by 2030.' },
+        { kind: 'p', text: 'The ride takes 35 to 50 minutes to Gare du Nord or Châtelet. Taxis charge fixed fares: €56 to the Right Bank and €65 to the Left Bank. Buses 350 (from Porte de la Chapelle, 60–80 minutes) and 351 (from Nation, 70–90 minutes) cost €2.05. From **March 28, 2027**, CDG Express is due to run non-stop to Gare de l’Est in 20 minutes every half hour, and Metro line 17 is planned to reach the airport by 2030.' },
       ],
     },
     {
