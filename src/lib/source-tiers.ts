@@ -31,7 +31,7 @@ export const TIER_1: string[] = [
   // Other airlines
   'aircanada.com', 'westjet.com', 'aeromexico.com', 'volaris.com', 'copaair.com', 'avianca.com', 'latamairlines.com',
   'britishairways.com', 'virginatlantic.com', 'iberia.com', 'aerlingus.com', 'airfrance.com', 'airfrance.us', 'klm.com',
-  'lufthansa.com', 'lufthansagroup.com', 'swiss.com', 'austrian.com', 'brusselsairlines.com', 'flysas.com', 'finnair.com', 'tap.pt', 'flytap.com',
+  'lufthansa.com', 'lufthansagroup.com', 'boeing.com', 'airbus.com', 'embraer.com', 'swiss.com', 'austrian.com', 'brusselsairlines.com', 'flysas.com', 'finnair.com', 'tap.pt', 'flytap.com',
   'turkishairlines.com', 'emirates.com', 'qatarairways.com', 'etihad.com', 'singaporeair.com', 'cathaypacific.com',
   'jal.co.jp', 'ana.co.jp', 'koreanair.com', 'evaair.com', 'china-airlines.com', 'qantas.com', 'airnewzealand.com',
   'airindia.com', 'thaiairways.com', 'malaysiaairlines.com', 'ryanair.com', 'easyjet.com', 'wizzair.com', 'vueling.com',
@@ -67,7 +67,7 @@ export const TIER_1: string[] = [
   'japan.travel', 'myswitzerland.com', 'parisjetaime.com',
   'visitcalifornia.com', 'sandiego.org', 'nps.gov', 'si.edu', 'unesco.org', 'whc.unesco.org',
   // Product makers, for their own specs (gear guides)
-  'anker.com', 'apple.com', 'travelpro.com',
+  'anker.com', 'apple.com', 'travelpro.com', 'humangear.com', 'eaglecreek.com', 'loopearplugs.com', 'sony.co.uk', 'sony.com',
 ];
 
 /** Reference works, open data and established publications. */
