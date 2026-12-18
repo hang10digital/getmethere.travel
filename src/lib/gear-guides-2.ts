@@ -4,7 +4,7 @@
  * each backed by an independent review read that day; specs from reviewers' measurements or makers' pages; airline
  * limits from our own carry-on and bag-fee data, so they stay in step with the comparison guides.
  */
-import { HEAVY_BAG_FEES } from './bag-fees';
+import { BAG_FEES, BAG_FEES_VARY, HEAVY_BAG_FEES } from './bag-fees';
 import { CARRY_ON_LIMITS } from './carry-on';
 import type { TravelHowto } from './travel-howtos';
 
@@ -323,7 +323,7 @@ const toiletries: TravelHowto = {
     { href: '/how-to/packing-light', icon: 'luggage', title: 'Packing light', note: 'A week in a carry-on.' },
     GEAR_TAB,
   ],
-  sources: [SRC.phGotoob, SRC.phBottles, { label: 'Wikipedia: 2006 transatlantic aircraft plot (liquids rules today)', url: 'https://en.wikipedia.org/wiki/2006_transatlantic_aircraft_plot' }],
+  sources: [SRC.phGotoob, { label: 'humangear: GoToob+ (sizes, TSA, label spot)', url: 'https://www.humangear.com/gotoob' }, SRC.phBottles, { label: 'Wikipedia: 2006 transatlantic aircraft plot (liquids rules today)', url: 'https://en.wikipedia.org/wiki/2006_transatlantic_aircraft_plot' }],
 };
 
 // ---------------------------------------------------------------------------------------------- Water bottles
@@ -515,7 +515,11 @@ const checkedLuggage: TravelHowto = {
     { href: '/how-to/best-luggage-trackers', icon: 'pin', title: 'Luggage trackers', note: 'Know where your bag is.' },
     GEAR_TAB,
   ],
-  sources: [SRC.ogl, { label: 'Getmethere: checked bag fees (each airline’s own pages)', url: 'https://getmetheretravel1.vercel.app/how-to/checked-bag-fees' }],
+  sources: [
+    SRC.ogl,
+    // The overweight and oversize table: each airline's own fee page (bag-fees.ts).
+    ...[...BAG_FEES, ...BAG_FEES_VARY].filter((r) => HEAVY_BAG_FEES.some((f) => f.code === r.code)).map((r) => r.source),
+  ],
 };
 
 export const GEAR_GUIDES_2: TravelHowto[] = [headphones, personalItem, checkedLuggage, toiletries, waterBottles];

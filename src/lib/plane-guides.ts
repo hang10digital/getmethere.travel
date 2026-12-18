@@ -96,7 +96,7 @@ export const PLANE_SPECS: PlaneSpec[] = [
   { id: 'boeing-777', name: 'Boeing 777', short: '777', body: 'Wide-body', layout: '3-4-3 (some 3-3-3)', width: '17.2', seats: '273–350', rangeMi: '8,480', makes: 'Boeing', firstFlight: 'June 12, 1994', service: 'June 7, 1995 (United)', built: '1,800 by November 2026', status: 'In production; 777X due 2027', flies: 'United, American, Emirates, Qatar' },
   { id: 'airbus-a330', name: 'Airbus A330 (and A330neo)', short: 'A330', body: 'Wide-body', layout: '2-4-2', width: '18', seats: '223–282', rangeMi: '8,460', makes: 'Airbus', firstFlight: 'November 2, 1992', service: 'January 17, 1994 (Air Inter)', built: '1,681 by November 2026', status: 'A330neo in production', flies: 'Delta, Hawaiian, TAP, ITA, Turkish, Virgin Atlantic' },
   { id: 'airbus-a350', name: 'Airbus A350', short: 'A350', body: 'Wide-body', layout: '3-3-3', width: '17.4–18', seats: '275–306', rangeMi: '9,800', makes: 'Airbus', firstFlight: 'June 14, 2013', service: 'January 15, 2015 (Qatar Airways)', built: '749 by November 2026', status: 'In production', flies: 'Delta, Singapore, Qatar, Cathay Pacific, Air France, British Airways' },
-  { id: 'airbus-a380', name: 'Airbus A380', short: 'A380', body: 'Double-decker', layout: '3-4-3 main deck', width: '18', seats: '525 typical', rangeMi: '9,200', makes: 'Airbus', firstFlight: 'April 27, 2005', service: 'October 25, 2007 (Singapore Airlines)', built: '254, the last delivered in 2021', status: 'Out of production', flies: 'Emirates, Singapore, British Airways, Qantas, Lufthansa, Qatar' },
+  { id: 'airbus-a380', name: 'Airbus A380', short: 'A380', body: 'Double-decker', layout: '3-4-3 main deck', width: '18', seats: '525 typical', rangeMi: '9,200', makes: 'Airbus', firstFlight: 'April 27, 2005', service: 'October 25, 2007 (Singapore Airlines)', built: '254 (251 delivered), the last in 2021', status: 'Out of production', flies: 'Emirates, Singapore, British Airways, Qantas, Lufthansa, Qatar' },
 ];
 
 type Extra = {
@@ -397,9 +397,9 @@ const EXTRA: Record<string, Extra> = {
       'It flies some of the longest routes in the world, like Qantas from Perth to London.',
     ],
     versions: [
-      { name: '787-8', seats: '242 typical (2 classes), 359 max', rangeMi: 9210, length: '186 ft 1 in' },
-      { name: '787-9', seats: '290 typical, 406 max', rangeMi: 9550, length: '206 ft 1 in' },
-      { name: '787-10', seats: '330 typical, 440 max', rangeMi: 8630, length: '224 ft' },
+      { name: '787-8', seats: '200–275 (2 classes), 359 max', rangeMi: 9210, length: '186 ft 1 in' },
+      { name: '787-9', seats: '250–325 (2 classes), 406 max', rangeMi: 9550, length: '206 ft 1 in' },
+      { name: '787-10', seats: '300–375 (2 classes), 440 max', rangeMi: 8630, length: '224 ft 1 in' },
     ],
     widthNote: 'Boeing’s 9-across figures via Wikipedia (787 and wide-body aircraft articles).',
     us: [
@@ -416,7 +416,7 @@ const EXTRA: Record<string, Extra> = {
       { q: 'How do the 787 windows work?', a: 'They use electrochromic glass: press the button under the window to dim it through five levels. The crew can override them, and the darkest setting still lets a little light through.' },
     ],
     tools: [P.long, P.jet, P.premium, P.width],
-    sources: [WIDE, wiki('Boeing_787_Dreamliner'), F.UA, F.AA, F.AS],
+    sources: [{ label: 'Boeing: 787 Dreamliner (seats, range, length)', url: 'https://www.boeing.com/commercial/787' }, WIDE, wiki('Boeing_787_Dreamliner'), F.UA, F.AA, F.AS],
   },
   'boeing-777': {
     cover: { file: 'Turkish_Airlines_Boeing_777-300ER_TC-JJH_(7861046000).jpg', path: '2/24', credit: 'BriYYZ, CC BY-SA' },
@@ -449,7 +449,7 @@ const EXTRA: Record<string, Extra> = {
       { q: 'Which US airlines fly the 777?', a: 'United (19 777-200s, 55 777-200ERs and 22 777-300ERs) and American (47 777-200ERs and 20 777-300ERs).' },
     ],
     tools: [P.long, P.premium, P.width, P.planes],
-    sources: [WIDE, wiki('Boeing_777'), wiki('Boeing_777X'), F.UA, F.AA],
+    sources: [{ label: 'Boeing: 777X (777-8 and 777-9 specs)', url: 'https://www.boeing.com/commercial/777x' }, WIDE, wiki('Boeing_777'), wiki('Boeing_777X'), F.UA, F.AA],
   },
   'airbus-a330': {
     cover: { file: 'Delta_Airbus_A330-900_N415DX_departing_Boston_June_2025_1.jpg', path: '6/69', credit: '4300streetcar, CC BY' },
@@ -516,7 +516,7 @@ const EXTRA: Record<string, Extra> = {
     cover: { file: 'Emirates_Airbus_A380-861_A6-EER_MUC_2015_01.jpg', path: '5/57', credit: 'Julian Herzog, CC BY' },
     blurb: 'The double-decker: why it’s still worth seeking out, which airlines still fly it to the US, and how long it will last.',
     keywords: ['a380', 'airbus a380', 'double decker', 'double-decker', 'superjumbo', 'two floors', 'emirates a380'],
-    intro: 'The A380 is the world’s largest passenger airliner and the only full-length double-decker: two full decks, typically 525 seats and up to 853. Airbus built 254 before production ended in 2021, the last for Emirates, which flies more than all other airlines together. No US airline flies it, but Emirates, Singapore, British Airways and Qantas bring it to big US airports.',
+    intro: 'The A380 is the world’s largest passenger airliner and the only full-length double-decker: two full decks, typically 525 seats and up to 853. Airbus built 254 (251 delivered to airlines) before production ended in 2021, the last for Emirates, which flies more than all other airlines together. No US airline flies it, but Emirates, Singapore, British Airways and Qantas bring it to big US airports.',
     like: [
       'It’s pressurised to the equivalent of 5,000 feet, with 50% less cabin noise than a 747-400.',
       'Economy on the main deck is 10 across (3-4-3) and the upper deck is 8 across (2-4-2), with 18 in seats on both.',
@@ -551,7 +551,7 @@ const EXTRA: Record<string, Extra> = {
       { q: 'Why is the A380 so quiet?', a: 'Airbus designed it with 50% less cabin noise than the 747-400, and it’s pressurised to the equivalent of 5,000 feet, lower than most jets.' },
     ],
     tools: [P.long, P.jet, P.premium, P.width],
-    sources: [WIDE, wiki('Airbus_A380'), wiki('List_of_Airbus_A380_operators', 'List of Airbus A380 operators')],
+    sources: [{ label: 'Airbus: A380 (seats, range, deliveries)', url: 'https://www.airbus.com/en/products-services/commercial-aircraft/passenger-aircraft/a380' }, WIDE, wiki('Airbus_A380'), wiki('List_of_Airbus_A380_operators', 'List of Airbus A380 operators')],
   },
 };
 

@@ -95,7 +95,7 @@ const POSTS: NewsPost[] = [
     body: [
       'Korean Air now fully owns Asiana. Reports differ on how long the Asiana name stays on the planes, but booked flights still operate.',
       'Star Alliance benefits on Asiana ended at 23:59 Korea time on December 16: no more alliance status perks or lounge access, and Star Alliance programs such as Aeroplan can no longer book Asiana or earn on its flights. Partner earning on Asiana had already stopped for flights from October 16.',
-      'Asiana Club accounts can be merged into SKYPASS. Miles earned by flying Asiana convert 1 to 1; miles earned with partners (cards, shopping) convert at 1 to 0.82. Converted miles stay valid for 10 years under their old expiry rules. Top Asiana Club members (Diamond Plus and Platinum) move to a new Korean Air tier called Morning Calm Select.',
+      'Asiana Club accounts can be merged into SKYPASS. Miles earned by flying Asiana convert 1 to 1; miles earned with partners (cards, shopping) convert at 1 to 0.82. Korean Air says Asiana balances can stay separate for up to 10 years and can be converted to SKYPASS at any time. Top Asiana Club members (Diamond Plus and Platinum) move to a new Korean Air tier called Morning Calm Select.',
     ],
     action: 'Have Asiana Club miles? Merge them into SKYPASS from the account merger page. Star Alliance flyer heading to Korea? Book Korean Air through SkyTeam partners such as Delta instead.',
     when: 'From December 17, 2026',
@@ -119,7 +119,10 @@ const POSTS: NewsPost[] = [
       { label: 'Prince of Travel, December 2026', url: 'https://princeoftravel.com/news/korean-air-asiana-merger-december-2026/' },
       { label: 'Upgraded Points airline roundup, November 2026', url: 'https://upgradedpoints.com/news/airline-news-roundup-november-week-4-2026/' },
       { label: 'TTG Asia, June 23, 2026', url: 'https://www.ttgasia.com/2026/06/23/asiana-to-exit-star-alliance-on-december-16/' },
+      { label: 'Korean Air: mileage integration from December 17, 2026', url: 'https://www.koreanair.com/contents/footer/customer-support/notice/2026/2609-Integration-of-mileage' },
+      { label: 'Korean Air SKYPASS: mileage integration guide', url: 'https://oneskypass.koreanair.com/contents/merger?hl=en' },
     ],
+    checked: '2026-12-18',
     more: { label: 'Korean Air guide', href: '/airlines/KE' },
   },
   {
@@ -218,7 +221,11 @@ const POSTS: NewsPost[] = [
     sources: [
       { label: 'Skift, December 3, 2026', url: 'https://skift.com/2026/12/03/china-extends-visa-free-entry-to-2028-as-long-haul-visitors-become-the-prize/' },
       { label: 'People’s Daily, December 1, 2026', url: 'https://en.people.cn/n3/2026/1201/c90000-20525009.html' },
+      { label: 'China’s Foreign Ministry: notice extending the visa-free policy (to December 31, 2028)', url: 'https://www.mfa.gov.cn/wjbzwfwpt/kzx/tzgg/202612/t20261201_12070696.html' },
+      { label: 'gov.cn: China extends visa-free policy for 49 countries', url: 'https://english.www.gov.cn/news/202612/01/content_WS6b0e995bc6d00ca5f9a0eaf2.html' },
+      { label: 'Chinese Embassy in the US: visa-free entry FAQ (country list, 30 days)', url: 'https://us.china-embassy.gov.cn/eng/lsfw/zj/notice/202412/t20241224_11516392.htm' },
     ],
+    checked: '2026-12-18',
     more: { label: 'China travel info', href: '/countries/china' },
   },
   {
@@ -250,7 +257,9 @@ const POSTS: NewsPost[] = [
     sources: [
       { label: 'One Mile at a Time, December 2026', url: 'https://onemileatatime.com/news/hilton-honors-latam-pass-partnership/' },
       { label: 'AwardWallet news roundup, December 5, 2026', url: 'https://awardwallet.com/news/travel-news-roundup-december-5-2026/' },
+      { label: 'Hilton: Hilton and LATAM Pass announce partnership (December 1, 2026)', url: 'https://stories.hilton.com/releases/hilton-and-latam-pass-announce-partnership' },
     ],
+    checked: '2026-12-18',
     more: { label: 'Hilton Honors guide', href: '/rewards/hilton' },
   },
   {
@@ -296,14 +305,14 @@ const POSTS: NewsPost[] = [
     body: [
       'Nine of the 24 distance and cabin bands go up. Examples, one way: short-haul economy 10,000 to 12,000 miles, long-haul business 93,000 to 100,000, ultra-long-haul business 120,000 to 130,000, and long-haul first 135,000 to 162,000.',
       'Medium-haul economy and business and all premium economy partner awards stay the same, as do oneworld multi-carrier awards. Cathay’s own awards were already raised in May 2026.',
-      'Tickets issued by 11:59 p.m. Hong Kong time on January 4, 2027 keep today’s prices. Since Cathay books up to 360 days ahead, that covers travel up to late December 2027. Date changes later are free; changing the route or cabin reprices at the new rates.',
+      'Tickets issued by 11:59 p.m. Hong Kong time on January 4, 2027 keep today’s prices. Since Cathay books up to 360 days ahead, that covers travel up to late December 2027. Changing only the date later keeps the old price (change fees may still apply); any other change reprices at the new rates.',
     ],
     action: 'Planning a partner award with Asia Miles in 2027 (Qantas, Finnair, JAL, American…)? Book it before January 5.',
     when: 'From January 5, 2027',
     who: 'Asia Miles members booking partner airlines',
     background: [
       'Asia Miles is Cathay Pacific’s loyalty program, and one of the few airline programs that every big US bank transfers points to. It prices awards by distance, with separate charts for Cathay flights and partner flights.',
-      'Cathay says partner airlines now charge it more for award seats, and it is passing that on.',
+      'Cathay’s notice gives no reason for the change.',
     ],
     affects: [
       'The biggest jumps are on short economy hops and long first class trips on partners. If you use Asia Miles mostly for Cathay’s own flights, nothing changes this time.',
@@ -317,7 +326,9 @@ const POSTS: NewsPost[] = [
     sources: [
       { label: 'The MileLion, November 25, 2026', url: 'https://milelion.com/2026/11/25/cathay-devalues-asia-miles-partner-awards-from-5-january-2027/' },
       { label: 'View from the Wing, November 2026', url: 'https://viewfromthewing.com/cathay-pacific-asia-miles-announces-partner-award-devaluation-starting-january-5/' },
+      { label: 'Cathay Pacific: upcoming changes to airline partner awards', url: 'https://www.cathaypacific.com/cx/en_KH/latest-news/other-news/upcoming-changes-to-airline-partner-awards-redemptions.html' },
     ],
+    checked: '2026-12-18',
     more: { label: 'Asia Miles guide', href: '/rewards/cathay' },
   },
   {
@@ -382,11 +393,11 @@ const POSTS: NewsPost[] = [
     id: 'faa-nationwide-ground-stop',
     cover: { file: 'IND_FAA_air_traffic_control_tower.jpg', path: 'c/c1', credit: 'AVA Navigate, CC BY-SA' },
     date: '2026-11-13',
-    title: 'FAA stops every flight in the US for four and a half hours',
-    summary: 'On Friday, November 13, 2026, the FAA held every departing flight in the country for about four and a half hours after its air traffic control communications failed. Nearly 8,000 flights were cancelled that day, and thousands more over the weekend.',
+    title: 'FAA stops every flight in the US for nearly five hours',
+    summary: 'On Friday, November 13, 2026, the FAA held every departing flight in the country for nearly five hours after its air traffic control communications failed. Nearly 8,000 flights were cancelled that day, and thousands more over the weekend.',
     body: [
-      'The ground stop began just before 4 p.m. Eastern and lifted just after 8 p.m. About 3,500 flights were stopped from taking off, and the day ended with nearly 8,000 cancellations and more than 10,000 delays, cargo included. More than 6,000 flights were cancelled on Saturday and about 2,100 on Sunday as planes and crews caught up.',
-      'The FAA cited “communication issues impacting multiple Air Route Traffic Control Centers”: 17 of the 22 centres that handle planes between airports were affected. Officials blamed a newly installed router in Arkansas that flooded the network and overloaded older equipment, during an upgrade from copper to fibre, and said it was not a cyberattack.',
+      'The ground stop began around 3:30 p.m. Eastern, and the FAA says traffic resumed at 8:15 p.m. About 3,500 planes already in the air landed safely, and the day ended with nearly 8,000 cancellations and more than 10,000 delays, cargo included. More than 6,000 flights were cancelled on Saturday and about 2,100 on Sunday as planes and crews caught up.',
+      'The FAA cited “communication issues impacting multiple Air Route Traffic Control Centers”: 17 of the 22 centres that handle planes between airports were affected. Data flooded its communications network and overloaded older equipment, during work to replace old copper lines. The FAA named two possible sources, a radar site in Amarillo, Texas and a radio site in El Dorado, Arkansas where a new router was being installed, and said it had no sign of a cyberattack. By its count, airlines cancelled about 12,462 flights in all, though not all because of the stop.',
       'The effects reached abroad: flights to the US from Europe were held overnight, and Mexico held US-bound departures. Afterwards the Transportation Department asked Congress for another $50 billion to modernise air traffic control.',
     ],
     action: 'When the FAA stops flights, it isn’t the airline’s fault, so meals and hotels aren’t promised. But if your flight is cancelled and you don’t fly, you’re owed a full cash refund.',
@@ -411,7 +422,9 @@ const POSTS: NewsPost[] = [
       { label: 'Axios, November 13, 2026', url: 'https://www.axios.com/2026/11/13/faa-nationwide-ground-stop' },
       { label: 'CNN live updates, November 13, 2026', url: 'https://www.cnn.com/2026/11/13/us/faa-nationwide-ground-stop' },
       { label: 'Wikipedia: 2026 FAA nationwide ground stop', url: 'https://en.wikipedia.org/wiki/2026_US_ground_stop' },
+      { label: 'FAA: nationwide ground stop questions and answers', url: 'https://www.faa.gov/newsroom/faa-statement-nationwide-ground-stop' },
     ],
+    checked: '2026-12-18',
     more: { label: 'Delayed or cancelled flight: your rights', href: '/how-to/flight-delays-and-cancellations' },
   },
   {
@@ -422,8 +435,8 @@ const POSTS: NewsPost[] = [
     summary: 'Frontier now sells two rows of first class seats, plus extra-legroom Premium seats in rows 3 to 8, for flights from March 5, 2027.',
     body: [
       'First class is two rows of seats in a 2-2 layout with up to 37 inches of legroom. The seats don’t recline. The First bundle includes the seat, a carry-on, two checked bags and priority boarding.',
-      'Premium seats in rows 3 to 8 have up to 34 inches of legroom; that bundle includes a carry-on and Group 1 boarding. USB-C power is being fitted to the first eight rows through 2027.',
-      'Launch fares started at $120 to $129 one way for First and $90 for Premium, for nonstop domestic flights from March 5 to April 5, 2027, booked by November 16.',
+      'Premium seats in rows 3 to 8 have up to 34 inches of legroom; that bundle includes a carry-on and Board First priority boarding. USB-C power is being fitted to the first eight rows through 2027.',
+      'Launch fares were $129 one way for First and $90 for Premium, for nonstop domestic flights from March 5 to April 5, 2027, booked by November 16.',
     ],
     action: 'Compare the First bundle with a regular fare plus bags: with two checked bags included, it can cost less than it looks.',
     when: 'Flights from March 5, 2027',
@@ -443,7 +456,9 @@ const POSTS: NewsPost[] = [
     sources: [
       { label: 'TravelPulse, November 10, 2026', url: 'https://www.travelpulse.com/news/airlines-airports/frontier-airlines-first-class-seats-now-open-for-booking' },
       { label: 'AwardWallet news roundup, November 15, 2026', url: 'https://awardwallet.com/news/travel-news-roundup-november-15-2026/' },
+      { label: 'Frontier: first class reservations open (November 10, 2026)', url: 'https://news.flyfrontier.com/frontier-opens-first-class-reservations-expands-cabin-transformation-with-more-extra-legroom-premium-seats-and-in-seat-power/' },
     ],
+    checked: '2026-12-18',
     more: { label: 'Frontier airline guide', href: '/airlines/F9' },
   },
   {
@@ -542,7 +557,7 @@ const POSTS: NewsPost[] = [
     title: 'What changed for travellers in November 2026',
     summary: 'Our monthly roundup: a nationwide FAA ground stop, a Delta outage before Thanksgiving, two airlines going bust, an Asia Miles price rise, and Frontier first class going on sale.',
     body: [
-      '**Disruption.** On November 13 the FAA held every departing flight in the US for about four and a half hours; nearly 8,000 flights were cancelled that day ([read more](/news/faa-nationwide-ground-stop)). On November 22 a Delta system outage delayed more than 1,600 flights ([read more](/news/delta-weight-system-outage)).',
+      '**Disruption.** On November 13 the FAA held every departing flight in the US for nearly five hours; nearly 8,000 flights were cancelled that day ([read more](/news/faa-nationwide-ground-stop)). On November 22 a Delta system outage delayed more than 1,600 flights ([read more](/news/delta-weight-system-outage)).',
       '**Airlines.** Norse Atlantic stopped flying on November 26 and Spain’s Plus Ultra on November 23 ([read more](/news/norse-atlantic-stops-flying)). Frontier started selling first class seats for flights from March 5 ([read more](/news/frontier-first-class)). United’s free Starlink Wi-Fi reached more than half its daily flights.',
       '**Points and miles.** Asia Miles partner awards go up 8–20% from January 5 ([read more](/news/cathay-partner-awards-2027)). Emirates pauses Skywards My Family pooling in January ([read more](/news/emirates-family-pause)). Korean Air and Asiana set December 17 for their merger ([read more](/news/asiana-merges-into-korean-air)).',
       '**Coming next.** Priority Pass prices rise on January 6, and Christmas strikes are called at Paris and Portuguese airports ([read more](/news/europe-christmas-airport-strikes-2026)).',
@@ -724,18 +739,24 @@ const POSTS: NewsPost[] = [
   {
     id: 'southwest-etihad-partnership',
     cover: { file: 'Southwest_Airlines_737_N942WN.jpg', path: 'e/e4', credit: 'PlanespotterA320, CC BY-SA' },
-    date: '2026-10-01',
-    monthOnly: true,
+    date: '2026-10-16',
     title: 'Southwest and Etihad to link up from spring 2027',
     summary: 'Rapid Rewards and Etihad Guest members will be able to earn and spend on both airlines from spring 2027.',
-    body: ['It’s another long-haul partner for Southwest, which has been adding international airlines since it moved to assigned seats and bag fees.'],
+    body: [
+      'Etihad Guest members will earn miles on eligible Southwest flights and spend them across Southwest’s network in the US, Mexico, Central America and the Caribbean. Rapid Rewards members will earn points on eligible Etihad flights and spend them across Etihad’s network.',
+      'It’s another long-haul partner for Southwest, which has been adding international airlines since it moved to assigned seats and bag fees. The two airlines announced it on October 16, 2026; Etihad says details come after the launch next spring.',
+    ],
     when: "From spring 2027",
     who: "Rapid Rewards and Etihad Guest members",
     background: ["Southwest flew only its own planes for most of its history, with no partners and no alliances. In the last couple of years it has started assigned seating, bag fees and partnerships with international airlines, so its members can now travel beyond its own network.", "Etihad flies from Abu Dhabi to Europe, Asia, Africa and Australia, and to several US cities."],
     affects: ["Rapid Rewards members will be able to earn points on Etihad and spend them on Etihad flights, and Etihad Guest members will be able to do the same with Southwest. Details such as award prices weren’t announced when we wrote this."],
     steps: ["Nothing to do yet. We’ll update this post when booking opens.", "Keep your Rapid Rewards number handy for any Etihad trip from spring 2027."],
     tags: ['rewards', 'airlines'],
-    sources: [{ label: 'AwardWallet news roundup, December 12, 2026', url: 'https://awardwallet.com/news/travel-news-roundup-december-12-2026' }],
+    sources: [
+      { label: 'Etihad: Etihad Airways and Southwest Airlines announce loyalty partnership (October 16, 2026)', url: 'https://www.etihad.com/en/news/etihad-airways-and-southwest-airlines-announce-loyalty-partnership' },
+      { label: 'AwardWallet news roundup, December 12, 2026', url: 'https://awardwallet.com/news/travel-news-roundup-december-12-2026' },
+    ],
+    checked: '2026-12-18',
     more: { label: 'Rapid Rewards guide', href: '/rewards/southwest' },
   },
   {

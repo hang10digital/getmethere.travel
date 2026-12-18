@@ -417,8 +417,8 @@ const cubes: TravelHowto = {
           head: ['', 'Gonex compression', 'Eagle Creek Pack-It Reveal'],
           rows: [
             ['Pack Hacker score', '7.6 / 10', '7.1 / 10'],
-            ['Fabric', 'Water-resistant nylon', 'Recycled ripstop polyester'],
-            ['Weight', '8.5 oz for three cubes (S, M, L)', 'S 2.5 oz, M 4 oz each'],
+            ['Fabric', 'Water-resistant nylon', 'Recycled polyester, mesh top'],
+            ['Weight', '8.5 oz for three cubes (S, M, L)', 'XS 1.6 oz, S 2.5 oz, M 4 oz (set of three)'],
             ['Opening', 'Half zip: easy to cram, slower to see in', 'Lid opens on three sides, mesh window'],
             ['Watch out for', 'Fabric can catch in the compression zip', 'You can’t pick which sizes come in a set'],
           ],
@@ -466,6 +466,7 @@ const cubes: TravelHowto = {
   sources: [
     { label: 'Pack Hacker: Gonex compression packing cubes review', url: 'https://packhacker.com/travel-gear/gonex/compression-packing-cubes/' },
     { label: 'Pack Hacker: Eagle Creek Pack-It Reveal review', url: 'https://packhacker.com/travel-gear/eagle-creek/pack-it-reveal-packing-cubes/' },
+    { label: 'Eagle Creek: Pack-It Reveal cube set (fabric, weights, sizes)', url: 'https://eaglecreek.com/products/pack-it-reveal-cube-set' },
     { label: 'TODAY: Etekcity luggage scale review', url: 'https://www.today.com/shop/etekcity-digital-luggage-scale-review-t253406' },
   ],
 };
@@ -508,7 +509,7 @@ const sleepKit: TravelHowto = {
           rows: [
             ['Trtl pillow', 'Packs flat, supports the neck, machine-washable, 4.5 oz (CNN Underscored)', 'Can push out an earbud on one side; over-ear headphones fare better'],
             ['Manta mask', 'Blocks all light, even around the nose; no pressure on the eyes; machine-washable (SmarterTravel)', 'The moulded cups take a little more room than a flat mask'],
-            ['Loop Quiet 2', '14 dB NRR, soft silicone that sits flush for side sleepers, four tip sizes (Tom’s Guide)', 'Can fall out in the night; doesn’t cancel noise'],
+            ['Loop Quiet 2', '14 dB on the US NRR scale (Tom’s Guide), 24 dB SNR (Loop); soft silicone that sits flush for side sleepers; four tip sizes, XS to L', 'Can fall out in the night; doesn’t cancel noise'],
             ['Sony WH-1000XM5', 'Class-leading noise cancelling, about 30 hours with it on, 250 g (TechRadar)', 'Don’t fold flat, so the case is bulky; no water resistance'],
           ],
           flex: [0.8, 1.4, 1.2],
@@ -553,7 +554,9 @@ const sleepKit: TravelHowto = {
     { label: 'CNN Underscored: Trtl travel pillow review', url: 'https://amp.cnn.com/cnn/cnn-underscored/reviews/trtl-travel-pillow' },
     { label: 'SmarterTravel: Manta sleep mask review', url: 'https://www.smartertravel.com/manta-sleep-mask-review-a-100-percent-blackout-mask-for-light-sleepers/' },
     { label: 'Tom’s Guide: Loop Quiet 2 review', url: 'https://www.tomsguide.com/wellness/sleep-tech/loop-quiet-2-earplugs-review' },
+    { label: 'Loop: Quiet 2 earplugs (noise rating, tip sizes)', url: 'https://www.loopearplugs.com/products/quiet' },
     { label: 'TechRadar: Sony WH-1000XM5 review', url: 'https://www.techradar.com/reviews/sony-wh-1000xm5-wireless-headphones' },
+    { label: 'Sony: WH-1000XM5 specifications (battery, weight, cable)', url: 'https://www.sony.co.uk/electronics/headband-headphones/wh-1000xm5/specifications' },
   ],
 };
 
