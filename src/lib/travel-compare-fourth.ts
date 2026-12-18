@@ -1,5 +1,4 @@
 import { CARD_GUIDES, cardGuideHref, cardName, type CardGuide } from './card-guides';
-import { REWARDS } from './rewards-data';
 import type { Tool } from './rewards-learn';
 import type { TravelHowto } from './travel-howtos';
 import { CHECKED_HOWTOS } from './travel-howtos-checked';
@@ -40,7 +39,6 @@ const L = {
   wallet: { href: '/settings/wallet', icon: 'wallet', title: 'Your wallet', note: 'Which of your cards open lounges.' },
 } satisfies Record<string, Tool>;
 
-const HOTEL_IDS = ['marriott', 'hilton', 'hyatt', 'ihg', 'accor'];
 const CHECKED = 'December 2026';
 
 /** A card's name as a link to its guide. */
@@ -52,63 +50,7 @@ const perk = (g: CardGuide, title: RegExp) => g.perks.find((p) => title.test(p.t
 
 export const FOURTH_COMPARES: TravelHowto[] = [
   // ---------------------------------------------------------------- Hotels
-  {
-    id: 'hotel-elite-perks',
-    group: 'services',
-    title: 'Hotel elite perks compared: breakfast, upgrades and late checkout',
-    blurb: 'What each status level actually gets you at Marriott, Hilton, Hyatt, IHG and Accor, and how many nights it takes.',
-    cover: { file: '20190129 Sheraton 8950 (40392056993).jpg', path: 'e/e5', credit: 'Ray Swi-hymn, CC BY-SA' },
-    keywords: ['hotel elite perks', 'hotel status perks', 'hotel status benefits', 'free breakfast status', 'late checkout status', 'suite upgrade', 'room upgrade status', 'globalist', 'hilton gold', 'hilton diamond', 'marriott platinum', 'marriott gold', 'ihg diamond', 'accor platinum', 'is hotel status worth it', 'hotel elite status', 'status get me', 'elite perks'],
-    checked: CHECKED,
-    updated: CHECKED,
-    glance: [
-      { icon: 'check', label: 'Breakfast soonest', value: 'Hilton Gold (25 nights)' },
-      { icon: 'up', label: 'Best top tier', value: 'Hyatt Globalist' },
-      { icon: 'clock', label: '4 p.m. checkout', value: 'Marriott Platinum, Hyatt Globalist' },
-      { icon: 'wallet', label: 'Shortcut', value: 'Hotel credit cards' },
-    ],
-    sections: [
-      {
-        heading: 'Every tier side by side',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Program', 'Tier', 'Needs', 'What you get'],
-            rows: HOTEL_IDS.flatMap((id) => {
-              const r = REWARDS.find((x) => x.id === id);
-              if (!r?.tiers?.length) return [];
-              return r.tiers.map((t, i) => [i === 0 ? `[${r.name}](/rewards/${r.id})` : '', `**${t.name}**`, t.needs, t.perks]);
-            }),
-            note: 'Nights a calendar year. Perks are the program’s promises; “when available” perks like upgrades depend on the hotel that night. Checked December 2026 against each program’s own pages.',
-          },
-        ],
-      },
-      {
-        heading: 'What matters most',
-        blocks: [
-          {
-            kind: 'cards',
-            items: [
-              { icon: 'check', title: 'Breakfast', tag: 'Worth the most', text: 'Hilton Gold gives a daily food and drink credit (breakfast outside the US) from 25 nights. Marriott needs Platinum (50 nights) and Hyatt Globalist (60).' },
-              { icon: 'clock', title: 'Late checkout', tag: 'Easy to get', text: 'Hyatt Discoverist and Marriott Gold promise 2 p.m.; Marriott Platinum and Hyatt Globalist promise 4 p.m. Elsewhere it’s “when available”.' },
-              { icon: 'up', title: 'Suite upgrades', tag: 'Top tiers', text: 'Hyatt Globalist and Marriott Platinum and up can get suites. Hilton Diamond Reserve adds an upgrade you can confirm ahead.' },
-            ],
-          },
-          {
-            kind: 'compare',
-            good: { title: 'Chase status if', items: ['You stay 25+ nights a year anyway', 'Breakfast for two would cost you $40+ a day', 'One chain has hotels where you go'] },
-            poor: { title: 'Don’t bother if', items: ['You stay a handful of nights a year', 'You’d pay more just to stay with one brand', 'A credit card already gives you the tier'] },
-          },
-          { kind: 'tip', title: 'Status from a card', text: 'Several hotel cards hand out mid or top tiers outright (Hilton Gold or Diamond, Marriott Gold or Platinum, IHG Platinum). See [what travel cards include](/how-to/travel-card-perks).' },
-        ],
-      },
-    ],
-    tools: [L.programs, L.status, L.hotelPoints],
-    sources: [
-      { label: 'The Points Guy: best hotel loyalty programs', url: 'https://thepointsguy.com/guide/best-hotel-loyalty-programs/' },
-      { label: 'World of Hyatt', url: 'https://world.hyatt.com' },
-    ],
-  },
+  checked('hotel-elite-perks'),
   {
     id: 'hotel-award-nights',
     group: 'services',
