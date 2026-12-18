@@ -12,7 +12,7 @@ import { LoungePhoto, useLoungePhoto } from '@/components/lounge-card';
 import { Comments, commentsOf, VoteArrows } from '@/components/reviews';
 import { PUBLIC_COMMENTS } from '@/lib/features';
 import { SaveToTrip } from '@/components/save-to-trip';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Card, Chip, Row, Screen } from '@/components/ui';
 import { CardTile, MarkLogo, StatusBadge } from '@/components/wallet-ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
@@ -45,7 +45,21 @@ export default function LoungeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const lounge = loungeById(id ?? '');
   usePageTitle(lounge?.name);
-  usePageMeta(lounge ? { title: `${lounge.name}, ${lounge.airport}`, description: `${lounge.name} at ${lounge.airport}: who gets in, hours, where to find it and what travellers say.` } : null);
+  usePageMeta(
+    lounge
+      ? {
+          title: `${lounge.name}, ${lounge.airport}`,
+          description: `${lounge.name} at ${lounge.airport}: who gets in, hours, where to find it and what travellers say.`,
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@type': 'LocalBusiness',
+            name: lounge.name,
+            ...(lounge.photo?.url ? { image: lounge.photo.url } : {}),
+            containedInPlace: { '@type': 'Airport', iataCode: lounge.airport, ...(lounge.terminal ? { name: `${lounge.airport} ${lounge.terminal}` } : {}) },
+          },
+        }
+      : null,
+  );
   const user = useStore(selectCurrentUser);
   const stored = useStore(selectMyWallet);
   const reviews = useStore(selectLoungeReviews(id ?? ''), id ?? '');
@@ -114,7 +128,7 @@ export default function LoungeScreen() {
             </ThemedText>
           </Link>
         </ThemedText>
-        <ThemedText type="title" style={styles.title}>
+        <ThemedText {...heading(1)} type="title" style={styles.title}>
           {lounge.name}
         </ThemedText>
         <View style={{ marginTop: Spacing.two }}>

@@ -10,7 +10,7 @@ export default function InsuranceCostTool() {
   usePageMeta({ title: 'Travel insurance cost estimator', description: 'Put in your prepaid trip cost and trip length to see what medical-only, comprehensive and cancel-for-any-reason travel insurance typically costs.' });
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         wide
         title="Travel insurance cost estimator"

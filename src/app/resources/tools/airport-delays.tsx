@@ -51,7 +51,7 @@ export default function AirportDelaysTool() {
   const stamp = live.updated ?? live.fetched;
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         wide
         title="US airport delays now"

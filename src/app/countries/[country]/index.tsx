@@ -17,7 +17,7 @@ import { ListCard } from '@/components/list-ui';
 import { PhotoCredit } from '@/components/photo-credit';
 import { CardGrid, CityCard, Photo } from '@/components/place-card';
 import { TopRoutes } from '@/components/route-ui';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
 import { Comments, VoteArrows } from '@/components/reviews';
 import { PUBLIC_COMMENTS } from '@/lib/features';
@@ -84,6 +84,8 @@ function Country({ code }: { code: string }) {
     title: `${name} travel guide`,
     description: `Plan a trip to ${name}: the best time to go, cities to visit, entry rules for your passport, money, language and plugs, events, sample days and real trips.`,
     image: cover?.url,
+    type: 'website',
+    jsonLd: { '@context': 'https://schema.org', '@type': ['Country', 'TouristDestination'], name, ...(cover?.url ? { image: cover.url } : {}) },
   });
 
   const indexName = entry?.indexName ?? name;
@@ -128,7 +130,7 @@ function Country({ code }: { code: string }) {
     <Screen>
       <View style={heroUp}>
         {cover ? (
-          <Photo id={`country:${code}`} url={cover.url} icon="🌍" height={300} hero />
+          <Photo id={`country:${code}`} url={cover.url} icon="🌍" height={300} alt={name} hero />
         ) : (
           <View style={[styles.flagBand, { backgroundColor: theme.backgroundElement }]}>
             <ThemedText style={styles.bigFlag}>{flag(code)}</ThemedText>
@@ -136,7 +138,7 @@ function Country({ code }: { code: string }) {
         )}
         <HeroTop links={[{ label: '← All countries', href: '/world/countries' }]} />
         <View style={[styles.heroText, !cover && { position: 'relative' }]}>
-          <ThemedText style={[styles.heroTitle, !cover && { color: theme.text }]} numberOfLines={2}>
+          <ThemedText {...heading(1)} style={[styles.heroTitle, !cover && { color: theme.text }]} numberOfLines={2}>
             {cover ? `${flag(code)} ` : ''}
             {name}
           </ThemedText>

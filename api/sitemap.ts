@@ -13,6 +13,7 @@
  */
 import { PHRASE_LANGUAGES } from '../src/lib/phrases';
 import { AIRLINE_GUIDE } from '../src/lib/airline-guide-data';
+import { listedAirlineCodes } from '../src/lib/airline-list';
 import { allAirportCodes } from '../src/lib/airport-codes';
 import { AREA_SEEDS } from '../src/lib/areas-data';
 import { CARD_GUIDES } from '../src/lib/card-guides';
@@ -150,7 +151,8 @@ async function cityCounts(): Promise<Map<string, number>> {
   }
   // Before that SQL has run: count them from the places themselves.
   if (!ok) for (const r of await rows('places', 'city_key', '', 200_000)) if (r.city_key && r.city_key !== 'anywhere') counts.set(r.city_key, (counts.get(r.city_key) ?? 0) + 1);
-  for (const k of Object.keys(GUIDE_SEEDS)) counts.set(k, Math.max(counts.get(k) ?? 0, SECTIONS_FROM));
+  // City guides only: "san diego|little-italy" keys are neighbourhood guides (listed with the areas below).
+  for (const k of Object.keys(GUIDE_SEEDS)) if (!k.includes('|')) counts.set(k, Math.max(counts.get(k) ?? 0, SECTIONS_FROM));
   return counts;
 }
 
@@ -184,14 +186,19 @@ async function pagesPart(): Promise<string[]> {
     for (const a of areas) {
       const base = `/places/${citySlug(key)}/areas/${slug(a.name)}`;
       urls.push(base, `${base}/see-and-do`, `${base}/eat-and-drink`, `${base}/stays`);
+      if (GUIDE_SEEDS[`${key}|${slug(a.name)}`]) urls.push(`${base}/guide`);
     }
   }
   // Every airport with scheduled passenger flights has a page (about 4,000).
   for (const code of [...allAirportCodes()].sort()) urls.push(`/airports/${code}`);
+  // Guide airlines, then the basic list (Wikidata facts, no write-up yet): every airline with a page.
+  const airlines = new Set<string>();
   for (const line of AIRLINE_GUIDE.split('\n')) {
     const code = line.split('|')[0].trim();
-    if (/^[A-Z0-9]{2}$/.test(code)) urls.push(`/airlines/${code}`);
+    if (/^[A-Z0-9]{2}$/.test(code)) airlines.add(code);
   }
+  for (const code of listedAirlineCodes()) airlines.add(code);
+  for (const code of airlines) urls.push(`/airlines/${code}`);
   for (const b of HOTEL_BRANDS) urls.push(`/hotel-brands/${b.id}`);
   for (const r of REWARDS) urls.push(`/rewards/${r.id}`);
   for (const c of CARD_GUIDES) urls.push(`/rewards/cards/${c.id}`);

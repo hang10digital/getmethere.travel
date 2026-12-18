@@ -10,7 +10,7 @@ export default function SportsGearTool() {
   usePageMeta({ title: 'Surfboard, ski and golf bag check: will it fly and what does it cost?', description: 'Type your board bag, ski bag or golf bag size and weight to see which US airlines take it and the one-way price with overweight fees.' });
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         wide
         title="Surfboard, ski and golf bag check"

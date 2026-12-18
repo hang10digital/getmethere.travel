@@ -11,6 +11,13 @@ for (const f of files) {
   const { metafile } = await build({ entryPoints: [`api/${f}`], bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, metafile: true, logLevel: 'error' });
   for (const [from, input] of Object.entries(metafile.inputs)) {
     for (const i of input.imports) {
+      // Vercel doesn't apply tsconfig's "@/..." paths to API functions: a value import through one crashes
+      // the function as it loads (the sitemap broke this way in Dec 2026). Type-only imports are fine.
+      if (i.original?.startsWith('@/') && i.kind === 'import-statement' && !from.startsWith('node_modules')) {
+        console.error(`api/${f}: ${from} imports ${i.original} (use a relative path in modules the API uses)`);
+        bad++;
+        continue;
+      }
       if (i.kind !== 'import-statement' || !i.external || !APP_ONLY.test(i.path)) continue;
       console.error(`api/${f}: ${from} imports ${i.path}`);
       bad++;

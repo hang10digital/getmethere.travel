@@ -6,7 +6,7 @@ import { ItemSheet } from '@/components/item-sheet';
 import { FilterBar, SearchBox, SearchDrop, ShowMore, SingleSelect } from '@/components/explore-ui';
 import { usePagedSearch } from '@/components/library-ui';
 import { AskSheet, QA_TAGLINE, QuestionList } from '@/components/qa-ui';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Button, ErrorText, Screen } from '@/components/ui';
 import { WorldTabs } from '@/components/world-tabs';
 import { Spacing } from '@/constants/theme';
@@ -127,10 +127,10 @@ export default function QuestionsScreen() {
   return (
     <Screen>
       <LookGroup>
-      <WorldTabs active="questions" />
+      <WorldTabs active="questions" titled />
       <View style={styles.head}>
         <View style={{ flexShrink: 1, gap: 2 }}>
-          <ThemedText type="subtitle" style={styles.title}>
+          <ThemedText {...heading(1)} type="subtitle" style={styles.title}>
             {city ? `Questions about ${cityName}` : mine === 'home' ? `Questions about ${cities.find((c) => c.key === my.home[0])?.name ?? 'where you live'}` : mine === 'asked' ? 'Questions you asked' : mine === 'answered' ? 'Questions you answered' : mine !== 'all' ? 'Questions for you' : 'Questions from travellers'}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">

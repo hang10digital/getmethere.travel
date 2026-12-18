@@ -6,7 +6,7 @@ import { BrandHotelList, BrandTrips, hotelsOf, useBrandHotels } from '@/componen
 import { BrandLogo, brandStyles } from '@/components/brand-ui';
 import { BackLink } from '@/components/hero-top';
 import { HotelPhotoHero } from '@/components/hotel-photo-hero';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Grid, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -55,7 +55,11 @@ function tiersOf(b: HotelBrand): GroupTier[] {
 }
 
 function BrandPage({ b }: { b: HotelBrand }) {
-  usePageMeta({ title: `${b.name} hotels`, description: `${b.name}: its brands, loyalty program, what the points are worth and where to find its hotels.` });
+  usePageMeta({
+    title: `${b.name} hotels`,
+    description: `${b.name}: its brands, loyalty program, what the points are worth and where to find its hotels.`,
+    jsonLd: { '@context': 'https://schema.org', '@type': 'Organization', name: b.name, ...(b.programInfo ? { brand: { '@type': 'Brand', name: b.programInfo.name } } : {}) },
+  });
   const theme = useTheme();
   const guide = groupGuide(b.id);
   const program = rewardsById(b.program);
@@ -149,7 +153,7 @@ function BrandPage({ b }: { b: HotelBrand }) {
         <View style={[brandStyles.hero, { backgroundColor: theme.backgroundElement }]}>
           <BrandLogo {...groupLogo(b)} name={b.name} width={132} height={84} />
           <View style={{ gap: 4, flexShrink: 1 }}>
-            <ThemedText type="title" style={brandStyles.name}>
+            <ThemedText {...heading(1)} type="title" style={brandStyles.name}>
               {b.name}
             </ThemedText>
             {b.loyalty ? <ThemedText themeColor="textSecondary">{b.loyalty}</ThemedText> : null}

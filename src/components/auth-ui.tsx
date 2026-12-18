@@ -8,7 +8,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { curatedCover } from '@/lib/city-photos';
 
 import { LineIcon, type LineIconName } from './line-icon';
-import { ThemedText } from './themed-text';
+import { heading, ThemedText } from './themed-text';
 
 /**
  * Places to make people want to go somewhere, from the hand-picked city covers (freely licensed, credited).
@@ -163,7 +163,7 @@ function AuthPhoto({ tall, note }: { tall?: boolean; note?: string }) {
 export function AuthHeading({ title, sub }: { title: string; sub: string }) {
   return (
     <View style={{ gap: Spacing.one }}>
-      <ThemedText style={styles.heading}>{title}</ThemedText>
+      <ThemedText {...heading(1)} style={styles.heading}>{title}</ThemedText>
       <ThemedText themeColor="textSecondary">{sub}</ThemedText>
     </View>
   );

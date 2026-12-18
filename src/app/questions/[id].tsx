@@ -4,7 +4,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { BackLink } from '@/components/hero-top';
 import { AnswerBox, AnswerRow, AuthorLine, QA_TAGLINE, QuestionList, QuietLink, ReportSheet } from '@/components/qa-ui';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
@@ -79,7 +79,7 @@ export default function QuestionScreen() {
               {q.aboutKind === 'city' ? q.cityName : `${q.aboutName}, ${q.cityName}`} ›
             </ThemedText>
           </Link>
-          <ThemedText type="title" style={styles.title}>
+          <ThemedText {...heading(1)} type="title" style={styles.title}>
             {q.body}
           </ThemedText>
           <AuthorLine userId={q.userId} cityName={q.cityName} trips={q.askerTrips} createdAt={q.createdAt} rank />

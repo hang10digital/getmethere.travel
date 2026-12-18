@@ -22,7 +22,7 @@ export function NewsTiles({ posts, max = 3 }: { posts: NewsPost[]; max?: number 
         <Link key={n.id} href={newsPath(n) as Href} asChild>
           <Pressable style={styles.tile} accessibilityLabel={n.title}>
             <View style={styles.photo}>
-              <Photo id={`news-${n.id}`} url={newsCoverUrl(n)} icon="📰" height={150} now />
+              <Photo id={`news-${n.id}`} url={newsCoverUrl(n)} icon="📰" height={150} alt={n.title} now />
             </View>
             <View style={{ gap: 2 }}>
               <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 12, fontWeight: '600' }}>

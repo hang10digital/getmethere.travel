@@ -15,7 +15,7 @@ export default function BagFeeTool() {
   usePageMeta({ title: 'Checked bag fee calculator', description: 'Work out what checked bags will cost on American, United, Delta, Southwest, Alaska and JetBlue for your whole group, both ways.' });
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         title="Bag fee calculator"
         intro="What checked bags add to a US flight, for everyone, both ways."

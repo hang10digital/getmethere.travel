@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ArticleList, ContactBand, HelpSearch, TopicCards, YourRequests } from '@/components/help-centre';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Button, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { APP_HELP, syncProHelp, POPULAR_HELP, type AppHelp } from '@/lib/app-help';
@@ -32,7 +32,7 @@ export default function HelpCentreScreen() {
     <Screen>
       <View style={[styles.head, wide && styles.headWide]}>
         <View style={{ flex: 1, gap: Spacing.one }}>
-          <ThemedText type="subtitle">Help & support</ThemedText>
+          <ThemedText {...heading(1)} type="subtitle">Help & support</ThemedText>
           <ThemedText themeColor="textSecondary">Find out how things work, or get in touch with a real person.</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             Privacy, terms, refunds and community rules are on our{' '}

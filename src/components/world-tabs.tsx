@@ -25,12 +25,13 @@ export const WORLD_TABS: { value: WorldTab; label: string; href: '/world' | '/wo
  * events and guides), Trips (other travellers' trips to copy), Countries, Cities (search and filters), Routes (city-to-city routes from real trips), Events (the world's biggest annual events), Lists (travellers' favourite spots) and
  * Sample days (one real day in a place). Each is its own page, so every tab has a link.
  */
-export function WorldTabs({ active, intro }: { active: WorldTab; intro?: string }) {
+export function WorldTabs({ active, intro, titled }: { active: WorldTab; intro?: string; /** The page shows its own h1. */ titled?: boolean }) {
   const theme = useTheme();
   return (
     <ExploreTabs
       active="world"
       intro={intro}
+      titled={titled}
       sub={
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.scroll, { borderBottomColor: theme.backgroundSelected }]} contentContainerStyle={styles.row} accessibilityRole="tablist">
           {WORLD_TABS.map((t) => {

@@ -5,7 +5,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInsta
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-import { ThemedText } from './themed-text';
+import { heading, ThemedText, useHeadingLevel } from './themed-text';
 
 /**
  * A titled, sideways-scrolling row of cards: the one pattern for every card row in the app. Hidden when
@@ -33,6 +33,7 @@ export function Shelf({
   children: React.ReactNode[];
 }) {
   const theme = useTheme();
+  const level = useHeadingLevel();
   const scroller = useRef<ScrollViewInstance>(null);
   const [width, setWidth] = useState(0);
   const [x, setX] = useState(0);
@@ -75,7 +76,7 @@ export function Shelf({
         <View style={styles.head}>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             {title ? (
-              <ThemedText type="smallBold" style={{ fontSize: 18, lineHeight: 24 }}>
+              <ThemedText type="smallBold" style={{ fontSize: 18, lineHeight: 24 }} {...heading(level)}>
                 {title}
               </ThemedText>
             ) : null}

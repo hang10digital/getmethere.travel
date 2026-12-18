@@ -18,7 +18,7 @@ export default function PhoneAbroadTool() {
   usePageMeta({ title: 'Phone abroad cost: roaming vs travel eSIM', description: 'Pick your carrier and trip length to see what international roaming costs, then compare it with a travel eSIM for the same trip.' });
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         wide
         title="Phone abroad: roaming vs eSIM"

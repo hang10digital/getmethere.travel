@@ -68,7 +68,7 @@ export default function TripCostTool() {
 
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         title="Trip cost estimator"
         intro="A rough budget for where you’re going, before you book anything."

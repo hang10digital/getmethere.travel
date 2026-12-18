@@ -23,12 +23,13 @@ export const FLIGHT_TABS: { value: FlightTab; label: string; href: '/flights' | 
  * flight on a route and date), Points (award trips, then points and miles guides), Lounges (who gets in where), Airports, Airlines
  * and Rewards (programs, tools, how-tos). Each is its own page, so every tab has a link. The row scrolls sideways when it is too long for a phone.
  */
-export function FlightTabs({ active, intro }: { active: FlightTab; intro?: string }) {
+export function FlightTabs({ active, intro, titled }: { active: FlightTab; intro?: string; /** The page shows its own h1. */ titled?: boolean }) {
   const theme = useTheme();
   return (
     <ExploreTabs
       active="flights"
       intro={intro}
+      titled={titled}
       sub={
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.scroll, { borderBottomColor: theme.backgroundSelected }]} contentContainerStyle={styles.row} accessibilityRole="tablist">
           {FLIGHT_TABS.map((t) => {

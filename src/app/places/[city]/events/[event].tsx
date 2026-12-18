@@ -11,13 +11,13 @@ import { HeroTop, heroUp } from '@/components/hero-top';
 import { PhotoCredit } from '@/components/photo-credit';
 import { cityHref, CardGrid, Photo } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Button, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { openExternal } from '@/lib/award-ideas';
 import { areaNamed, useCityAreas } from '@/lib/areas';
-import { bySoonest, costLabel, eventIcon, eventKind, eventSlug, occurrences, rangeLabel, todayIso, useCityEvents, useWorldEvents } from '@/lib/city-events';
+import { nextOccurrence, bySoonest, costLabel, eventIcon, eventKind, eventSlug, occurrences, rangeLabel, todayIso, useCityEvents, useWorldEvents } from '@/lib/city-events';
 import { countryHref } from '@/lib/country-links';
 import { COUNTRIES, flag } from '@/lib/countries';
 import { citySlug, placeId } from '@/lib/discover';
@@ -46,7 +46,28 @@ export default function EventScreen() {
   const cityName = city?.name ?? e?.cityName ?? fromWorld?.cityName;
   const heart = e && cityName ? eventHeart(e, cityName) : null;
   const stats = useThingStats('event', heart?.key ?? '');
-  usePageMeta(e && cityName ? { title: `${e.name} · ${cityName}`, description: e.summary, image: e.photoUrl } : null);
+  const nextRun = e ? nextOccurrence(e) : null;
+  usePageMeta(
+    e && cityName
+      ? {
+          title: `${e.name} · ${cityName}`,
+          description: e.summary,
+          image: e.photoUrl,
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@type': 'Event',
+            name: e.name,
+            description: e.summary,
+            ...(nextRun ? { startDate: nextRun.start, endDate: nextRun.end } : {}),
+            eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+            location: { '@type': 'Place', name: e.venue ?? e.placeTitle ?? e.area ?? cityName, address: { '@type': 'PostalAddress', addressLocality: cityName, ...(e.country ? { addressCountry: e.country } : {}) } },
+            ...(e.photoUrl ? { image: [e.photoUrl] } : {}),
+            ...(e.officialUrl ? { url: e.officialUrl } : {}),
+            ...(e.cost === 'free' ? { isAccessibleForFree: true } : {}),
+          },
+        }
+      : null,
+  );
 
   if (!cityName || !e || !heart) {
     const waiting = loading || loadingEvents || world.loading;
@@ -85,7 +106,7 @@ export default function EventScreen() {
   return (
     <Screen>
       <View style={heroUp}>
-        <Photo id={e.id} url={e.photoUrl} icon={eventIcon(e)} height={340} now hero />
+        <Photo id={e.id} url={e.photoUrl} icon={eventIcon(e)} height={340} alt={e.name} now hero />
         <HeroTop
           links={[
             city ? { label: `← ${city.name}`, href: cityHref(city) } : { label: '← Events', href: '/world/events' },
@@ -101,7 +122,7 @@ export default function EventScreen() {
           <ThemedText style={styles.kicker}>
             {kind.icon} {kind.label}
           </ThemedText>
-          <ThemedText style={styles.heroTitle} numberOfLines={2}>
+          <ThemedText {...heading(1)} style={styles.heroTitle} numberOfLines={2}>
             {e.name}
           </ThemedText>
         </View>

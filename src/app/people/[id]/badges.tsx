@@ -11,7 +11,7 @@ import {
 } from "@/components/badge-ui";
 import { BackLink } from "@/components/hero-top";
 import { SkinSheet } from "@/components/skin-picker";
-import { ThemedText } from "@/components/themed-text";
+import { heading, ThemedText } from "@/components/themed-text";
 import { Button, Chip, ChipRow, ErrorText, Grid, Screen } from "@/components/ui";
 import { Accent, Spacing } from "@/constants/theme";
 import { useBadgeReport } from "@/hooks/use-badge-report";
@@ -84,7 +84,7 @@ export default function BadgesScreen() {
           onPress={() => router.push(self ? "/account" : `/people/${id}`)}
           style={{ flexShrink: 1 }}
         >
-          <ThemedText type="subtitle" style={styles.title}>
+          <ThemedText {...heading(1)} type="subtitle" style={styles.title}>
             {self ? "Your badges" : `${first}’s badges`}
           </ThemedText>
         </Pressable>

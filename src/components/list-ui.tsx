@@ -87,7 +87,7 @@ export function ListCard({ list, showOwner = true, showCity }: { list: TravelLis
             first.map((p) =>
               'cover' in p ? (
                 <View key="cover" style={{ flex: 1 }}>
-                  <Photo id={`${list.id}-cover`} url={p.cover} icon="📝" height={130} />
+                  <Photo id={`${list.id}-cover`} url={p.cover} icon="📝" height={130} alt={list.title} />
                 </View>
               ) : (
                 <View key={p.item.placeKey} style={{ flex: 1 }}>

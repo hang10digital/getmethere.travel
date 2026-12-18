@@ -1,4 +1,4 @@
-import { Link, useLocalSearchParams, type Href } from 'expo-router';
+import { Link, useLocalSearchParams, type Href, usePathname } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -10,7 +10,7 @@ import { HeroTop, heroUp } from '@/components/hero-top';
 import { type LineIconName } from '@/components/line-icon';
 import { PhotoCredit } from '@/components/photo-credit';
 import { CardGrid, CityCard, cityHref, Photo } from '@/components/place-card';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -21,7 +21,7 @@ import { countryFromParam, countryGuideKey, countryHref, useCountry } from '@/li
 import { slug } from '@/lib/discover';
 import { parseGuide, plainText, useGuide, type GuideSection, type Span } from '@/lib/guides';
 import { usePageTitle } from '@/lib/nav-trail';
-import { usePageMeta } from '@/lib/page-meta';
+import { articleLd, isoDay, usePageMeta } from '@/lib/page-meta';
 
 /**
  * A country's long-form guide (/countries/<slug>/guide): regions, routes, seasons and how to get around,
@@ -49,7 +49,8 @@ function CountryGuide({ code }: { code: string }) {
   const guide = useGuide(countryGuideKey(code), name, { includeHidden: admin });
   const [editing, setEditing] = useState(false);
   usePageTitle(guide?.title ?? name);
-  usePageMeta(guide ? { title: guide.title, description: `${guide.dek} ${plainText(guide.body).slice(0, 200)}`, image: cover?.url } : null);
+  const pathname = usePathname();
+  usePageMeta(guide ? { title: guide.title, description: guide.dek, image: cover?.url, jsonLd: articleLd({ title: guide.title, description: `${guide.dek} ${plainText(guide.body).slice(0, 200)}`, image: cover?.url, path: pathname, updated: isoDay(guide.updated) }) } : null);
 
   // A mention names a city when travellers have a page for it (by name or slug).
   const cities = entry?.cities ?? [];
@@ -99,7 +100,7 @@ function CountryGuide({ code }: { code: string }) {
     <Screen>
       <View style={heroUp}>
         {cover ? (
-          <Photo id={`country:${code}`} url={cover.url} icon="🌍" height={340} hero />
+          <Photo id={`country:${code}`} url={cover.url} icon="🌍" height={340} alt={name} hero />
         ) : (
           <View style={[styles.flagBand, { backgroundColor: theme.backgroundElement }]}>
             <ThemedText style={styles.bigFlag}>{flag(code)}</ThemedText>
@@ -110,14 +111,14 @@ function CountryGuide({ code }: { code: string }) {
         </HeroTop>
         {cover ? (
           <View style={styles.heroText}>
-            <ThemedText style={styles.heroTitle} numberOfLines={2}>
+            <ThemedText {...heading(1)} style={styles.heroTitle} numberOfLines={2}>
               {name}
             </ThemedText>
           </View>
         ) : null}
         {cover ? <PhotoCredit credit={cover.credit} link={cover.link} /> : null}
       </View>
-      {!cover ? <ThemedText style={[styles.heroTitle, { color: theme.text }]}>{name}</ThemedText> : null}
+      {!cover ? <ThemedText {...heading(1)} style={[styles.heroTitle, { color: theme.text }]}>{name}</ThemedText> : null}
       <View style={styles.facts}>
         <ThemedText type="small" themeColor="textSecondary">
           Country guide{entry?.continent ? ` · ${entry.continent}` : ''}

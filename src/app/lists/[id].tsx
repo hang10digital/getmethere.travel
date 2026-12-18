@@ -15,7 +15,7 @@ import { Photo, PlacePhoto, placeHeart } from '@/components/place-card';
 import { SaveToTrip } from '@/components/save-to-trip';
 import { SaveToTripLink } from '@/components/trip-save';
 import { StaysMap, type MapPin } from '@/components/stays-map';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Button, CharCount, ErrorText, Field, Grid, Row, Screen, Segmented } from '@/components/ui';
 import { LIMITS } from '@/lib/limits';
 import { Accent, Spacing } from '@/constants/theme';
@@ -53,6 +53,7 @@ import { NotFoundView } from '@/components/not-found-view';
 import { TravelLoading } from '@/components/travel-loading';
 import type { Category } from '@/lib/types';
 import { askToJoin } from '@/lib/join-prompt';
+import { usePageMeta } from '@/lib/page-meta';
 
 type Params = { id: string; city?: string; add?: string; name?: string; cat?: string; sub?: string; where?: string };
 
@@ -73,6 +74,25 @@ export default function ListScreen() {
   const cityKey = list?.cityKey ?? cityKeyFromParam(p.city, cities);
   const city = cities.find((c) => c.key === cityKey);
   const cityName = city?.name ?? titleCase(cityKey ?? '');
+  usePageMeta(
+    list && !isNew
+      ? {
+          title: list.title,
+          description: list.intro || `${list.title}: a list of ${list.items.length} places in ${cityName}, made by a traveller.`,
+          image: list.coverUrl,
+          noindex: list.visibility !== 'public',
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@type': 'ItemList',
+            name: list.title,
+            numberOfItems: list.items.length,
+            itemListElement: list.items.slice(0, 50).map((it, i) => ({ '@type': 'ListItem', position: i + 1, name: it.name })),
+          },
+        }
+      : isNew
+        ? { title: 'New list', noindex: true }
+        : null,
+  );
 
   if (isNew && !user) {
     return (
@@ -252,7 +272,7 @@ function ListView({ list, city, cityName, mine, onEdit }: { list: TravelList; ci
         <ThemedText type="small" style={[styles.kicker, { color: Accent }]}>
           {list.ranked ? `TOP ${list.items.length}` : 'LIST'}{cityName ? ` · ${cityName.toUpperCase()}` : ''}
         </ThemedText>
-        <ThemedText type="title" style={[styles.title, wide ? null : { fontSize: 30, lineHeight: 36 }]}>
+        <ThemedText {...heading(1)} type="title" style={[styles.title, wide ? null : { fontSize: 30, lineHeight: 36 }]}>
           {list.title}
         </ThemedText>
         <Row style={{ alignItems: 'center', flexWrap: 'wrap', gap: Spacing.three }}>
@@ -330,7 +350,7 @@ function ListHero({ list }: { list: TravelList }) {
   if (!items.length) return null;
   const photo = (p: (typeof items)[number], height: number) =>
     'cover' in p ? (
-      <Photo id={`${list.id}-cover`} url={p.cover} icon="📝" height={height} />
+      <Photo id={`${list.id}-cover`} url={p.cover} icon="📝" height={height} alt={list.title} />
     ) : (
       <PlacePhoto place={photoSubject(p.item)} id={p.item.placeKey} height={height} />
     );
@@ -585,7 +605,7 @@ function ListEditor({
   return (
     <View style={{ gap: Spacing.four }}>
       <View style={{ gap: Spacing.one }}>
-        <ThemedText type="title" style={styles.title}>
+        <ThemedText {...heading(1)} type="title" style={styles.title}>
           {list ? 'Edit list' : cityName ? `Make a list for ${cityName}` : 'Make a list'}
         </ThemedText>
         <ThemedText themeColor="textSecondary">

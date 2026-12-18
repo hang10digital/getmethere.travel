@@ -94,7 +94,7 @@ export function HotelDealRow({ deal: d, wallet, dream, facts }: { deal: HotelDea
     <View style={[styles.row, wide && styles.rowWide, { borderColor: theme.backgroundSelected }]}>
       <Pressable onPress={look ?? (() => router.push(href))} accessibilityRole="link" accessibilityLabel={d.name} style={[styles.who, wide && styles.whoWide]}>
         <View style={styles.thumb}>
-          <Photo id={d.id} url={url} icon="🏨" height={56} tag={false} standIn={standInFor('stay', sub, d.name)} />
+          <Photo id={d.id} url={url} icon="🏨" height={56} alt={d.name} tag={false} standIn={standInFor('stay', sub, d.name)} />
         </View>
         <View style={styles.text}>
           <ThemedText type="smallBold" numberOfLines={1} style={{ fontSize: 16 }}>

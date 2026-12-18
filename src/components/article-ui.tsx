@@ -9,7 +9,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { Contents } from './guide-contents';
 import { JumpMenu } from './jump-menu';
 import { LineIcon, type LineIconName } from './line-icon';
-import { ThemedText } from './themed-text';
+import { heading, HeadingLevel, ThemedText } from './themed-text';
 import { Grid } from './ui';
 
 /**
@@ -39,11 +39,11 @@ export function ArticleColumns({ intro, glance, sections, end, rail }: { intro?:
   const body = sections.map((s) => (
     <View key={s.id} nativeID={s.id} style={styles.section} {...(s.heading ? ({ dataSet: { jump: s.heading } } as object) : null)}>
       {s.heading ? (
-        <ThemedText type="subtitle" style={styles.heading}>
+        <ThemedText type="subtitle" style={styles.heading} {...heading(2)}>
           {s.heading}
         </ThemedText>
       ) : null}
-      {s.body}
+      <HeadingLevel level={s.heading ? 3 : 2}>{s.body}</HeadingLevel>
     </View>
   ));
   if (wide) {
@@ -170,7 +170,7 @@ export function Steps({ items }: { items: { title: string; text: string }[] }) {
             {i < items.length - 1 ? <View style={[styles.stepLine, { backgroundColor: theme.backgroundSelected }]} /> : null}
           </View>
           <View style={[styles.stepCard, { borderColor: theme.backgroundSelected }]}>
-            <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+            <ThemedText type="smallBold" style={{ fontSize: 16 }} {...heading(3)}>
               {s.title}
             </ThemedText>
             <Rich text={s.text} small />
@@ -200,7 +200,7 @@ export function IconCards({ items }: { items: { icon: LineIconName; title: strin
               </View>
             ) : null}
           </View>
-          <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+          <ThemedText type="smallBold" style={{ fontSize: 16 }} {...heading(3)}>
             {c.title}
           </ThemedText>
           <Rich text={c.text} small />
@@ -482,7 +482,7 @@ export function ToolsEnd({ title = 'Put it to use', items }: { title?: string; i
   const theme = useTheme();
   return (
     <View style={[styles.end, { backgroundColor: theme.backgroundElement }]}>
-      <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }}>
+      <ThemedText type="subtitle" style={{ fontSize: 22, lineHeight: 28 }} {...heading(2)}>
         {title}
       </ThemedText>
       <View style={[styles.endInner]}>
@@ -615,7 +615,7 @@ export function Faq({ items }: { items: { q: string; a: string }[] }) {
     <View style={[listStyles.box, { borderColor: theme.backgroundSelected }]}>
       {items.map((it, i) => (
         <View key={it.q} style={[faqStyles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.backgroundSelected }]}>
-          <ThemedText type="smallBold" style={{ fontSize: 16 }}>
+          <ThemedText type="smallBold" style={{ fontSize: 16 }} {...heading(3)}>
             {it.q}
           </ThemedText>
           <Rich text={it.a} small />

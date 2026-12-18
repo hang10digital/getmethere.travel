@@ -4,7 +4,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { BrandLogo, brandStyles } from '@/components/brand-ui';
 import { PhotoCredit } from '@/components/photo-credit';
 import { onPhotoText, PhotoScrim } from '@/components/photo-scrim';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { heroCredit, heroLink, heroUrl, type GroupHero } from '@/lib/hotel-group-guide';
 
@@ -23,7 +23,7 @@ export function HotelPhotoHero({ hero, logo, name, line, phoneLine }: { hero: Gr
       <View style={styles.heroText} pointerEvents="box-none">
         <BrandLogo {...logo} name={name} width={phone ? 88 : 112} height={phone ? 56 : 70} />
         <View style={{ gap: 2, flexShrink: 1 }}>
-          <ThemedText type="title" style={[brandStyles.name, styles.white, phone && { fontSize: 28, lineHeight: 34 }]} numberOfLines={1}>
+          <ThemedText {...heading(1)} type="title" style={[brandStyles.name, styles.white, phone && { fontSize: 28, lineHeight: 34 }]} numberOfLines={1}>
             {name}
           </ThemedText>
           {sub ? (

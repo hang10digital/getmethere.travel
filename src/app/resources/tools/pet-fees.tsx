@@ -10,7 +10,7 @@ export default function PetFeesTool() {
   usePageMeta({ title: 'Pet fee checker: flying with a dog or cat', description: 'Pick an airline to see what it charges for a pet in the cabin, each way, and the carrier and booking rules.' });
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         wide
         title="Pet fee checker"

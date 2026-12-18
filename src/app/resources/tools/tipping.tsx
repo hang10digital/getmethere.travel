@@ -40,7 +40,7 @@ export default function TippingTool() {
   };
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         wide
         title="Tipping by country"

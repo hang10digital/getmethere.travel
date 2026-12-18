@@ -8,7 +8,7 @@ import { ArticleColumns, Callout, Compare, Faq, IconCards, InfoTable, PointList,
 import { brandStyles } from '@/components/brand-ui';
 import { CardGuideTiles } from '@/components/card-guide-tiles';
 import { CitySection } from '@/components/city-ui';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Button, Screen } from '@/components/ui';
 import { CardTile } from '@/components/wallet-ui';
 import { Accent, AccentTint, Radius, Spacing } from '@/constants/theme';
@@ -17,7 +17,7 @@ import { useHideAskBubble } from '@/lib/ask-bubble';
 import { CARD_GUIDES, cardCents, cardGuide, cardName, cardGuideHref, feeDollars, SPEND_TOTAL, yearSum, type CardGuide } from '@/lib/card-guides';
 import { isPartnerCard, openApply, PARTNER_NOTE } from '@/lib/card-links';
 import { currentOffer, endsSoon, offerValue, shortDate, type CardOffer } from '@/lib/card-offers';
-import { usePageMeta } from '@/lib/page-meta';
+import { articleLd, usePageMeta } from '@/lib/page-meta';
 import { centsLabel, dollars, pointsLabel, pointValue } from '@/lib/points';
 import { fullName, rewardsById, rewardsHref } from '@/lib/rewards';
 import { selectMyWallet, useStore } from '@/lib/store';
@@ -34,7 +34,15 @@ export default function CardGuideScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const g = cardGuide(id);
   const card = CARDS.find((c) => c.id === id);
-  usePageMeta(g && card ? { title: `${cardName(card)} review and guide`, description: g.bestFor } : null);
+  usePageMeta(
+    g && card
+      ? {
+          title: `${cardName(card)} review and guide`,
+          description: g.bestFor,
+          jsonLd: articleLd({ title: `${cardName(card)} review and guide`, description: g.bestFor, path: `/rewards/cards/${g.id}`, section: 'Travel credit cards' }),
+        }
+      : null,
+  );
   if (!g || !card) {
     return (
       <Screen>
@@ -182,7 +190,7 @@ function CardPage({ g, card }: { g: CardGuide; card: CardProduct }) {
           <ThemedText type="small" themeColor="textSecondary">
             Credit card · {card.issuer}
           </ThemedText>
-          <ThemedText type="title" style={brandStyles.name}>
+          <ThemedText {...heading(1)} type="title" style={brandStyles.name}>
             {card.name}
           </ThemedText>
           <ThemedText themeColor="textSecondary">{g.fee}</ThemedText>

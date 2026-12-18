@@ -58,7 +58,7 @@ export default function LayoverTool() {
   const notes = [country ? TRANSIT_NOTES[country.code] : undefined, country && SCHENGEN.has(country.code) && arriving === 'international' ? SCHENGEN_NOTE : undefined].filter((n): n is string => !!n);
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         title="Layover checker"
         intro="Is the time between your flights long enough, and can you leave the airport?"

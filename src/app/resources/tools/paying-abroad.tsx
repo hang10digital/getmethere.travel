@@ -56,7 +56,7 @@ export default function PayingAbroadTool() {
   const choices = [...new Set([local, ...POPULAR_CURRENCIES])].filter((c) => c !== home).slice(0, 12);
   return (
     <Screen>
-      <ResourcesTabs active="tools" />
+      <ResourcesTabs active="tools" titled />
       <ToolPage
         title="Paying abroad"
         intro="What a purchase abroad really costs, by card, by cash, or paying in your own money."

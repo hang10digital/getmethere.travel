@@ -11,6 +11,7 @@ import { LineIcon } from './line-icon';
 import { SheetGrab, useSwipeDown } from './swipe-sheet';
 import { ThemedText } from './themed-text';
 import { HScroll } from '@/components/hscroll';
+import { PageH1 } from './page-h1';
 
 export type ExploreTab = 'trips' | 'world' | 'flights' | 'hotels' | 'rewards' | 'resources';
 export const EXPLORE_TABS: { value: ExploreTab; label: string; href: '/discover' | '/world' | '/flights' | '/hotels' | '/rewards' | '/resources' }[] = [
@@ -56,7 +57,7 @@ export function SheetSection({ title, hint, children }: { title: string; hint?: 
 }
 
 /** The Trips / World / Flights / Hotels / Rewards / Resources switch at the top of Explore. Each is its own page. */
-export function ExploreTabs({ intro, sub }: { active: ExploreTab; /** A line under the tabs; left out when empty. */ intro?: string; sub?: React.ReactNode }) {
+export function ExploreTabs({ intro, sub, titled }: { active: ExploreTab; /** A line under the tabs; left out when empty. */ intro?: string; sub?: React.ReactNode; /** The page shows its own h1, so no hidden one here. */ titled?: boolean }) {
   // The six sections themselves live in the main navigation (site header, or the bottom tabs on phones), which stays
   // put on every Discover page, detail pages included. Here: the section's own tabs and its intro line.
   // Pulled up into the page's top padding, so the tabs sit just under the section band.
@@ -65,6 +66,8 @@ export function ExploreTabs({ intro, sub }: { active: ExploreTab; /** A line und
   void intro;
   return (
     <View style={{ gap: Spacing.one, marginTop: sub ? -Spacing.three : 0, marginBottom: sub ? -14 : 0 }}>
+      {/* The page's h1 (its title, visually hidden): these pages have no title on screen. */}
+      {titled ? null : <PageH1 />}
       {sub}
     </View>
   );

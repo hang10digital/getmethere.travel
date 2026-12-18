@@ -6,7 +6,7 @@ import { ArticleColumns, articleStyles, Faq, GlanceBox, PointList, Rich, Steps, 
 import { CheatSheet, CurrencyConverter } from '@/components/currency-ui';
 import { BackLink } from '@/components/hero-top';
 import { LineIcon } from '@/components/line-icon';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -104,7 +104,7 @@ export default function CurrencyConverterScreen() {
         </View>
         <View style={{ gap: 2, flexShrink: 1 }}>
           <ThemedText style={[styles.kicker, { color: theme.textSecondary }]}>Travel tool</ThemedText>
-          <ThemedText type="title" style={width < 600 ? styles.titleSmall : undefined}>
+          <ThemedText {...heading(1)} type="title" style={width < 600 ? styles.titleSmall : undefined}>
             Currency converter
           </ThemedText>
         </View>

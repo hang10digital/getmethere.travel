@@ -2,7 +2,7 @@ import { Link, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { DraftBanner, UpdatedLine } from '@/components/legal-ui';
-import { ThemedText } from '@/components/themed-text';
+import { heading, ThemedText } from '@/components/themed-text';
 import { Card, Grid, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useIsAdmin } from '@/lib/admin';
@@ -18,7 +18,7 @@ export default function LegalIndexScreen() {
   return (
     <Screen>
       <View style={{ gap: Spacing.one }}>
-        <ThemedText type="subtitle">Legal and privacy</ThemedText>
+        <ThemedText {...heading(1)} type="subtitle">Legal and privacy</ThemedText>
         <ThemedText themeColor="textSecondary">The rules for using getmethere, written to be read. Each page starts with the short version.</ThemedText>
         <UpdatedLine />
       </View>
