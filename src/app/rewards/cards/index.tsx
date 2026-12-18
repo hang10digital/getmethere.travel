@@ -30,7 +30,7 @@ type Kind = 'all' | CardKind;
 type Fee = 'any' | 'none' | 'low' | 'mid' | 'premium';
 type Sort = 'offer' | 'earning' | 'fee' | 'popular' | 'votes';
 
-const KIND_ICON: Record<CardKind, React.ComponentProps<typeof LineIcon>['name']> = { bank: 'gift', cash: 'banknote', airline: 'plane', hotel: 'bed' };
+const KIND_ICON: Record<CardKind, React.ComponentProps<typeof LineIcon>['name']> = { bank: 'globe', cash: 'banknote', airline: 'plane', hotel: 'bed' };
 
 const SORTS: { value: Sort; label: string }[] = [
   { value: 'offer', label: 'Best offer' },
@@ -274,6 +274,11 @@ function CardRow({ r, stat, wide, phone, held, picked, full, onPick }: { r: Row;
                 <HoverHint label={CARD_KIND_LABELS[g.kind]} style={styles.stat}>
                   <LineIcon name={KIND_ICON[g.kind]} color={theme.textSecondary} size={16} />
                 </HoverHint>
+                {r.business ? (
+                  <HoverHint label="Business card" style={styles.stat}>
+                    <LineIcon name="briefcase" color={theme.textSecondary} size={16} />
+                  </HoverHint>
+                ) : null}
                 {issuerMark ? (
                   <HoverHint label={card.issuer} style={styles.stat}>
                     <MarkLogo mark={issuerMark} size={18} />
