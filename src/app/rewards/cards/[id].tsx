@@ -16,6 +16,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useHideAskBubble } from '@/lib/ask-bubble';
 import { CARD_GUIDES, cardCents, cardGuide, cardName, cardGuideHref, feeDollars, SPEND_TOTAL, yearSum, type CardGuide } from '@/lib/card-guides';
 import { isPartnerCard, openApply, PARTNER_NOTE } from '@/lib/card-links';
+import { CARD_READS, CARDS_READ, cardSources } from '@/lib/card-reads';
 import { currentOffer, endsSoon, offerValue, shortDate, type CardOffer } from '@/lib/card-offers';
 import { articleLd, usePageMeta } from '@/lib/page-meta';
 import { centsLabel, dollars, pointsLabel, pointValue } from '@/lib/points';
@@ -23,6 +24,9 @@ import { fullName, rewardsById, rewardsHref } from '@/lib/rewards';
 import { selectMyWallet, useStore } from '@/lib/store';
 import { CARDS, type CardProduct } from '@/lib/wallet';
 import { SomethingWrong } from '@/components/something-wrong';
+
+/** "2026-12-18" → "December 18, 2026". */
+const readDayOf = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 /**
  * A single card's guide (/rewards/cards/<wallet card id>): the card, its welcome offer and an Apply
@@ -73,6 +77,9 @@ function CardPage({ g, card }: { g: CardGuide; card: CardProduct }) {
   const fee = feeDollars(g);
   const applyLabel = `Apply on ${issuerShort(card)}’s site`;
   const apply = () => openApply(g.id, g.site);
+  const read = CARD_READS[g.id] ? readDayOf(CARDS_READ) : undefined;
+  const checked = read ?? g.checked;
+  const sources = cardSources(g.id, g.site, card.issuer);
 
   const glance: GlanceFact[] = [
     { icon: 'wallet', label: 'Yearly fee', value: g.fee },
@@ -80,7 +87,7 @@ function CardPage({ g, card }: { g: CardGuide; card: CardProduct }) {
     { icon: 'up', label: 'Top earning', value: `${g.earn[0].rate}: ${g.earn[0].on}` },
     ...(program ? [{ icon: 'copy' as const, label: 'Earns', value: fullName(program) }] : []),
     ...(cents !== undefined ? [{ icon: 'sliders' as const, label: 'Our value', value: `About ${centsLabel(cents)} a ${unit === 'miles' ? 'mile' : 'point'}` }] : []),
-    { icon: 'check', label: 'Checked', value: g.checked },
+    { icon: 'check', label: read ? 'Read' : 'Checked', value: checked },
   ];
 
   const sections: ArticleSection[] = [
@@ -220,7 +227,7 @@ function CardPage({ g, card }: { g: CardGuide; card: CardProduct }) {
       </View>
       <View style={styles.meta}>
         <ThemedText type="small" themeColor="textSecondary">
-          Card guide · Checked {g.checked}
+          Card guide · {read ? 'Read' : 'Checked'} {checked}
           {mine ? ' · In your wallet' : ''}
         </ThemedText>
         <Pressable onPress={() => Linking.openURL(g.site)} accessibilityRole="link">
@@ -242,8 +249,20 @@ function CardPage({ g, card }: { g: CardGuide; card: CardProduct }) {
         end={
           <>
             <ToolsEnd items={tools} />
+            {sources.length ? (
+              <View style={{ gap: Spacing.one }}>
+                <ThemedText type="smallBold">Sources (read {checked})</ThemedText>
+                {sources.map((s) => (
+                  <Pressable key={s.url} onPress={() => Linking.openURL(s.url)} accessibilityRole="link">
+                    <ThemedText type="small" style={{ color: Accent }}>
+                      {s.label} ↗
+                    </ThemedText>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
             <ThemedText type="small" themeColor="textSecondary">
-              Checked {g.checked}. Fees, credits, earning and offers change, so check {card.issuer}&apos;s page before you apply. We write our guides the same way whether or not a card pays us.
+              {read ? `Every fact here was read on the pages listed above on ${read}, ${card.issuer}’s own first; anything we couldn’t confirm was left out.` : `Checked ${g.checked}.`} Fees, credits, earning and offers change, so check {card.issuer}&apos;s page before you apply. We write our guides the same way whether or not a card pays us.
             </ThemedText>
           </>
         }

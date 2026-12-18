@@ -197,11 +197,12 @@ export function levelOf(kind: DataKind, key: string): Level | undefined {
 }
 
 /**
- * The level a kind is finished at: the size its pages deserve. Hotel brands and lounges need the practical
- * facts, not a long article; places pick their own size with placeSize(); everything else with levels ends
- * at a full guide.
+ * The level a kind is finished at: the size its pages deserve. Lounges need the practical facts, not a long
+ * article; places pick their own size with placeSize(); everything else with levels ends at a full guide.
+ * Hotel sub-brands are brands in their own right (Mark, 18 Dec 2026), so they end at a full guide too, as
+ * long as the brand deserves (Ritz-Carlton long, a small brand shorter).
  */
-export const TOP_LEVEL: Partial<Record<LevelGroup['kind'], Level>> = { 'hotel-sub-brand': 'short', lounge: 'short' };
+export const TOP_LEVEL: Partial<Record<LevelGroup['kind'], Level>> = { lounge: 'short' };
 
 /**
  * Done (Mark, 18 Dec 2026): the finish line every published record works towards. Verified (every fact

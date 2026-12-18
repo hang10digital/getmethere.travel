@@ -72,13 +72,17 @@ export const MORE_GUIDES: CardGuide[] = [
       { id: 'ink-business-cash', text: 'The Ink Cash earns 5x on office supplies and phone bills, but only 1x on most other things.' },
       { id: 'chase-freedom-unlimited', text: 'The personal version earns 1.5x too, plus 3x on dining.' },
     ],
-    faq: [{ q: 'Can I get both Ink Cash and Ink Unlimited bonuses?', a: 'Chase’s current terms usually allow only one bonus across its no-fee business cards.' }],
+    faq: [{ q: 'Can I get both Ink Cash and Ink Unlimited bonuses?', a: 'Chase says the bonus may not be available if you have ever had this card or any other Chase business card without a yearly fee, so plan on one.' }],
     fee: 'No yearly fee',
     bestFor: 'Simple 1.5x on business spending, worth more alongside a Sapphire or Ink Preferred.',
-    earn: [{ rate: '1.5x', on: 'Everything, with no cap' }],
+    earn: [
+      { rate: '1.5x', on: 'Everything, with no cap' },
+      { rate: '5x', on: 'Lyft rides, through September 2027' },
+    ],
     credits: [],
     perks: [
       { icon: 'users', title: 'Free employee cards', text: 'Extra cards for employees at no cost.' },
+      { icon: 'check', title: 'Protections', text: 'Primary rental car cover on business rentals (up to $60,000) and baggage delay up to $100 a day for 3 days.' },
       { icon: 'wallet', title: 'Points pooling', text: 'Move points to a Sapphire or Ink Preferred to transfer them.' },
     ],
     pros: ['No yearly fee', '1.5x on everything', 'Large cash welcome offer'],
@@ -107,7 +111,10 @@ export const MORE_GUIDES: CardGuide[] = [
       { id: 'ink-business-unlimited', text: 'The Unlimited earns 1.5x on everything; the Cash wins if your bills fit its 5x group.' },
       { id: 'ink-business-preferred', text: 'The Preferred earns 3x on the same bills with a fee, and lets points transfer.' },
     ],
-    faq: [{ q: 'Does the 5x cap reset?', a: 'Yes, each card member year: $25,000 at 5x and $25,000 at 2x.' }],
+    faq: [
+      { q: 'Does the 5x cap reset?', a: 'Yes, each account anniversary year: $25,000 at 5x and $25,000 at 2x.' },
+      { q: 'Does it charge a foreign transaction fee?', a: 'Yes, 3%, so use a different card abroad.' },
+    ],
     fee: 'No yearly fee',
     bestFor: 'Businesses with phone, internet and office supply bills to put on it.',
     earn: [
@@ -135,7 +142,7 @@ export const MORE_GUIDES: CardGuide[] = [
     ratesNote: 'Plus 5% in groups that change each quarter (you turn them on), on up to $1,500 a quarter. 3% at drugstores too.',
     review: [
       'The Freedom Flex is the Freedom Unlimited’s sibling: 5% in bonus groups that change every quarter, 3% on dining and drugstores, and 1% on everything else. No yearly fee.',
-      'Since September 2026 it has no foreign transaction fee, so it now works abroad too. Like the other Freedom cards, its points transfer once you also hold a Sapphire.',
+      'It now has no foreign transaction fee, so it works abroad too. Like the other Freedom cards, its points transfer once you also hold a Sapphire.',
     ],
     useWell: [
       'Turn on each quarter’s 5% groups; they don’t start on their own.',
@@ -156,7 +163,8 @@ export const MORE_GUIDES: CardGuide[] = [
     ],
     credits: [],
     perks: [
-      { icon: 'globe', title: 'No foreign fees', text: 'No foreign transaction fees since September 2026.' },
+      { icon: 'globe', title: 'No foreign fees', text: 'No foreign transaction fees, new for this card.' },
+      { icon: 'check', title: 'Protections', text: 'Trip cancellation up to $1,500 a person, secondary rental car cover in the US, purchase protection and extended warranty.' },
       { icon: 'wallet', title: 'Points pooling', text: 'Move points to a Sapphire card to transfer them to airlines and hotels.' },
     ],
     pros: ['No yearly fee', '5% groups every quarter', 'No foreign fees now'],
@@ -170,7 +178,7 @@ export const MORE_GUIDES: CardGuide[] = [
     program: 'amex-mr',
     kind: 'bank',
     rates: { dining: 4, groceries: 1, gas: 4, flights: 1, hotels: 1, other: 1 },
-    ratesNote: '4x in your top two groups each month (picked for you from a list including US gas, US restaurants, transit and software), on $150,000 a year together. 3x on flights and prepaid hotels through Amex Travel. Our sample assumes restaurants and gas.',
+    ratesNote: '4x in your top two groups each month (picked for you from US advertising, electronics and software, restaurants, gas, transit and wireless), on $150,000 a year together. 3x on flights and prepaid hotels through Amex Travel. Our sample assumes restaurants and gas.',
     review: [
       'The Business Gold earns 4x in whichever two of its groups you spend most on each month, so it adapts to your business without you choosing.',
       'It earns Membership Rewards, which transfer to Delta, Flying Blue, ANA, Virgin and more. The fee is $375, with monthly credits for ChatGPT Business, Grubhub, office supplies, UPS and Walmart+ that offset some of it if you use them.',
@@ -184,7 +192,10 @@ export const MORE_GUIDES: CardGuide[] = [
       { id: 'ink-business-preferred', text: 'The Ink Preferred earns 3x on similar groups for $95, with Chase’s partners.' },
       { id: 'amex-gold', text: 'The personal Gold earns 4x on restaurants and US supermarkets instead.' },
     ],
-    faq: [{ q: 'Is it a charge card?', a: 'It has no preset spending limit, and you can carry some purchases over with Pay Over Time.' }],
+    faq: [
+      { q: 'Which groups earn 4x?', a: 'Each month, your top two of six: US media advertising, electronics and software or cloud, restaurants, gas stations, transit and wireless service, on up to $150,000 a year together.' },
+      { q: 'Do employee cards cost extra?', a: 'Yes, $95 each.' },
+    ],
     fee: '$375 a year',
     bestFor: 'Businesses with big spending in ads, software or gas that want Amex points.',
     earn: [
@@ -196,8 +207,13 @@ export const MORE_GUIDES: CardGuide[] = [
       { title: 'ChatGPT Business', text: 'Up to $300 a year on a US ChatGPT Business plan.' },
       { title: 'Monthly credit', text: 'Up to $20 a month at Grubhub, office supply stores and UPS.' },
       { title: 'Walmart+', text: 'Up to $12.95 a month for a Walmart+ membership.' },
+      { title: 'Squarespace', text: 'Up to $150 a year.' },
+      { title: 'The Hotel Collection', text: '$100 to spend at the hotel on two-night stays booked through Amex Travel.' },
     ],
-    perks: [{ icon: 'globe', title: 'No foreign fees', text: 'No foreign transaction fees.' }],
+    perks: [
+      { icon: 'globe', title: 'No foreign fees', text: 'No foreign transaction fees.' },
+      { icon: 'check', title: 'Travel protections', text: 'Trip delay cover after 12 hours (up to $300 a trip), baggage cover up to $1,250 carry-on and $500 checked, and secondary rental car cover.' },
+    ],
     pros: ['4x adapts to your spending', 'Membership Rewards points', 'Huge welcome offer'],
     cons: ['$375 fee', 'Credits are monthly and narrow', 'No lounges'],
     worth: 'Worth it for a business with steady spending in its groups. If you won’t use the credits, the Ink Preferred costs far less.',
@@ -223,7 +239,10 @@ export const MORE_GUIDES: CardGuide[] = [
       { id: 'amex-platinum', text: 'The personal Platinum has the same lounges and fee, with lifestyle credits instead of business ones.' },
       { id: 'venture-x-business', text: 'The Venture X Business earns 2x on everything with lounges for $395.' },
     ],
-    faq: [{ q: 'Can employees use the lounges?', a: 'Yes, employee cards get lounge access too. Check Amex’s terms for the cost of each employee card.' }],
+    faq: [
+      { q: 'Can I get unlimited Delta Sky Club visits?', a: 'Yes, after $75,000 spent on the card in a calendar year. Before that it’s 10 visits a year when flying Delta.' },
+      { q: 'What is the 35% points back?', a: 'When you use points to pay for a flight on your chosen airline through Amex Travel, 35% of the points come back, up to 1,000,000 a year.' },
+    ],
     fee: '$895 a year',
     bestFor: 'Frequent business travellers who want lounges and will use the business credits.',
     earn: [
@@ -233,14 +252,16 @@ export const MORE_GUIDES: CardGuide[] = [
     ],
     credits: [
       { title: 'Hotels', text: 'Up to $300 every six months on Fine Hotels + Resorts or The Hotel Collection prepaid bookings.' },
-      { title: 'Business software', text: 'Credits for Adobe, Dell, Indeed and a wireless bill.' },
+      { title: 'Dell, Adobe, Indeed', text: 'Up to $1,150 at Dell ($1,000 of it after $5,000 spent), $250 at Adobe after $600, and up to $360 at Indeed.' },
+      { title: 'Wireless, ChatGPT, Hilton', text: 'Up to $120 a year on a wireless bill, $300 on ChatGPT Business and $200 at Hilton ($50 a quarter).' },
       { title: 'Airline fees', text: 'Up to $200 a year with one airline you pick.' },
-      { title: 'Clear Plus', text: 'Up to $209 a year.' },
+      { title: 'CLEAR Plus', text: 'Up to $219 a year.' },
     ],
     perks: [
-      { icon: 'luggage', title: 'Lounges', text: 'Centurion Lounges, Priority Pass, 10 Delta Sky Club visits a year when flying Delta, and more.' },
-      { icon: 'bed', title: 'Hotel status', text: 'Marriott Gold and Hilton Gold.' },
+      { icon: 'luggage', title: 'Lounges', text: 'Centurion Lounges, Priority Pass, 10 Delta Sky Club visits a year when flying Delta (unlimited after $75,000 spent), and more: over 1,550 lounges.' },
+      { icon: 'bed', title: 'Hotel status', text: 'Marriott Gold Elite, Hilton Gold and Leaders Club Sterling.' },
       { icon: 'globe', title: 'No foreign fees', text: 'No foreign transaction fees.' },
+      { icon: 'check', title: 'Travel protections', text: 'Trip delay cover after 6 hours (up to $500), trip cancellation up to $10,000 a trip, baggage up to $3,000 and secondary rental car cover.' },
     ],
     pros: ['The best lounge access', 'Business credits worth more than the fee if you use them', 'Very large welcome offer'],
     cons: ['$895 fee', 'Weak everyday earning', 'Credits take work to use'],
@@ -267,7 +288,7 @@ export const MORE_GUIDES: CardGuide[] = [
       { id: 'capital-one-venture-x', text: 'Same perks and fee for personal spending.' },
       { id: 'amex-business-platinum', text: 'The Business Platinum has more lounges and credits for $500 more.' },
     ],
-    faq: [{ q: 'Do I have to pay in full each month?', a: 'Yes, it’s a charge card: the balance is due each month.' }],
+    faq: [{ q: 'Do I have to pay in full each month?', a: 'It’s designed to be paid in full and has no preset spending limit, but Capital One lets you carry part of a balance with interest. A missed minimum payment costs a 2.99% late fee.' }],
     fee: '$395 a year',
     bestFor: 'Businesses with large spending that want 2x everywhere and lounges.',
     earn: [
@@ -281,11 +302,12 @@ export const MORE_GUIDES: CardGuide[] = [
       { title: 'Global Entry', text: 'Up to $120 every four years.' },
     ],
     perks: [
-      { icon: 'luggage', title: 'Lounges', text: 'Priority Pass and Capital One Lounges.' },
+      { icon: 'luggage', title: 'Lounges', text: 'Priority Pass (1,300+ lounges) and Capital One Lounges and Landings, for the main cardholder.' },
       { icon: 'globe', title: 'No foreign fees', text: 'No foreign transaction fees.' },
+      { icon: 'car', title: 'Hertz status', text: 'Hertz Gold+ upgrade, when you enrol.' },
     ],
     pros: ['2x on everything', 'Credits cover most of the fee', 'Lounges'],
-    cons: ['Must pay in full monthly', 'Welcome offer needs very high spending', 'Needs a business'],
+    cons: ['Designed to be paid in full each month', 'Welcome offer needs very high spending', 'Needs a business'],
     worth: 'Yes for a business that travels: the credit and anniversary miles nearly cover the fee.',
     site: 'https://www.capitalone.com/small-business/credit-cards/venture-x-business/',
     checked: CHECKED,
@@ -309,7 +331,7 @@ export const MORE_GUIDES: CardGuide[] = [
       { id: 'capital-one-venture', text: 'The Venture earns 2x for $95 a year: better once you spend about $9,500 a year.' },
       { id: 'citi-double-cash', text: 'The Double Cash earns 2x, but its points only transfer with a Strata card.' },
     ],
-    faq: [{ q: 'Do VentureOne miles transfer?', a: 'Yes, to Capital One’s airline and hotel partners.' }],
+    faq: [{ q: 'Do VentureOne miles transfer?', a: 'Yes. Capital One lists the VentureOne among its cards that can move miles to its airline and hotel partners, from 1,000 miles at a time.' }],
     fee: 'No yearly fee',
     bestFor: 'A first travel card with transferable miles and no fee.',
     earn: [
@@ -355,10 +377,12 @@ export const MORE_GUIDES: CardGuide[] = [
     credits: [
       { title: 'Delta Stays', text: 'Up to $100 a year on hotels booked through Delta.' },
       { title: 'Flight credit', text: '$200 after $10,000 spent in a calendar year.' },
+      { title: 'Rideshare', text: 'Up to $10 a month after your first renewal.' },
     ],
     perks: [
       { icon: 'luggage', title: 'Checked bag', text: 'First bag free on Delta for you and up to eight others on the booking; a second bag free for you on domestic Delta flights.' },
-      { icon: 'tag', title: 'Cheaper awards', text: '15% off Delta award flights.' },
+      { icon: 'tag', title: 'Cheaper awards', text: '15% off Delta award flights booked on delta.com, and 20% back on inflight food and drink.' },
+      { icon: 'check', title: 'Travel protections', text: 'Baggage cover up to $1,250 carry-on and $500 checked, and secondary rental car cover.' },
     ],
     pros: ['No fee the first year', 'Free checked bag', '15% off awards'],
     cons: ['No MQDs', 'No lounges', 'SkyMiles are worth less than bank points'],
@@ -396,11 +420,13 @@ export const MORE_GUIDES: CardGuide[] = [
     credits: [
       { title: 'United credit', text: '$200 in United flight credit each anniversary year.' },
       { title: 'Award discount', text: '10,000 miles off an award each year, and another after $20,000 spent.' },
-      { title: 'Partner credits', text: 'Up to $400 a year in rideshare, Renowned Hotels and JSX credits, plus Instacart.' },
+      { title: 'Partner credits', text: 'Up to $150 a year at Renowned Hotels, $150 on JSX, $100 on rideshare and $80 on Avis or Budget, plus up to $180 at Instacart through 2027.' },
+      { title: 'Economy Plus', text: 'Two Economy Plus upgrades after $40,000 spent in a year.' },
     ],
     perks: [
       { icon: 'luggage', title: 'Checked bags', text: 'First and second bags free for you and a companion.' },
       { icon: 'up', title: 'Status', text: '1,000 PQP a year, plus 1 PQP per $20 spent (up to 18,000).' },
+      { icon: 'check', title: 'Travel protections', text: 'Primary rental car cover, trip cancellation up to $1,500 a person, trip delay after 12 hours and lost luggage up to $3,000.' },
     ],
     pros: ['Two free bags', '$200 United credit', 'PQP from spending'],
     cons: ['No lounge access', 'Credits are spread over many partners'],
@@ -427,7 +453,10 @@ export const MORE_GUIDES: CardGuide[] = [
       { id: 'southwest-premier', text: 'The Premier gives 6,000 anniversary points and 3x on Southwest for $50 more.' },
       { id: 'southwest-priority', text: 'The Priority adds better boarding and more points for $229.' },
     ],
-    faq: [{ q: 'Do card points count toward the Companion Pass?', a: 'Yes, and each Southwest card adds 10,000 Companion Pass points a year.' }],
+    faq: [
+      { q: 'Do card points count toward the Companion Pass?', a: 'In 2026, yes: card points (bonus points included) count toward the 135,000 needed once they post, and members with an open Southwest card get one 10,000-point boost a year. Southwest changes how the pass is earned in 2027, so check its page before you plan.' },
+      { q: 'Does the free bag cover everyone on my booking?', a: 'Yes: the first standard checked bag is free for you and up to eight others on the same reservation, on Southwest flights, with your Rapid Rewards number on the booking. Extra cardholders don’t get it on their own trips.' },
+    ],
     fee: '$99 a year',
     bestFor: 'Southwest flyers on a budget who want a free bag and a step toward the Companion Pass.',
     earn: [
@@ -436,11 +465,13 @@ export const MORE_GUIDES: CardGuide[] = [
     ],
     credits: [
       { title: 'Anniversary points', text: '3,000 points each year.' },
-      { title: 'Flight discount', text: '10% off one flight each year (not Basic fares).' },
+      { title: 'Flight discount', text: '10% off the base fare of one flight each year (not Basic fares).' },
+      { title: 'Lyft', text: '2x on Lyft rides through 2027.' },
     ],
     perks: [
-      { icon: 'luggage', title: 'Checked bag', text: 'First bag free for you and up to eight others on the booking.' },
-      { icon: 'check', title: 'Seat choice', text: 'Pick a standard seat 48 hours before departure.' },
+      { icon: 'luggage', title: 'Checked bag', text: 'First bag free for you and up to eight others on the booking (worth up to $90 a round trip each).' },
+      { icon: 'check', title: 'Seat choice', text: 'Pick a standard seat within 48 hours of departure, for you and up to eight others, when available.' },
+      { icon: 'up', title: 'Status', text: 'From January 2027, 1 tier qualifying point for every $1 spent.' },
       { icon: 'globe', title: 'No foreign fees', text: 'No foreign transaction fees.' },
     ],
     pros: ['Low fee', 'Free first bag', 'Companion Pass head start'],
@@ -466,9 +497,9 @@ export const MORE_GUIDES: CardGuide[] = [
     ],
     vs: [
       { id: 'southwest-plus', text: 'The Plus costs $50 less, with half the anniversary points and 2x instead of 3x on Southwest.' },
-      { id: 'southwest-priority', text: 'The Priority adds better boarding and a yearly travel credit for $80 more.' },
+      { id: 'southwest-priority', text: 'The Priority adds 7,500 anniversary points, extra-legroom upgrades and 4x on Southwest for $80 more.' },
     ],
-    faq: [{ q: 'Does it help with A-List?', a: 'Spending on it earns tier qualifying points toward A-List, in steps.' }],
+    faq: [{ q: 'Does it help with status?', a: 'Yes: through 2026 it earns 1,500 tier qualifying points for every $5,000 spent, and from January 2027, 1 for every $1.' }],
     fee: '$149 a year',
     bestFor: 'Regular Southwest flyers who want more anniversary points and no foreign fees.',
     earn: [
@@ -478,10 +509,13 @@ export const MORE_GUIDES: CardGuide[] = [
     ],
     credits: [
       { title: 'Anniversary points', text: '6,000 points each year.' },
-      { title: 'Flight discount', text: '15% off one flight each year (not Basic fares).' },
+      { title: 'Flight discount', text: '15% off the base fare of one flight each year (not Basic fares).' },
+      { title: 'Lyft', text: '3x on Lyft rides through 2027.' },
     ],
     perks: [
       { icon: 'luggage', title: 'Checked bag', text: 'First bag free for you and up to eight others on the booking.' },
+      { icon: 'check', title: 'Seats and boarding', text: 'A free Preferred seat within 48 hours of departure when available, and Group 5 boarding, for you and up to eight others.' },
+      { icon: 'up', title: 'Status', text: '1,500 tier points for every $5,000 spent through 2026; 1 for every $1 from January 2027.' },
       { icon: 'globe', title: 'No foreign fees', text: 'No foreign transaction fees.' },
     ],
     pros: ['6,000 points a year', 'Free first bag', 'No foreign fees'],
@@ -529,7 +563,7 @@ export const MORE_GUIDES: CardGuide[] = [
     pros: ['No fee the first year', 'Free bags for five', 'Spending counts toward status'],
     cons: ['Fee rising to $150', 'No lounges'],
     worth: 'Two domestic trips with bags cover the fee; the Loyalty Points are a bonus.',
-    site: 'https://www.citi.com/credit-cards/citi-aadvantage-platinum-select-credit-card',
+    site: 'https://www.citi.com/credit-cards/citi-aadvantage-platinum-select-world-elite-mastercard',
     checked: CHECKED,
   },
 
@@ -565,11 +599,12 @@ export const MORE_GUIDES: CardGuide[] = [
       { icon: 'up', title: 'Hilton Gold', text: 'Gold status while you hold the card; Diamond after $40,000 spent in a year.' },
       { icon: 'car', title: 'Car rental status', text: 'National Emerald Club Executive, when you enrol.' },
       { icon: 'globe', title: 'No foreign fees', text: 'No foreign transaction fees.' },
+      { icon: 'check', title: 'Travel protections', text: 'Baggage cover up to $1,250 carry-on and $500 checked, and secondary rental car cover.' },
     ],
     pros: ['5x on most spending', 'Gold status, Diamond with spending', 'Credits cover most of the fee'],
     cons: ['Hilton points are worth about half a cent', 'No yearly free night from spending'],
     worth: 'Yes if you stay at Hilton a few times a year and use the quarterly credit.',
-    site: 'https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/hilton-honors-business-credit-card-amex/',
+    site: 'https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/hilton-honors-american-express-business-credit-card-amex/',
     checked: CHECKED,
   },
   {
@@ -602,6 +637,8 @@ export const MORE_GUIDES: CardGuide[] = [
     credits: [{ title: 'Free night', text: 'A free night (up to 50,000 points) after $15,000 spent in a year.' }],
     perks: [
       { icon: 'up', title: 'Marriott Gold', text: 'Gold Elite status and 15 elite night credits a year.' },
+      { icon: 'bed', title: 'Paid stays', text: '1,000 bonus points on each paid stay booked direct with Marriott.' },
+      { icon: 'check', title: 'Travel protections', text: 'Trip delay cover after 12 hours (up to $300), baggage up to $1,250 carry-on and $500 checked, and rental car cover.' },
       { icon: 'globe', title: 'No foreign fees', text: 'No foreign transaction fees.' },
     ],
     pros: ['Gold status', '4x on food', 'Big welcome offers'],
