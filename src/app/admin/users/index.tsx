@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 
+import { CreateUserPanel } from '@/components/admin-create-user';
 import { AdminNav, Tag } from '@/components/admin-ui';
 import { Avatar } from '@/components/avatar';
 import { FilterBar, MultiSelect, SearchBox, SingleSelect, type Option } from '@/components/explore-ui';
@@ -80,13 +81,15 @@ export default function AdminUsers() {
   const [rows, setRows] = useState<AdminUserRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [made, setMade] = useState(0);
 
   const set = <K extends keyof typeof EMPTY>(k: K, v: (typeof EMPTY)[K]) => {
     setFilters((f) => ({ ...f, [k]: v }));
     setPage(0);
   };
   const filtered = JSON.stringify(filters) !== JSON.stringify(EMPTY);
-  const key = JSON.stringify([search.trim(), filters, sort, page]);
+  const key = JSON.stringify([search.trim(), filters, sort, page, made]);
   const loading = loadedKey !== key;
 
   useEffect(() => {
@@ -118,6 +121,13 @@ export default function AdminUsers() {
   return (
     <Screen>
       <AdminNav title="Users" />
+      {creating ? (
+        <CreateUserPanel onClose={() => setCreating(false)} onCreated={() => setMade((n) => n + 1)} />
+      ) : (
+        <View style={{ flexDirection: 'row' }}>
+          <Button label="Create user" icon="+" variant="secondary" onPress={() => setCreating(true)} />
+        </View>
+      )}
       <SearchBox
         value={search}
         onChange={(v) => {
