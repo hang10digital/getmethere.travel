@@ -13,7 +13,7 @@ import { AccountMenu } from './account-menu';
 import { LineIcon } from './line-icon';
 import { CountBadge, navHidden, SECTIONS, useNavMode, useNavPlace, useNewTripHref, useTripsWaiting } from './main-nav';
 import { MessagesButton } from './messages-dropdown';
-import { NavHoverMenu } from './nav-hover-menu';
+import { useHoverSubBar } from './nav-hover-menu';
 import { NotificationBell } from './notifications-ui';
 import { SiteSearchButton } from './site-search';
 import { ThemedText } from './themed-text';
@@ -23,7 +23,7 @@ import { ThemedView } from './themed-view';
  * The site header. Wide screens: logo, then Travel (first and bold) and Explore · Flights · Hotels · Rewards ·
  * Resources as words with an accent line under where you are, then ✨ AI, + New trip, search, the bell and
  * the account menu. Phones and tablets: just the logo and search; the bottom tabs (main-nav.tsx) carry the rest.
- * Resting the mouse on a word drops down its section's tabs (nav-hover-menu.tsx). No Home link: the logo goes home. Dark mode and Travel credits live in the account menu.
+ * Resting the mouse on a word shows its section's row of tabs (nav-hover-menu.tsx). No Home link: the logo goes home. Dark mode and Travel credits live in the account menu.
  */
 export function SiteHeader() {
   const pathname = usePathname();
@@ -40,6 +40,8 @@ export function SiteHeader() {
   const newTrip = useNewTripHref();
   const mode = useNavMode();
   const { trips, ai, section } = useNavPlace();
+  // Desktop: resting the mouse on a section word shows that section's row of tabs under the header.
+  const hover = useHoverSubBar();
 
   // A pro planner's client link (/c/<code>) carries the planner's branding, and the first-run welcome has its own top bar.
   if (navHidden(pathname)) return null;
@@ -72,30 +74,30 @@ export function SiteHeader() {
   const compact = mode === 'compact';
   const items = [{ key: 'trips', label: 'Travel', href: '/trips' as const }, ...SECTIONS];
   return (
-    <ThemedView type="backgroundElement" style={[styles.bar, { borderBottomColor: theme.backgroundSelected }, styles.barLine]}>
+    <ThemedView type="backgroundElement" style={[styles.bar, { borderBottomColor: theme.backgroundSelected }, styles.barLine]} {...hover.bar}>
       <View style={[styles.inner, styles.innerWide]}>
         <View style={[styles.left, compact && { gap: Spacing.three + 2 }]}>
-          <View style={[styles.brandWrap, compact && { marginRight: Spacing.one }]}>{brand}</View>
+          <View style={[styles.brandWrap, compact && { marginRight: Spacing.one }]} {...hover.other}>
+            {brand}
+          </View>
           {items.map((x, i) => {
-            const on = x.key === 'trips' ? trips : x.key === section;
+            const on = hover.key ? x.key === hover.key : x.key === 'trips' ? trips : x.key === section;
             const first = i === 0;
             return (
-              <NavHoverMenu key={x.key} sectionKey={x.key}>
-                <Link href={x.href} asChild>
-                  <Pressable accessibilityRole="link" accessibilityState={{ selected: on }} style={StyleSheet.flatten([styles.word, on && styles.wordOn])}>
-                    <ThemedText
-                      themeColor={on || first ? 'text' : 'textSecondary'}
-                      style={[styles.wordText, first && styles.wordFirst, on && { fontWeight: '700' }]}>
-                      {x.label}
-                    </ThemedText>
-                    {first ? <CountBadge n={waiting} /> : null}
-                  </Pressable>
-                </Link>
-              </NavHoverMenu>
+              <Link key={x.key} href={x.href} asChild>
+                <Pressable {...hover.word(x.key)} accessibilityRole="link" accessibilityState={{ selected: on }} style={StyleSheet.flatten([styles.word, on && styles.wordOn])}>
+                  <ThemedText
+                    themeColor={on || first ? 'text' : 'textSecondary'}
+                    style={[styles.wordText, first && styles.wordFirst, on && { fontWeight: '700' }]}>
+                    {x.label}
+                  </ThemedText>
+                  {first ? <CountBadge n={waiting} /> : null}
+                </Pressable>
+              </Link>
             );
           })}
         </View>
-        <View style={[styles.tools, compact && { gap: Spacing.two + 4 }]}>
+        <View style={[styles.tools, compact && { gap: Spacing.two + 4 }]} {...hover.other}>
           <Link href="/trips/ai" asChild>
             <Pressable accessibilityRole="link" accessibilityLabel="AI trip planner" style={styles.aiWord}>
               <ThemedText themeColor={ai ? 'text' : 'textSecondary'} style={[styles.wordText, ai && { fontWeight: '700' }]}>
@@ -121,6 +123,7 @@ export function SiteHeader() {
           )}
         </View>
       </View>
+      {hover.row}
     </ThemedView>
   );
 }
