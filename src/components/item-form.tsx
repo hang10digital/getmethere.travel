@@ -338,7 +338,7 @@ export function ItemForm({
     if (!r.flights.length) {
       setLookNote(lookupMessage(r.problem ?? 'none', number, r.use));
       // Out of lookups: straight to the fields, number and date kept, so nothing typed is lost.
-      if (r.problem === 'allowance-used') {
+      if (r.problem === 'allowance-used' || r.problem === 'confirm-email' || r.problem === 'free-paused') {
         setLookOut(true);
         setFlightStep('manual');
       }

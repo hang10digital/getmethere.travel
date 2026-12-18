@@ -197,6 +197,9 @@ const TOO_MANY: Record<string, [number, string]> = {
   drafts: [429, 'You’ve drafted a lot of trips today. Try again tomorrow, or change one of today’s drafts.'],
   paused: [503, 'AI planning is taking a short break. Please try again later.'],
   credits: [402, 'You’re out of Travel credits for now. Top up to keep going.'],
+  // free-credit-guard.sql: welcome credits wait for accounts from busy networks; free use has its own daily budget.
+  trial_held: [402, 'Your welcome credits unlock once your account is a week old and you’ve started a trip or a list. You can top up to start now.'],
+  free_paused: [503, 'Free AI use is very busy today and pauses until midnight UTC. Top up or pick a plan to keep going now.'],
 };
 
 /**
@@ -214,7 +217,7 @@ export async function aiBegin(me: Me, kind: AiKind, hold: number, tripId?: strin
   if (got?.ok && got.id && got.ticket) return { run: { id: got.id, ticket: got.ticket, kind, available: got.available ?? 0 } };
   if (got && !got.ok) {
     const [status, error] = TOO_MANY[got.reason ?? ''] ?? [429, 'AI is busy right now. Please try again shortly.'];
-    const res = reply({ error, reason: got.reason, upgrade: got.reason === 'credits' || undefined, credits: got.reason === 'credits' ? { left: got.available ?? 0 } : undefined }, status);
+    const res = reply({ error, reason: got.reason, upgrade: ['credits', 'trial_held', 'free_paused'].includes(got.reason ?? '') || undefined, credits: got.reason === 'credits' || got.reason === 'trial_held' ? { left: got.available ?? 0 } : undefined }, status);
     if (got.retry_after) res.headers.set('retry-after', String(got.retry_after));
     return { response: res };
   }

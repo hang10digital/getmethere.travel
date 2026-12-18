@@ -28,7 +28,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 import { rpc, serviceMe, signedInUser } from './_ai';
-import { allowUse } from './_usage';
+import { allowUse, deniedError } from './_usage';
 
 const MAX_BYTES = 4 * 1024 * 1024;
 
@@ -112,7 +112,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!held || !passOk(held, user.id) || !(await passRoom(user.id, held, audio.byteLength))) {
     const allowed = await allowUse(user, 'voice', 'voice');
     use = { via: allowed.via, freeLeft: allowed.freeLeft, creditsLeft: allowed.creditsLeft };
-    if (!allowed.ok) return json({ error: 'allowance-used', use }, 402);
+    if (!allowed.ok) return json({ error: deniedError(allowed), use }, 402);
     pass = makePass(user.id);
     await passRoom(user.id, pass, audio.byteLength);
   }

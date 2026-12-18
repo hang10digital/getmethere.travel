@@ -51,6 +51,12 @@ export type AiLimits = {
   draftsPerDay: number;
   /** When the day's total Claude cost for the whole site reaches this, AI pauses until midnight UTC. 0 = no cap. */
   dailyBudgetUsd: number;
+  /**
+   * Daily cap on what free use costs us: AI by Free accounts that never bought credits (their welcome credits)
+   * plus Free plan's monthly flight lookups, live searches and voice clips. Once spent, free use pauses until
+   * midnight UTC; paying travellers are never affected. 0 = no cap (free-credit-guard.sql).
+   */
+  freeDailyBudgetUsd: number;
   /** Off-topic asks the AI turns down that are free each day; after that they're charged like any other. */
   freeOffTopic: number;
 };
@@ -74,7 +80,7 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   custom: { creditsPerDollar: 2400, minDollars: 5 },
   places: { googleCapUsd: 10, minPeople: 3, minTrips: 2 },
   // Keep in step with the fallbacks in ai-guard.sql (ai_begin, ai_finish).
-  limits: { perMinute: 6, perDay: 100, draftsPerDay: 20, dailyBudgetUsd: 50, freeOffTopic: 5 },
+  limits: { perMinute: 6, perDay: 100, draftsPerDay: 20, dailyBudgetUsd: 50, freeDailyBudgetUsd: 10, freeOffTopic: 5 },
 };
 
 /** About how many credits a trip draft uses on each model (measured from real drafts; tune as usage data comes in). */
@@ -128,6 +134,7 @@ export function aiSettings(): AiSettings {
       perDay: Math.max(1, Math.round(num(raw.limits?.perDay, d.limits.perDay, 100000))),
       draftsPerDay: Math.max(1, Math.round(num(raw.limits?.draftsPerDay, d.limits.draftsPerDay, 10000))),
       dailyBudgetUsd: Math.round(num(raw.limits?.dailyBudgetUsd, d.limits.dailyBudgetUsd, 1000000)),
+      freeDailyBudgetUsd: Math.round(num(raw.limits?.freeDailyBudgetUsd, d.limits.freeDailyBudgetUsd, 1000000)),
       freeOffTopic: Math.round(num(raw.limits?.freeOffTopic, d.limits.freeOffTopic, 1000)),
     },
   };

@@ -23,7 +23,7 @@ import { FLIGHT_SEARCH_LIMITS } from '../src/lib/limits';
 import { sameCityAirports } from '../src/lib/geo';
 import { LIVE_FLIGHT_PLANS } from '../src/lib/plans';
 import { rpc, serviceMe, signedInUser } from './_ai';
-import { allowUse, type UseCheck } from './_usage';
+import { allowUse, deniedError, type UseCheck } from './_usage';
 import { API, json, MARKER, nameOf, referenceList, TOKEN } from './_travelpayouts';
 import '../src/lib/geo-now';
 
@@ -413,12 +413,12 @@ export async function GET(request: Request): Promise<Response> {
     const use: UseCheck = await allowUse(user, 'flight_search', `Flight search: ${from}-${to} ${depart}`);
     if (!use.ok) {
       const stored = await readStored(key);
-      if (stored) return json({ ...stored.body, checkedAt: stored.body.checkedAt ?? stored.fetched_at, error: 'allowance-used', use }, 0);
-      if (!TOKEN) return json({ ...base, source: 'recent', error: 'allowance-used', use }, 0, 402);
+      if (stored) return json({ ...stored.body, checkedAt: stored.body.checkedAt ?? stored.fetched_at, error: deniedError(use), use }, 0);
+      if (!TOKEN) return json({ ...base, source: 'recent', error: deniedError(use), use }, 0, 402);
       try {
-        return json({ ...(await aviasalesSearch(from, to, depart, ret, party)), error: 'allowance-used', use }, 0);
+        return json({ ...(await aviasalesSearch(from, to, depart, ret, party)), error: deniedError(use), use }, 0);
       } catch {
-        return json({ ...base, source: 'recent', error: 'allowance-used', use }, 0, 402);
+        return json({ ...base, source: 'recent', error: deniedError(use), use }, 0, 402);
       }
     }
     try {

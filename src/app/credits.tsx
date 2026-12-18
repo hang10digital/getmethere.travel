@@ -9,7 +9,7 @@ import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { draftCredits, minAskCredits, useAiSettings } from '@/lib/ai-settings';
 import { formatCredits } from '@/lib/ai-trip';
-import { useTravelCredits } from '@/lib/billing';
+import { useTravelCredits, useWaitingWelcomeCredits } from '@/lib/billing';
 import { creditUses, draftsLabel, packBonus } from '@/lib/credit-uses';
 import { usePageMeta } from '@/lib/page-meta';
 import { creditLabel, myCreditHistory, type CreditEntry } from '@/lib/payments';
@@ -29,6 +29,7 @@ export default function CreditsScreen() {
   const authReady = useStore(selectAuthReady);
   const ai = useAiSettings();
   const c = useTravelCredits(user?.plan);
+  const waiting = useWaitingWelcomeCredits(!!user);
   const perDraft = draftCredits(ai);
   const perAsk = minAskCredits(ai);
   const wide = useWindowDimensions().width >= 820;
@@ -81,7 +82,17 @@ export default function CreditsScreen() {
                   <Line label="Your plan, this month" value={formatCredits(Math.max(0, c.monthlyLeft - c.rollover))} />
                   {c.rollover > 0 ? <Line label="Rolled over, ends this month" value={formatCredits(c.rollover)} /> : null}
                   <Line label="Packs and welcome credits" value={formatCredits(Math.max(0, c.extra))} />
+                  {waiting ? <Line label="Welcome credits waiting" value={formatCredits(waiting.pending)} /> : null}
                 </>
+              ) : null}
+              {waiting ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {!waiting.confirmed
+                    ? 'Your welcome credits unlock once you confirm your email: open the link we sent when you signed up.'
+                    : waiting.held
+                      ? 'Your welcome credits unlock once your account is a week old and you’ve started a trip or a list.'
+                      : 'Your welcome credits unlock the next time you open the app.'}
+                </ThemedText>
               ) : null}
               <ThemedText type="small" themeColor="textSecondary">
                 {monthly
