@@ -18,6 +18,7 @@ import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { placeKeyOf, placeMatches, type Place, type PlaceSort, type TimeOfDay } from '@/lib/discover';
 import { CUISINES, cuisinesOf, kindLine, KINDS, KINDS_OF_INTEREST, kindOf, type KindGroup } from '@/lib/thing-kinds';
 import { audioToursUrl, openPartner, ticketsUrl } from '@/lib/affiliate';
+import { kkdayUrl, passLink } from '@/lib/partner-links';
 import { placeTickets, ticketRank } from '@/lib/place-booking';
 import { KIND_LABEL, moreTickets } from '@/lib/ticket-catalog';
 import { experienceGroups, experienceType, SECTIONS, type ExpGroup, type ExpSection } from '@/lib/experience-types';
@@ -515,15 +516,18 @@ function sorter(sort: Sort, facts: Map<string, Facts>) {
 }
 
 /**
- * Bookable things beyond what travellers listed: tickets and attractions (Tiqets) and self-guided
- * audio tours (WeGoTrip) for the whole city. Partner links, so they earn a commission.
+ * Bookable things beyond what travellers listed: tickets and attractions (Tiqets), self-guided
+ * audio tours (WeGoTrip), a Go City pass where they sell one and KKday tours, for the whole city. Partner links, so they earn a commission.
  */
 function PartnerStrip({ city, country }: { city: string; country?: string }) {
   const theme = useTheme();
   const where = country ? `${city} ${country}` : city;
+  const pass = passLink(city, country);
   const cards = [
     { icon: '🎟️', title: 'Tickets and attractions', note: `Skip-the-line entry in ${city}`, url: ticketsUrl(city) },
     { icon: '🎧', title: 'Audio tours', note: 'Self-guided, on your phone', url: audioToursUrl(where) },
+    ...(pass ? [{ icon: '🎟️', title: 'Go City pass', note: 'One pass, many top sights', url: pass.url }] : []),
+    { icon: '🧭', title: 'Tours on KKday', note: 'Day trips, food tours and classes', url: kkdayUrl(city) },
   ];
   return (
     <View style={partner.row}>

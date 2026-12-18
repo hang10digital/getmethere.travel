@@ -47,6 +47,7 @@ import { countryByName, flag } from '@/lib/countries';
 import { countryHref } from '@/lib/country-links';
 import { usePageMeta } from '@/lib/page-meta';
 import { CityAirports } from '@/components/city-airports';
+import { PassAndToursLines, StorageLine } from '@/components/partner-links-ui';
 import { CityCarLine } from '@/components/rental-car-ui';
 import { GuideIntro } from '@/components/guide-ui';
 import { HScroll } from '@/components/hscroll';
@@ -242,6 +243,7 @@ export default function CityScreen() {
       </CitySection>
       {/* Getting around: one quiet line, the airport page has rental cars in full. */}
       <CityCarLine cityKey={city.key} cityName={city.name} country={city.country} />
+      <StorageLine city={city.name} country={city.country} source="city" />
 
       {city.sampleDays.length > 0 && (
         <CitySection
@@ -350,6 +352,7 @@ function ExperiencesSection({ city }: { city: City }) {
           </ThemedText>
         </ThemedText>
       </Pressable>
+      <PassAndToursLines city={city.name} country={city.country} source="city" />
     </CitySection>
   );
 }

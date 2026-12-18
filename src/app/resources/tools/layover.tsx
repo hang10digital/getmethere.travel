@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { Callout, InfoTable, PointList, Rich, Steps } from '@/components/article-ui';
 import { AirportField } from '@/components/airport-field';
+import { StorageLine } from '@/components/partner-links-ui';
 import { ResourcesTabs } from '@/components/resources-tabs';
 import { ThemedText } from '@/components/themed-text';
 import { Stat, ToolPage } from '@/components/tool-page';
@@ -133,6 +134,7 @@ export default function LayoverTool() {
                 text={`${info?.toTown ? `${info.toTown} ` : ''}${inUS ? '' : entry ? `With a US passport: ${entry}. ` : 'Check entry rules before you go out. '}Keep your boarding pass and be back ${leaving === 'international' ? '3' : '2'} hours before the next flight.`}
               />
             ) : null}
+            {town && info ? <StorageLine city={info.city} country={info.country} source="guide" airport /> : null}
             {transfer?.note ? <Callout kind="note" title={`${tIn} → ${tOut}`} text={transfer.note} /> : null}
             {transfer ? (
               <Rich small text={`Terminal links ${transfer.source ? `from [${transfer.source.name}](${transfer.source.url}) and ` : 'from '}our ${airport.code} airport guide, checked ${TRANSFERS_CHECKED}. Terminals change: check your boarding pass and the airport signs on the day.`} />

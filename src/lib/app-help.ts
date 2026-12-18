@@ -764,6 +764,17 @@ const ALL_HELP: AppHelp[] = [
     ask: 'How do I search for flights?',
   },
   {
+    id: 'airport-rides',
+    travel: true,
+    title: 'Airport transfers, luggage storage and rental cars',
+    group: 'flights',
+    path: '/airports',
+    where: 'An airport’s page → Getting into town and Car rentals; city pages and guides; the trip page after a flight lands',
+    how: 'Book a ride from the airport ahead (Welcome Pickups, Kiwitaxi or GetTransfer), find luggage storage in the city (Radical Storage) and compare rental cars (EconomyBookings, Localrent, GetRentacar, Auto Europe, QEEQ). City pages also link Go City passes and KKday tours. These are partner links: we earn a small commission at no extra cost.',
+    keywords: ['airport transfer', 'airport pickup', 'airport taxi', 'private driver', 'ride from airport', 'luggage storage', 'leave my bags', 'bag storage', 'rental car', 'car hire', 'city pass', 'go city', 'kkday', 'tours'],
+    ask: 'Can I book a ride from the airport?',
+  },
+  {
     id: 'hotel-search',
     travel: true,
     title: 'Hotel search',
