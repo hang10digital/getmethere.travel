@@ -1,11 +1,11 @@
-import { Link, type Href } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { type Href } from 'expo-router';
+import { ScrollView, StyleSheet } from 'react-native';
 
-import { Accent, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { ExploreTabs } from './explore-ui';
-import { ThemedText } from './themed-text';
+import { SubTab } from './sub-tab';
 
 export type RewardsTab = 'home' | 'airlines' | 'hotels' | 'cards' | 'transfers' | 'bonuses' | 'sweet-spots' | 'how-tos' | 'tools';
 export const REWARDS_TABS: { value: RewardsTab; label: string; href: Href }[] = [
@@ -39,13 +39,7 @@ export function RewardsTabs({ active, intro, titled }: { active: RewardsTab; int
           {REWARDS_TABS.map((t) => {
             const on = t.value === active;
             return (
-              <Link key={t.value} href={t.href} asChild>
-                <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} style={StyleSheet.flatten([styles.tab, on ? styles.on : undefined])}>
-                  <ThemedText type={on ? 'smallBold' : 'small'} themeColor={on ? 'text' : 'textSecondary'}>
-                    {t.label}
-                  </ThemedText>
-                </Pressable>
-              </Link>
+              <SubTab key={t.value} tab={t} on={on} />
             );
           })}
         </ScrollView>
@@ -57,6 +51,4 @@ export function RewardsTabs({ active, intro, titled }: { active: RewardsTab; int
 const styles = StyleSheet.create({
   scroll: { flexGrow: 0, borderBottomWidth: 1, marginTop: Spacing.one, marginBottom: Spacing.one },
   row: { flexDirection: 'row', gap: Spacing.four },
-  tab: { paddingTop: Spacing.one, paddingBottom: Spacing.two, marginBottom: -1, borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  on: { borderBottomColor: Accent },
 });

@@ -81,14 +81,16 @@ export function SiteHeader() {
             {brand}
           </View>
           {items.map((x, i) => {
-            const on = hover.key ? x.key === hover.key : x.key === 'trips' ? trips : x.key === section;
+            // Where you are stays dark and bold while you look at another section's row; the green line follows the mouse.
+            const here = x.key === 'trips' ? trips : x.key === section;
+            const on = hover.key ? x.key === hover.key : here;
             const first = i === 0;
             return (
               <Link key={x.key} href={x.href} asChild>
                 <Pressable {...hover.word(x.key)} accessibilityRole="link" accessibilityState={{ selected: on }} style={StyleSheet.flatten([styles.word, on && styles.wordOn])}>
                   <ThemedText
-                    themeColor={on || first ? 'text' : 'textSecondary'}
-                    style={[styles.wordText, first && styles.wordFirst, on && { fontWeight: '700' }]}>
+                    themeColor={on || here || first ? 'text' : 'textSecondary'}
+                    style={[styles.wordText, first && styles.wordFirst, (on || here) && { fontWeight: '700' }]}>
                     {x.label}
                   </ThemedText>
                   {first ? <CountBadge n={waiting} /> : null}

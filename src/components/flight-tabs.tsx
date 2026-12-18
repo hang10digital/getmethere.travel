@@ -1,11 +1,10 @@
-import { Link } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
-import { Accent, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { ExploreTabs } from './explore-ui';
-import { ThemedText } from './themed-text';
+import { SubTab } from './sub-tab';
 
 export type FlightTab = 'home' | 'deals' | 'search' | 'points' | 'lounges' | 'airports' | 'airlines';
 export const FLIGHT_TABS: { value: FlightTab; label: string; href: '/flights' | '/flights/deals' | '/flights/search' | '/flights/points' | '/flights/lounges' | '/flights/airports' | '/flights/airlines' }[] = [
@@ -35,13 +34,7 @@ export function FlightTabs({ active, intro, titled }: { active: FlightTab; intro
           {FLIGHT_TABS.map((t) => {
             const on = t.value === active;
             return (
-              <Link key={t.value} href={t.href} asChild>
-                <Pressable accessibilityRole="tab" accessibilityState={{ selected: on }} style={StyleSheet.flatten([styles.tab, on ? styles.on : undefined])}>
-                  <ThemedText type={on ? 'smallBold' : 'small'} themeColor={on ? 'text' : 'textSecondary'}>
-                    {t.label}
-                  </ThemedText>
-                </Pressable>
-              </Link>
+              <SubTab key={t.value} tab={t} on={on} />
             );
           })}
         </ScrollView>
@@ -53,6 +46,4 @@ export function FlightTabs({ active, intro, titled }: { active: FlightTab; intro
 const styles = StyleSheet.create({
   scroll: { flexGrow: 0, borderBottomWidth: 1, marginTop: Spacing.one, marginBottom: Spacing.one },
   row: { flexDirection: 'row', gap: Spacing.four },
-  tab: { paddingTop: Spacing.one, paddingBottom: Spacing.two, marginBottom: -1, borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  on: { borderBottomColor: Accent },
 });
