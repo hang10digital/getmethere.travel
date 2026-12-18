@@ -13,7 +13,7 @@ import {
 import { BackLink } from "@/components/hero-top";
 import { SkinSheet } from "@/components/skin-picker";
 import { ThemedText } from "@/components/themed-text";
-import { Button, Chip, ErrorText, Grid, Screen } from "@/components/ui";
+import { Button, Chip, ChipRow, ErrorText, Grid, Screen } from "@/components/ui";
 import { Accent, Spacing } from "@/constants/theme";
 import { useBadgeReport } from "@/hooks/use-badge-report";
 import { BADGE_GROUPS, type BadgeTrack } from "@/lib/badges";
@@ -135,7 +135,7 @@ export default function BadgesScreen() {
         </View>
       ) : null}
 
-      <View style={styles.filters}>
+      <ChipRow>
         {FILTERS.map((f) => (
           <Chip
             key={f.value}
@@ -144,7 +144,7 @@ export default function BadgesScreen() {
             onPress={() => setFilter(f.value)}
           />
         ))}
-      </View>
+      </ChipRow>
 
       {filter === "earned" &&
       !report.tracks.some((t) => matches(t, "earned")) ? (

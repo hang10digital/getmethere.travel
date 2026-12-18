@@ -5,7 +5,7 @@ import { TextInput, View } from 'react-native';
 import { Action, DailyBars, ListRow, Stat, StatGrid } from '@/components/admin-ui';
 import { Pill } from '@/components/explore-ui';
 import { ThemedText } from '@/components/themed-text';
-import { Card, ErrorText, Row } from '@/components/ui';
+import { Card, ChipRow, ErrorText } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
@@ -41,11 +41,11 @@ export function AiUsage() {
           Cost is what Claude charged us (credits ÷ 10,000). Revenue from credit packs shows here once payments are connected.
         </ThemedText>
       </View>
-      <Row>
+      <ChipRow>
         {RANGES.map((r) => (
           <Pill key={r.id} label={r.label} selected={range === r.id} onPress={() => setRange(r.id)} />
         ))}
-      </Row>
+      </ChipRow>
       <ErrorText message={error} />
       {report && !loading ? (
         <>

@@ -1,10 +1,8 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 
 import { BarList } from './admin-ui';
 import { ThemedText } from './themed-text';
-import { Card, Chip, ErrorText } from './ui';
-import { Spacing } from '@/constants/theme';
+import { Card, Chip, ChipRow, ErrorText } from './ui';
 import { useLoad } from '@/hooks/use-load';
 import { loadPopular, type PopularKind, type PopularThing } from '@/lib/api';
 
@@ -43,11 +41,11 @@ export function MostLoved() {
       <ThemedText type="small" themeColor="textSecondary">
         {"Score = 3 per heart (or list save) + 4 per trip it's in + 4 per copy + 2 per 👍 − 2 per 👎."}
       </ThemedText>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
+      <ChipRow>
         {KINDS.map((k) => (
           <Chip key={k.value} label={k.label} selected={kind === k.value} onPress={() => setKind(k.value)} />
         ))}
-      </View>
+      </ChipRow>
       <ErrorText message={error} />
       {rows && !rows.length ? (
         <ThemedText type="small" themeColor="textSecondary">

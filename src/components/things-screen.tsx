@@ -13,7 +13,7 @@ import { areaHref } from '@/lib/page-links';
 import { usePageTitle } from '@/lib/nav-trail';
 import { usePageMeta } from '@/lib/page-meta';
 import { ThemedText } from '@/components/themed-text';
-import { Grid, Screen } from '@/components/ui';
+import { ChipRow, Grid, Screen } from '@/components/ui';
 import { Accent, AccentTint, Spacing } from '@/constants/theme';
 import { placeKeyOf, placeMatches, type Place, type PlaceSort, type TimeOfDay } from '@/lib/discover';
 import { CUISINES, cuisinesOf, kindLine, KINDS, KINDS_OF_INTEREST, kindOf, type KindGroup } from '@/lib/thing-kinds';
@@ -234,12 +234,12 @@ export function ThingsScreen({ view, areaKey }: { view: ThingsView; /** Just one
           <SearchBox value={query} onChange={setQuery} placeholder="Search tours, cruises and lessons" />
           <ThemedText themeColor="textSecondary">Things you book with someone who runs them, at a set time. The ones travellers did come first.</ThemedText>
           {sections.length > 1 ? (
-            <View style={kindStyles.wrap}>
+            <ChipRow>
               <Pill label={`All ${groups.length}`} selected={!section} onPress={() => setSection('')} />
               {sections.map((x) => (
                 <Pill key={x.value} label={`${x.label} ${x.list.length}`} selected={section === x.value} onPress={() => setSection(section === x.value ? '' : x.value)} />
               ))}
-            </View>
+            </ChipRow>
           ) : null}
           {sections
             .filter((x) => !section || x.value === section)

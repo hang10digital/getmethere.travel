@@ -10,7 +10,7 @@ import {
 } from "@/components/badge-ui";
 import { BackLink } from "@/components/hero-top";
 import { ThemedText } from "@/components/themed-text";
-import { Chip, ErrorText, Grid, Screen } from "@/components/ui";
+import { Chip, ChipRow, ErrorText, Grid, Screen } from "@/components/ui";
 import { Spacing } from "@/constants/theme";
 import { useBadgeReport } from "@/hooks/use-badge-report";
 import {
@@ -95,7 +95,7 @@ export default function AllBadgesScreen() {
       </View>
 
       <View style={{ gap: Spacing.two }}>
-        <View style={styles.filters}>
+        <ChipRow>
           <Chip
             label={`All ${inGroup.length}`}
             selected={state === "all"}
@@ -109,7 +109,7 @@ export default function AllBadgesScreen() {
               onPress={() => setState(s.value)}
             />
           ))}
-        </View>
+        </ChipRow>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}

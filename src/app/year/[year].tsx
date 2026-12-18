@@ -10,7 +10,7 @@ import { ShareCardSheet } from '@/components/share-card-sheet';
 import { yearStorySlides } from '@/components/year-story';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard, TripGrid } from '@/components/trip-card';
-import { Button, Chip, ErrorText, Grid, Screen } from '@/components/ui';
+import { Button, Chip, ChipRow, ErrorText, Grid, Screen } from '@/components/ui';
 import { WorldMap } from '@/components/world-map';
 import { TravelLoading } from '@/components/travel-loading';
 import { Accent, Spacing } from '@/constants/theme';
@@ -168,11 +168,11 @@ export default function YearInTravelScreen() {
       </View>
 
       {years.length > 1 ? (
-        <View style={styles.years}>
+        <ChipRow>
           {years.map((yy) => (
             <Chip key={yy} label={yy} selected={yy === year} onPress={() => router.replace(`/year/${yy}${who ? `?who=${who}` : ''}`)} />
           ))}
-        </View>
+        </ChipRow>
       ) : null}
 
       {y.trips.length ? (

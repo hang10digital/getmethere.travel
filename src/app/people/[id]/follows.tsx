@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/avatar';
 import { PersonRow } from '@/components/person-row';
 import { ThemedText } from '@/components/themed-text';
-import { Chip, ErrorText, Screen } from '@/components/ui';
+import { Chip, ChipRow, ErrorText, Screen } from '@/components/ui';
 import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { loadFollows, loadProfile } from '@/lib/api';
@@ -48,7 +48,7 @@ export default function FollowsScreen() {
           </ThemedText>
         </Pressable>
       ) : null}
-      <View style={styles.tabs}>
+      <ChipRow>
         {TABS.map((t) => (
           <Chip
             key={t.value}
@@ -57,7 +57,7 @@ export default function FollowsScreen() {
             onPress={() => router.setParams({ tab: t.value })}
           />
         ))}
-      </View>
+      </ChipRow>
       <ErrorText message={error ?? followError} />
       {people.length ? (
         <View>
