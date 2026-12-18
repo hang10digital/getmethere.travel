@@ -16,7 +16,7 @@
  *
  * A drop of 5%+ and at least 10 below what was paid becomes one 🔔 (kind price_drop) for whoever saved the
  * price (or the trip's owner), and another only when it falls 5% more. Free watches its soonest booking;
- * Traveller and up watch them all (WATCH_ALL_PLANS in src/lib/price-watch-rules.ts).
+ * Explorer and up watch them all (WATCH_ALL_PLANS in src/lib/price-watch-rules.ts).
  *
  * Env: SUPABASE_SERVICE_ROLE_KEY, TRAVELPAYOUTS_TOKEN, STAY22_API_KEY (hotels), CRON_SECRET. Needs price-watch.sql.
  */
@@ -263,7 +263,7 @@ export async function runAll(svc: Me) {
   for (const r of over.slice(0, 500)) {
     if (Date.now() - started > TIME_BUDGET_MS) break;
     if (r.last_checked_at && Date.now() - Date.parse(r.last_checked_at) < 20 * 3600_000) continue;
-    await save(svc, r, { note: 'Free watches your next booking. Traveller and up watch every booking.' });
+    await save(svc, r, { note: 'Price watch comes with Explorer and up.' });
   }
   return { due: rows.length, checked, skippedFree: over.length, drops, notified, fareCalls: state.fareCalls, hotelCalls: state.hotelCalls };
 }
@@ -309,7 +309,7 @@ export async function POST(request: Request): Promise<Response> {
     const theirs = await rpc<DueRow[]>(svc, 'price_watch_due', { lim: 3000 });
     const { keep } = withinPlan((theirs ?? []).filter((x) => x.notify_user === r.notify_user));
     if (!keep.some((x) => x.item_id === r.item_id)) {
-      return reply({ error: 'Free watches your next booking. Traveller and up watch every booking.', needsPlan: true }, 403);
+      return reply({ error: 'Price watch comes with Explorer and up.', needsPlan: true }, 403);
     }
   }
   return reply(await checkOne(svc, r, { fareCalls: 0, hotelCalls: 0, fares: new Map() }));

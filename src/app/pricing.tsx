@@ -18,7 +18,7 @@ import type { PlanId } from '@/lib/types';
 import { usePageMeta } from '@/lib/page-meta';
 
 /** The plan we point most people to. */
-const RECOMMENDED: PlanId = 'traveller';
+const RECOMMENDED: PlanId = 'explorer';
 
 export default function PricingScreen() {
   usePageMeta({ title: 'Plans and pricing', description: 'getmethere.travel is free to start. See what the Traveller, Explorer and Jetsetter plans add.' });
@@ -62,7 +62,7 @@ export default function PricingScreen() {
       </View>
 
       <View style={styles.highlights}>
-        <Highlight icon="🔔" title="We watch your trips" text="Missing hotel nights, clashes, price drops on what you booked, and live gate and delay updates on travel day." tag="Traveller and up" />
+        <Highlight icon="🔔" title="We watch your trips" text="Missing hotel nights, clashes, price drops on what you booked, and live gate and delay updates on travel day." tag="Explorer and up" />
         <Highlight icon="✉️" title="Forward your bookings" text="Send flight, hotel and ticket emails to your trip, or upload the PDF or a photo. We read them and line them up for you to add." tag="Explorer and up" />
         <Highlight icon="💳" title="We watch your points" text="Transfer bonuses for the points you earn, better card offers, and reminders before your points expire." tag="Jetsetter" />
       </View>

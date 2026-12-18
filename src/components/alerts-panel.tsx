@@ -53,9 +53,9 @@ export function AlertsPlanStrip({ user, alerts }: { user: User; alerts: FareAler
       ? { icon: '💳', label: 'Points seats', value: alerts ? `${points} of ${MAX_ALERTS}` : '…', hint: 'routes watched', href: '#points' }
       : { icon: '💳', label: 'Points seats', value: 'Jetsetter', hint: 'not on your plan', href: '#points' },
     flightCap === 0
-      ? { icon: '🛫', label: 'Live flights', value: 'Traveller', hint: 'reminders only on Free', href: '#flight-day' }
+      ? { icon: '🛫', label: 'Live flights', value: 'Explorer', hint: 'reminders only on your plan', href: '#flight-day' }
       : { icon: '🛫', label: 'Live flights', value: used == null ? `${flightCap} a month` : `${Math.min(used, flightCap)} of ${flightCap}`, hint: used == null ? 'free on your plan' : 'free this month', href: '#flight-day' },
-    { icon: '📉', label: 'Price watch', value: watchAll ? 'All bookings' : FREE_WATCH_LIMIT === 0 ? 'Traveller' : FREE_WATCH_LIMIT === 1 ? 'Next booking' : `Next ${FREE_WATCH_LIMIT}`, hint: watchAll || FREE_WATCH_LIMIT ? 'checked daily' : 'not on your plan', href: '#price-watch' },
+    { icon: '📉', label: 'Price watch', value: watchAll ? 'All bookings' : FREE_WATCH_LIMIT === 0 ? 'Explorer' : FREE_WATCH_LIMIT === 1 ? 'Next booking' : `Next ${FREE_WATCH_LIMIT}`, hint: watchAll || FREE_WATCH_LIMIT ? 'checked daily' : 'not on your plan', href: '#price-watch' },
   ];
 
   return (
@@ -259,9 +259,9 @@ export function PriceWatchSection({ user }: { user: User }) {
       text="Booked flights, and stays you can still cancel for free, are checked every day. If the price drops you hear in your 🔔. Turns on by itself when a booking has a price and a confirmation number.">
       {!watchAll ? (
         <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: -Spacing.one }}>
-          {FREE_WATCH_LIMIT === 0 ? 'Free doesn’t watch prices. ' : `Your plan watches your next ${FREE_WATCH_LIMIT === 1 ? 'booking' : `${FREE_WATCH_LIMIT} bookings`}. `}
+          {FREE_WATCH_LIMIT === 0 ? 'Your plan doesn’t watch prices. ' : `Your plan watches your next ${FREE_WATCH_LIMIT === 1 ? 'booking' : `${FREE_WATCH_LIMIT} bookings`}. `}
           <ThemedText type="small" style={{ color: Accent }} onPress={() => router.push('/pricing')}>
-            Traveller and up watch every booking.
+            Explorer and up watch every booking.
           </ThemedText>
         </ThemedText>
       ) : null}

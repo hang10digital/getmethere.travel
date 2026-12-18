@@ -16,10 +16,10 @@ import type { ItemDetails, ItineraryItem, PlanId } from './types';
 export type WatchKind = 'flight' | 'stay';
 
 /**
- * Plans that watch every booking. Free watches none (Mark, 2026-12-17: price watch is a paid feature; the opened
+ * Plans that watch every booking. Free and Traveller watch none (Mark, 2026-12-17: price watch is an Explorer feature; the opened
  * plan says what Traveller would do). Keep in step with api/price-watch.ts.
  */
-export const WATCH_ALL_PLANS: PlanId[] = ['traveller', 'explorer', 'jetsetter', 'planner'];
+export const WATCH_ALL_PLANS: PlanId[] = ['explorer', 'jetsetter', 'planner'];
 export const FREE_WATCH_LIMIT: number = 0;
 
 /** How far ahead we watch (the fare feed has little beyond this). */

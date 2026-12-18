@@ -1,6 +1,6 @@
 /// <reference types="node" />
 /**
- * Trip check alerts (Traveller and up).
+ * Trip check alerts (Explorer and up).
  *
  *   GET /api/trip-check-alerts     Vercel Cron, once a day (vercel.json, CRON_SECRET).
  *
@@ -9,7 +9,7 @@
  * starts within WINDOW_DAYS and hasn't ended. New problems become one 🔔 notification per trip for its planners,
  * and the 10-minute run in api/email.ts emails and pushes it ('trip_check', Trip activity category).
  *
- * Paid like invites: a trip qualifies when its owner or one of its planner-role members is on a paid plan
+ * Like invites: a trip qualifies when its owner or one of its planner-role members is on Explorer or up
  * (TRIP_CHECK_ALERT_PLANS). Each problem is told once: the issue ids we've already sent are kept on the earlier
  * notifications for the trip (data.issueIds), so a problem someone decided is fine doesn't come back every day.
  * Seeing Trip check on the trip page stays free on every plan (it leads to stay links).
