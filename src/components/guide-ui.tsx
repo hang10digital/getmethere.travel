@@ -380,7 +380,7 @@ export function GuideArticle({ guide, city, areas, ownArea }: { guide: Guide; ci
   const footnote = (
     <ThemedText type="small" themeColor="textSecondary" style={{ marginTop: Spacing.three }}>
       We check these guides against official sources, but things change. Spotted something out of date?{' '}
-      <Link href="/support">
+      <Link href="/support/contact">
         <ThemedText type="small" style={{ color: Accent }}>
           Tell us
         </ThemedText>

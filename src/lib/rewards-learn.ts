@@ -628,7 +628,7 @@ const FIRST_LEARN: LearnGuide[] = [
             kind: 'table',
             head: ['Program', 'Emails come from'],
             rows: STATEMENT_SENDERS.map((s) => [s.name, s.domains.join(', ')]),
-            note: 'Mail from these domains or their subdomains (like news.united.com). Checked December 2026. If a program you use isn’t here, or a statement didn’t update your Wallet, [tell us](/support).',
+            note: 'Mail from these domains or their subdomains (like news.united.com). Checked December 2026. If a program you use isn’t here, or a statement didn’t update your Wallet, [tell us](/support/contact).',
           },
           { kind: 'p', text: `Statement subject words we filter on: ${STATEMENT_SUBJECTS.join(', ')}. A Gmail filter for every program at once: ${gmailStatementQuery()}` },
           { kind: 'warn', title: 'Bank statements', text: 'Chase, Amex, Capital One and Citi often leave the points balance out of their emails. When an email shows it, we update your Wallet. When it doesn’t, nothing changes.' },

@@ -220,7 +220,7 @@ function AirportPage({ a }: { a: AirportInfo }) {
             ) : (
               'A light guide to the airport, last reviewed December 2026. Terminals, transport and airlines change, so check with your airline before you fly. Spotted something out of date? '
             )}
-            <Link href="/support">
+            <Link href="/support/contact">
               <ThemedText type="small" style={{ color: Accent }}>
                 Tell us
               </ThemedText>

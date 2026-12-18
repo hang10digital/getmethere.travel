@@ -80,6 +80,7 @@ const STATIC: Record<string, string> = {
   '/settings/account': 'Account settings',
   '/account': 'Account',
   '/support': 'Help & support',
+  '/support/contact': 'Contact support',
   '/flights/search': 'Flight search',
   '/flights/points': 'Flights on points',
   '/flights/airports': 'Airports',

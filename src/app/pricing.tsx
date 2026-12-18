@@ -96,7 +96,7 @@ export default function PricingScreen() {
           ? 'Payments are not connected yet, so choosing a plan here just switches it in the demo.'
           : 'Paid plans open soon. Everything on Free works today.'}
       </ThemedText>
-      <Link href={'/support?from=big-group' as never} style={{ alignSelf: 'center' }}>
+      <Link href={'/support/contact?from=big-group' as never} style={{ alignSelf: 'center' }}>
         <ThemedText type="small" themeColor="textSecondary" style={{ textAlign: 'center', textDecorationLine: 'underline' }}>
           {BIG_GROUP_LINE}
         </ThemedText>

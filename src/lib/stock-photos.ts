@@ -12,8 +12,8 @@ import { kindOf } from './thing-kinds';
 
 export type StockPhoto = { url: string; credit: string; link: string; source: 'unsplash' | 'pexels' };
 
-// v3: stand-ins now leave out offices and coworking spaces (api/stock-photos.ts OFF_TOPIC), so old answers are dropped.
-const CACHE = 'gmt-stock-photos-v3';
+// v4: stand-ins also leave out more named cities and waterfronts (api/stock-photos.ts SOMEWHERE), so old answers are dropped.
+const CACHE = 'gmt-stock-photos-v4';
 const saved: Record<string, StockPhoto[]> = (() => {
   if (Platform.OS !== 'web' || typeof localStorage === 'undefined') return {};
   try {
@@ -32,7 +32,7 @@ export function stockPhotos(query: string, n = 6, generic = false): Promise<Stoc
   if (saved[id]) return Promise.resolve(saved[id]);
   let job = jobs.get(id);
   if (!job) {
-    job = fetch(`/api/stock-photos?q=${encodeURIComponent(q)}${n === 6 ? '' : `&n=${n}`}${generic ? '&generic=1&v=3' : ''}`)
+    job = fetch(`/api/stock-photos?q=${encodeURIComponent(q)}${n === 6 ? '' : `&n=${n}`}${generic ? '&generic=1&v=4' : ''}`)
       .then((res) => (res.ok ? (res.json() as Promise<{ photos?: StockPhoto[] }>) : { photos: [] }))
       .then(({ photos = [] }) => {
         if (photos.length) {
@@ -125,7 +125,8 @@ export const STAND_IN: Record<string, string[]> = {
   'dinner cruise': ['dinner cruise yacht', 'harbor night lights boat'],
   'brunch cruise': ['yacht brunch', 'champagne on boat'],
   speedboat: ['speedboat ocean spray', 'jet boat'],
-  'harbor cruise': ['harbor cruise boat', 'sightseeing boat bay'],
+  // The boat and the people on it, not a waterfront: harbour shots tend to be one famous city (San Francisco's piers on a New York card).
+  'harbor cruise': ['sightseeing boat passengers deck', 'tour boat on the water'],
   kayaking: ['sea kayaking', 'kayak sea cave'],
   'surf lesson': ['surf lesson beach', 'beginner surfer'],
   paddleboard: ['stand up paddle board'],

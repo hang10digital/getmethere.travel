@@ -85,7 +85,7 @@ export default function LearnScreen() {
             ) : null}
             <ThemedText type="small" themeColor="textSecondary">
               We check these guides against the programs&apos; own pages, but programs change often. Spotted something out of date?{' '}
-              <Link href="/support">
+              <Link href="/support/contact">
                 <ThemedText type="small" style={{ color: Accent }}>
                   Tell us
                 </ThemedText>

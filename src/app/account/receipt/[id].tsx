@@ -106,7 +106,7 @@ export default function ReceiptScreen() {
             </View>
             <View style={{ flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' }}>
               <Button label="Print or save as PDF" onPress={print} />
-              <Button label="Help with this payment" variant="secondary" onPress={() => router.push('/support')} />
+              <Button label="Help with this payment" variant="secondary" onPress={() => router.push('/support/contact')} />
             </View>
             <ErrorText message={error} />
           </View>

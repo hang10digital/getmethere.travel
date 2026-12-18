@@ -28,6 +28,7 @@ import { TRAVEL_HOWTOS } from '../src/lib/travel-howtos';
 import { WHERE_LISTS } from '../src/lib/where-to-go';
 import { NEWS } from '../src/lib/news-data';
 import { PRO_VISIBLE } from '../src/lib/pro-flag';
+import { HELP_GROUPS, helpTopicPath } from '../src/lib/app-help';
 import { supabaseConfig } from './_profile';
 
 const SITE = 'https://getmethere.travel';
@@ -78,6 +79,8 @@ const FIXED = [
   ...(PRO_VISIBLE ? ['/pro'] : []),
   '/business',
   '/support',
+  '/support/contact',
+  ...HELP_GROUPS.map((g) => helpTopicPath(g.id)),
   '/legal',
   ...['privacy', 'terms', 'cookies', 'affiliates', 'ai', 'payments', 'community'].map((d) => `/legal/${d}`),
   '/world/lists',
