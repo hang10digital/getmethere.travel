@@ -3,7 +3,7 @@
 -- 1. plan_grants        a plan given free until a date ("Explorer free until 1 March"). The day after, the
 --                       account goes back to the plan it had, unless its plan changed in the meantime (paid).
 --                       admin_grant_plan / admin_end_plan_grant / admin_plan_grant, expire_plan_grants() daily.
--- 2. site_settings      switches the site reads at start-up: pro_visible, clients_on_trips, banner, and the
+-- 2. site_switches      switches the site reads at start-up: pro_visible, clients_on_trips, banner, and the
 --                       launch list's ticks. Everyone can read them (nothing private goes here); only
 --                       admin_set_setting writes.
 -- 3. broadcasts         "Message everyone": a 🔔 notification (kind 'news') for every account, and an email to
@@ -112,17 +112,17 @@ $$;
 
 -- 2. Site switches ----------------------------------------------------------------------------------------
 
-create table if not exists public.site_settings (
+create table if not exists public.site_switches (
   key text primary key check (key in ('pro_visible', 'clients_on_trips', 'banner', 'launch_ticks')),
   value jsonb not null check (pg_column_size(value) < 4000),
   updated_by uuid references auth.users (id) on delete set null,
   updated_at timestamptz not null default now()
 );
-alter table public.site_settings enable row level security;
-revoke all on public.site_settings from public, anon, authenticated;
-grant select on public.site_settings to anon, authenticated;
-drop policy if exists site_settings_read on public.site_settings;
-create policy site_settings_read on public.site_settings for select using (true);
+alter table public.site_switches enable row level security;
+revoke all on public.site_switches from public, anon, authenticated;
+grant select on public.site_switches to anon, authenticated;
+drop policy if exists site_switches_read on public.site_switches;
+create policy site_switches_read on public.site_switches for select using (true);
 
 -- Null value = back to the code's default.
 create or replace function public.admin_set_setting(p_key text, p_value jsonb)
@@ -133,9 +133,9 @@ begin
   perform require_admin();
   if p_key not in ('pro_visible', 'clients_on_trips', 'banner', 'launch_ticks') then raise exception 'Unknown setting'; end if;
   if p_value is null or p_value = 'null'::jsonb then
-    delete from site_settings where key = p_key;
+    delete from site_switches where key = p_key;
   else
-    insert into site_settings (key, value, updated_by) values (p_key, p_value, auth.uid())
+    insert into site_switches (key, value, updated_by) values (p_key, p_value, auth.uid())
     on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now();
   end if;
   if p_key <> 'launch_ticks' then

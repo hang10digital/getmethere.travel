@@ -28,6 +28,7 @@ import { HEART_KINDS, thingId, type Heart, type Heartable, type HeartKind, type 
 import { cleanWallet, EMPTY_WALLET, type Wallet } from './wallet';
 import { watchChannel } from './live-channels';
 import { liveBroadcast, liveOr, onLive } from './live';
+import { trackEvent } from './tracking';
 import { checkHeldVoters, noteAccount } from './vote-trust';
 import { cleanStyle, type ProfileStyle } from './profile-style';
 import { adoptProfilePrefs, getChosenPrefs, setPrefs, type Prefs } from './prefs';
@@ -306,6 +307,7 @@ export async function signIn(email: string, password: string, captchaToken?: str
   if (error && /captcha/i.test(error.message)) throw new Error("We couldn't check you're a real person. Wait for the check to finish, then try again.");
   if (error && /email not confirmed/i.test(error.message)) throw new Error('Confirm your email first: open the link we sent when you signed up, then sign in.');
   fail(error);
+  trackEvent('login', { method: 'email' });
 }
 
 const THROWAWAY = 'Please use a permanent email address. Throwaway email services can’t be used to make an account.';
@@ -361,6 +363,7 @@ export async function signUp(name: string, email: string, password: string, next
     throw new Error(THROWAWAY);
   }
   fail(error);
+  trackEvent('sign_up', { method: 'email' });
   return data.session ? 'signed-in' : 'confirm-email';
 }
 
@@ -1597,6 +1600,7 @@ export async function createTrip(input: store.NewTrip): Promise<Trip> {
     .single<TripRow>();
   fail(error);
   cacheTripRows([data!]);
+  trackEvent('create_trip');
   return toTrip(data!);
 }
 

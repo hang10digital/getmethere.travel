@@ -104,6 +104,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
           '• Cloudflare Turnstile (when switched on): checking that sign-ups come from people, not bots.',
           '• Payment providers, once payments are switched on: Apple for purchases in the iPhone app, and Stripe on the web.',
           '• Email and customer support tools we use to answer you.',
+          '• Analytics and advertising (on the website, when switched on): Google Analytics and Google Tag Manager to see how the site is used, and the Meta Pixel to measure our ads on Facebook and Instagram. Where we show a cookie banner, they only load if you press Accept. They see pages you visit on our site and events like signing up or tapping a booking link, never your trips, messages or email address.',
           'We may also share information if the law requires it, to protect people’s safety or our rights, or as part of a sale or merger of the business (in which case this policy keeps applying to your data).',
         ],
       },
@@ -116,7 +117,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
       {
         heading: 'We don’t sell your information',
         body: [
-          'We don’t sell your personal information, and we don’t share it with advertisers for ads that follow you across other sites. We don’t use third-party advertising or tracking cookies. See [[Cookies and local storage|/legal/cookies]].',
+          'We don’t sell your personal information for money. On the website, we may use Google Analytics and the Meta Pixel to understand visits and measure our own ads; Google and Meta can use what they collect under their own policies. Where we show a cookie banner they only load if you accept, and you can change your answer from “Cookie choices” at the bottom of any page. See [[Cookies and local storage|/legal/cookies]].',
         ],
       },
       {
@@ -312,10 +313,10 @@ export const LEGAL_DOCS: LegalDoc[] = [
   {
     id: 'cookies',
     title: 'Cookies and local storage',
-    summary: 'What getmethere stores in your browser, and why there is no cookie banner.',
+    summary: 'What getmethere stores in your browser, and the analytics and ad cookies you can say no to.',
     short: [
       'We only store what the app needs to work: keeping you signed in, your settings, and small caches that make pages faster.',
-      'We don’t use advertising, tracking or third-party analytics cookies.',
+      'On the website we may use analytics and advertising cookies (Google Analytics, Google Tag Manager, Meta Pixel). You can say no on the cookie banner, or later from “Cookie choices”.',
       'Partner sites you visit through booking links set their own cookies there.',
     ],
     sections: [
@@ -331,9 +332,11 @@ export const LEGAL_DOCS: LegalDoc[] = [
         ],
       },
       {
-        heading: 'What we don’t use',
+        heading: 'Analytics and advertising cookies',
         body: [
-          'We don’t use advertising cookies, cross-site tracking, social media pixels or third-party analytics. We count how the app is used with our own records, tied to your account when you are signed in (see the [[Privacy policy|/legal/privacy]]).',
+          'On the website (not the phone apps) we may use Google Analytics and Google Tag Manager to see which pages are used, and the Meta Pixel to measure our ads on Facebook and Instagram. These set cookies, and Google and Meta can link them to what they know about you under their own policies.',
+          'When we show a cookie banner, none of these load until you press Accept, and “No thanks” keeps everything working. To change your answer later, use “Cookie choices” at the bottom of any page.',
+          'We also count how the app is used with our own records, tied to your account when you are signed in (see the [[Privacy policy|/legal/privacy]]).',
         ],
       },
       {
@@ -349,7 +352,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
       {
         heading: 'Changes',
         body: [
-          'If we ever add cookies that aren’t needed for the app to work, we will update this page and ask for your consent first where the law requires it.',
+          'If we add other cookies that aren’t needed for the app to work, we will update this page and ask for your consent first where the law requires it.',
           contact,
         ],
       },

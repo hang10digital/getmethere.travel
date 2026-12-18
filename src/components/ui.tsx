@@ -1,7 +1,9 @@
 import { Link, type Href } from 'expo-router';
-import { useProVisible } from '@/lib/site-settings';
+import { useProVisible, useSiteSetting } from '@/lib/site-settings';
+import { getConsent, needsConsent, setConsent } from '@/lib/tracking';
 import { Children, useState, type ReactNode } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -47,6 +49,13 @@ export function Screen({ children, overlay, onScroll }: { children: ReactNode; o
   );
 }
 
+/** Footer "Cookie choices": shows the banner again. Taking back a yes needs a reload to drop the tags. */
+function askCookiesAgain() {
+  const was = getConsent();
+  setConsent(null);
+  if (was === 'yes' && typeof window !== 'undefined') window.location.reload();
+}
+
 /**
  * A quiet line at the bottom of every page: where businesses and the curious find their way in.
  * Phones get a small two-line footer (site links, then legal links) with short labels, so nothing wraps.
@@ -67,6 +76,16 @@ function SiteFooter() {
     { label: 'Cookies', short: 'Cookies', href: '/legal/cookies' },
     { label: 'Legal', short: 'Legal', href: '/legal' },
   ];
+  // Only while the cookie banner applies (Admin → Tracking asks visitors first): lets people change their answer.
+  const tracking = useSiteSetting('tracking');
+  const cookieChoices =
+    Platform.OS === 'web' && needsConsent(tracking) ? (
+      <Pressable key="cookie-choices" accessibilityRole="button" onPress={askCookiesAgain}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {phone ? 'Choices' : 'Cookie choices'}
+        </ThemedText>
+      </Pressable>
+    ) : null;
   const row = (links: typeof site) =>
     links.map((l) => (
       <Link key={l.label} href={l.href} accessibilityLabel={l.label}>
@@ -79,13 +98,17 @@ function SiteFooter() {
     return (
       <View style={[styles.footer, styles.footerPhone, { borderColor: theme.backgroundSelected }]}>
         <View style={styles.footerRow}>{row(site)}</View>
-        <View style={styles.footerRow}>{row(legal)}</View>
+        <View style={styles.footerRow}>
+          {row(legal)}
+          {cookieChoices}
+        </View>
       </View>
     );
   }
   return (
     <View style={[styles.footer, { borderColor: theme.backgroundSelected }]}>
       {row([...site, ...legal])}
+      {cookieChoices}
     </View>
   );
 }
