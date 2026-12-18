@@ -15,6 +15,7 @@
  * The page shows the Amazon disclosure itself (how-to page, group 'gear'), and the guide appears on /resources/gear.
  */
 import { CARRY_ON_LIMITS } from './carry-on';
+import { GEAR_GUIDES_2 } from './gear-guides-2';
 import { CARRY_ON_BAGS, usAirlinesFor } from './luggage';
 import type { TravelHowto } from './travel-howtos';
 
@@ -656,4 +657,4 @@ const trackers: TravelHowto = {
 };
 
 /** Resources → Gear, in the order the tab shows them. */
-export const GEAR_GUIDES: TravelHowto[] = [adapters, powerBanks, carryOns, trackers, sleepKit, cubes];
+export const GEAR_GUIDES: TravelHowto[] = [adapters, powerBanks, carryOns, trackers, sleepKit, cubes, ...GEAR_GUIDES_2];
