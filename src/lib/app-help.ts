@@ -233,7 +233,7 @@ const ALL_HELP: AppHelp[] = [
     group: 'account',
     path: '/pricing',
     where: 'Pricing page (footer, or Plan & billing → Compare plans)',
-    how: 'Free (3 trips, search and booking links), Traveller ($19 a year), Explorer ($39) and Jetsetter ($99), side by side with what each unlocks.',
+    how: 'Free (3 trips, search and booking links), Traveller, Explorer and Jetsetter (founding prices $19, $39 and $79 a year, locked while you stay subscribed; later $24, $49 and $99), side by side with what each unlocks.',
     keywords: ['plans', 'pricing', 'prices', 'compare plans', 'what do i get', 'is it free', 'how much', 'cost of', 'premium', 'pro plan', 'traveller plan', 'explorer plan', 'jetsetter'],
     ask: 'What do the paid plans include?',
   },
