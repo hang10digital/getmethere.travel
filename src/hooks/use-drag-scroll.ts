@@ -24,8 +24,12 @@ export function useDragScroll() {
       }
       return null;
     };
+    let downX = 0;
+    let wasDrag = false;
     const onDown = (e: MouseEvent) => {
       if (e.button !== 0) return;
+      downX = e.clientX;
+      wasDrag = false;
       const t = e.target as HTMLElement;
       if (t.closest('input, textarea, select, [contenteditable="true"]')) return;
       node = scrollable(e.target);
@@ -48,7 +52,8 @@ export function useDragScroll() {
       node.scrollLeft = startLeft - dx;
       e.preventDefault();
     };
-    const end = () => {
+    const end = (e: MouseEvent) => {
+      wasDrag = Math.abs(e.clientX - downX) > 5;
       if (node && moved) {
         node.style.scrollSnapType = '';
         node.style.cursor = '';
@@ -57,15 +62,17 @@ export function useDragScroll() {
       node = null;
     };
     const onClick = (e: MouseEvent) => {
-      if (moved) {
+      // A mouse press that travelled sideways was a drag (a row, or the Home slider), not a click.
+      if (wasDrag || moved) {
         e.preventDefault();
         e.stopPropagation();
         moved = false;
+        wasDrag = false;
       }
     };
     // Stop the browser's own drag of images and links, which would fight the row.
     const onDragStart = (e: Event) => {
-      if (scrollable(e.target)) e.preventDefault();
+      if (scrollable(e.target) || (e.target as HTMLElement).closest?.('[aria-label="Featured"]')) e.preventDefault();
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('click', onClick, true);
