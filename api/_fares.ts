@@ -132,6 +132,8 @@ export type Fare = {
   return: string;
   /** Aviasales search for these dates, with our marker. */
   link: string;
+  /** An airline sale Aviasales flagged as unusually cheap (get_special_offers), e.g. "Lisbon from $189". */
+  special?: string;
 };
 
 export const IATA = /^[A-Z]{3}$/;
@@ -151,42 +153,123 @@ export async function nearestAirport(request: Request): Promise<string | undefin
 
 export type FareAnswer = { origin: string; originCity: string; currency: string; fares: Fare[] } | { error: string; status: number; origin?: string };
 
-/** Fares from `origin` (an IATA code), to `destination` when given (every date), else the cheapest per destination. */
-export async function fetchFares(origin: string, destination?: string, currency = 'usd'): Promise<FareAnswer> {
+type Special = {
+  origin?: string;
+  destination?: string;
+  origin_airport?: string;
+  destination_airport?: string;
+  price?: number;
+  airline?: string;
+  flight_number?: string | number;
+  departure_at?: string;
+  return_at?: string;
+  link?: string;
+  title?: string;
+  destination_name?: string;
+};
+
+/**
+ * Airline sales from `origin` that Aviasales flags as unusually cheap (v3 get_special_offers). A handful per
+ * city at most, often one way. Shaped like prices_for_dates rows so they go through the same mapping.
+ * Empty when the call fails: they're a bonus on top of the normal fares.
+ */
+async function specialOffers(origin: string, currency: string): Promise<(Row & { special: string })[]> {
+  const q = new URLSearchParams({ origin, currency, locale: 'en', token: TOKEN });
+  try {
+    const res = await fetch(`${API}/aviasales/v3/get_special_offers?${q}`, { headers: { 'Accept-Encoding': 'gzip' } });
+    if (!res.ok) return [];
+    const body = (await res.json()) as { data?: Special[] };
+    return (body.data ?? [])
+      // Only links that open on Aviasales, where our marker earns.
+      .filter((o) => o.price && o.price > 0 && o.departure_at && o.destination && o.link && (o.link.startsWith('/') || /^https:\/\/([a-z]+\.)?aviasales\.com\//.test(o.link)))
+      .map((o) => ({
+        origin: o.origin ?? origin,
+        destination: o.destination!,
+        origin_airport: o.origin_airport || o.origin || origin,
+        destination_airport: o.destination_airport || o.destination!,
+        price: o.price!,
+        airline: o.airline ?? '',
+        flight_number: String(o.flight_number ?? ''),
+        departure_at: o.departure_at!,
+        return_at: o.return_at || undefined,
+        transfers: 0,
+        link: o.link!,
+        special: o.title?.trim() || 'Airline sale',
+      }));
+  } catch {
+    return [];
+  }
+}
+
+/** One page of prices_for_dates (up to 1,000 fares), or the error to show. */
+async function pricesForDates(q: URLSearchParams): Promise<{ rows: Row[] } | { error: string }> {
+  try {
+    const res = await fetch(`${API}/aviasales/v3/prices_for_dates?${q}`, { headers: { 'Accept-Encoding': 'gzip' } });
+    const body = (await res.json()) as { success?: boolean; data?: Row[]; error?: string };
+    if (!res.ok || body.success === false) return { error: body.error ?? `status ${res.status}` };
+    return { rows: body.data ?? [] };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+
+/**
+ * The city an airport serves, when that city has its own code (JFK → NYC, LHR → LON), so a deals search
+ * covers every airport in town. Small cities share the airport's code (SAN → SAN).
+ */
+async function cityCodeOf(code: string): Promise<string> {
+  const airport = (await referenceList('airports')).get(code);
+  return airport?.city_code && IATA.test(airport.city_code) ? airport.city_code : code;
+}
+
+/**
+ * Fares from `origin` (an IATA code), to `destination` when given (every date), else the cheapest per destination.
+ * `wide` (the Deals pages): search from every airport in the origin's city, take up to 1,000 destinations rather
+ * than 100, and mix in Aviasales' special offers. Fare alerts and Ask AI keep the exact airport.
+ */
+export async function fetchFares(origin: string, destination?: string, currency = 'usd', o: { wide?: boolean } = {}): Promise<FareAnswer> {
   if (!TOKEN) return { error: 'not-configured', status: 503 };
+  const wide = !!o.wide && !destination;
+  const from = wide ? await cityCodeOf(origin) : origin;
   const q = new URLSearchParams({
-    origin,
+    origin: from,
     currency,
     sorting: 'price',
     direct: 'false',
     one_way: 'false',
     unique: destination ? 'false' : 'true',
-    limit: '100',
+    limit: wide ? '1000' : '100',
     page: '1',
     token: TOKEN,
   });
   if (destination && IATA.test(destination)) q.set('destination', destination);
 
-  let rows: Row[] = [];
-  try {
-    const res = await fetch(`${API}/aviasales/v3/prices_for_dates?${q}`, { headers: { 'Accept-Encoding': 'gzip' } });
-    const body = (await res.json()) as { success?: boolean; data?: Row[]; error?: string };
-    if (!res.ok || body.success === false) return { origin, error: body.error ?? `status ${res.status}`, status: 502 };
-    rows = body.data ?? [];
-  } catch (e) {
-    return { origin, error: (e as Error).message, status: 502 };
+  const [got, specials] = await Promise.all([pricesForDates(q), wide ? specialOffers(from, currency) : Promise.resolve([])]);
+  if ('error' in got) return { origin, error: got.error, status: 502 };
+  const special = new Map<Row, string>();
+  let rows: Row[] = got.rows;
+  if (specials.length) {
+    // A sale replaces the normal fare to the same city when it's cheaper; otherwise it's a destination of its own.
+    const byDest = new Map(rows.map((r) => [r.destination, r]));
+    for (const s of specials) {
+      const old = byDest.get(s.destination);
+      if (old && old.price <= s.price) continue;
+      byDest.set(s.destination, s);
+      special.set(s, s.special);
+    }
+    rows = [...byDest.values()].sort((a, b) => a.price - b.price);
   }
 
   const [cities, airlines, countries, usual] = await Promise.all([
     referenceList('cities'),
     referenceList('airlines'),
     referenceList('countries'),
-    destination ? Promise.resolve(new Map<string, number>()) : usualPrices(origin, currency),
+    destination ? Promise.resolve(new Map<string, number>()) : usualPrices(from, currency),
   ]);
   // Remember these fares, and fill gaps in Aviasales' usual prices from our own history (USD only).
   let history = new Map<string, number>();
   if (currency === 'usd' && IATA.test(origin)) {
-    const [h] = await Promise.all([destination ? Promise.resolve(history) : historyUsual(origin), recordFares(origin, rows)]);
+    const [h] = await Promise.all([destination ? Promise.resolve(history) : historyUsual(origin), recordFares(origin, wide ? rows.filter((r) => r.origin_airport === origin && !special.has(r)) : rows)]);
     history = h;
   }
   const usualFor = (dest: string) => usual.get(dest) ?? history.get(dest);
@@ -195,7 +278,7 @@ export async function fetchFares(origin: string, destination?: string, currency 
     .map((r) => {
       const to = cities.get(r.destination);
       const country = countries.get(to?.country_code ?? '');
-      const link = new URL(`https://www.aviasales.com${r.link}`);
+      const link = new URL(r.link, 'https://www.aviasales.com');
       if (MARKER) link.searchParams.set('marker', MARKER);
       return {
         id: `${r.origin_airport}-${r.destination_airport}-${r.departure_at.slice(0, 10)}`,
@@ -213,7 +296,8 @@ export async function fetchFares(origin: string, destination?: string, currency 
         depart: r.departure_at.slice(0, 10),
         return: (r.return_at ?? '').slice(0, 10),
         link: link.toString(),
+        ...(special.has(r) ? { special: special.get(r) } : {}),
       };
     });
-  return { origin, originCity: nameOf(cities.get(origin)) || origin, currency, fares };
+  return { origin, originCity: nameOf(cities.get(from)) || nameOf(cities.get(origin)) || origin, currency, fares };
 }

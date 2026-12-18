@@ -12,6 +12,9 @@ import { API, json, MARKER, PROJECT_ID, TOKEN } from './_travelpayouts';
 /** Brands joined in Travelpayouts. Add a host here after joining its program. */
 const BRANDS = [
   'aviasales.com',
+  // Flights: Compare links next to Aviasales fares (Kiwi.com joined in Travelpayouts by Dec 2026).
+  // Add 'trip.com' after joining its program.
+  'kiwi.com',
   'booking.com',
   'stay22.com',
   'tiqets.com',

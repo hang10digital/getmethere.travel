@@ -29,7 +29,7 @@ export function clientIp(request: Request): string | undefined {
   return request.headers.get('x-real-ip') ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? undefined;
 }
 
-type Named = { code: string; name: string; country_code?: string; name_translations?: { en?: string } };
+type Named = { code: string; name: string; country_code?: string; /** Airports only: the city it serves (JFK → NYC). */ city_code?: string; name_translations?: { en?: string } };
 
 const lists = new Map<string, Promise<Map<string, Named>>>();
 /** Travelpayouts' public reference lists (cities, airports, airlines, countries), kept while the function is warm. */

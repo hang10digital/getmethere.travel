@@ -474,7 +474,9 @@ function Fares({ a }: { a: AirportInfo }) {
   const fares = useLiveFares(a.code);
   const best = useMemo(() => {
     const seen = new Set<string>();
-    return [...fares.deals]
+    // The feed covers every airport in the city (JFK also brings EWR and LGA); this page is about this one.
+    return fares.deals
+      .filter((d) => d.from === a.code)
       .sort((x, y) => x.price - y.price)
       .filter((d) => !seen.has(d.to) && seen.add(d.to))
       .slice(0, 6);

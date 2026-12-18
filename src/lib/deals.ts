@@ -32,6 +32,8 @@ export type FlightDeal = {
   link?: string;
   /** Two-letter IATA airline code, for the logo. */
   airlineCode?: string;
+  /** A real fare Aviasales flagged as an airline sale (api/_fares.ts specialOffers). */
+  special?: string;
   /** An award fare: the points it costs (`price` is then the taxes and fees in USD). */
   points?: number;
   /** The rewards guide id it books through ("aeroplan"). */
