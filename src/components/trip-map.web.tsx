@@ -7,7 +7,8 @@ import { StyleSheet, View } from 'react-native';
 import { Accent, Spacing } from '@/constants/theme';
 import { useScheme } from '@/lib/color-scheme';
 import { formatDay } from '@/lib/dates';
-import { geocode, type LatLng } from '@/lib/geocode';
+import { isDetour, resolveAlong } from '@/lib/city-pick';
+import { cityHits, geocode, type LatLng } from '@/lib/geocode';
 import { addHomePin, arc, HOME_LEG, homeInView, homeLegShape, legShape, type LegShape } from '@/lib/map-legs';
 import { roadLine } from '@/lib/roads';
 import { tripStops } from '@/lib/trip-route';
@@ -61,12 +62,37 @@ export function TripMap({ items, openId, onOpen, renderOpen }: TripMapProps) {
   useEffect(() => {
     let live = true;
     (async () => {
-      const list: Placed[] = [];
+      let list: Placed[] = [];
       const missing: string[] = [];
       for (const s of stops) {
         const at = await geocode(s.name);
         if (at) list.push({ ...s, at });
         else missing.push(s.name);
+      }
+      // A town name that means several places ("Carmel") can land far off the trip: re-pick those between their
+      // neighbours, and leave one off the map rather than pin it in the wrong state (city-pick.ts).
+      const pts = list.map((p) => p.at);
+      if (pts.some((_, i) => isDetour(pts, i))) {
+        const cands = await Promise.all(
+          list.map(async (p, i) => {
+            if (!isDetour(pts, i)) return [p.at];
+            // Only towns in the same country as the first match ("New York" never becomes New York, England).
+            const hits = await cityHits(p.name.split(',')[0]).catch(() => []);
+            const same = hits.filter((h) => h.country === hits[0]?.country);
+            return same.length ? same : [p.at];
+          }),
+        );
+        const countryOf = (i: number) => (cands[i].length > 1 ? (cands[i][0] as { country?: string }).country : undefined);
+        const { points } = await resolveAlong(cands, (i) =>
+          countryOf(i) ? cityHits(list[i].name.split(',')[0], countryOf(i), true).catch(() => []) : Promise.resolve([]),
+        );
+        const kept: Placed[] = [];
+        list.forEach((p, i) => {
+          const at = points[i];
+          if (at) kept.push({ ...p, at: { lat: at.lat, lng: at.lng } });
+          else missing.push(p.name);
+        });
+        list = kept;
       }
       // Keep longitudes continuous along the route, so a hop across the Pacific goes the short way.
       for (let i = 1; i < list.length; i++) {

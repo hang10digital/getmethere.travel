@@ -33,6 +33,7 @@ import { TRIP_HOWTOS } from './travel-howtos-trip';
 import { HEALTH_HOWTOS } from './travel-howtos-health';
 import { PLAN_HOWTOS } from './travel-howtos-plan';
 import { ONWAY_HOWTOS } from './travel-howtos-onway';
+import { PEOPLE_HOWTOS } from './travel-howtos-people';
 
 /**
  * Articles rewritten in the Data health pass (December 2026): every fact read on the page listed in `sources`
@@ -4648,4 +4649,4 @@ const accessibleTravel: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines, luggageCompared, airportToCity, railPasses, rentalCars, bookingSites, seatWidth, sportsGear, accessibleTravel, ...RIGHTS_HOWTOS, ...TRIP_HOWTOS, ...HEALTH_HOWTOS, ...PLAN_HOWTOS, ...ONWAY_HOWTOS];
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines, luggageCompared, airportToCity, railPasses, rentalCars, bookingSites, seatWidth, sportsGear, accessibleTravel, ...RIGHTS_HOWTOS, ...TRIP_HOWTOS, ...HEALTH_HOWTOS, ...PLAN_HOWTOS, ...ONWAY_HOWTOS, ...PEOPLE_HOWTOS];

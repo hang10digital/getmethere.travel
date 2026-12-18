@@ -17,4 +17,6 @@ export type RouteMapProps = {
   /** Home again, after the last stop. */
   back?: RouteMapEnd | null;
   height?: number;
+  /** The Explore route this map shows, so it uses the points the nightly map check stored. */
+  routeKey?: string;
 };

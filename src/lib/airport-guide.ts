@@ -17,14 +17,15 @@ import './geo-now';
 import { airportHref } from './page-links';
 
 /**
- * How sure we are of an airport's written guide (data-trust.ts). Full guides were checked against the
- * airport's own site, which is saved with them: verified. The short guide lines were written from memory and
- * general sources with no links: unverified, so their summary and into-town line stay hidden until the
+ * How sure we are of an airport's written guide (data-trust.ts). Full guides were written from the airport's
+ * own site, but only its home page is saved with them: sourced (verified needs the pages each fact was
+ * read on). The short guide lines were written from memory and general sources with no links: unverified, so their summary and into-town line stay hidden until the
  * weekly re-check sources them (name, city and size come from open airport data and always show).
  */
 export const airportConfidence = (code: string): Confidence => {
   const d = airportDetail(code);
-  return withAddedSource('airport', code, d?.site?.url ? 'verified' : 'unverified');
+  // The full guide saves only the airport's home page, not the pages each fact was read on: sourced.
+  return withAddedSource('airport', code, d?.site?.url ? 'sourced' : 'unverified');
 };
 
 export type AirportInfo = {

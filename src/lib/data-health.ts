@@ -84,3 +84,32 @@ export async function setReportStatus(id: string, status: 'applied' | 'dismissed
   const { error } = await supabase.rpc('data_report_result', { p_id: id, p_status: status });
   if (error) throw new Error(error.message);
 }
+
+// ---------- Map points (route-points.sql, api/map-check.ts) ----------
+
+export type MapFlag = { i: number; note: string; dropped: boolean; match?: string };
+export type MapPointRow = { route_key: string; slug: string | null; names: string[]; labels: string[]; flags: MapFlag[]; locked: number[]; checked_at: string };
+
+/** Routes with a stop the nightly map check flagged (far off the line between its neighbours). */
+export async function loadMapPoints(): Promise<MapPointRow[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.rpc('admin_map_points', { p_limit: 100 });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as MapPointRow[];
+}
+
+/** An admin's call on a flagged stop: the pin is right, take it off the map, or pick again tonight. */
+export async function mapPointAction(routeKey: string, index: number, action: 'ok' | 'hide' | 'recheck') {
+  if (!supabase) return;
+  const { error } = await supabase.rpc('admin_map_point', { p_key: routeKey, p_index: index, p_action: action });
+  if (error) throw new Error(error.message);
+}
+
+/** Runs the nightly map check now. */
+export async function runMapCheck(): Promise<{ queued?: number; checked?: number; flagged?: number; dropped?: number; failed?: number; error?: string }> {
+  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  const res = await fetch('/api/map-check', { method: 'POST', headers: session ? { authorization: `Bearer ${session.access_token}` } : {} });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || body.error) throw new Error(body.error ?? 'The map check didn’t run. Try again.');
+  return body;
+}

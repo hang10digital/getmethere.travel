@@ -82,9 +82,10 @@ import {
   totalNights,
   type PlanStop,
 } from "@/lib/route-plan";
-import { metresBetween } from "@/lib/geocode";
+import { metresBetween, type LatLng } from "@/lib/geocode";
 import {
   cityPoint,
+  routePoints,
   legTimeLine,
   legTimes,
   type LegTimes,
@@ -1143,8 +1144,8 @@ function RouteEditor({
     let live = true;
     if (stops.length < 2) return;
     void (async () => {
-      const points = await Promise.all(
-        stops.map((s) => cityPoint(s.name, s.country).catch(() => null)),
+      const points = await routePoints(stops).catch(() =>
+        stops.map(() => null),
       );
       const got = await legTimes(points).catch(() => []);
       if (live) setLegs({ keys, legs: got });
@@ -1170,9 +1171,10 @@ function RouteEditor({
     if (!homeName || !firstStop || !lastStop) return;
     void Promise.all([
       cityPoint(homeName).catch(() => null),
-      cityPoint(firstStop.name, firstStop.country).catch(() => null),
-      cityPoint(lastStop.name, lastStop.country).catch(() => null),
-    ]).then(([h, a, b]) => {
+      routePoints(stops).catch(() => [] as (LatLng | null)[]),
+    ]).then(([h, at]) => {
+      const a = at[0] ?? null;
+      const b = at[at.length - 1] ?? null;
       if (live && h && a)
         setDrivable({
           k: nearKey,

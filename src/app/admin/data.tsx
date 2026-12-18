@@ -9,7 +9,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
 import { ago } from '@/lib/admin';
-import { loadDataHealth, restoreRecord, runRecheck, setReportStatus, type DataHealth, type HealthReport } from '@/lib/data-health';
+import { loadDataHealth, loadMapPoints, mapPointAction, restoreRecord, runMapCheck, runRecheck, setReportStatus, type DataHealth, type HealthReport, type MapPointRow } from '@/lib/data-health';
 import { HIDE_UNVERIFIED, KIND_LABEL } from '@/lib/data-trust';
 import { hostOf } from '@/lib/source-tiers';
 
@@ -35,6 +35,9 @@ export default function AdminDataHealth() {
   const [notice, setNotice] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const { loading, error: loadError } = useLoad(() => loadDataHealth().then(setData), `data:${round}`);
+  const [maps, setMaps] = useState<MapPointRow[]>([]);
+  const [mapping, setMapping] = useState(false);
+  useLoad(() => loadMapPoints().then(setMaps).catch(() => setMaps([])), `maps:${round}`);
 
   const act = (fn: () => Promise<string | void>) => async () => {
     setError(null);
@@ -59,7 +62,7 @@ export default function AdminDataHealth() {
     <Screen>
       <AdminNav
         title="Data health"
-        intro="How sure we are of each fact. Verified = confirmed on an official page with the link saved. Sourced = from a trusted reference. Unverified = no source yet, and hidden from travellers where the kind says so. Every Friday the re-check confirms what it can, takes down what its source no longer backs, and applies travellers’ fixes a trusted page confirms."
+        intro="How sure we are of each fact. Verified = every fact read on the pages listed with it, on a saved date, at least one of them official. Sourced = a trusted link is saved (a home page, an organiser’s site, a reference) but it wasn’t checked fact by fact. Unverified = no source yet, and hidden from travellers where the kind says so. Every Friday the re-check confirms what it can, takes down what its source no longer backs, and applies travellers’ fixes a trusted page confirms."
       />
       <ErrorText message={error ?? loadError} />
       {notice ? (
@@ -212,6 +215,56 @@ export default function AdminDataHealth() {
             </View>
           </ListRow>
         ))}
+      </Section>
+
+      <Section
+        title="Map points"
+        note="Every night the map check places each Explore route's stops, picking the town that fits between its neighbours (a California drive's “Carmel” is Carmel-by-the-Sea, not Indiana). These stops are still far off the line. Ones whose name matched several towns are already off the map."
+      >
+        <Row style={{ alignItems: 'center', gap: Spacing.three, flexWrap: 'wrap', marginBottom: Spacing.two }}>
+          <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1, minWidth: 240 }}>
+            {`${maps.length} route${maps.length === 1 ? '' : 's'} to look at.`}
+          </ThemedText>
+          <Action
+            label={mapping ? 'Checking…' : 'Check maps now'}
+            disabled={mapping}
+            onPress={act(async () => {
+              setMapping(true);
+              try {
+                const r = await runMapCheck();
+                return `Map check: ${r.checked ?? 0} of ${r.queued ?? 0} routes placed, ${r.flagged ?? 0} with a stop to look at (${r.dropped ?? 0} left off the map)${r.failed ? `, ${r.failed} failed` : ''}.`;
+              } finally {
+                setMapping(false);
+              }
+            })}
+          />
+        </Row>
+        {maps.flatMap((m) =>
+          m.flags.map((f) => ({ m, f })),
+        ).map(({ m, f }, i, list) => (
+          <ListRow key={`${m.route_key}:${f.i}`} last={i === list.length - 1}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <View style={styles.titleRow}>
+                {m.slug ? (
+                  <Link href={`/routes/${m.slug}` as never}>
+                    <ThemedText type="smallBold" style={{ textDecorationLine: 'underline' }}>
+                      {m.names.join(' → ')}
+                    </ThemedText>
+                  </Link>
+                ) : (
+                  <ThemedText type="smallBold">{m.names.join(' → ')}</ThemedText>
+                )}
+                <Tag label={f.dropped ? 'Off the map' : 'Far off the line'} tone="danger" />
+              </View>
+              <ThemedText type="small" themeColor="textSecondary">
+                {`Stop ${f.i + 1}, ${m.names[f.i]}${f.match || m.labels[f.i] ? ` (matched ${f.match || m.labels[f.i]})` : ''} · ${f.note} · checked ${ago(m.checked_at)}`}
+              </ThemedText>
+            </View>
+            <Action label="It's right" onPress={act(async () => void (await mapPointAction(m.route_key, f.i, 'ok')))} />
+            {!f.dropped ? <Action label="Take pin off" onPress={act(async () => void (await mapPointAction(m.route_key, f.i, 'hide')))} /> : null}
+          </ListRow>
+        ))}
+        {!maps.length && !loading ? <Empty text="No map points to look at." /> : null}
       </Section>
 
       <Section title="Runs">

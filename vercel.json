@@ -130,6 +130,10 @@
     "api/sender-email.ts": {
       "includeFiles": ".env"
     },
+    "api/map-check.ts": {
+      "includeFiles": ".env",
+      "maxDuration": 300
+    },
     "api/promote-places.ts": {
       "includeFiles": ".env",
       "maxDuration": 300
@@ -202,6 +206,10 @@
     {
       "path": "/api/promote-places",
       "schedule": "0 10 * * *"
+    },
+    {
+      "path": "/api/map-check",
+      "schedule": "0 8 * * *"
     },
     {
       "path": "/api/alerts-check",

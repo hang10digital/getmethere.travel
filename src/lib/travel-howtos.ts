@@ -1,8 +1,8 @@
 import type { LearnGuide, Tool } from './rewards-learn';
-import { isShown, withAddedSource } from './data-trust';
+import { isShown, readConfidence, withAddedSource } from './data-trust';
 import { PLANE_GUIDES } from './plane-guides';
 import { CHECKED_HOWTOS } from './travel-howtos-checked';
-import { tierOf, type Confidence } from './source-tiers';
+import { type Confidence } from './source-tiers';
 import { MORE_COMPARES } from './travel-compare-more';
 import { FOURTH_COMPARES } from './travel-compare-fourth';
 import { THIRD_COMPARES } from './travel-compare-third';
@@ -170,15 +170,11 @@ export const ALL_HOWTOS: TravelHowto[] = [...FIRST_HOWTOS, ...MORE_HOWTOS, ...MO
  */
 export const howtoKind = (g: Pick<TravelHowto, 'group'>) => (COMPARE_GROUPS.includes(g.group) ? 'compare' : 'howto');
 /**
- * An article is sourced once it lists the pages its facts were read on (`sources`, `read`), and verified when
- * every one of them is an official (tier 1) page.
+ * An article lists the pages its facts were read on (`sources`) and the day (`read`): verified when at least
+ * one is official, sourced when only reference pages were read (data-trust.ts readConfidence).
  */
-export const howtoConfidence = (g: Pick<TravelHowto, 'id' | 'group' | 'sources' | 'read'>): Confidence => {
-  const tiers = g.read ? (g.sources ?? []).map((s) => tierOf(s.url)) : [];
-  // Tier 3 pages (blogs, forums) never count on their own; they only stop an article being 'verified'.
-  const own: Confidence = !tiers.some((t) => t < 3) ? 'unverified' : tiers.every((t) => t === 1) ? 'verified' : 'sourced';
-  return withAddedSource(howtoKind(g), g.id, own);
-};
+export const howtoConfidence = (g: Pick<TravelHowto, 'id' | 'group' | 'sources' | 'read'>): Confidence =>
+  withAddedSource(howtoKind(g), g.id, readConfidence(g.sources, g.read));
 
 /** The articles on the site. */
 export const TRAVEL_HOWTOS: TravelHowto[] = ALL_HOWTOS.filter((g) => isShown(howtoKind(g), g.id, howtoConfidence(g)));

@@ -5,11 +5,13 @@
  * guess from the distance (about 800 km/h plus 40 minutes for take-off and landing). Never Google.
  */
 import { airportCoords } from './airport-coords';
-import { geocodeCity, metresBetween, type LatLng } from './geocode';
+import { fillCountries, nearestTo, resolveAlong } from './city-pick';
+import { cityHits, geocodeCity, metresBetween, type LatLng } from './geocode';
 import { placeOf } from './geo';
 import { roadTable } from './roads';
 import type { RouteMode } from './route-facts';
 import './geo-now';
+import { supabase } from './supabase';
 
 export async function cityPoint(name: string, country?: string): Promise<LatLng | null> {
   const hit = await geocodeCity(name, country);
@@ -20,6 +22,68 @@ export async function cityPoint(name: string, country?: string): Promise<LatLng 
   const code = p.keys.find((k) => k.startsWith('a:'))?.slice(2);
   const a = airportCoords(code);
   return a ? { lat: a[0], lng: a[1] } : null;
+}
+
+export type RouteStopRef = { name: string; country?: string };
+
+/** Points the nightly map check stored per route (route-points.sql), by route key. */
+async function storedPoints(routeKey: string, stops: RouteStopRef[]): Promise<(LatLng | null)[] | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('route_points_for', { p_keys: [routeKey] });
+  const row = !error && Array.isArray(data) ? (data[0] as { names?: string[]; points?: ([number, number] | null)[] } | undefined) : undefined;
+  if (!row?.points || !row.names || row.points.length !== stops.length) return null;
+  // Stored in the direction most travellers took; a page may show it the other way round.
+  const want = stops.map((s) => s.name.trim().toLowerCase()).join('>');
+  const got = row.names.map((n) => n.trim().toLowerCase());
+  const pts = got.join('>') === want ? row.points : [...got].reverse().join('>') === want ? [...row.points].reverse() : null;
+  return pts ? pts.map((p) => (p ? { lat: p[0], lng: p[1] } : null)) : null;
+}
+
+const resolving = new Map<string, Promise<(LatLng | null)[]>>();
+
+/**
+ * Where each stop of a route is, picked together so an ambiguous name lands between its neighbours ("Carmel"
+ * on a San Francisco → Big Sur drive is Carmel-by-the-Sea, not Carmel, Indiana). A known route uses the points
+ * the nightly map check stored (and an admin may have fixed); otherwise the free geocoder, then Wikidata for a
+ * stop that's still a wild detour, then no pin for that stop rather than one in the wrong state (city-pick.ts).
+ * The map, the hop times and the quick look all call this, so they always agree.
+ */
+export function routePoints(stops: RouteStopRef[], routeKey?: string, modes: string[] = []): Promise<(LatLng | null)[]> {
+  const sig = `${routeKey ?? ''}#${modes.join(',')}#${stops.map((s) => `${s.name}|${s.country ?? ''}`).join('>')}`;
+  const live = resolving.get(sig);
+  if (live) return live;
+  const run = (async () => {
+    if (routeKey) {
+      const stored = await storedPoints(routeKey, stops).catch(() => null);
+      if (stored) return stored;
+    }
+    const countries = fillCountries(stops.map((s) => s.country));
+    const cands = await Promise.all(
+      stops.map(async (s, i) => {
+        let hits = await cityHits(s.name, countries[i]).catch(() => []);
+        // A neighbour's country was only a guess: any country when nothing matches there.
+        // The country is a neighbour's guess: Wikidata there ("Patras" is Greek: GeoNames calls it Pátra), else anywhere.
+        if (!hits.length && !s.country && countries[i]) hits = await cityHits(s.name, countries[i], true).catch(() => []);
+        if (!hits.length && !s.country && countries[i]) hits = await cityHits(s.name).catch(() => []);
+        if (hits.length) return hits;
+        // Nothing by that name: the city's airport from the built-in table, as before.
+        const at = await cityPoint(s.name, s.country).catch(() => null);
+        return at ? [at] : [];
+      }),
+    );
+    const { points } = await resolveAlong(cands, (i) => cityHits(stops[i].name, countries[i], true).catch(() => []), modes);
+    return points.map((p) => (p ? { lat: p.lat, lng: p.lng } : null));
+  })();
+  resolving.set(sig, run);
+  run.catch(() => resolving.delete(sig));
+  return run;
+}
+
+/** A suggested stop near a route: the town by that name nearest the route's stops when the name is ambiguous. */
+export async function pointNear(stop: RouteStopRef, anchors: LatLng[]): Promise<LatLng | null> {
+  const hits = await cityHits(stop.name, stop.country).catch(() => []);
+  const hit = nearestTo(hits, anchors);
+  return hit ? { lat: hit.lat, lng: hit.lng } : cityPoint(stop.name, stop.country).catch(() => null);
 }
 
 export type LegTimes = {
