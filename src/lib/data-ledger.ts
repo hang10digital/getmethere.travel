@@ -45,6 +45,7 @@ import { brandSlug, hotelBrandConfidence, subBrandConfidence, subBrandSources } 
 import { SUB_BRANDS, SUB_BRANDS_READ } from './hotel-sub-brand-data';
 import { BUILT_IN_LOUNGES } from './lounges';
 import { REWARDS } from './rewards-data';
+import { REWARDS_READ, REWARDS_READS } from './rewards-reads';
 import { confidenceOfTier, pickSource, tierOf, type Confidence } from './source-tiers';
 import { SWEET_SPOTS, SWEET_SPOTS_CHECKED } from './sweet-spots';
 import { BONUSES_CHECKED, LIVE_BONUSES } from './transfer-bonuses';
@@ -237,11 +238,12 @@ export function ledger(): LedgerRecord[] {
       key: r.id,
       label: r.name,
       path: `/rewards/${r.id}`,
-      // The program's home page shows it exists; the facts were written from its pages but no list of them is kept.
-      confidence: withAddedSource('rewards', r.id, 'sourced'),
-      sourceUrl: r.site,
-      sourceNote: 'Program’s own pages and news releases, cross-checked with dated points sites.',
-      checked: r.checked,
+      // Guides re-read against the pages in rewards-reads.ts carry them; the rest were written from the
+      // program's pages without a list of them kept.
+      confidence: withAddedSource('rewards', r.id, REWARDS_READS[r.id] ? readConfidence(REWARDS_READS[r.id], REWARDS_READ) : 'sourced'),
+      sourceUrl: REWARDS_READS[r.id]?.[0]?.url ?? r.site,
+      sourceNote: REWARDS_READS[r.id] ? 'Program’s or bank’s own pages first, then the dated pages listed in rewards-reads.ts.' : 'Program’s own pages and news releases, cross-checked with dated points sites.',
+      checked: REWARDS_READS[r.id] ? REWARDS_READ : r.checked,
       expect: [r.name.split(' ')[0]],
       file: 'src/lib/rewards-data.ts',
     });

@@ -16,6 +16,7 @@ import { brandOfProgram, hotelBrandHref } from '@/lib/hotel-brands';
 import { cardsOf, fullName, partnerOf, rewardsById, rewardsMark, transfersInto, type RewardsProgram } from '@/lib/rewards';
 import { centsLabel, dollars, pointValue, STATUS_GOALS } from '@/lib/points';
 import { beginnerFor } from '@/lib/rewards-beginner';
+import { REWARDS_READ, REWARDS_READS } from '@/lib/rewards-reads';
 import { cardGuidesFor } from '@/lib/card-guides';
 import { CardGuideTiles } from '@/components/card-guide-tiles';
 import { learnById } from '@/lib/rewards-learn';
@@ -30,6 +31,8 @@ import { SomethingWrong } from '@/components/something-wrong';
  * earn, the status tiers (yours marked), where points move, the good uses, and when it was checked.
  * Bundled data only, so a visit costs nothing.
  */
+const readDayOf = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
 export default function RewardsProgramScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const r = rewardsById(id);
@@ -61,6 +64,8 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
 
   const into = r.kind === 'card' ? [] : transfersInto(r.id);
   const cents = pointValue(r.id);
+  const sources = REWARDS_READS[r.id];
+  const readDay = sources ? readDayOf(REWARDS_READ) : undefined;
   const unitLower = r.unit === 'Miles' || r.unit === 'Avios' ? r.unit : r.unit.toLowerCase();
   const alliance = (r.airlines ?? []).map((c) => airlineInfo(c)?.alliance).find(Boolean);
   const glance: GlanceFact[] = [
@@ -70,7 +75,7 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
     ...(r.tiers?.length ? [{ icon: 'up' as const, label: 'Status tiers', value: `${r.tiers.length}, ${r.tiers[0].name} to ${r.tiers[r.tiers.length - 1].name}` }] : []),
     ...(r.kind === 'card' && r.transfers?.length ? [{ icon: 'copy' as const, label: 'Transfer partners', value: `${r.transfers.length}` }] : []),
     ...(into.length ? [{ icon: 'copy' as const, label: 'Card points move in from', value: into.map((t) => SHORT_CARD[t.from.id] ?? t.from.name).join(', ') }] : []),
-    { icon: 'check', label: 'Checked', value: r.checked },
+    { icon: 'check', label: sources ? 'Read' : 'Checked', value: readDay ?? r.checked },
   ];
 
   const b = beginnerFor(r.id);
@@ -243,7 +248,7 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
       </View>
       <View style={styles.meta}>
         <ThemedText type="small" themeColor="textSecondary">
-          Program guide · Checked {r.checked}
+          Program guide · {readDay ? `Read ${readDay}` : `Checked ${r.checked}`}
         </ThemedText>
         <Pressable onPress={() => Linking.openURL(r.site)} accessibilityRole="link">
           <ThemedText type="small" style={{ color: Accent }}>
@@ -274,8 +279,20 @@ function ProgramPage({ r }: { r: RewardsProgram }) {
             ) : null}
             <ToolsEnd items={tools} />
             <Related r={r} />
+            {sources ? (
+              <View style={{ gap: Spacing.one }}>
+                <ThemedText type="smallBold">Sources (read {readDay})</ThemedText>
+                {sources.map((s) => (
+                  <Pressable key={s.url} onPress={() => Linking.openURL(s.url)} accessibilityRole="link">
+                    <ThemedText type="small" style={{ color: Accent }}>
+                      {s.label} ↗
+                    </ThemedText>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
             <ThemedText type="small" themeColor="textSecondary">
-              Checked {r.checked} against {r.by}&apos;s own pages. Programs change often, so check the details before you book or move points.
+              {readDay ? `Every fact here was read on the pages listed above on ${readDay}, ${r.by}’s own first; anything we couldn’t confirm was left out.` : `Checked ${r.checked} against ${r.by}’s own pages.`} Programs change often, so check the details before you book or move points.
             </ThemedText>
           </>
         }
