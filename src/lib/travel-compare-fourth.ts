@@ -2,6 +2,7 @@ import { CARD_GUIDES, cardGuideHref, cardName, type CardGuide } from './card-gui
 import { REWARDS } from './rewards-data';
 import type { Tool } from './rewards-learn';
 import type { TravelHowto } from './travel-howtos';
+import { CHECKED_HOWTOS } from './travel-howtos-checked';
 import { cardById } from './wallet';
 
 /**
@@ -11,6 +12,14 @@ import { cardById } from './wallet';
  * the card guides, so those tables stay in step with the program and card pages. The rest was checked against
  * the sources listed on each, December 2026; recheck in the weekly slot (fees and guest rules move often).
  */
+
+
+/** An article rewritten in the Data health pass (travel-howtos-checked.ts), kept in its place in this list. */
+function checked(id: string): TravelHowto {
+  const a = CHECKED_HOWTOS.find((x) => x.id === id);
+  if (!a) throw new Error(`No checked article ${id}`);
+  return a;
+}
 
 const L = {
   programs: { href: '/rewards/hotels', icon: 'globe', title: 'Hotel program guides', note: 'Tiers, earning and best uses.' },
@@ -329,58 +338,7 @@ export const FOURTH_COMPARES: TravelHowto[] = [
       { label: 'The Points Guy: CLEAR fee rise (Jul 2026)', url: 'https://thepointsguy.com/news/clear-membership-fee-hike-2026/' },
     ],
   },
-  {
-    id: 'lounge-access-compared',
-    group: 'services',
-    title: 'Lounge access compared: Priority Pass, Centurion, airline clubs and bank lounges',
-    blurb: 'The lounge networks side by side: how you get in, how many there are, and what guests cost.',
-    cover: { file: 'American Express Centurion Lounge - JFK Terminal 4 (54984753321).jpg', path: '5/55', credit: 'Ajay Suresh, CC BY' },
-    keywords: ['priority pass vs centurion', 'centurion lounge', 'centurion vs priority pass', 'chase sapphire lounge', 'capital one lounge', 'sky club access', 'lounge guest policy', 'lounge guests', 'which lounge network', 'best lounge card', 'lounge networks', 'how to get lounge access', 'admirals club vs sky club'],
-    checked: CHECKED,
-    updated: CHECKED,
-    glance: [
-      { icon: 'globe', label: 'Most lounges', value: 'Priority Pass (1,600+)' },
-      { icon: 'luggage', label: 'Nicest US lounges', value: 'Centurion, Sapphire, Capital One' },
-      { icon: 'users', label: 'Free guests', value: 'Sapphire Reserve: 2' },
-      { icon: 'tag', label: 'Guests elsewhere', value: '$27–50 each' },
-    ],
-    sections: [
-      {
-        heading: 'The networks',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Network', 'How you get in', 'Guests'],
-            rows: [
-              ['**Priority Pass**', 'Many travel cards, or a paid membership. 1,600+ lounges worldwide, plus some restaurants.', 'Depends on how you got it; some lounges take no guests, and crowded ones turn people away'],
-              ['**Amex Centurion**', 'Amex Platinum (and Business Platinum, Delta Reserve when flying Delta), at big US hubs and a few abroad.', '$50 an adult, $30 a child 2–17; 2 free after $75,000 a year on the card'],
-              ['**Chase Sapphire Lounges**', 'Sapphire Reserve. A handful of big airports. Priority Pass members get one visit a year.', '2 free, then $27 each'],
-              ['**Capital One Lounges**', 'Venture X. A handful of big airports, plus smaller Landings.', '$45 an adult, $25 a child; 2 free after $75,000 a year'],
-              ['**Airline clubs** (Admirals, United, Sky Club, Alaska)', 'A membership, the airline’s premium card, top status on long trips, or a business class ticket.', 'Set by each airline; Sky Club visits from Amex Platinum are limited to 10 a year'],
-            ],
-            note: 'From the card issuers’ guest rules as reported by The Points Guy (April 2026). Children under 2 are free everywhere. Checked December 2026.',
-          },
-        ],
-      },
-      {
-        heading: 'Which suits you',
-        blocks: [
-          {
-            kind: 'cards',
-            items: [
-              { icon: 'globe', title: 'You fly all over', tag: 'Priority Pass', text: 'Nothing else comes close abroad. Most premium cards include it.' },
-              { icon: 'luggage', title: 'You use one big US hub', tag: 'Bank lounge', text: 'If your airport has a Centurion, Sapphire or Capital One lounge, that card’s lounge will beat the Priority Pass options there.' },
-              { icon: 'plane', title: 'You fly one airline', tag: 'Airline club', text: 'A co-brand card with club membership covers you at every hub, but usually only when flying that airline.' },
-            ],
-          },
-          { kind: 'tip', title: 'Check before you go', text: 'Add your cards to the [Wallet](/settings/wallet) and every lounge page shows whether you get in.' },
-        ],
-      },
-    ],
-    tools: [L.lounges, L.passes, L.wallet],
-    sources: [{ label: 'The Points Guy: credit card guest policies for lounges (Apr 2026)', url: 'https://thepointsguy.com/guide/credit-card-guest-policies-for-airport-lounges' }],
-  },
-
+  checked('lounge-access-compared'),
   // ---------------------------------------------------------------- On the go
   {
     id: 'phone-plans-abroad',

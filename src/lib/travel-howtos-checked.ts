@@ -1,5 +1,6 @@
 import { BAG_FEES, BAG_FEES_READ, BAG_FEES_VARY, HEAVY_BAG_FEES } from './bag-fees';
 import { BASIC_FARES, BASIC_FARES_READ } from './basic-fares';
+import { DAY_PASSES, LOUNGE_PASSES_READ, PP_TIERS, PP_VISIT, PP_VISIT_NOW } from './lounge-passes';
 import { PET_RULES, PET_RULES_READ } from './pet-rules';
 import { CARRY_ON_ABROAD, CARRY_ON_LIMITS, CARRY_ON_READ, dimsLabel } from './carry-on';
 import type { Tool } from './rewards-learn';
@@ -1368,4 +1369,369 @@ const premiumEconomy: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy];
+const meals: TravelHowto = {
+  id: 'airline-meals',
+  group: 'compare',
+  title: 'Food and drinks on board by airline',
+  blurb: 'What’s free to eat and drink in economy on each big US airline in 2026, the flight lengths that count, pre-ordering meals, what a drink costs, and what food you can bring yourself.',
+  cover: { file: 'An_Airline_Meal_by_KLM.jpg', path: 'f/fd', credit: 'Miyuki Meinaka, CC BY-SA' },
+  keywords: ['airline food', 'plane food', 'free food', 'food on board', 'food on the plane', 'snacks on', 'meal on plane', 'meals on plane', 'free snacks', 'free food on plane', 'in-flight meal', 'inflight meal', 'free drinks', 'free alcohol', 'bring food on plane', 'pre-order meal', 'preorder meal', 'delta snacks', 'hawaiian free meal'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: '2026-12-18',
+  glance: [
+    { icon: 'utensils', label: 'Economy, in the US', value: 'Free snack and soft drink' },
+    { icon: 'x', label: 'Short flights', value: 'Delta: nothing under 350 mi' },
+    { icon: 'clock', label: 'Hot meals', value: 'Pre-order in the app' },
+    { icon: 'wallet', label: 'A drink', value: '$7–$12.50' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'In economy on US flights, the big airlines give you a **free snack and a soft drink**, but only above a certain flight length, and meals cost extra. 2026 brought three big changes: **Delta** stopped all food and drink service in economy on flights **under 350 miles** (from 19 May), **United** now sells fresh meals in economy **only by pre-order** (flights over 900 miles), and **Hawaiian** ended its free sandwich in Main Cabin between Hawaii and the mainland (from 1 July).' },
+      ],
+    },
+    {
+      heading: 'What’s free in economy',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Airline', 'Free', 'To buy'],
+          rows: [
+            [link('AA', 'American'), 'A snack: Biscoff or Goldfish in the morning, Tate’s cookies or snack mix later (since October 2026)', 'More snacks'],
+            [link('DL', 'Delta'), 'Snacks and drinks on flights of **350 miles or more**; nothing under 350 miles', 'Check the Fly Delta app for your flight'],
+            [link('UA', 'United'), 'A snack on flights over about 300 miles', 'Snack boxes and drinks on board; fresh meals by pre-order only'],
+            [link('WN', 'Southwest'), 'Snacks and soft drinks on flights of **251+ miles**; Oreos on 1,551+ miles', 'Alcohol only: no food for sale, no cash'],
+            [link('AS', 'Alaska'), 'Pretzels or Biscoff and a drink; drinks on flights over 350 miles', 'Meals and snack boxes; hot meals by pre-order on 1,100+ mile flights'],
+            [link('B6', 'JetBlue'), 'Brand-name snacks and drinks', 'Alcohol (Mosaic members get one free drink)'],
+            [link('HA', 'Hawaiian'), 'A welcome drink, a local snack and a sweet before landing', 'Pre-ordered meals, snack boxes and the snack cart'],
+          ],
+          note: 'Read 18 December 2026 on Southwest’s, Alaska’s and Hawaiian’s own pages and JetBlue’s fact sheet; Delta from CBS News (May 2026); American from One Mile at a Time (August 2026); United’s snack from The Points Guy (2023) and its meals from United’s newsroom (2026). Very short flights may get no service.',
+        },
+        {
+          kind: 'bars',
+          suffix: ' mi',
+          items: [
+            { label: 'Southwest', value: 251, href: '/airlines/WN' },
+            { label: 'United', value: 300, href: '/airlines/UA' },
+            { label: 'Delta', value: 350, href: '/airlines/DL' },
+            { label: 'Alaska (drinks)', value: 350, href: '/airlines/AS' },
+          ],
+          note: 'The shortest flight that gets the free snack or drink service. Below it, expect nothing.',
+        },
+      ],
+    },
+    {
+      heading: 'Pre-ordering a meal',
+      blocks: [
+        { kind: 'p', text: 'Fresh meals in economy are moving to the app. Order before you fly and the meal is held for you; wait until you board and it may be gone, or not sold at all.' },
+        {
+          kind: 'table',
+          head: ['Airline', 'Flights', 'Order window', 'Prices'],
+          rows: [
+            [link('UA', 'United'), 'Over 900 miles (US, Canada, Mexico, Caribbean)', '5 days to 24 hours before', 'Not published; snack boxes still sold on board'],
+            [link('AS', 'Alaska'), 'Hot meals on 1,100+ mile flights', '2 weeks to 20 hours before', 'Hot $10.50–$11.50, cold $8–$11.50'],
+            [link('HA', 'Hawaiian'), 'Between Hawaii and the mainland', '2 weeks to 20 hours before', '$10.99–$16.99'],
+          ],
+          note: 'United from its newsroom (January and October 2026); Alaska from its food page and The Points Guy (prices updated January 2026); Hawaiian from Alaska Air Group’s newsroom (May 2026). Hawaiian still serves a free meal in Main Cabin between Honolulu and New York JFK.',
+        },
+        { kind: 'tip', title: 'Status helps', text: 'Alaska’s top Atmos Titanium members can pre-order a free meal or snack in Main Cabin, and Hawaiian’s Huakaʻi members get their first two items free from 1 July 2026.' },
+      ],
+    },
+    {
+      heading: 'What a drink costs',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Drink', 'Southwest', 'Alaska'],
+          rows: [
+            ['Beer', '$7', '$8.50'],
+            ['Wine', '$8', '$9.50'],
+            ['Spirits', '$9', '$9.50'],
+            ['Canned cocktails and seltzers', '$9', '$12.50'],
+          ],
+          note: 'Main cabin prices from each airline’s food and drink page, 18 December 2026. Southwest takes cards, Apple Pay, Google Pay and drink coupons, never cash. Alaska’s Premium Class drinks are free.',
+        },
+      ],
+    },
+    {
+      heading: 'Bringing your own food',
+      blocks: [
+        {
+          kind: 'checklist',
+          items: [
+            'Solid food is fine in your carry-on through US security.',
+            'Liquid or gel foods over 3.4 oz (yogurt, soups, dips, drinks) aren’t allowed in carry-on bags. Bring an empty bottle and fill it after security.',
+            'Flying from Hawaii, Puerto Rico or the US Virgin Islands to the mainland, you can’t bring most fresh fruit and vegetables.',
+            'Arriving in another country, eat fresh food on board: many don’t let fruit, meat or dairy in.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Does Delta still give free snacks?', a: 'Yes on flights of 350 miles or more, in Main and Comfort. Since 19 May 2026 there’s no food or drink service in economy on Delta flights under 350 miles, like New York to Boston. First class always gets full service.' },
+            { q: 'Does Hawaiian still serve free meals?', a: 'Not in Main Cabin between Hawaii and the mainland since 1 July 2026, except Honolulu to New York JFK. You get a welcome drink, a local snack and a sweet treat, and can pre-order a meal.' },
+            { q: 'Can I buy food on Southwest?', a: 'No. Southwest gives free snacks and soft drinks on flights of 251 miles or more and sells only alcohol.' },
+            { q: 'How do I get a hot meal in economy?', a: 'Pre-order it: on United for flights over 900 miles, on Alaska for flights of 1,100 miles or more, and on Hawaiian between the islands and the mainland.' },
+            { q: 'Can I bring food through security?', a: 'Solid food, yes. Liquids and gels over 3.4 oz, no.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/how-to/long-haul-flights', icon: 'moon', title: 'Surviving a long-haul flight', note: 'Seats, sleep and food.' },
+    { href: '/how-to/premium-economy-compared', icon: 'expand', title: 'Premium economy compared', note: 'Better meals and a bigger seat.' },
+    { href: '/how-to/wifi-by-airline', icon: 'wifi', title: 'Wi-Fi by airline', note: 'Who has free Wi-Fi on board.' },
+  ],
+  sources: [
+    { label: 'Southwest: inflight drinks and snacks', url: 'https://www.southwest.com/help/on-the-plane/food-and-drinks' },
+    { label: 'Alaska Airlines: food and drink', url: 'https://www.alaskaair.com/content/travel-info/flight-experience/main-cabin/food-and-drink' },
+    { label: 'Alaska Airlines news: Main Cabin snacks unchanged (Sep 2025)', url: 'https://news.alaskaair.com/guest-experience/iceland-is-calling-alaska-airlines-launches-new-route-to-reykjavik-and-unveils-elevated-comfort-and-care-across-737-fleet/' },
+    { label: 'Alaska Air Group news: Hawaiian onboard service (May 2026)', url: 'https://news.alaskaair.com/guest-experience/hawaiian-airlines-elevates-onboard-service/' },
+    { label: 'United newsroom: economy meal pre-order (Jan 2026)', url: 'https://united.mediaroom.com/2026-01-14-United-Customers-Can-Now-Order-Fresh,-United-Economy-Meals-Before-Their-Flight' },
+    { label: 'TSA: fresh fruits and vegetables', url: 'https://www.tsa.gov/travel/security-screening/whatcanibring/items/fresh-fruits-and-vegetables' },
+    { label: 'CBS News: Delta cuts service under 350 miles (May 2026)', url: 'https://www.cbsnews.com/news/delta-cuts-food-drink-service-short-flights-350-miles/' },
+    { label: 'One Mile at a Time: American’s new economy snacks (Aug 2026)', url: 'https://onemileatatime.com/news/american-airlines-economy-snacks/' },
+    { label: 'The Points Guy: Alaska’s main cabin menu (prices Jan 2026)', url: 'https://thepointsguy.com/news/alaska-airlines-hot-menu-returns-to-main-cabin/' },
+    { label: 'The Points Guy: free snacks by airline (2023)', url: 'https://thepointsguy.com/airline/airline-best-free-snacks' },
+    { label: 'View from the Wing: JetBlue Mosaic drinks (Oct 2025)', url: 'https://viewfromthewing.com/?p=236624' },
+    { label: 'JetBlue fact sheet: the JetBlue experience', url: 'https://s202.q4cdn.com/521076508/files/doc_downloads/factsheets/2025/JetBlue-Experience.pdf' },
+  ],
+};
+
+const ppNow = (t: (typeof PP_TIERS)[number]) =>
+  `$${t.feeNow} a year; ${t.includedNow === 'unlimited' ? 'unlimited visits' : t.includedNow ? `${t.includedNow} visits, then $${PP_VISIT_NOW}` : `$${PP_VISIT_NOW} a visit`}`;
+const ppNew = (t: (typeof PP_TIERS)[number]) => `$${t.fee} a year; ${t.included ? `${t.included} visits + 1 guest visit, then $${PP_VISIT}` : `$${PP_VISIT} a visit`}`;
+
+const loungePasses: TravelHowto = {
+  id: 'lounge-day-passes',
+  group: 'services',
+  title: 'Airport lounge passes compared',
+  blurb: 'How to get into an airport lounge without a premium card: airline day passes, Priority Pass tiers and their 2027 prices, the rules that get people turned away, and which option is cheapest for how often you fly.',
+  cover: { file: 'Inside_an_American_Airlines_Admirals_Club.jpg', path: 'e/e8', credit: 'MasonJ0890, CC BY' },
+  keywords: ['lounge pass', 'lounge day pass', 'day pass', 'priority pass', 'priority pass price', 'priority pass prestige', 'admirals club day pass', 'united club pass', 'united club one-time pass', 'sky club day pass', 'alaska lounge pass', 'pay for lounge', 'lounge access', 'get into a lounge', 'buy lounge access', 'is priority pass worth it'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: LOUNGE_PASSES_READ,
+  glance: [
+    { icon: 'wallet', label: 'Airline day pass', value: '$59–$79' },
+    { icon: 'x', label: 'Delta Sky Club', value: 'No day passes' },
+    { icon: 'refresh', label: 'Priority Pass', value: `From $99 + $${PP_VISIT} a visit` },
+    { icon: 'clock', label: 'United and Delta', value: 'Within 3 hours of your flight' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Without a card that includes lounges, you have two ways in. Buy a **day pass** for an airline club: **$59 for a United Club**, **$65 for an Alaska Lounge** and **$79 for an Admirals Club**, each only when you fly that airline or a partner the same day. **Delta no longer sells Sky Club passes.** Or buy **Priority Pass**, which opens independent lounges worldwide: **$99 a year plus $38 a visit** from 6 January 2027, with bigger tiers that include visits.' },
+        { kind: 'p', text: 'If you fly more than a few times a year, a travel card that includes Priority Pass or club access usually costs less than paying your way in. Add your cards to your [Wallet](/settings/wallet) and each lounge page shows whether you already get in.' },
+      ],
+    },
+    {
+      heading: 'Airline club day passes',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Club', 'Day pass', 'Rules'],
+          rows: DAY_PASSES.map((d) => [link(d.code ?? '', d.club), d.price ? `$${d.price}` : 'Not sold', d.rule]),
+          note: 'Read 18 December 2026 on American’s and Alaska’s club pages and Delta’s Sky Club access page; United’s price from The Points Guy (June 2026) and its rules from NerdWallet. Clubs can turn pass holders away when they’re full.',
+        },
+        { kind: 'warn', title: 'The 3-hour rule', text: 'United Club passes work only within 3 hours of your flight’s scheduled departure, and Delta Sky Clubs let most visitors in only within 3 hours too (no limit when you’re connecting). Arriving early for a long wait won’t get you in sooner.' },
+      ],
+    },
+    {
+      heading: 'Priority Pass tiers',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Tier', 'Until 6 Jan 2027', 'From 6 Jan 2027'],
+          rows: PP_TIERS.map((t) => [`**${t.name}**`, ppNow(t), ppNew(t)]),
+          note: 'Memberships bought directly from Priority Pass. New prices apply to visits from 6 January 2027 and to annual fees at renewal; buying before then locks in the current price. From Priority Pass and Upgraded Points (November 2026).',
+        },
+        { kind: 'p', text: 'Guests pay the same visit fee. A Priority Pass that comes with a credit card has its own rules for visits and guests, set by the card. [What’s changing in 2027](/news/priority-pass-2027-changes).' },
+      ],
+    },
+    {
+      heading: 'Which is cheapest for you?',
+      blocks: [
+        { kind: 'p', text: 'Pick how many lounge visits you expect in a year. The cheapest airline day pass (United Club) is shown for comparison, but it only works when you fly United.' },
+        { kind: 'widget', id: 'lounge-pass' },
+        {
+          kind: 'checklist',
+          items: [
+            'Up to 4 visits a year: $59 United Club passes cost less than Priority Pass Standard, if you fly United. Otherwise Standard ($99 + $38 a visit) is the cheapest way in.',
+            '7 to 13 visits: Standard Plus ($349 with 10 visits) costs less than Standard.',
+            '14 to 20 visits: Prestige ($499 with 20 visits) is cheapest.',
+            'More than that, or with someone travelling with you: look at a travel card that includes lounges.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Can I buy a day pass to a Delta Sky Club?', a: 'No. Delta has stopped selling single-visit passes. You need a membership, an eligible card, status on an international trip, or a Delta One or partner premium ticket.' },
+            { q: 'How much is an Admirals Club day pass?', a: '$79 or 7,900 AAdvantage miles. You need a same-day American or oneworld flight, and it lasts 24 hours once you use it.' },
+            { q: 'How much is a United Club pass?', a: '$59, in the United app or at the club. It works within 3 hours of your United or Star Alliance flight and doesn’t include guests.' },
+            { q: 'Is Priority Pass worth it?', a: 'If you pay for it yourself and fly a few times a year, Standard at $99 plus $38 a visit is the cheapest way in. If a card you’d use anyway includes it, that’s cheaper still.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/flights/lounges', icon: 'luggage', title: 'Lounges', note: 'Lounges at US airports, with how to get in.' },
+    { href: '/how-to/lounge-access-compared', icon: 'sliders', title: 'Lounge networks compared', note: 'Priority Pass, Centurion and bank lounges.' },
+    { href: '/rewards/cards', icon: 'wallet', title: 'Travel cards', note: 'Cards that include lounges.' },
+  ],
+  sources: [
+    { label: 'American Airlines: Admirals Club membership and day pass', url: 'https://www.aa.com/i18n/travel-info/clubs/admirals-club-membership.html' },
+    { label: 'Alaska Airlines: Alaska Lounge passes', url: 'https://www.alaskaair.com/en-gb/content/airport-lounge/day-pass' },
+    { label: 'Delta: Sky Club access', url: 'https://www.delta.com/skyclubaccess' },
+    { label: 'Priority Pass: visit fee changes', url: 'https://www.prioritypass.com/en/visitfeeincrease' },
+    { label: 'Upgraded Points: Priority Pass 2027 prices (Nov 2026)', url: 'https://upgradedpoints.com/news/priority-pass-raising-prices-cutting-perks-2027/' },
+    { label: 'The Points Guy: the United Club (Jun 2026)', url: 'https://thepointsguy.com/glossary/what-is-the-united-club/' },
+    { label: 'NerdWallet: United Club access rules', url: 'https://www.nerdwallet.com/travel/news/united-club-lounge-access-just-got-more-expensive-and-limited' },
+  ],
+};
+
+/** Bank lounges by airport, read 18 December 2026 (Chase and Capital One lounge pages, NerdWallet's Centurion guide). */
+const BANK_LOUNGES: { code: string; city: string; centurion?: string; sapphire?: string; capitalOne?: string }[] = [
+  { code: 'ATL', city: 'Atlanta', centurion: 'Yes' },
+  { code: 'BOS', city: 'Boston', sapphire: 'Terminal B', centurion: 'Coming 2029' },
+  { code: 'CLT', city: 'Charlotte', centurion: 'Yes' },
+  { code: 'DCA', city: 'Washington National', centurion: 'Yes', capitalOne: 'Landing' },
+  { code: 'DEN', city: 'Denver', centurion: 'Yes', capitalOne: 'Lounge' },
+  { code: 'DFW', city: 'Dallas Fort Worth', centurion: 'Yes', sapphire: 'Terminal D', capitalOne: 'Lounge' },
+  { code: 'IAD', city: 'Washington Dulles', capitalOne: 'Lounge' },
+  { code: 'IAH', city: 'Houston', centurion: 'Yes' },
+  { code: 'JFK', city: 'New York JFK', centurion: 'Yes', sapphire: 'Terminal 4', capitalOne: 'Lounge' },
+  { code: 'LAS', city: 'Las Vegas', centurion: 'Yes, plus a Sidecar', sapphire: 'Terminal 1', capitalOne: 'Lounge' },
+  { code: 'LAX', city: 'Los Angeles', centurion: 'Yes', sapphire: 'Coming soon' },
+  { code: 'LGA', city: 'New York LaGuardia', centurion: 'Yes', sapphire: 'Terminal B', capitalOne: 'Landing' },
+  { code: 'MIA', city: 'Miami', centurion: 'Yes' },
+  { code: 'PHL', city: 'Philadelphia', centurion: 'Yes', sapphire: 'D/E connector' },
+  { code: 'PHX', city: 'Phoenix', centurion: 'Yes', sapphire: 'Terminal 4' },
+  { code: 'SAN', city: 'San Diego', sapphire: 'Terminal 2' },
+  { code: 'SEA', city: 'Seattle', centurion: 'Yes' },
+  { code: 'SFO', city: 'San Francisco', centurion: 'Yes' },
+  { code: 'SLC', city: 'Salt Lake City', centurion: 'Yes' },
+];
+
+const loungeAccess: TravelHowto = {
+  id: 'lounge-access-compared',
+  group: 'services',
+  title: 'Lounge access compared: Priority Pass, Centurion, airline clubs and bank lounges',
+  blurb: 'The lounge networks side by side: which card gets you into Centurion, Chase Sapphire and Capital One lounges, which airports have them, what guests cost, and the time limits that catch people out.',
+  cover: { file: 'American Express Centurion Lounge - JFK Terminal 4 (54984753321).jpg', path: '5/55', credit: 'Ajay Suresh, CC BY' },
+  keywords: ['priority pass vs centurion', 'centurion lounge', 'centurion vs priority pass', 'chase sapphire lounge', 'sapphire lounge', 'capital one lounge', 'capital one landing', 'sky club access', 'lounge guest policy', 'lounge guests', 'which lounge network', 'best lounge card', 'lounge networks', 'how to get lounge access', 'centurion lounge locations', 'centurion guest fee'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: '2026-12-18',
+  glance: [
+    { icon: 'globe', label: 'Most lounges', value: 'Priority Pass (1,300+)' },
+    { icon: 'luggage', label: 'Best US lounges', value: 'Centurion, Sapphire, Capital One' },
+    { icon: 'users', label: 'Free guests', value: 'Sapphire Reserve: 2' },
+    { icon: 'clock', label: 'Time limit', value: 'Within 3 hours of departure' },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: '**Priority Pass** has by far the most lounges, more than 1,300 worldwide, and comes with most premium travel cards. The **bank lounges** are nicer but only at big US hubs: **Amex Centurion** (Platinum card) at 17 US airports and a dozen abroad, **Chase Sapphire Lounges** (Sapphire Reserve) at 8 airports, and **Capital One Lounges and Landings** (Venture X) at 7. All of them let you in only within about **3 hours** of your flight.' },
+        { kind: 'p', text: 'Guests are where they differ most: **Sapphire Reserve** brings 2 guests free; **Amex Platinum** charges **$50** an adult and **Venture X $45**, unless you spend **$75,000** on the card in a year.' },
+      ],
+    },
+    {
+      heading: 'The networks side by side',
+      blocks: [
+        {
+          kind: 'table',
+          head: ['Network', 'How you get in', 'Guests', 'Time limit'],
+          rows: [
+            ['**Amex Centurion**', 'Amex Platinum, Business Platinum, Centurion; Delta Reserve cards when flying Delta (US, Hong Kong, Tokyo, London)', '$50 an adult, $30 a child 2–17; 2 free after $75,000 a year on Platinum', '3 hours before departure, 5 when connecting; Sidecars 90 minutes'],
+            ['**Chase Sapphire Lounge**', 'Sapphire Reserve (and Reserve for Business, J.P. Morgan Reserve, Ritz-Carlton); not Sapphire Preferred', '2 free, then $27 each', 'Same-day boarding pass'],
+            ['**Capital One Lounge / Landing**', 'Venture X primary cardholders; authorised users for $125 a year', '$45 an adult, $25 under 18; 2 free in Lounges (1 in Landings) after $75,000 a year', '3 hours before departure'],
+            ['**Priority Pass**', 'Most premium travel cards, or a paid membership', 'Depends on the card (2 free on Sapphire Reserve; $35 each on Venture X)', '3 hours before departure on Chase cards'],
+            ['**Delta Sky Club**', 'Membership, Delta Reserve, status on international trips, Delta One; Amex Platinum when flying Delta', 'Amex Platinum: 10 visits a year, then $50; guests $50', '3 hours before departure, any time when connecting'],
+          ],
+          note: 'Read 18 December 2026 on Chase’s, Capital One’s and Delta’s lounge pages; Centurion from NerdWallet (October 2026); Venture X’s Priority Pass guest fee from The Points Guy (2026). Children under 2 get in free everywhere.',
+        },
+      ],
+    },
+    {
+      heading: 'Which airports have bank lounges',
+      blocks: [
+        { kind: 'p', text: 'A bank lounge only matters if it’s at your airport. These are the US airports with a Centurion, Chase Sapphire or Capital One lounge, open or announced.' },
+        {
+          kind: 'table',
+          head: ['Airport', 'Centurion', 'Sapphire', 'Capital One'],
+          rows: BANK_LOUNGES.map((a) => [`[${a.city} (${a.code})](/airports/${a.code})`, a.centurion ?? '—', a.sapphire ?? '—', a.capitalOne ?? '—']),
+          note: 'Centurion also has lounges in London, Hong Kong, Tokyo, Sydney, Melbourne, Delhi, Mumbai, Mexico City, Monterrey, Buenos Aires and Stockholm, with Newark and Amsterdam due in 2026. Chase also runs the Etihad Lounge at Washington Dulles for Reserve cardholders.',
+        },
+        {
+          kind: 'bars',
+          items: [
+            { label: 'Centurion (US)', value: BANK_LOUNGES.filter((a) => a.centurion && !a.centurion.startsWith('Coming')).length },
+            { label: 'Chase Sapphire', value: BANK_LOUNGES.filter((a) => a.sapphire && !a.sapphire.startsWith('Coming')).length },
+            { label: 'Capital One', value: BANK_LOUNGES.filter((a) => a.capitalOne).length },
+          ],
+          note: 'US airports with an open lounge from each bank, from the table above.',
+        },
+      ],
+    },
+    {
+      heading: 'Which suits you',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'globe', title: 'You fly all over', tag: 'Priority Pass', text: 'Nothing else comes close abroad, and most premium cards include it.' },
+            { icon: 'users', title: 'You travel with others', tag: 'Sapphire Reserve', text: 'Two free guests at Sapphire Lounges and Priority Pass, with no spending target.' },
+            { icon: 'luggage', title: 'You use one big US hub', tag: 'Bank lounge', text: 'If your airport has a Centurion, Sapphire or Capital One lounge, that card’s lounge will usually beat the Priority Pass options there.' },
+            { icon: 'plane', title: 'You fly one airline', tag: 'Airline club', text: 'An airline card with club access covers you at every hub, but usually only when you fly that airline.' },
+          ],
+        },
+        { kind: 'tip', title: 'Check before you go', text: 'Add your cards to the [Wallet](/settings/wallet) and every lounge page shows whether you get in. No premium card? See [lounge passes compared](/how-to/lounge-day-passes).' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Is the Centurion Lounge better than Priority Pass?', a: 'Usually, where there is one: Centurion Lounges are bigger and serve full meals. But there are 17 US airports with one against more than 1,300 Priority Pass lounges worldwide, and the Amex Platinum includes both.' },
+            { q: 'How much does a guest cost at a Centurion Lounge?', a: '$50 an adult and $30 a child aged 2–17, unless you spend $75,000 a year on a Platinum card, which unlocks 2 free guests.' },
+            { q: 'Does the Chase Sapphire Preferred get lounge access?', a: 'No. Only the Sapphire Reserve (and Chase’s Reserve for Business, J.P. Morgan Reserve and Ritz-Carlton cards).' },
+            { q: 'How early can I get into a lounge?', a: 'Within 3 hours of departure at Centurion, Capital One and Sky Clubs (Centurion allows 5 hours when connecting), and only 90 minutes at Centurion Sidecars.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/flights/lounges', icon: 'luggage', title: 'Lounges', note: 'Find lounges at your airport.' },
+    { href: '/how-to/lounge-day-passes', icon: 'tag', title: 'Lounge passes', note: 'Paying your way in.' },
+    { href: '/settings/wallet', icon: 'wallet', title: 'Your wallet', note: 'Which of your cards open lounges.' },
+  ],
+  sources: [
+    { label: 'Chase: Sapphire Lounges', url: 'https://www.chase.com/sapphire-cards/lounges' },
+    { label: 'Capital One: lounges', url: 'https://www.capitalone.com/credit-cards/lounges/' },
+    { label: 'Delta: Sky Club access', url: 'https://www.delta.com/skyclubaccess' },
+    { label: 'NerdWallet: Centurion Lounges (Oct 2026)', url: 'https://www.nerdwallet.com/travel/learn/everything-you-need-to-know-about-amex-centurion-lounges' },
+    { label: 'The Points Guy: card guest policies for lounges (2026)', url: 'https://thepointsguy.com/guide/credit-card-guest-policies-for-airport-lounges' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess];

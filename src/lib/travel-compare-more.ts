@@ -301,46 +301,7 @@ export const MORE_COMPARES: TravelHowto[] = [
     ],
     tools: [L.driving, L.cardCover, { href: '/trips', icon: 'car', title: 'Need a car? on your trip', note: 'Rental links on trips with a drive.' }],
   },
-  {
-    id: 'lounge-day-passes',
-    group: 'services',
-    title: 'Airport lounge passes compared',
-    blurb: 'Day passes, Priority Pass tiers and pay-at-the-door lounges, for when you don’t have a fancy card.',
-    cover: { file: 'Inside_an_American_Airlines_Admirals_Club.jpg', path: 'e/e8', credit: 'MasonJ0890, CC BY' },
-    keywords: ['lounge pass', 'lounge day pass', 'day pass', 'priority pass', 'admirals club', 'united club', 'sky club', 'alaska lounge', 'plaza premium', 'pay for lounge', 'lounge access', 'get into a lounge', 'buy lounge access'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'wallet', label: 'Airline day pass', value: '$59–$79' },
-      { icon: 'x', label: 'Delta Sky Club', value: 'No day passes' },
-      { icon: 'tag', label: 'Pay at door', value: 'Plaza Premium $40–65' },
-      { icon: 'refresh', label: 'Priority Pass', value: 'From $99 a year' },
-    ],
-    sections: [
-      {
-        heading: 'Buying your way in',
-        blocks: [
-          {
-            kind: 'table',
-            head: ['Lounge or program', 'Price', 'Good to know'],
-            rows: [
-              ['American **Admirals Club**', '$79 a visit', 'Must be flying American or a oneworld partner that day'],
-              ['United **United Club**', 'One-time passes at some clubs', 'Not sold at every club; check the app'],
-              ['**Alaska Lounge**', '$65 a visit', 'Alaska or partner flight needed'],
-              ['Delta **Sky Club**', 'Not sold', 'Card, status or premium ticket only'],
-              ['**Plaza Premium** and other independents', 'About $40–65 for 2–3 hours', 'Anyone can pay at the door'],
-              ['**Priority Pass** Standard', '$99 a year + $35 a visit ($38 from 6 Jan 2027)', 'Good for 2–3 visits a year'],
-              ['**Priority Pass** Standard Plus', '$329 a year, 10 visits ($349 + 1 guest visit from 6 Jan 2027)', ''],
-              ['**Priority Pass** Prestige', '$469 a year, unlimited ($499 for 20 visits + 1 guest from 6 Jan 2027)', 'Many travel cards include it. [What’s changing](/news/priority-pass-2027-changes)'],
-            ],
-            note: 'Checked December 2026. Busy lounges can turn day-pass holders away at peak times.',
-          },
-          { kind: 'tip', title: 'Check your wallet first', text: 'Many travel cards include Priority Pass, airline club visits or bank lounges. Add your cards to the Wallet and each lounge page shows whether you get in.' },
-        ],
-      },
-    ],
-    tools: [L.lounges, L.wallet, { href: '/rewards/cards', icon: 'wallet', title: 'Travel cards', note: 'Cards that include lounges.' }],
-  },
+  checked('lounge-day-passes'),
   {
     id: 'carry-on-luggage-compared',
     group: 'services',
