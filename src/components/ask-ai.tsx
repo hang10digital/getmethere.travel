@@ -339,7 +339,9 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
             }
           }}
         />
-        {mic}
+        {/* Big box on wide screens: the mic (and the sound bar while recording) lines up with the middle of the
+            taller Ask button (52 high + 4 margin) rather than its bottom edge. */}
+        {big && !phone ? <View style={{ marginBottom: 10 }}>{mic}</View> : mic}
         <Pressable
           onPress={() => send()}
           disabled={busy || !text.trim()}
