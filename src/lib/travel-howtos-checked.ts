@@ -21,6 +21,7 @@ import { BOOKING_SITES_READ, directBack, GENIUS, HOTEL_EARN, ONE_KEY, pct } from
 import { PLANE_WIDTHS, SEAT_WIDTH_READ, US_SEATS, WHICH_LONG, WHICH_SHORT } from './seat-widths';
 import { RENTAL_COMPANIES, RENTAL_PROGRAMS, RENTAL_READ, TOLL_PLANS } from './rental-fees';
 import { EURAIL_GLOBAL, JR_PASS, JR_RIDES, jrPassCheck, RAIL_READ, SWISS_PASS, yen } from './rail-passes';
+import { ACCESS_READ, WHEELCHAIRS_MISHANDLED } from './accessible-travel';
 import { gearCheck, SPORTS_GEAR_READ, SPORTS_RULES, type SportsRule } from './sports-gear';
 import { CARRY_ON_BAGS, kgFromLb, LUGGAGE_READ, usAirlinesFor, WARRANTIES } from './luggage';
 import { POINT_VALUES } from './points';
@@ -4491,4 +4492,155 @@ const sportsGear: TravelHowto = {
   ],
 };
 
-export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines, luggageCompared, airportToCity, railPasses, rentalCars, bookingSites, seatWidth, sportsGear];
+const accessibleTravel: TravelHowto = {
+  id: 'accessible-travel',
+  group: 'people',
+  title: 'Accessible travel: wheelchair help, your rights on planes and rooms that really work',
+  blurb: 'How to book airport and wheelchair help, how far ahead to ask in the US and Europe, what US law says about wheelchairs, seats and service dogs, which airlines damage the most wheelchairs, and how to book a hotel room that works.',
+  cover: { file: 'Happisburgh_Beach_Access_ramp_19_March_2014_(2).JPG', path: '7/77', credit: 'cheeseladder, CC BY' },
+  keywords: ['wheelchair', 'accessible', 'accessibility', 'accessible travel', 'disability', 'disabled', 'disabled traveller', 'reduced mobility', 'mobility aid', 'mobility scooter', 'power wheelchair', 'special assistance', 'airport assistance', 'wheelchair assistance', 'wheelchair at airport', 'accessible hotel', 'accessible room', 'ada room', 'service animal', 'service dog', 'blind', 'deaf', 'hidden disabilities', 'sunflower lanyard', 'tsa cares', 'air carrier access act', 'acaa', 'damaged wheelchair', 'cpap on plane', 'oxygen concentrator'],
+  checked: 'December 2026',
+  updated: 'December 2026',
+  read: ACCESS_READ,
+  glance: [
+    { icon: 'plane', label: 'Airport and boarding help', value: 'Free, US and EU' },
+    { icon: 'clock', label: 'Ask ahead', value: '48 hours in the EU' },
+    { icon: 'shield', label: 'TSA Cares', value: '72 hours, (855) 787-2227' },
+    { icon: 'luggage', label: 'Wheelchairs damaged (US)', value: `${WHEELCHAIRS_MISHANDLED.total.per100} in 100` },
+  ],
+  sections: [
+    {
+      heading: 'The short answer',
+      blocks: [
+        { kind: 'p', text: 'Help getting through the airport and on and off the plane is **free** on US airlines (the Air Carrier Access Act) and on flights in the EU. Wheelchairs and other assistive devices fly free and, in the US, don’t count against your carry-on allowance.' },
+        { kind: 'p', text: 'Ask for help when you book. In the EU you must tell the airline at least **48 hours before you fly**. US airlines can’t make you give notice for wheelchair help, but they can ask for up to 48 hours for a few things, like using your own CPAP or oxygen concentrator, or a service dog’s forms. For the security line, TSA asks for **72 hours’** notice through TSA Cares.' },
+        { kind: 'widget', id: 'access-notice' },
+      ],
+    },
+    {
+      heading: 'Booking help at the airport',
+      blocks: [
+        {
+          kind: 'steps',
+          items: [
+            { title: 'Book the help with your ticket', text: 'Add it in “manage booking” or call the airline. Say whether you can walk short distances or climb steps, and whether you need help to your seat. The airline must give help to and from the plane and between flights promptly, and can’t leave a wheelchair user who can’t move around alone unattended for more than 30 minutes.' },
+            { title: 'Ask TSA for a Passenger Support Specialist', text: 'At least 72 hours before your flight, use the TSA Cares form or call (855) 787-2227. A specialist is an officer trained to help travellers with disabilities through screening; you still go through screening, and TSA doesn’t push wheelchairs (the airline does).' },
+            { title: 'Tell the airline about your wheelchair', text: 'Size, weight and battery type for a powered chair. Planes with 100 or more seats must have space in the cabin for at least one folding manual wheelchair, in a closet or strapped across a row of seats.' },
+            { title: 'Ask for the right seat', text: 'Airlines must find you a seat with a movable aisle armrest, a bulkhead or other seat with room for a service dog, more legroom for a leg that doesn’t bend, or a seat next to your companion, when you need it.' },
+            { title: 'Board early', text: 'Tell the gate agent and you can board first. Lifts or ramps must be used where the plane isn’t level with the jet bridge, and staff may never hand-carry you except in an emergency.' },
+          ],
+        },
+        { kind: 'tip', title: 'Hidden disabilities', text: 'The green Hidden Disabilities Sunflower lanyard, started at London Gatwick in 2016, tells staff you may need more time or help. Airports in the UK, much of Europe, Canada, Australia, Singapore, Japan, the UAE and some in the US use it.' },
+      ],
+    },
+    {
+      heading: 'Your rights on US flights',
+      blocks: [
+        {
+          kind: 'cards',
+          items: [
+            { icon: 'check', title: 'Information about the plane', tag: 'Ask any time', text: 'The airline must tell you about the plane on your flight, and must tell a wheelchair user about any boarding limits even if they don’t ask.' },
+            { icon: 'luggage', title: 'Assistive devices', tag: 'Free', text: 'Free to carry on and not counted against your allowance. Battery wheelchairs must be taken if they fit in the hold. Lost or damaged devices are paid for up to the original price.' },
+            { icon: 'heart', title: 'Service dogs', tag: 'DOT forms', text: 'Airlines can refuse one only for a direct threat, real disruption or misbehaviour, a legal ban, or missing DOT forms, and only after looking at the dog itself.' },
+            { icon: 'plane', title: 'On the plane', tag: 'Accessible toilet', text: 'Half the aisle seats on planes with 30+ seats have movable armrests. Planes with two aisles need an accessible toilet, and an on-board wheelchair when there is one.' },
+          ],
+        },
+        { kind: 'p', text: 'If something goes wrong, ask for the **Complaints Resolution Official (CRO)**: every US airline must have one available, in person or by phone, whenever it’s flying. Complain in writing within 45 days and the airline must answer within 30 days. DOT takes complaints within 6 months, and its disability hotline is 1-800-778-4838 (8:30 am to 5 pm Eastern, Monday to Friday).' },
+      ],
+    },
+    {
+      heading: 'Which airlines damage the most wheelchairs',
+      blocks: [
+        { kind: 'p', text: `US airlines must report every wheelchair and scooter they carry in the hold and every one they mishandle (lose, damage or delay). From ${WHEELCHAIRS_MISHANDLED.period} they carried ${WHEELCHAIRS_MISHANDLED.total.carried.toLocaleString('en-US')} and mishandled ${WHEELCHAIRS_MISHANDLED.total.mishandled.toLocaleString('en-US')}, about **${WHEELCHAIRS_MISHANDLED.total.per100} in every 100**.` },
+        {
+          kind: 'bars',
+          suffix: ' in 100',
+          items: WHEELCHAIRS_MISHANDLED.rows.map((r) => ({ label: r.name, value: r.per100, href: r.code === 'G4' || r.code === 'NK' ? undefined : `/airlines/${r.code}` })),
+          note: `Wheelchairs and scooters mishandled per 100 carried in the hold, ${WHEELCHAIRS_MISHANDLED.period}, each airline with its regional partners. DOT Air Travel Consumer Report, August 2026.`,
+        },
+        { kind: 'p', text: 'Delta mishandled about 1 in 280 wheelchairs; Frontier about 1 in 66, more than four times as often.' },
+        {
+          kind: 'table',
+          head: ['2024 wheelchair rule', 'What it says'],
+          rows: [
+            ['Return a delayed chair', 'Within 24 hours (30 hours after long international flights)'],
+            ['Loaner chair', 'Airline provides and pays for one that meets your needs, or pays you back for one you find'],
+            ['Repair or replace', 'Airline arranges and pays, or pays the repairer you choose'],
+            ['Mishandling counts as a violation', 'A chair not returned as it was handed over is presumed mishandled'],
+            ['Notices at check-in and on board', 'Your rights, and whether your chair was loaded and unloaded'],
+          ],
+          note: 'DOT’s rule of December 2024 (in force from January 16, 2025). In August 2026 DOT said it won’t enforce four parts (liability for mishandled chairs, refresher training frequency, the pre-departure notices and fare difference refunds) until April 30, 2027 while it writes a second rule.',
+        },
+      ],
+    },
+    {
+      heading: 'Flying in Europe',
+      blocks: [
+        { kind: 'p', text: 'On flights in the EU, help is free, including with your bags and getting on and off the plane. Tell the airline, ticket seller or tour operator **at least 48 hours** before. Two pieces of mobility equipment fly free, plus an assistance dog and medical equipment.' },
+        { kind: 'p', text: 'You can’t be refused because of a disability unless the plane or its doors are physically too small, or safety rules stop it. In that case the airline can ask for a companion, who then pays a fare. A companion you bring should be seated next to you where possible. Airline staff don’t have to help with eating or taking medicine.' },
+        {
+          kind: 'table',
+          head: ['In the EU', 'Notice', 'Be at the meeting point'],
+          rows: [
+            ['Plane', '48 hours', 'As the airline tells you'],
+            ['Ship or ferry', '48 hours', 'As the operator tells you'],
+            ['Bus or coach (250 km+)', '36 hours', 'Up to 1 hour before'],
+            ['Train', '24 hours (36 in some countries)', 'Up to 1 hour before, or 30 minutes if no time given'],
+          ],
+          note: 'From the EU’s Your Europe page on travellers with disabilities or reduced mobility.',
+        },
+      ],
+    },
+    {
+      heading: 'Hotel rooms that really work',
+      blocks: [
+        { kind: 'p', text: 'In the US the ADA sets rules for how hotels take bookings for accessible rooms. A hotel’s reservations service must:' },
+        {
+          kind: 'checklist',
+          items: [
+            'Let you book an accessible room the same way and at the same hours as anyone else.',
+            'Describe the accessible features of the hotel and the room in enough detail for you to judge whether it works for you.',
+            'Hold accessible rooms for people who need them until every other room of that type is gone.',
+            'Block the room you booked and take it off every booking system.',
+            'Guarantee the specific accessible room you booked.',
+          ],
+        },
+        { kind: 'tip', title: 'Book through the hotel, then confirm', text: 'The guarantee applies to the hotel’s own reservations service. Book there, then call or email to confirm the room: ask for photos of the bathroom (roll-in shower or tub, grab bars, toilet height), the door widths and bed height, and whether there’s a step at the entrance.' },
+      ],
+    },
+    {
+      heading: 'Questions people ask',
+      blocks: [
+        {
+          kind: 'faq',
+          items: [
+            { q: 'Is wheelchair assistance at the airport free?', a: 'Yes. US airlines must give free help to and from the plane and between flights, and EU rules make help free on flights in Europe. In the EU ask at least 48 hours ahead; US airlines can’t require notice for it, but asking when you book helps.' },
+            { q: 'Can I take my wheelchair on the plane?', a: 'US planes with 100 or more seats must have room in the cabin for at least one folding manual wheelchair. Other chairs go in the hold, free.' },
+            { q: 'What happens if my wheelchair is damaged?', a: 'US airlines pay up to the original price for lost or damaged assistive devices, must lend you a suitable chair, and must return a delayed chair within 24 hours (30 after long international flights). Report it before you leave the airport and ask for the CRO.' },
+            { q: 'Which airline is best for wheelchair users?', a: `On DOT’s count for ${WHEELCHAIRS_MISHANDLED.period}, Delta mishandled the fewest wheelchairs (0.36 in 100) and Frontier the most (1.51 in 100).` },
+            { q: 'How far ahead do I call TSA Cares?', a: 'At least 72 hours before your flight, by form or at (855) 787-2227.' },
+            { q: 'Do I need notice to fly with a CPAP or oxygen concentrator?', a: 'US airlines can ask for up to 48 hours’ notice and check-in an hour early to use one on board.' },
+          ],
+        },
+      ],
+    },
+  ],
+  tools: [
+    { href: '/airports', icon: 'plane', title: 'Airport guides', note: 'Terminals, lounges and getting into town.' },
+    { href: '/how-to/travel-insurance', icon: 'shield', title: 'Travel insurance', note: 'What a policy covers.' },
+    { href: '/how-to/airport-to-city', icon: 'route', title: 'Airport to city', note: 'Trains, buses and taxis from 28 big airports.' },
+  ],
+  sources: [
+    { label: 'US DOT: Airline Passengers with Disabilities Bill of Rights', url: 'https://www.transportation.gov/airconsumer/disabilitybillofrights' },
+    { label: '14 CFR 382.27: advance notice (Cornell LII)', url: 'https://www.law.cornell.edu/cfr/text/14/382.27' },
+    { label: 'TSA: passenger support', url: 'https://tsa.gov/travel/passenger-support' },
+    { label: 'US DOT: wheelchair rule announced (Dec 2024)', url: 'https://www.transportation.gov/briefing-room/secretary-buttigieg-announces-sweeping-protections-airline-passengers-disabilities' },
+    { label: 'US DOT: enforcement of wheelchair rule provisions delayed (Aug 2026)', url: 'https://www.transportation.gov/regulations/federal-register-documents/2026-15835' },
+    WHEELCHAIRS_MISHANDLED.report,
+    { label: 'Your Europe: travellers with disabilities or reduced mobility', url: 'https://europa.eu/youreurope/citizens/travel/transport-disability/reduced-mobility/indexamp_en.htm' },
+    { label: '28 CFR 36.302(e): hotel reservations (eCFR)', url: 'https://www.ecfr.gov/current/title-28/chapter-I/part-36/subpart-C' },
+    { label: 'Wikipedia: Hidden Disabilities Sunflower', url: 'https://en.wikipedia.org/wiki/Hidden_Disabilities_Sunflower' },
+  ],
+};
+
+export const CHECKED_HOWTOS: TravelHowto[] = [checkedBagFees, carryOnSizes, basicEconomy, legroom, wifi, familySeating, pets, babies, changeFees, premiumEconomy, meals, loungePasses, loungeAccess, phoneAbroad, esims, hotelPrograms, elitePerks, awardNights, noFxCards, adapters, trustedTravel, cardPerks, insuranceTypes, insuranceProviders, airlineStatus, budgetAirlines, luggageCompared, airportToCity, railPasses, rentalCars, bookingSites, seatWidth, sportsGear, accessibleTravel];

@@ -8,6 +8,7 @@ import { STATUS_PROGRAMS } from './airline-status';
 import { airportToCityText, CITY_AIRPORTS } from './airport-to-city';
 import { TOLL_PLANS } from './rental-fees';
 import { sportsGearText } from './sports-gear';
+import { noticeText } from './accessible-travel';
 import { directBack, GENIUS, HOTEL_EARN, ONE_KEY, pct } from './hotel-booking-sites';
 import { JR_PASS, JR_RIDES, yen } from './rail-passes';
 import { BUDGET_BAGS, EU_BAG_RULE, FAR_AIRPORTS } from './budget-bags';
@@ -98,6 +99,8 @@ export function widgetText(id: string): string {
         ...GENIUS.map((g) => `Booking.com Genius level ${g.level} (${g.needs}): ${g.discount} off select stays.`),
         ...ONE_KEY.map((k) => `Expedia One Key ${k.tier}: ${pct(k.back)} back in OneKeyCash.`),
       ].join('\n');
+    case 'access-notice':
+      return noticeText();
     case 'sports-gear':
       return sportsGearText();
     default:

@@ -50,7 +50,7 @@ export type LearnBlock =
   /** Every card we cover that gives a free checked bag, with who it covers, live from trip-cards.ts. */
   | { kind: 'free-bag-cards' }
   /** One of our interactive tools, inside the article. */
-  | { kind: 'widget'; id: 'bag-fees' | 'carry-on' | 'basic-fare' | 'pets' | 'lounge-pass' | 'roaming' | 'esim' | 'award-nights' | 'fx-fee' | 'plugs' | 'trusted-pick' | 'card-perks' | 'insurance-cost' | 'status' | 'budget-bag' | 'airport-to-city' | 'jr-pass' | 'rental-tolls' | 'book-direct' | 'sports-gear' };
+  | { kind: 'widget'; id: 'bag-fees' | 'carry-on' | 'basic-fare' | 'pets' | 'lounge-pass' | 'roaming' | 'esim' | 'award-nights' | 'fx-fee' | 'plugs' | 'trusted-pick' | 'card-perks' | 'insurance-cost' | 'status' | 'budget-bag' | 'airport-to-city' | 'jr-pass' | 'rental-tolls' | 'book-direct' | 'sports-gear' | 'access-notice' };
 
 export type Tool = { href: string; icon: LineIconName; title: string; note: string; soon?: boolean };
 

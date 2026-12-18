@@ -1,5 +1,13 @@
 import type { Tool } from './rewards-learn';
+import { CHECKED_HOWTOS } from './travel-howtos-checked';
 import type { TravelHowto } from './travel-howtos';
+
+/** An article rewritten in the Data health pass (travel-howtos-checked.ts), kept in its place in this list. */
+function checked(id: string): TravelHowto {
+  const found = CHECKED_HOWTOS.find((h) => h.id === id);
+  if (!found) throw new Error(`No checked article ${id}`);
+  return found;
+}
 
 /**
  * Second batch of travel how-tos (December 2026): bumped flights, driving abroad, medicine, accessible travel,
@@ -700,55 +708,7 @@ export const MORE_HOWTOS: TravelHowto[] = [
     tools: [L.sports, L.insurance, L.cities],
   },
   // ---------------------------------------------------------------- Travelling with…
-  {
-    id: 'accessible-travel',
-    group: 'people',
-    title: 'Accessible travel',
-    blurb: 'Wheelchair help at airports, your rights on board, and finding rooms that really work.',
-    cover: { file: 'Happisburgh_Beach_Access_ramp_19_March_2014_(2).JPG', path: '7/77', credit: 'cheeseladder, CC BY' },
-    keywords: ['wheelchair', 'accessible', 'accessibility', 'disability', 'disabled', 'reduced mobility', 'mobility aid', 'mobility scooter', 'special assistance', 'airport assistance', 'accessible hotel', 'service animal', 'blind', 'deaf', 'hidden disabilities', 'sunflower lanyard'],
-    checked: 'December 2026',
-    updated: 'December 2026',
-    glance: [
-      { icon: 'clock', label: 'Request help', value: '48+ hours ahead' },
-      { icon: 'plane', label: 'Assistance', value: 'Free, by law (US/EU)' },
-      { icon: 'luggage', label: 'Wheelchairs', value: 'Fly free' },
-      { icon: 'bed', label: 'Hotels', value: 'Ask for photos' },
-    ],
-    sections: [
-      {
-        heading: 'At the airport and on board',
-        blocks: [
-          { kind: 'p', text: 'In the US (the Air Carrier Access Act) and the EU and UK, airlines and airports must provide free help getting through the airport and onto the plane, and carry wheelchairs and mobility aids free of charge. Asking at least 48 hours before you fly makes sure it’s ready.' },
-          {
-            kind: 'steps',
-            items: [
-              { title: 'Book the help when you book the flight', text: 'Add it in “manage booking” or call the airline. Say whether you can walk short distances, climb steps, or need help to your seat.' },
-              { title: 'Tell them about your wheelchair', text: 'Size, weight and battery type (for powered chairs) so it can be loaded safely. Take off loose parts and carry them on.' },
-              { title: 'Ask for the gate-side return', text: 'You can ask to get your own chair back at the aircraft door rather than at baggage claim.' },
-              { title: 'Hidden disabilities', text: 'Many airports recognise the Sunflower lanyard for autism, anxiety, dementia and other unseen conditions.' },
-            ],
-          },
-          { kind: 'tip', title: 'If something goes wrong', text: 'US airlines must have a Complaints Resolution Official (CRO) on duty. Ask for one at the airport; they can fix problems on the spot.' },
-        ],
-      },
-      {
-        heading: 'Rooms that really work',
-        blocks: [
-          {
-            kind: 'checklist',
-            items: [
-              'Ask for photos of the bathroom: roll-in shower or tub, grab bars, toilet height.',
-              'Check door widths, bed height and whether there’s a step at the entrance.',
-              'Book the accessible room directly with the hotel so it’s guaranteed, not “requested”.',
-              'Old European towns can be cobbled and hilly: check the route from the hotel to transport.',
-            ],
-          },
-        ],
-      },
-    ],
-    tools: [L.airports, L.insurance, L.hotels],
-  },
+  checked('accessible-travel'),
   {
     id: 'pregnant-travel',
     group: 'people',
