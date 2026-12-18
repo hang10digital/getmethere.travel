@@ -1,3 +1,4 @@
+import { CLAIM_SERVICES } from './claim-services';
 import { AIRTAG_AIRLINES, BAG_LIMITS, BAGS_MISHANDLED, BUMP_RATES, DBC_CAPS, DOT_PROMISES, EU_BANDS, EU_REFORM, ON_TIME, RIGHTS_READ, SRC, UK_BANDS } from './passenger-rights';
 import type { TravelHowto } from './travel-howtos';
 
@@ -273,6 +274,8 @@ const delays: TravelHowto = {
           ],
         },
         { kind: 'tip', title: 'Check your flight', text: '[Delay compensation checker](/resources/tools/compensation): your route, airline and delay, against EU, UK and US rules.' },
+        { kind: 'p', text: 'Claiming on the airline’s own form is free. If the airline stalls or says no, a claims company can take it on for a share of the payout (AirHelp 35% including VAT, Compensair 30%), plus a further cut if it goes to court.' },
+        { kind: 'widget', id: 'claim-services' },
       ],
     },
     {
@@ -306,14 +309,14 @@ const delays: TravelHowto = {
             { q: 'How long does a US airline have to refund me?', a: '7 business days to a credit card, 20 days for other payments.' },
             { q: 'Do US airlines pay compensation for delays?', a: 'Not by law, and none promises cash on DOT’s dashboard. Alaska, Hawaiian, JetBlue and Southwest promise a travel credit for delays of 3+ hours they cause; Alaska and Hawaiian add miles.' },
             { q: 'I missed my connection. Am I covered?', a: 'If both flights were on one booking, the airline must get you to your destination. In Europe, compensation is based on how late you reach your final stop.' },
-            { q: 'How do I claim EU261?', a: 'On the airline’s own claim form. It’s free; claim companies take a cut for the same thing. If the airline says no or doesn’t answer within 2 months, go to the national enforcement body.' },
+            { q: 'How do I claim EU261?', a: 'On the airline’s own claim form. It’s free; claims companies like AirHelp (35%) and Compensair (30%) take a share for doing it for you. If the airline says no or doesn’t answer within 2 months, go to the national enforcement body.' },
           ],
         },
       ],
     },
   ],
   tools: [L.compTool, L.bumped, { href: '/how-to/card-trip-protection', icon: 'wallet', title: 'Card trip cover', note: 'Delay cover your card may include.' }],
-  sources: [SRC.refunds, SRC.renumbered, SRC.dashboard, SRC.atcr, SRC.euRights, SRC.ukDelays, SRC.euReform, SRC.euReformNews],
+  sources: [SRC.refunds, SRC.renumbered, SRC.dashboard, SRC.atcr, SRC.euRights, SRC.ukDelays, SRC.euReform, SRC.euReformNews, ...CLAIM_SERVICES.map((c) => c.source)],
 };
 
 // ---------------------------------------------------------------- Lost bags

@@ -11,6 +11,7 @@ import { languagesOf, speaksThere } from '@/lib/languages';
 import { usePassports, usePrivateFacts } from '@/lib/nationality';
 
 import { EntryRow } from './entry-notice';
+import { EsimLinks } from './partner-links';
 
 import { TitledSheet } from './compare-sheet';
 import { ThemedText } from './themed-text';
@@ -47,6 +48,12 @@ function CountryFacts({ code }: { code: string }) {
       <Fact label="Tipping" value={e.tipping} />
       {e.left ? <Fact label="Driving" value="Traffic drives on the left." /> : null}
       {e.emergency ? <Fact label="Emergency" value={e.emergency} /> : null}
+      <View style={{ gap: 2 }}>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
+          Phone data
+        </ThemedText>
+        <EsimLinks code={code} source="trip" max={4} />
+      </View>
     </View>
   );
 }

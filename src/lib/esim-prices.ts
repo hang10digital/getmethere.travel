@@ -16,6 +16,8 @@ export type EsimSeller = {
   plans: EsimPlan[];
   hotspot: string;
   note: string;
+  /** We earn from this seller (Travelpayouts): its row gets a "See plans" link through /api/go. */
+  partner?: boolean;
 };
 
 const UNLIMITED = Infinity;
@@ -25,6 +27,7 @@ export const ESIM_SELLERS: EsimSeller[] = [
     id: 'airalo',
     name: 'Airalo',
     url: 'https://www.airalo.com/europe-esim',
+    partner: true,
     countries: 41,
     plans: [
       { gb: UNLIMITED, days: 3, price: 11 },
@@ -57,6 +60,7 @@ export const ESIM_SELLERS: EsimSeller[] = [
     id: 'saily',
     name: 'Saily',
     url: 'https://saily.com/esim-europe/',
+    partner: true,
     countries: 41,
     plans: [
       { gb: 1, days: 7, price: 4.99 },
@@ -85,7 +89,23 @@ export const ESIM_SELLERS: EsimSeller[] = [
       { gb: UNLIMITED, days: 10, price: 35 },
     ],
     hotspot: 'Yes',
-    note: 'Cheapest fixed-GB packs of the four; unlimited only as 5 or 10 days.',
+    note: 'Low-priced fixed-GB packs; unlimited only as 5 or 10 days.',
+  },
+  {
+    id: 'yesim',
+    name: 'Yesim',
+    url: 'https://yesim.app/regions/europe-esim/',
+    partner: true,
+    countries: 33,
+    plans: [
+      { gb: 1, days: 30, price: 2.75 },
+      { gb: 5, days: 30, price: 10.56 },
+      { gb: 10, days: 30, price: 17.6 },
+      { gb: 20, days: 30, price: 24.2 },
+      { gb: 30, days: 30, price: 30.8 },
+    ],
+    hotspot: 'Yes, no extra charge',
+    note: 'Europe & UK packs shown as discounts off higher list prices, so they may change sooner than most.',
   },
 ];
 

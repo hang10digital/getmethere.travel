@@ -159,6 +159,6 @@ export function claimLink(airlineCode?: string | null): { label: string; url: st
 export const CLAIM_STEPS = [
   'Keep your boarding pass, booking email and receipts for food, hotels and taxis.',
   'Ask the airline staff for the reason for the delay, and write down what they say.',
-  'Claim directly on the airline’s website or by email. It’s free, so you don’t need a claims company that keeps 25 to 35%.',
+  'Claim directly on the airline’s website or by email. It’s free; a claims company does it for you but keeps 30 to 35% of what you’re paid.',
   'If they say no or don’t answer within about 8 weeks, go to the national body for that country (or file a DOT complaint for US flights).',
 ];

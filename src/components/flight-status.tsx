@@ -12,6 +12,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { usePopupEdge } from '@/hooks/use-popup-edge';
 import { airlineCodeOf } from '@/lib/airlines';
 import { useTripFlightStatus } from '@/lib/flight-alerts';
+import { ClaimServices } from '@/components/partner-links';
 import { CLAIM_STEPS, claimLink, flightRights, RULES_CHECKED } from '@/lib/flight-rights';
 import { fmtMins, statusLine, watchKey, type FlightLive } from '@/lib/flight-status';
 import { journey, type Segment } from '@/lib/flight-times';
@@ -205,6 +206,7 @@ export function RightsSheet({ seg, live, airline, onClose }: { seg: Segment; liv
             ))}
           </View>
           {claim ? <Button label={claim.label} onPress={() => open(claim.url)} /> : null}
+          {rules.length ? <ClaimServices source="claims" /> : null}
           <ThemedText type="small" themeColor="textSecondary" style={{ fontSize: 12 }}>
             A plain guide, not legal advice. Rules checked {RULES_CHECKED}; the airline and the official pages have the final word.
           </ThemedText>

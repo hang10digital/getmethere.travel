@@ -336,6 +336,8 @@ const phones: TravelHowto = {
         },
         { kind: 'p', text: 'Supported iPhones can have **two eSIMs active at once**; an iPhone with a SIM tray can use a plastic SIM and an eSIM together. You can’t use a mainland China carrier’s eSIM on a phone bought outside mainland China.' },
         { kind: 'widget', id: 'esim' },
+        { kind: 'p', text: 'Where to buy one: each seller has plans for single countries and regions.' },
+        { kind: 'widget', id: 'esim-sellers' },
       ],
     },
     {
@@ -368,7 +370,7 @@ const phones: TravelHowto = {
   ],
   tools: [
     { href: '/resources/tools/phone-abroad', icon: 'phone', title: 'Phone abroad: roaming vs eSIM', note: 'Your carrier’s cost for the trip next to an eSIM.' },
-    { href: '/how-to/esim-providers', icon: 'wifi', title: 'Travel eSIMs compared', note: 'Airalo, Holafly, Saily and more.' },
+    { href: '/how-to/esim-providers', icon: 'wifi', title: 'Travel eSIMs compared', note: 'Airalo, Saily, Yesim and more.' },
     { href: '/how-to/phone-plans-abroad', icon: 'globe', title: 'Phone plans abroad', note: 'Verizon, AT&T, T-Mobile and Google Fi.' },
   ],
   sources: [
