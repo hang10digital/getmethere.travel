@@ -7,6 +7,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { gearCheck, SPORTS_RULES, type GearKind } from '@/lib/sports-gear';
 
+import { CheckBox } from './tool-frame';
 import { LineIcon } from './line-icon';
 
 const num = (s: string) => Math.max(0, Math.round(Number(s.replace(/[^\d.]/g, '')) || 0));
@@ -38,8 +39,7 @@ export function SportsGearCheck() {
   const lb = num(size.lb);
   const rows = SPORTS_RULES.map((r) => ({ r, c: gearCheck(r.code, length, linear, lb, regional, bag) }));
   return (
-    <View style={[styles.box, { borderColor: theme.backgroundSelected }]}>
-      <ThemedText type="smallBold">Will it fly, and what will it cost?</ThemedText>
+    <CheckBox title="Will it fly, and what will it cost?">
       <ChipRow>
         <Chip label="Surfboard bag" selected={kind === 'surf'} onPress={() => pick('surf')} />
         <Chip label="Ski or snowboard bag" selected={kind === 'ski'} onPress={() => pick('ski')} />
@@ -75,11 +75,10 @@ export function SportsGearCheck() {
       <ThemedText type="small" themeColor="textSecondary">
         Bag prices are for a first or second bag on US flights, paid ahead, with no status or airline card. Where a card or status gives you free bags, a sports bag counted as a checked bag uses one of them.
       </ThemedText>
-    </View>
+    </CheckBox>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, padding: Spacing.four, gap: Spacing.three },
   line: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.two },
 });

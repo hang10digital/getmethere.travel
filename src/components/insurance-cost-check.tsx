@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CheckBox } from '@/components/tool-frame';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -24,8 +25,7 @@ export function InsuranceCostCheck() {
     { label: 'Comprehensive + cancel for any reason', value: range(e.withCfar), note: `Pays ${range(e.cfarBack)} back if you cancel for any reason, 48+ hours before you leave.` },
   ];
   return (
-    <View style={[styles.box, { borderColor: theme.backgroundSelected }]}>
-      <ThemedText type="smallBold">What will travel insurance cost me?</ThemedText>
+    <CheckBox title="What will travel insurance cost me?">
       <View style={styles.q}>
         <ThemedText type="small" themeColor="textSecondary">
           Prepaid, non-refundable trip cost
@@ -62,12 +62,11 @@ export function InsuranceCostCheck() {
       <ThemedText type="small" themeColor="textSecondary">
         Typical prices from Squaremouth’s 2026 figures. Your age, destination and the cover limits you pick move the price.
       </ThemedText>
-    </View>
+    </CheckBox>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, padding: Spacing.four, gap: Spacing.three },
   q: { gap: Spacing.one },
   chips: { gap: Spacing.two, flexWrap: 'wrap' },
   line: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.two, gap: 2 },

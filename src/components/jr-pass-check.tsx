@@ -7,6 +7,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { JR_RIDES, jrPassCheck, yen } from '@/lib/rail-passes';
 
+import { CheckBox } from './tool-frame';
 import { LineIcon } from './line-icon';
 
 /**
@@ -20,8 +21,7 @@ export function JrPassCheck() {
   const week = passes[0];
   const worth = week.saves > 0;
   return (
-    <View style={[styles.box, { borderColor: theme.backgroundSelected }]}>
-      <ThemedText type="smallBold">Is the Japan Rail Pass worth it for my trip?</ThemedText>
+    <CheckBox title="Is the Japan Rail Pass worth it for my trip?">
       <ThemedText type="small" themeColor="textSecondary">
         Count each one-way bullet train ride. Starts with the classic Tokyo, Kyoto, Hiroshima loop.
       </ThemedText>
@@ -46,12 +46,11 @@ export function JrPassCheck() {
       <ThemedText type="small" themeColor="textSecondary">
         Fares are reserved Nozomi seats in regular season. The pass doesn’t cover Nozomi: pass holders ride the Hikari free or buy a Nozomi ticket. Local JR trains you’d take anyway add to the pass’s value.
       </ThemedText>
-    </View>
+    </CheckBox>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, padding: Spacing.four, gap: Spacing.three },
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.three },
   cell: { minWidth: 200, flexGrow: 1, flexBasis: 200, flexShrink: 1 },
   line: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },

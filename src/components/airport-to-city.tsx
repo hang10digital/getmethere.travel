@@ -8,6 +8,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { CITY_AIRPORTS, REGION_LABELS, type CityRegion, type WayMode } from '@/lib/airport-to-city';
 
+import { CheckBox } from './tool-frame';
 import { LineIcon, type LineIconName } from './line-icon';
 
 const ICON: Record<WayMode, LineIconName> = { train: 'train', bus: 'bus', car: 'car', shuttle: 'bus' };
@@ -30,8 +31,7 @@ export function AirportToCity({ start = 'JFK' }: { start?: string }) {
     if (firstIn) setCode(firstIn.code);
   };
   return (
-    <View style={[styles.box, { borderColor: theme.backgroundSelected }]}>
-      <ThemedText type="smallBold">How do I get from the airport into town?</ThemedText>
+    <CheckBox title="How do I get from the airport into town?">
       <Segmented options={REGIONS.map((r) => ({ value: r, label: REGION_LABELS[r] }))} value={region} onChange={pickRegion} accessibilityLabel="Region" />
       <ChipRow>
         {list.map((x) => (
@@ -76,11 +76,10 @@ export function AirportToCity({ start = 'JFK' }: { start?: string }) {
       <Link href={`/airports/${a.code}`}>
         <ThemedText type="linkPrimary">Full {a.name} airport guide</ThemedText>
       </Link>
-    </View>
+    </CheckBox>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, padding: Spacing.four, gap: Spacing.three },
   line: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
 });
