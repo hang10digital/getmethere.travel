@@ -75,6 +75,7 @@ PACKS: dict[str, dict] = {
         'limit': 600,
         'subtype': 'hike',
         'own_town': True,
+        'allow_areas': True,
     },
     'national-parks': {
         'title': 'National parks, worldwide',
@@ -83,6 +84,7 @@ PACKS: dict[str, dict] = {
         'min_links': 8,
         'subtype': 'hike',
         'own_town': True,
+        'allow_areas': True,
     },
     'castles-palaces': {
         'title': 'Castles and palaces, worldwide',
@@ -139,8 +141,9 @@ PACKS: dict[str, dict] = {
 SETTLEMENT = 'wd:Q486972'  # human settlement (cities, towns, villages, CDPs)
 # Not somewhere a traveller can go: wrecks, military bases, labs, reactors, mines, research institutes.
 NOT_VISITABLE = 'wd:Q852190 wd:Q245016 wd:Q483242 wd:Q80877 wd:Q820477 wd:Q31855'
-# Also not one place to visit: whole regions, prefectures and states, and mountain ranges.
-NOT_VISITABLE += ' wd:Q56061 wd:Q46831'
+# Also not one place to visit: whole regions, prefectures and states, and mountain ranges. Parks are
+# protected areas that Wikidata files under these too, so park packs skip this part (allow_areas).
+AREA_TYPES = ' wd:Q56061 wd:Q46831'
 SKIP_TYPES = {
     'Q5',  # a person
     'Q11446', 'Q174736',  # ships, destroyers (they move)
@@ -175,6 +178,12 @@ def http_json(url: str, data: dict | None = None, accept='application/json') -> 
         try:
             with urllib.request.urlopen(req, timeout=180) as r:
                 return json.loads(r.read())
+        except json.JSONDecodeError:
+            # The query service hit its time limit part-way through the reply: the caller splits the query.
+            if attempt >= 1:
+                raise
+            time.sleep(5)
+            continue
         except urllib.error.HTTPError as e:
             if e.code in (429, 500, 502, 503, 504):
                 wait = int(e.headers.get('Retry-After') or 0) or 5 * (attempt + 1)
@@ -280,11 +289,12 @@ SELECT ?item ?label ?desc ?coord ?links ?img ?enwiki (GROUP_CONCAT(DISTINCT ?t; 
     return list(out.values())
 
 
-def drop_settlements(items: list[dict]) -> list[dict]:
+def drop_settlements(items: list[dict], allow_areas: bool = False) -> list[dict]:
     bad: set[str] = set()
+    skip = NOT_VISITABLE + ('' if allow_areas else AREA_TYPES)
     for part in chunks([i['qid'] for i in items], 300):
         vals = ' '.join(f'wd:{q}' for q in part)
-        rows = sparql(f'SELECT DISTINCT ?item WHERE {{ VALUES ?item {{ {vals} }} VALUES ?bad {{ {SETTLEMENT} {NOT_VISITABLE} }} ?item wdt:P31/wdt:P279* ?bad }}')
+        rows = sparql(f'SELECT DISTINCT ?item WHERE {{ VALUES ?item {{ {vals} }} VALUES ?bad {{ {SETTLEMENT} {skip} }} ?item wdt:P31/wdt:P279* ?bad }}')
         bad |= {qid(r['item']) for r in rows}
     return [i for i in items if i['qid'] not in bad and not (i['types'] & SKIP_TYPES) and not re.fullmatch(r'Q\d+', i['name'])]
 
@@ -299,9 +309,10 @@ def resolve_towns(items: list[dict], known_towns: set[str], own_town: bool) -> N
         if not todo:
             break
         nxt: set[str] = set()
-        for part in chunks(todo, 250):
+        def ask(part: list[str]) -> list[dict]:
             vals = ' '.join(f'wd:{q}' for q in part)
-            rows = sparql(f"""
+            try:
+                return sparql(f"""
 SELECT ?x ?p ?pLabel ?settle ?hood ?top ?country ?countryLabel WHERE {{
   VALUES ?x {{ {vals} }}
   ?x wdt:P131 ?p .
@@ -311,6 +322,14 @@ SELECT ?x ?p ?pLabel ?settle ?hood ?top ?country ?countryLabel WHERE {{
   OPTIONAL {{ ?p wdt:P31/wdt:P279* wd:Q10864048 . BIND(1 AS ?top) }}
   OPTIONAL {{ ?p wdt:P17 ?country . ?country rdfs:label ?countryLabel FILTER(lang(?countryLabel) = "en") }}
 }}""")
+            except json.JSONDecodeError:
+                if len(part) < 20:
+                    raise
+                half = len(part) // 2
+                return ask(part[:half]) + ask(part[half:])
+
+        for part in chunks(todo, 250):
+            rows = ask(part)
             for r in rows:
                 x, p = qid(r['x']), qid(r['p'])
                 parent.setdefault(x, [])
@@ -525,7 +544,7 @@ def build(pack_name: str, out_dir: str) -> str:
 
     items = candidates(pack)
     print(f'  {len(items)} candidates', file=sys.stderr)
-    items = drop_settlements(items)
+    items = drop_settlements(items, pack.get('allow_areas', False))
     items.sort(key=lambda i: (-i['links'], i['name']))
     # Same name in the same spot twice (a building and its museum): keep the better known.
     seen: list[dict] = []
