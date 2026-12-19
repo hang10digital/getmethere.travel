@@ -30,7 +30,7 @@ import { Accent, Radius, Spacing } from '@/constants/theme';
 import { useCityTrips } from '@/hooks/use-cities';
 import { useLoad } from '@/hooks/use-load';
 import { useTheme } from '@/hooks/use-theme';
-import { useHideAskBubble } from '@/lib/ask-bubble';
+import { useAskBubbleBar } from '@/lib/ask-bubble';
 import { openPartner } from '@/lib/affiliate';
 import { stayBooking } from '@/lib/place-booking';
 import { hotelStatus } from '@/lib/deals';
@@ -853,11 +853,12 @@ function SimilarStays({ city, self, name, subtype, areas }: { city: City; self: 
 /** Phones: the booking button again, floating at the bottom once the box has scrolled away. */
 function BookBar({ book, name, placeKey }: { book: Book; name: string; placeKey: string }) {
   const theme = useTheme();
-  // The bar takes the bottom of the screen, so the Ask AI bubble steps aside while it shows.
-  useHideAskBubble();
+  // The bar takes the bottom of the screen, so the Ask AI bubble (and Jump to) stack above it while it shows.
+  const [barH, setBarH] = useState(0);
+  useAskBubbleBar(barH);
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.bar, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, paddingBottom: Spacing.three + insets.bottom }]}>
+    <View onLayout={(e) => setBarH(Math.round(e.nativeEvent.layout.height))} style={[styles.bar, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, paddingBottom: Spacing.three + insets.bottom }]}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <ThemedText type="smallBold" numberOfLines={1}>
           {name}

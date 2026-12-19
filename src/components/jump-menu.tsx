@@ -3,6 +3,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTabBarSpace } from '@/components/main-nav';
+import { useAskBubbleBarHeight } from '@/lib/ask-bubble';
 import { SheetGrab, useSwipeDown } from '@/components/swipe-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -66,6 +67,7 @@ function JumpButtonInner() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const tabSpace = useTabBarSpace();
+  const barH = useAskBubbleBarHeight();
   const [count, setCount] = useState(0);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<{ title: string }[]>([]);
@@ -81,7 +83,7 @@ function JumpButtonInner() {
   }, []);
 
   if (Platform.OS !== 'web' || !phone || count < MIN_SECTIONS) return null;
-  const bottom = (tabSpace ? 16 + tabSpace : 16 + insets.bottom) + 64;
+  const bottom = (tabSpace ? 16 + tabSpace : 16 + insets.bottom) + 64 + barH;
 
   return (
     <>
