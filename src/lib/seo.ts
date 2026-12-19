@@ -3,10 +3,12 @@
  * functions that write HTML for crawlers (api/content-page.ts): description length, breadcrumbs and the
  * schema.org (JSON-LD) objects for each kind of page.
  */
+import { SITE_URL } from './site-url';
+
 type Json = Record<string, unknown>;
 
 /** Where absolute URLs point when the caller doesn't say (the app passes window.location.origin). */
-const DEFAULT_ORIGIN = process.env.EXPO_PUBLIC_SITE_URL ?? 'https://getmetheretravel1.vercel.app';
+const DEFAULT_ORIGIN = SITE_URL;
 
 export const SITE = 'getmethere.travel';
 export const SITE_NAME = 'getmethere.travel';

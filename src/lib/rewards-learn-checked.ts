@@ -35,7 +35,7 @@ const SRC = {
   gmail: { label: 'Google: automatically forward Gmail messages', url: 'https://support.google.com/mail/answer/10957' },
   outlook: { label: 'Microsoft: use rules to automatically forward messages', url: 'https://support.microsoft.com/en-us/outlook/mail/use-rules-to-automatically-forward-messages' },
   icloud: { label: 'Apple: set up rules to filter email on iCloud.com', url: 'https://support.apple.com/guide/icloud/set-up-filtering-rules-mm6b1a3f8a/icloud' },
-  rewards: { label: 'Getmethere program guides (each checked against the program’s own pages)', url: 'https://getmetheretravel1.vercel.app/rewards/airlines' },
+  rewards: { label: 'Getmethere program guides (each checked against the program’s own pages)', url: 'https://getmethere.travel/rewards/airlines' },
 };
 
 // ---------------------------------------------------------------- Transfer partners, from rewards-data.ts
