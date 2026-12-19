@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { cacheAuthors } from './api';
 import { citySlug, slug } from './discover';
 import { qaReasonText } from './qa-rules';
-import { supabase } from './supabase';
+import { liveSession, supabase } from './supabase';
 
 export type QaAboutKind = 'city' | 'area' | 'place';
 /** What a question is about: a city, a neighbourhood ("<city>|<area>") or a place ("<city>/<slug>"). */
@@ -202,7 +202,7 @@ export class QaError extends Error {
 
 async function post(body: Record<string, unknown>): Promise<{ id: string; question: string }> {
   if (!supabase) return demoPost(body);
-  const session = (await supabase.auth.getSession()).data.session;
+  const session = (await liveSession());
   let res: Response;
   try {
     res = await fetch('/api/qa', {

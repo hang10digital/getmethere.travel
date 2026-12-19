@@ -6,7 +6,7 @@ import { loadAttachments } from './attachments';
 import { setItemCost } from './budget';
 import { clip, LIMITS } from './limits';
 import type { NewItem } from './store';
-import { supabase } from './supabase';
+import { liveSession, supabase } from './supabase';
 import type { PlanId } from './types';
 
 /**
@@ -175,7 +175,7 @@ export const importForFile = (imports: EmailImport[], attachmentId: string) =>
 /** Reads one of the trip's files with AI. Plans it finds wait as an import (the same card as emails). */
 export async function readFileWithAi(attachmentId: string): Promise<{ importId: string; status: ImportStatus; plans?: number; idDocument?: boolean; renamed?: string | null }> {
   if (!supabase) throw new FileReadError('Reading files with AI needs the live site.');
-  const session = (await supabase.auth.getSession()).data.session;
+  const session = (await liveSession());
   let res: Response;
   try {
     res = await fetch('/api/file-read', {
@@ -203,7 +203,7 @@ let autoTrips: string[] | null = null;
 export async function loadAutoRead(): Promise<string[]> {
   if (autoTrips) return autoTrips;
   if (!supabase) return (autoTrips = []);
-  const user = (await supabase.auth.getSession()).data.session?.user;
+  const user = (await liveSession())?.user;
   const list = user?.user_metadata?.[AUTO_KEY];
   autoTrips = Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
   return autoTrips;
@@ -327,7 +327,7 @@ export async function loadSenderEmails(): Promise<SenderEmail[]> {
 /** Emails a 6-digit code to the address (and adds it as pending). */
 export async function sendSenderCode(email: string) {
   if (!supabase) throw new Error('Extra emails need the live site.');
-  const session = (await supabase.auth.getSession()).data.session;
+  const session = (await liveSession());
   let res: Response;
   try {
     res = await fetch('/api/sender-email', {

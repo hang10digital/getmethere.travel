@@ -6,7 +6,7 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 
-import { supabase } from './supabase';
+import { liveSession, supabase } from './supabase';
 
 export type PriceWatch = {
   itemId: string;
@@ -100,7 +100,7 @@ export async function setWatchOff(tripId: string, itemId: string, off: boolean):
 /** Checks one plan's price now. Returns the line to show. */
 export async function checkPriceNow(tripId: string, itemId: string): Promise<string> {
   if (!supabase) return 'Price checks need the live site.';
-  const session = (await supabase.auth.getSession()).data.session;
+  const session = (await liveSession());
   let res: Response;
   try {
     res = await fetch('/api/price-watch', {

@@ -3,7 +3,7 @@ import type { AskPage } from './ask-bubble';
 import { AiPlanError, localToday } from './ai-trip';
 import { dedupeNotes } from './ask-notes';
 import { getPrefs } from './prefs';
-import { supabase } from './supabase';
+import { liveSession, SIGN_IN_TROUBLE, storedSignIn, supabase } from './supabase';
 
 export { ASK_MESSAGE_MAX, askHref } from './ask-href';
 
@@ -73,7 +73,8 @@ export type AskAnswer = { question: AskMessage; answer: AskMessage; credits?: { 
  * page: the page they asked from (the floating bubble), so the answer can fit it.
  */
 export async function askAi(chatId: string, message: string, regenerate = false, page?: AskPage): Promise<AskAnswer> {
-  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  const session = await liveSession();
+  if (!session && (await storedSignIn())) throw new AiPlanError(SIGN_IN_TROUBLE);
   let res: Response;
   try {
     res = await fetch('/api/ask', {

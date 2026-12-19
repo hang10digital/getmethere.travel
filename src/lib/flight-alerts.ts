@@ -7,7 +7,7 @@ import { Platform } from 'react-native';
 
 import { apiBase } from './affiliate';
 import type { FlightLive } from './flight-status';
-import { supabase } from './supabase';
+import { liveSession, supabase } from './supabase';
 
 export type FlightAlertSettings = {
   enabled: boolean;
@@ -25,7 +25,7 @@ const missing = (m?: string) => !!m && /relation|schema cache|does not exist|fun
 const NEEDS_SQL = 'This needs a database update first: run flight-alerts.sql in the Supabase SQL Editor.';
 
 async function token(): Promise<string | null> {
-  return supabase ? ((await supabase.auth.getSession()).data.session?.access_token ?? null) : null;
+  return (await liveSession())?.access_token ?? null;
 }
 async function call<T>(init: { method?: 'GET' | 'POST'; query?: string; body?: unknown; auth?: boolean }): Promise<T> {
   const t = init.auth ? await token() : null;

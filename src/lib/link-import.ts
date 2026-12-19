@@ -2,7 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 
 import type { ImportStatus } from './email-import';
-import { supabase } from './supabase';
+import { liveSession, supabase } from './supabase';
 
 /**
  * Trip ideas from a link or screenshots (api/link-read.ts): a TikTok or Instagram reel, a YouTube video, a
@@ -49,7 +49,7 @@ export type LinkImportResult = { importId: string; status: ImportStatus; places?
 /** Reads a link or screenshots into the trip. Throws LinkImportError with a message for the traveller. */
 export async function importIdeas(tripId: string, input: { url?: string; images?: Screenshot[] }): Promise<LinkImportResult> {
   if (!supabase) throw new LinkImportError('Importing from links needs the live site.');
-  const session = (await supabase.auth.getSession()).data.session;
+  const session = (await liveSession());
   let res: Response;
   try {
     res = await fetch('/api/link-read', {
