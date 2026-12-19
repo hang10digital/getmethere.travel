@@ -4,7 +4,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } f
 
 import { useBarTight } from '@/components/bar-tight';
 import { LineIcon } from '@/components/line-icon';
-import { useMic } from '@/components/mic-button';
+import { micWide, useMic } from '@/components/mic-button';
 import { ErrorText } from '@/components/ui';
 import { ThemedText } from '@/components/themed-text';
 import { Accent, Spacing } from '@/constants/theme';
@@ -370,7 +370,7 @@ export function PageAiPanel({ covers }: { covers: boolean }) {
     setText(t.slice(0, AI_QUESTION_MAX));
     box.grow();
   };
-  const { mic, listening, error: micError, stop: stopMic } = useMic(text, write, { disabled: info ? (info.handle as PageAiHandle).ai.busy : false, size: 36 });
+  const { mic, listening, wide, error: micError, stop: stopMic } = useMic(text, write, { disabled: info ? (info.handle as PageAiHandle).ai.busy : false, size: 36 });
   if (!info) return null;
   const { ai, placeholder, ideas } = info.handle as PageAiHandle;
   const send = (q = text) => {
@@ -437,7 +437,7 @@ export function PageAiPanel({ covers }: { covers: boolean }) {
           </ThemedText>
         </Pressable>
       ) : null}
-      <View style={[styles.field, styles.panelField, { borderColor: Accent, backgroundColor: theme.backgroundElement }]}>
+      <View style={[styles.field, styles.panelField, { borderColor: Accent, backgroundColor: theme.backgroundElement }, wide && micWide.box]}>
         <TextInput
           ref={input}
           multiline
@@ -459,7 +459,7 @@ export function PageAiPanel({ covers }: { covers: boolean }) {
           editable={!ai.busy}
           placeholder={listening ? 'Listening… say what you want' : r ? 'Narrow it down, or change it…' : placeholder}
           placeholderTextColor={theme.textSecondary}
-          style={[styles.input, styles.panelInput, { color: theme.text, height: box.height }]}
+          style={[styles.input, styles.panelInput, { color: theme.text, height: box.height }, wide && micWide.input]}
           accessibilityLabel={`Ask AI to search ${info.label.replace(/^\S+\s/, '')}`}
         />
         {ai.busy ? null : mic}
