@@ -16,7 +16,7 @@ export const DONE: Record<string, { total: number; done: number; photo?: number 
   'hotel-brand': { total: 21, done: 0, photo: 21 },
   'hotel-sub-brand': { total: 140, done: 0, photo: 24 },
   howto: { total: 54, done: 54 },
-  lounge: { total: 498, done: 0 },
+  lounge: { total: 496, done: 0 },
   news: { total: 29, done: 18 },
   'points-howto': { total: 36, done: 36 },
   rewards: { total: 30, done: 30 },
