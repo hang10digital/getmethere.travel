@@ -97,3 +97,20 @@ export async function liveSession(): Promise<Session | null> {
   }
   return null;
 }
+
+/**
+ * A brand-new session, for when our /api answered "sign in" to a token liveSession() gave us (the token had
+ * expired or been replaced, e.g. after the phone slept or another tab refreshed it). Forces a refresh instead
+ * of trusting the saved one. Null when signed out or the refresh still fails.
+ */
+export async function freshSession(): Promise<Session | null> {
+  if (!supabase || !(await storedSignIn())) return null;
+  (supabase.auth as unknown as { lastRefreshFailure: unknown }).lastRefreshFailure = null;
+  try {
+    const { data } = await supabase.auth.refreshSession();
+    if (data.session) return data.session;
+  } catch {
+    // Fall through to the slower retries.
+  }
+  return liveSession();
+}
