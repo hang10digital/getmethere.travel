@@ -15,13 +15,13 @@ const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateStri
  * departure terminal (terminal-transfers.ts), with the source link and the date we read it. Terminal to terminal
  * only, never gate to gate. Shows nothing where we have no verified facts for the airport.
  *
- * Opens by itself when flight data gives two different terminals we know; otherwise it's a one-line tap target.
+ * Folded by default (Mark: most people won't need it): one tap line, "How to change terminals at ORD ▾", that
+ * opens the facts in place on phones and desktop alike.
  */
 export function ConnectionHelp({ code, inTerminal, outTerminal, fromAbroad = false }: { code: string; inTerminal?: string; outTerminal?: string; fromAbroad?: boolean }) {
   const theme = useTheme();
   const help = connectionHelp(code, inTerminal, outTerminal, fromAbroad);
-  const change = !!help?.from && !!help?.to && help.from !== help.to;
-  const [open, setOpen] = useState(change || fromAbroad);
+  const [open, setOpen] = useState(false);
   if (!help) return null;
   const route = help.from && help.to ? (help.from === help.to ? `both flights use ${help.from}` : `${help.from} → ${help.to}`) : '';
   return (
@@ -35,7 +35,7 @@ export function ConnectionHelp({ code, inTerminal, outTerminal, fromAbroad = fal
         hitSlop={6}>
         <LineIcon name="route" color={Accent} size={14} />
         <ThemedText type="small" style={{ flex: 1, color: Accent, fontWeight: '600' }}>
-          {fromAbroad ? `Connecting at ${code} after customs` : `Changing planes at ${code}`}
+          {fromAbroad ? `How to connect at ${code} after customs` : `How to change terminals at ${code}`}
           {route ? <ThemedText type="small" themeColor="textSecondary">{` · ${route}`}</ThemedText> : null}
         </ThemedText>
         <LineIcon name={open ? 'up' : 'down'} color={theme.textSecondary} size={14} />
