@@ -6,7 +6,7 @@
 import type { LookedUpFlight, LookupAnswer } from '../../api/flight-lookup';
 import { formatCredits } from './ai-trip';
 import { apiBase } from './affiliate';
-import { supabase } from './supabase';
+import { liveSession } from './supabase';
 
 export type { LookedUpFlight, LookupEnd } from '../../api/flight-lookup';
 
@@ -30,7 +30,7 @@ export function lookupFlight(flightNumber: string, date: string): Promise<Lookup
   if (!p) {
     p = (async (): Promise<LookupResult> => {
       try {
-        const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+        const session = await liveSession();
         const q = new URLSearchParams({ number, date });
         const r = await fetch(`${apiBase()}/api/flight-lookup?${q}`, { headers: session ? { authorization: `Bearer ${session.access_token}` } : {} });
         const body = (await r.json().catch(() => ({ flights: [], error: 'failed' }))) as LookupAnswer;

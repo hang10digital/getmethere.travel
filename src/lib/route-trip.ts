@@ -10,7 +10,7 @@ import { localToday } from './local-today';
 import type { NewItem } from './store';
 import type { RouteMode } from './route-facts';
 import { totalNights, type PlanStop } from './route-plan';
-import { supabase } from './supabase';
+import { liveSession } from './supabase';
 
 /** Getting there from home (arrive) or home again (depart): "✈️ San Diego (SAN) · ~11h flight". */
 export type RouteEnd = { mode: RouteMode; place: string; note: string };
@@ -31,7 +31,7 @@ export type AiRoute = {
 
 /** `earlier`: what they asked before in this chat, oldest first (the first is their brief). */
 export async function planRouteWithAi(prompt: string, current: PlanStop[] = [], earlier: string[] = [], details: string[] = []): Promise<AiRoute> {
-  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  const session = await liveSession();
   let res: Response;
   try {
     res = await fetch('/api/plan-route', {

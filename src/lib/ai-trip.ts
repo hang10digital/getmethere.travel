@@ -3,7 +3,7 @@ import { clip, LIMITS } from './limits';
 import { aiSettings, draftCredits, type AiSettings } from './ai-settings';
 import { setItemCost, type ItemCost } from './budget';
 import { addFamilyToTrip, type FamilyMember } from './family';
-import { supabase } from './supabase';
+import { liveSession, SIGN_IN_TROUBLE, storedSignIn, supabase } from './supabase';
 import type { Category, FlightLeg, ItemDetails, ItineraryItem, PlanId } from './types';
 
 /** Plans that include AI trip drafts (keep in step with AI_PLANS in api/plan-trip.ts). */
@@ -291,7 +291,8 @@ export const localToday = () => {
 /** Asks the server to draft a trip. Takes up to a minute or two. */
 /** A new draft, or with revise, the current draft changed as they asked (the chat beside the draft). */
 export async function draftTrip(prompt: string, details?: TripDetails, revise?: { draft: TripDraft; message: string }): Promise<TripDraft> {
-  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  const session = await liveSession();
+  if (!session && (await storedSignIn())) throw new AiPlanError(SIGN_IN_TROUBLE);
   let res: Response;
   try {
     res = await fetch('/api/plan-trip', {

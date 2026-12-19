@@ -3,7 +3,7 @@
  * stronger model keeps only the results that really fit and picks the best few (api/discover-ai.ts).
  */
 import { AiPlanError, localToday } from './ai-trip';
-import { supabase } from './supabase';
+import { liveSession, SIGN_IN_TROUBLE, storedSignIn } from './supabase';
 
 export type DiscoverPage = 'cities' | 'trips' | 'lists' | 'days' | 'flights' | 'hotels' | 'flightpoints' | 'hotelpoints' | 'saved' | 'countries' | 'events' | 'routes';
 
@@ -59,7 +59,8 @@ export const AI_QUESTION_MAX = 300;
 export const AI_JUDGE_MAX = 120;
 
 async function post<T>(body: object): Promise<T> {
-  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  const session = await liveSession();
+  if (!session && (await storedSignIn())) throw new AiPlanError(SIGN_IN_TROUBLE);
   let res: Response;
   try {
     res = await fetch('/api/discover-ai', {

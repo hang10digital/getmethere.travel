@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
-import { supabase } from './supabase';
+import { liveSession, supabase } from './supabase';
 
 /**
  * Voice questions the way Claude's and ChatGPT's apps do it: tap the mic, talk for as long as you like
@@ -158,7 +158,7 @@ export function useVoice(onText: (text: string) => void, onUsedUp: () => void) {
 
   /** One call to the speech model. Pass `preview` for a live piece. */
   const post = async (clip: Blob, preview: boolean) => {
-    const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+    const session = await liveSession();
     const t = take.current;
     const context = preview ? t.said.join(' ').slice(-300) : '';
     return fetch('/api/transcribe', {

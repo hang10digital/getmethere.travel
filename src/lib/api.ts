@@ -21,7 +21,7 @@ import { searchParams } from './explore-search-params';
 import { resetAlerts } from './fare-alerts';
 import { resetNotifications } from './notifications';
 import { resetMessages } from './messages';
-import { isSupabaseConfigured, storedSignIn, supabase } from './supabase';
+import { isSupabaseConfigured, liveSession, storedSignIn, supabase } from './supabase';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import type { NewItem } from './store';
 import type { SocialCounts } from './badges';
@@ -3083,7 +3083,7 @@ export async function rebuildExploreIndex(onProgress: (done: number) => void, sh
   let idle = 0;
   let timeouts = 0;
   while (!shouldStop()) {
-    const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+    const session = await liveSession();
     const res = await fetch('/api/explore-index', { method: 'POST', headers: session ? { authorization: `Bearer ${session.access_token}` } : {} });
     // A call that runs past Vercel's limit (504) keeps every batch it saved, so just go again (a few times).
     if ((res.status === 504 || res.status === 502) && timeouts < 3) {

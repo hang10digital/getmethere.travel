@@ -11,7 +11,7 @@
  */
 import { useEffect, useState } from 'react';
 
-import { supabase } from './supabase';
+import { liveSession, supabase } from './supabase';
 
 /** The paid business plan, per year. Mark's rule: never more than $20 a year. */
 export const BUSINESS_PRICE = 20;
@@ -286,7 +286,7 @@ export class ManualCheck extends Error {}
  * the domain of the place's website on file, so the right code approves the claim by itself.
  */
 export async function sendClaimCode(claimId: string, email: string): Promise<{ to: string; approves: boolean }> {
-  const session = (await db().auth.getSession()).data.session;
+  const session = (await liveSession());
   let res: Response;
   try {
     res = await fetch('/api/business-claim', {

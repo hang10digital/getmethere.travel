@@ -1,6 +1,6 @@
 import { AiPlanError, localToday, type DraftItem } from './ai-trip';
 import type { AskCard } from './ask-cards';
-import { supabase } from './supabase';
+import { liveSession, SIGN_IN_TROUBLE, storedSignIn, supabase } from './supabase';
 
 /** One message in a trip's assistant conversation (trip_ai_messages, ai-assistant.sql). */
 export type AssistantMessage = {
@@ -81,7 +81,8 @@ export type AssistantAnswer = {
 /** Asks the trip assistant. Takes 10-40 seconds. */
 /** regenerate: ask the last question again for a new answer (Try again). */
 export async function askAssistant(tripId: string, message: string, userId: string, regenerate = false, checks: string[] = []): Promise<AssistantAnswer> {
-  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  const session = await liveSession();
+  if (!session && (await storedSignIn())) throw new AiPlanError(SIGN_IN_TROUBLE);
   let res: Response;
   try {
     res = await fetch('/api/trip-assistant', {

@@ -3,7 +3,7 @@
  * (api/email.ts). The default words live in src/lib/email-templates.ts.
  */
 import { apiBase } from './affiliate';
-import { supabase } from './supabase';
+import { liveSession, supabase } from './supabase';
 
 export type TemplateEdit = { key: string; enabled: boolean; subject: string | null; body: string | null; updated_at: string };
 export type EmailKeyStats = { key: string; today: number; d30: number; failed: number; skipped: number; last_at: string | null };
@@ -30,7 +30,7 @@ export const resetTemplate = (key: string) => rpc<void>('admin_reset_email_templ
 export const loadEmailStats = () => rpc<EmailStats>('admin_email_stats');
 
 async function call<T>(method: 'GET' | 'POST', op: string, body?: unknown): Promise<T> {
-  const token = supabase ? ((await supabase.auth.getSession()).data.session?.access_token ?? null) : null;
+  const token = (await liveSession())?.access_token ?? null;
   const res = await fetch(`${apiBase()}/api/email?op=${op}`, {
     method,
     headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
