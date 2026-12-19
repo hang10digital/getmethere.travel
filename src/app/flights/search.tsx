@@ -28,6 +28,7 @@ import { LIVE_FLIGHT_PLANS } from '@/lib/plans';
 import { addItem, createTrip, PlanLimitError } from '@/lib/api';
 import { setItemCost } from '@/lib/budget';
 import { askToJoin } from '@/lib/join-prompt';
+import { SIGN_IN_TROUBLE } from '@/lib/supabase';
 import { usePageMeta } from '@/lib/page-meta';
 
 type Sort = 'best' | 'cheapest' | 'fastest' | 'earliest';
@@ -156,7 +157,11 @@ export default function FlightSearchScreen() {
       ? { from: params.from, to: params.to, depart: params.depart, ret: params.return || undefined, adults: askedAdults, cabin: askedCabin }
       : null;
   const me = useStore(selectCurrentUser);
-  const { loading, answer } = useFlightSearch(requested, me?.id ?? '');
+  // Bumped by "Try again" when the server couldn't confirm a signed-in traveller, so the same search runs again.
+  const [tries, setTries] = useState(0);
+  const { loading, answer } = useFlightSearch(requested, `${me?.id ?? ''}-${tries}`);
+  /** Signed in here, but the server couldn't check the sign-in (not a signed-out visitor). */
+  const signInTrouble = answer?.error === 'sign-in' && !!me;
   // When nothing was found the server shows the nearest date or airport with flights; `asked` is what is on screen.
   const adjusted = requested ? adjustedNote(requested, answer) : null;
   const asked: RouteSearch | null = requested && answer?.flights?.length ? { ...requested, from: answer.from, to: answer.to, depart: answer.depart, ret: answer.return } : requested;
@@ -173,6 +178,8 @@ export default function FlightSearchScreen() {
     if (!v.depart || v.depart < today()) return setProblem('Pick a departure date from today on.');
     if (v.roundTrip && (!v.ret || v.ret < v.depart)) return setProblem('The return date is before the departure date.');
     setProblem(null);
+    // Searching the same thing again re-asks if the last answer was an error (answers with flights are kept).
+    setTries((n) => n + 1);
     rememberSearch(a, b);
     setStops([]);
     setAirline([]);
@@ -328,7 +335,7 @@ export default function FlightSearchScreen() {
             ) : null}
           </FilterBar>
           {/* Phones: no search summary (the form above says it all); only a note when fares aren't live. */}
-          {narrow && !loading && answer?.source === 'live' ? null : (
+          {(narrow && !loading && answer?.source === 'live') || (!loading && answer?.error && !answer.flights?.length) ? null : (
           <ThemedText type="small" themeColor="textSecondary">
             {narrow && !loading
               ? 'Recent fares, so some flights may be missing.'
@@ -380,6 +387,8 @@ export default function FlightSearchScreen() {
               <ThemedText themeColor="textSecondary">
                 {all.length
                   ? 'No flights match these filters.'
+                  : signInTrouble
+                    ? SIGN_IN_TROUBLE
                   : answer?.error === 'sign-in'
                     ? 'Create a free account to search flights.'
                     : answer?.error === 'slow-down'
@@ -388,7 +397,11 @@ export default function FlightSearchScreen() {
                         ? 'Check the airports and dates.'
                         : 'We couldn’t find fares for these dates yet.'}
               </ThemedText>
-              {answer?.error === 'sign-in' ? <Button label="Create a free account" onPress={() => askToJoin({ reason: 'search', resume: () => search() })} /> : null}
+              {signInTrouble ? (
+                <Button label="Try again" onPress={() => setTries((n) => n + 1)} />
+              ) : answer?.error === 'sign-in' ? (
+                <Button label="Create a free account" onPress={() => askToJoin({ reason: 'search', resume: () => search() })} />
+              ) : null}
               {!all.length && answer && !answer.error?.startsWith('bad') && answer.error !== 'sign-in' && answer.error !== 'slow-down' ? (
                 <Button label="See every flight on Aviasales" variant="secondary" onPress={() => openPartner(aviasalesLink(asked), 'flights')} />
               ) : null}
