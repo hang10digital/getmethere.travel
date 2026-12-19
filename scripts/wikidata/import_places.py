@@ -469,6 +469,18 @@ def subtype_of(it: dict, rule: str) -> str:
     return rule
 
 
+# Wikidata's long country names -> the short names in src/lib/places.ts.
+COUNTRY_SHORT = {
+    "People's Republic of China": 'China', 'Republic of Ireland': 'Ireland', 'Czech Republic': 'Czechia',
+    'Kingdom of the Netherlands': 'Netherlands', 'Russian Federation': 'Russia', 'Republic of Korea': 'South Korea',
+    'State of Palestine': 'Palestine', 'Vatican City': 'Italy',
+}
+
+
+def same_country(a: str | None, b: str | None) -> bool:
+    return not a or not b or COUNTRY_SHORT.get(a, a) == COUNTRY_SHORT.get(b, b)
+
+
 def app_town_countries() -> dict[str, str]:
     """Town -> country from the app's own gazetteer (src/lib/places.ts add() lines)."""
     path = os.path.join(HERE, '..', '..', 'src', 'lib', 'places.ts')
@@ -552,7 +564,7 @@ def build(pack_name: str, out_dir: str) -> str:
         where = f"{it.get('region')}|{it.get('country')}"
         theirs = known_country.get(city_key)
         main = max(groups[city_key].items(), key=lambda kv: kv[1])[0]
-        if (theirs and it.get('country') and theirs != it['country'] and not (theirs == 'United States' and it['country'] == 'United States')) or (
+        if not same_country(theirs, it.get('country')) or (
             where != main and groups[city_key][where] < groups[city_key][main] and not by_town.get(city_key)
         ):
             clashes.append(f"{it['name']} ({town}, {it.get('region')}, {it.get('country')})")
@@ -579,7 +591,7 @@ def build(pack_name: str, out_dir: str) -> str:
 
     rows = rows[: pack['limit']]
     if clashes:
-        print(f'  {len(clashes)} left out, town name used elsewhere: ' + '; '.join(clashes[:20]), file=sys.stderr)
+        print(f'  {len(clashes)} left out, town name used elsewhere: ' + '; '.join(clashes), file=sys.stderr)
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, f'catalog-{pack_name}.sql')
     write_sql(path, pack_name, pack, rows)
