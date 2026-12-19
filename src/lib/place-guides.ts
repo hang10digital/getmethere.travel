@@ -239,8 +239,8 @@ export const PLACE_GUIDES: PlaceGuide[] = [
           },
           {
             kind: 'warn',
-            title: 'Buy only from Statue City Cruises',
-            text: 'The park warns that other sellers charge more, or sell boat trips that pass the statue without landing. Book on statuecitycruises.com or call 1-877-LADYTIX (1-877-523-9849).',
+            title: 'Make sure your ticket lands on the island',
+            text: 'Statue City Cruises is the only official seller (statuecitycruises.com, or 1-877-LADYTIX / 1-877-523-9849). Resellers such as Tiqets sell the same ferry ticket but may charge more, and the park warns about boat trips that pass the statue without landing.',
           },
           {
             kind: 'tip',
@@ -412,7 +412,7 @@ export const PLACE_GUIDES: PlaceGuide[] = [
               { q: 'Is the Statue of Liberty in New York or New Jersey?', a: 'Liberty Island is federal land run by the National Park Service, under New York State jurisdiction. Ferries leave from both New York and New Jersey.' },
               { q: 'Can you go up into the torch?', a: 'No. The torch has been closed to visitors since 1916. The highest you can go is the crown.' },
               { q: 'Is there an elevator to the crown?', a: 'No. An elevator goes to the pedestal, but the crown is 162 steps up a narrow spiral staircase.' },
-              { q: 'Do I need a ticket just to see it?', a: 'You can see the statue from the shore at The Battery or Liberty State Park for free. Landing on Liberty Island needs a ferry ticket from Statue City Cruises.' },
+              { q: 'Do I need a ticket just to see it?', a: 'You can see the statue from the shore at The Battery or Liberty State Park for free. Landing on Liberty Island needs a Statue City Cruises ferry ticket, bought from them or a reseller.' },
               { q: 'Is the Statue of Liberty on Ellis Island?', a: 'No. It stands on Liberty Island; Ellis Island, with the immigration museum, is a separate island on the same ferry route.' },
               { q: 'Can I bring a bag?', a: 'Yes onto the islands, after screening. Not into the pedestal or crown: use the 25\u00a2 lockers by the second screening building.' },
             ],

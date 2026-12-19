@@ -61,6 +61,7 @@ import { usePageMeta } from '@/lib/page-meta';
 import { HScroll } from '@/components/hscroll';
 import { SomethingWrong } from '@/components/something-wrong';
 import { PlaceGuideView } from '@/components/place-guide-view';
+import { PlaceFamily } from '@/components/place-family';
 import { placeGuide } from '@/lib/place-guides';
 import { AskTravellers } from '@/components/qa-ui';
 
@@ -439,6 +440,8 @@ export default function PlaceScreen() {
               <InLists placeKey={placeKey} />
             </Section>
           )}
+
+          <PlaceFamily placeKey={placeKey} />
 
           <PlaceFacts g={g} osm={info.osm} category={category} name={name} subtype={subtype} owner={owner} onTap={(kind) => logPlaceEvent(placeKey, kind)} />
 

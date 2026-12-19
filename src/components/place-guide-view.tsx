@@ -5,6 +5,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import type { PlaceGuide } from '@/lib/place-guides';
 
 import { AutoLinkScope, GlanceBox, Rich, sectionId } from './article-ui';
+import { JumpMenu } from './jump-menu';
 import { LearnBlockView } from './learn-ui';
 import { heading, ThemedText } from './themed-text';
 
@@ -23,6 +24,7 @@ const fmtDay = (iso: string) =>
 export function PlaceGuideView({ guide }: { guide: PlaceGuide }) {
   return (
     <AutoLinkScope>
+      <JumpMenu />
       <View style={styles.wrap}>
         <Rich text={guide.blurb} />
         {guide.glance.length ? <GlanceBox facts={guide.glance} twoUp /> : null}
