@@ -3432,3 +3432,14 @@ export async function loadSocialCounts(userId: string): Promise<SocialCounts | n
     photos: num('photos'),
   };
 }
+
+// ---------- Landmark families (place-parts migration) ----------
+
+export type PlaceFamilyRow = { role: 'parent' | 'part'; city_key: string; slug: string; name: string; subtype: string | null; photo_url: string | null };
+
+/** The landmark a place belongs to, and the ways to visit that belong to it. Empty before the SQL runs. */
+export async function loadPlaceFamily(placeKey: string): Promise<PlaceFamilyRow[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await db().rpc('place_family', { p_key: placeKey });
+  return error ? [] : ((data ?? []) as PlaceFamilyRow[]);
+}
