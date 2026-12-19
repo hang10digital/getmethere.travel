@@ -15,7 +15,7 @@ import { countryPath, entryLine } from '@/lib/country-guide';
 import { findAirport } from '@/lib/flight-times';
 import { layoverNeeds, layoverVerdict, SCHENGEN_NOTE, timeInTown, TRANSIT_NOTES, VERDICTS, type Leg } from '@/lib/layover';
 import { usePageMeta } from '@/lib/page-meta';
-import { pickableTerminals, terminalTransfer, TRANSFERS_CHECKED } from '@/lib/terminal-transfers';
+import { connectionHelp, pickableTerminals } from '@/lib/terminal-transfers';
 
 const SCHENGEN = new Set('AT BE CH CZ DE DK EE ES FI FR GR HR HU IS IT LI LT LU LV MT NL NO PL PT SE SI SK BG RO'.split(' '));
 const LEGS = [
@@ -50,7 +50,9 @@ export default function LayoverTool() {
   const terms = airport && detail ? pickableTerminals(airport.code, detail.terminals.map((t) => t.name)) : [];
   const tIn = terms.includes(termIn) ? termIn : '';
   const tOut = terms.includes(termOut) ? termOut : '';
-  const transfer = airport && tIn && tOut ? terminalTransfer(airport.code, tIn, tOut, inUS && arriving === 'international') : null;
+  // Only what the airport's own site says (terminal-transfers.ts). The minutes are our allowance, not the airport's.
+  const help = airport && tIn && tOut ? connectionHelp(airport.code, tIn, tOut, inUS && arriving === 'international') : null;
+  const transfer = help ? { mins: tIn === tOut ? 0 : help.airside ? 15 : 30, step: help.lines.join(' ') } : null;
   const input = { inUS, arriving, leaving, minutes, terminalChange: transfer ? false : terminalChange, separateTickets, transfer: transfer ?? undefined };
   const verdict = VERDICTS[layoverVerdict(input)];
   const { bands, steps } = layoverNeeds(input);
@@ -135,9 +137,11 @@ export default function LayoverTool() {
               />
             ) : null}
             {town && info ? <StorageLine city={info.city} country={info.country} source="guide" airport /> : null}
-            {transfer?.note ? <Callout kind="note" title={`${tIn} → ${tOut}`} text={transfer.note} /> : null}
-            {transfer ? (
-              <Rich small text={`Terminal links ${transfer.source ? `from [${transfer.source.name}](${transfer.source.url}) and ` : 'from '}our ${airport.code} airport guide, checked ${TRANSFERS_CHECKED}. Terminals change: check your boarding pass and the airport signs on the day.`} />
+            {help ? (
+              <Rich
+                small
+                text={`Terminal facts from ${help.sources.map((s) => `[${s.name}](${s.url})`).join(' and ')}, checked ${help.checked}. Terminals and gates change: check your boarding pass and the airport signs on the day.`}
+              />
             ) : null}
             {notes.map((n) => (
               <Callout key={n} kind="warn" title="Transit rules" text={n} />

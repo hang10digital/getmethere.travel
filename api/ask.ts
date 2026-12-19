@@ -22,7 +22,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 
 import { airportInfo, airportPhoto, airportPlace, commonsUrl } from '../src/lib/airport-guide';
-import { TERMINAL_TRANSFERS, TRANSFERS_CHECKED } from '../src/lib/terminal-transfers';
+import { connectionFactsText, connectionHelp, TERMINAL_TRANSFERS } from '../src/lib/terminal-transfers';
 import { isShown, loungeConfidence, withAddedSource } from '../src/lib/data-trust';
 import { GUIDE_SEEDS } from '../src/lib/guides-data';
 import { nextOccurrence, occurrences, rangeLabel, type EventRun } from '../src/lib/event-dates';
@@ -285,8 +285,22 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
     ),
   },
   {
+    name: 'connection_help',
+    description:
+      'How to change terminals when changing planes at an airport, ONLY as the airport\'s own website states it (we hold checked facts for some US hubs). Give the arrival and departure terminals when known (from their trip flights or what they say). Use for "how do I get from terminal 3 to 5 at ORD", "do I go through security again at JFK", "help with my layover". Repeat only the returned facts with the source link; never give gate-to-gate directions, walking routes or times the result doesn\'t state.',
+    input_schema: obj(
+      {
+        airport: s('IATA code where they change planes, e.g. "ORD".'),
+        arriving_terminal: s('Terminal the first flight lands at, e.g. "3", or empty.'),
+        departing_terminal: s('Terminal the next flight leaves from, e.g. "5", or empty.'),
+        from_abroad: { type: 'boolean', description: 'True when the first flight arrives from another country (US customs first).' },
+      },
+      ['airport'],
+    ),
+  },
+  {
     name: 'airport_info',
-    description: 'Facts about an airport by IATA code: name, city, how to get into town, home airlines, for big US hubs which terminals are joined inside security (connections, "do I need to clear security again"), and our checked lounges there with where each one is (terminal, gate, floor). Use for "which lounges are at X", "where is the Centurion lounge at SFO". Returns a ref (a1) for a card.',
+    description: 'Facts about an airport by IATA code: name, city, how to get into town, home airlines, for US hubs whose own website says so, how you change terminals (connections, "do I need to clear security again"), and our checked lounges there with where each one is (terminal, gate, floor). Use for "which lounges are at X", "where is the Centurion lounge at SFO". Returns a ref (a1) for a card.',
     input_schema: obj({ code: s('IATA code, e.g. "SAN".') }, ['code']),
   },
   {
@@ -1225,17 +1239,32 @@ function airportFacts(ctx: Ctx, input: Record<string, unknown>): string {
   const a = airportInfo(str(input.code, 3));
   if (!a) return 'Not an airport we know. Check the code.';
   const ref = refFor(ctx, 'a', { kind: 'airport', code: a.code, name: a.name, place: airportPlace(a), toTown: a.toTown, photo: airportPhoto(a.code) ? commonsUrl(airportPhoto(a.code)!, 960) : undefined });
-  const tt = TERMINAL_TRANSFERS[a.code];
-  // Which terminals are joined inside security, for "do I need to go through security again at X".
-  const terminals = tt
-    ? `Changing terminals (checked ${TRANSFERS_CHECKED}): ${tt.airside.length ? `joined inside security: ${tt.airside.map((g) => g.join(', ')).join('; ')}${tt.inside ? ` (by ${tt.inside})` : ''}. ` : 'no terminals are joined inside security. '}${tt.outside ? `Otherwise leave security, take ${tt.outside} and go through security again. ` : ''}${Object.values(tt.pairNotes ?? {}).join(' ')} Our layover checker works out the time: /resources/tools/layover`
-    : '';
+  // How you change terminals, only from the airport's own site (with source links), for "do I clear security again".
+  const terminals = TERMINAL_TRANSFERS[a.code] ? `${connectionFactsText(a.code)}\nFor their own two terminals use connection_help.` : '';
   // Our checked lounges here, with where in the terminal (gate, floor) when the lounge's own page says so.
   const lounges = BUILT_IN_LOUNGES.filter((l) => l.airport === a.code && isShown('lounge', l.id, loungeConfidence(l)));
   const loungeLines = lounges.length
     ? `Lounges (our page /lounges/<id> for each): ${lounges.map((l) => `${l.name}, ${l.where ?? l.terminal} [/lounges/${l.id}]`).join('; ')}`
     : '';
   return [`${ref} · ${a.name} (${a.code}), ${airportPlace(a)}`, a.summary, a.toTown && `Getting into town: ${a.toTown}`, a.airlines.length ? `Home airlines: ${a.airlines.slice(0, 8).join(', ')}` : '', terminals, loungeLines]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/** Terminal-change facts from the airport's own website, never our guesses. */
+function connectionAnswer(input: Record<string, unknown>): string {
+  const code = str(input.airport, 3).toUpperCase();
+  const none = `We have no facts checked on ${code || 'that airport'}’s own website about changing terminals. Say so plainly, don't guess: tell them to follow the airport's connection signs, check the airport's official website, or ask the airline or airport staff. Never give gate-to-gate directions.`;
+  if (!IATA.test(code)) return 'Give the IATA code of the airport where they change planes.';
+  const h = connectionHelp(code, str(input.arriving_terminal, 20), str(input.departing_terminal, 20), input.from_abroad === true);
+  if (!h) return none;
+  return [
+    `Changing planes at ${code}${h.from && h.to ? `: ${h.from} → ${h.to}` : ''} (from the airport's own website, checked ${h.checked}). Use only these facts:`,
+    ...h.lines.map((l) => `- ${l}`),
+    h.airside ? 'The airport says these terminals are joined inside security.' : '',
+    `Sources to link: ${h.sources.map((x) => `[${x.name}](${x.url})`).join(', ')}`,
+    'End with: terminals and gates can change, so check the boarding pass and the airport signs on the day. No gate-to-gate directions.',
+  ]
     .filter(Boolean)
     .join('\n');
 }
@@ -1290,8 +1319,14 @@ function tripText(t: TripRow, items: ItemRow[], max: number): string {
     .map((i) => {
       const d = i.details ?? {};
       const where = i.category === 'travel' ? [v(d.from), v(d.to)].filter(Boolean).join(' → ') : v(d.location);
+      // Flights: codes, terminals and connecting legs, so connection_help can use the real terminals.
+      const legs = Array.isArray(d.legs) && d.legs.length > 1 ? (d.legs as Record<string, unknown>[]) : [d];
+      const flight =
+        i.subtype === 'flight'
+          ? ` · flights: ${legs.map((l) => `${v(l.flightNumber)} ${v(l.fromCode) || v(l.from)}${v(l.fromTerminal) ? ` T${v(l.fromTerminal)}` : ''} ${v(l.time)} → ${v(l.toCode) || v(l.to)}${v(l.toTerminal) ? ` T${v(l.toTerminal)}` : ''} ${v(l.endTime)}`.replace(/\s+/g, ' ').trim()).join('; ')}`
+          : '';
       const address = v(d.address) || v(d.fromAddress);
-      return `  - ${i.day}${i.sort_time ? ` ${i.sort_time.slice(0, 5)}` : ''} · ${i.category}/${i.subtype} · ${i.title}${where ? ` · ${where}` : ''}${address ? ` · address: ${address}` : ''}${v(d.endDay) ? ` · until ${v(d.endDay)}` : ''}`;
+      return `  - ${i.day}${i.sort_time ? ` ${i.sort_time.slice(0, 5)}` : ''} · ${i.category}/${i.subtype} · ${i.title}${where ? ` · ${where}` : ''}${flight}${address ? ` · address: ${address}` : ''}${v(d.endDay) ? ` · until ${v(d.endDay)}` : ''}`;
     });
   return `${t.title}${t.destination ? ` (${t.destination})` : ''}${t.start_date ? `, ${t.start_date} to ${t.end_date}` : ', no dates yet'}\n${plans.join('\n') || '  (no plans with days yet)'}`;
 }
@@ -1633,6 +1668,8 @@ async function runTool(ctx: Ctx, name: string, input: Record<string, unknown>): 
       return countryInfo(ctx, input);
     case 'airport_info':
       return airportFacts(ctx, input);
+    case 'connection_help':
+      return connectionAnswer(input);
     case 'my_trips':
       return myTrips(ctx, input);
     case 'fare_deals':
