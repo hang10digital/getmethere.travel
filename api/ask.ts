@@ -595,7 +595,7 @@ async function searchTrips(ctx: Ctx, input: Record<string, unknown>): Promise<st
   return lines.join('\n') || 'No public trips match.';
 }
 
-type PlaceRow = { city_key: string; slug: string; name: string; category: string; subtype: string | null; location: string | null; photo_url: string | null; wikidata_id?: string | null };
+type PlaceRow = { city_key: string; slug: string; name: string; category: string; subtype: string | null; location: string | null; photo_url: string | null; wikidata_id?: string | null; part_of?: string | null };
 type Pick = { name: string; category: string; subtype: string | null; location: string | null; hearts: number; trips: number; ups: number; downs: number; mine: boolean };
 
 async function findPlaces(ctx: Ctx, input: Record<string, unknown>): Promise<string> {
@@ -615,12 +615,20 @@ async function findPlaces(ctx: Ctx, input: Record<string, unknown>): Promise<str
   // Slugs and photos for the cards.
   const names = [...new Set(found.map((f) => f.name))].map((n) => `"${n.replace(/["\\]/g, '')}"`).join(',');
   const hidden = await hiddenPlaceKeys();
-  const rows = ((await rest<PlaceRow[]>(ctx.me, `places?select=city_key,slug,name,category,subtype,location,photo_url,wikidata_id&name=in.(${encodeURIComponent(names)})&limit=40`)) ?? []).filter(
+  const rows = ((await rest<PlaceRow[]>(ctx.me, `places?select=city_key,slug,name,category,subtype,location,photo_url,wikidata_id,part_of&name=in.(${encodeURIComponent(names)})&limit=40`)) ?? []).filter(
     (r) => !hidden.has(`${r.city_key}/${r.slug}`),
   );
   const wanted = cityKeyOf(city);
+  // A way to visit a bigger place ("Colosseum, Forum and Palatine") answers through that place, and the
+  // place itself goes first when its name is what they asked for.
+  const rowOf = (f: { name: string }) => rows.find((r) => r.name === f.name && r.city_key === wanted) ?? rows.find((r) => r.name === f.name);
+  const plain = (t: string) => t.toLowerCase().replace(/^the /, '').trim();
+  found = found
+    .filter((f) => !rowOf(f)?.part_of)
+    .sort((a, b) => Number(plain(b.name) === plain(query)) - Number(plain(a.name) === plain(query)));
+  if (!found.length) return `Nothing in our catalog for that in ${city}. Answer from your own knowledge.`;
   const lines = found.map((f) => {
-    const row = rows.find((r) => r.name === f.name && r.city_key === wanted) ?? rows.find((r) => r.name === f.name);
+    const row = rowOf(f);
     const ref = row
       ? refFor(ctx, 'p', {
           kind: 'place',
