@@ -14,6 +14,7 @@ import { removeAttachmentFiles } from './attachments';
 import { buildCities, CITY_STYLES, filterCities, itemIsListed, itemPlaceKey, placeKeyOf, type City, type CityFilters } from './discover';
 import { catalogPlaceOf, itemPlaceName } from './plan-kind';
 import { compile, EMPTY_FILTERS, matches, norm, tripFacts, tripWhen, type Filters, type TripFacts } from './explore';
+import { foldText, nameTier } from './name-rank';
 import { loadGeo } from './geo';
 import { exploreRows, FACTS_VERSION, summarize, type CitySummary } from './explore-index';
 import { ITEM_SELECT, ITEM_SELECT_BASE, itemFromRow, needsItemCodesSql, tripFromRow, type ItemRow } from './trip-rows';
@@ -2786,7 +2787,8 @@ export async function findCities(search: CitySearch, offset = 0, limit = 30): Pr
     const rows = (data ?? []) as CityRow[];
     const order = CITY_STYLES as readonly string[];
     return {
-      cities: rows.map((r) => ({
+      // Already in this order once search-ranking.sql is run; until then this fixes up each page.
+      cities: rankCityHits(search, rows.map((r) => ({
         key: r.city_key,
         name: r.name,
         country: r.country ?? undefined,
@@ -2798,7 +2800,7 @@ export async function findCities(search: CitySearch, offset = 0, limit = 30): Pr
         monthCounts: r.month_counts,
         nights: r.nights,
         hits: r.hits,
-      })),
+      }))),
       total: Number(rows[0]?.total ?? 0),
     };
   }
@@ -2818,7 +2820,31 @@ export async function findCities(search: CitySearch, offset = 0, limit = 30): Pr
   found.sort((a, b) =>
     sort === 'az' ? a.name.localeCompare(b.name) : sort === 'things' ? b.thingCount - a.thingCount : b.tripCount - a.tripCount || b.thingCount - a.thingCount,
   );
-  return { cities: found.slice(offset, offset + limit), total: found.length };
+  return { cities: rankCityHits(search, found).slice(offset, offset + limit), total: found.length };
+}
+
+/**
+ * With a search, cities found by their own name come before cities found through one of their places, and
+ * with the usual sort the closest names come first: the whole name, then names starting with it, a word
+ * starting with it, then anywhere in the name ("lima": Lima, then Limassol, then Mexico City for its
+ * Licorería Limantour). The same order as list_cities() in search-ranking.sql. Stable, so ties keep their order.
+ */
+function rankCityHits(search: CitySearch, cities: CityHit[]): CityHit[] {
+  const q = search.query?.trim();
+  if (!q) return cities;
+  const popular = (search.sort ?? 'popular') === 'popular';
+  const tier = (c: CityHit) => {
+    if (c.hits.length) return 9; // found through its places
+    if (!popular) return 0;
+    const t = nameTier(c.name, q);
+    // "Lima Peru": the name and country together start with the search.
+    if (t > 1 && foldText(`${c.name} ${c.country ?? ''}`).startsWith(foldText(q))) return 1;
+    return t;
+  };
+  return cities
+    .map((c, i) => ({ c, i, t: tier(c) }))
+    .sort((a, b) => a.t - b.t || a.i - b.i)
+    .map((x) => x.c);
 }
 
 /** Every city, from the public trips in the browser (the fallback, and demo mode). */

@@ -27,6 +27,7 @@ import {
 import { COUNTRIES, flag } from '@/lib/countries';
 import { AI_JUDGE_MAX, type AiField } from '@/lib/discover-ai';
 import { MONTH_ORDER } from '@/lib/explore';
+import { nameTier } from '@/lib/name-rank';
 import { usePageMeta } from '@/lib/page-meta';
 import type { Continent } from '@/lib/places';
 import { LookGroup } from '@/components/look-group';
@@ -85,9 +86,17 @@ export default function WorldEventsScreen() {
       return true;
     });
     const rank = (e: CityEvent) => (e.world ? 4 : e.fame);
-    if (s === 'az') return [...list].sort((a, b) => a.name.localeCompare(b.name));
-    if (s === 'big') return upcoming(list, list.length, today).sort((a, b) => rank(b) - rank(a));
-    return upcoming(list, list.length, today);
+    const sorted =
+      s === 'az'
+        ? [...list].sort((a, b) => a.name.localeCompare(b.name))
+        : s === 'big'
+          ? upcoming(list, list.length, today).sort((a, b) => rank(b) - rank(a))
+          : upcoming(list, list.length, today);
+    if (!q) return sorted;
+    // Events named for the search, or in a city or country of that name, before events found only by their venue.
+    const named = (e: CityEvent) =>
+      [e.name, e.cityName ?? e.cityKey, COUNTRY_NAME.get(e.country ?? '') ?? ''].some((x) => nameTier(x, q) < 4);
+    return [...sorted.filter(named), ...sorted.filter((e) => !named(e))];
   };
   const shown = apply(filters, sort);
 

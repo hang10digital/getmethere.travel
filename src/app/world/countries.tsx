@@ -29,6 +29,7 @@ import { bestEntry } from '@/lib/entry-check';
 import { MONTH_ORDER } from '@/lib/explore';
 import { useHomeCode } from '@/lib/flight-home';
 import { usePassports } from '@/lib/nationality';
+import { nameTier } from '@/lib/name-rank';
 import { usePageMeta } from '@/lib/page-meta';
 import type { Continent } from '@/lib/places';
 
@@ -129,6 +130,12 @@ export default function CountriesScreen() {
     else if (s === 'cheap') out.sort((a, b) => budget(a) - budget(b) || b.trips - a.trips);
     else if (s === 'near') out.sort((a, b) => far(a) - far(b));
     else out.sort((a, b) => b.trips - a.trips || b.cities.length - a.cities.length || a.name.localeCompare(b.name));
+    // A search with the usual sort: the closest names first ("ma": Madagascar, Malaysia… before Guatemala),
+    // each tier still busiest first.
+    if (q && s === 'popular') {
+      const tier = new Map(out.map((c) => [c.code, nameTier(c.name, q)]));
+      return out.map((c, i) => ({ c, i })).sort((a, b) => tier.get(a.c.code)! - tier.get(b.c.code)! || a.i - b.i).map((x) => x.c);
+    }
     return out;
   };
   const shown = apply(filters, sort);
