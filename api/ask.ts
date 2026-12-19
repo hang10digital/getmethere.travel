@@ -405,8 +405,23 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: 'change_trip',
     description:
-      'Only when they ask from their own trip page (<their_page> says they can edit it) and want the trip itself changed: add, move, remove or swap plans, fill a gap, change days. Puts a button in the answer that hands the change to the trip assistant, which shows the exact edits for them to apply (with Undo). Describe the change fully in their words plus what you know (days, places).',
+      'Only when they ask from their own trip page (<their_page> says they can edit it) and want the trip itself changed: add, move, remove or swap plans, fill a gap, change days. Puts a button in the answer that hands the change to the trip assistant, which makes it (with Undo all). Describe the change fully in their words plus what you know (days, places).',
     input_schema: obj({ change: s('The change, as a clear instruction, e.g. "Add a sunset sail on day 3 evening, and move the Zoo to day 4 morning".') }, ['change']),
+  },
+  {
+    name: 'new_trip',
+    description:
+      'When they ask you to start, create, make or plan a NEW trip ("plan me a week in Portugal in May with my friend Crystal", "start a trip called Euro summer"). Puts a button in the answer. plan=true opens our AI trip planner with their request and drafts a whole itinerary they review and save (uses Travel credits). plan=false makes an empty trip with just its name (and dates if given) and opens it, for when they only want to start one or will add plans themselves. Never for changes to a trip they are on (use change_trip).',
+    input_schema: obj(
+      {
+        request: s('Their whole request for the planner, in their words plus anything you know (where, when, how long, who, what they like). Empty for an empty trip.'),
+        title: s('A short trip name, e.g. "Summer in France, Spain and Italy".'),
+        plan: { type: 'boolean', description: 'true = draft a full itinerary with the AI planner; false = just create the empty trip.' },
+        start: s('First day YYYY-MM-DD, when they gave exact dates; else empty.'),
+        end: s('Last day YYYY-MM-DD, when they gave exact dates; else empty.'),
+      },
+      ['title', 'plan'],
+    ),
   },
   {
     name: 'show_comparison',
@@ -1361,7 +1376,21 @@ function changeTrip(ctx: Ctx, input: Record<string, unknown>): string {
   if (!ctx.editTrip) return 'They are not on a trip they can edit. Tell them to open the trip and ask there (the Ask AI panel shows "This trip" on trips they plan).';
   if (!change) return 'Say what to change.';
   const ref = refFor(ctx, 'e', { kind: 'tripchange', tripId: ctx.editTrip.id, tripTitle: ctx.editTrip.title, change });
-  return `${ref}: a "Make this change" button for ${ctx.editTrip.title}. Include it in cards; in the reply, say in a sentence what will change and that they can review the edits before they're applied.`;
+  return `${ref}: a "Make this change" button for ${ctx.editTrip.title}. Include it in cards; in the reply, say in a sentence what will change and that the trip assistant makes it, with Undo.`;
+}
+
+/** A button that starts a new trip: the AI planner with their request, or an empty trip made at once. */
+function newTrip(ctx: Ctx, input: Record<string, unknown>): string {
+  const request = str(input.request, 500);
+  const title = str(input.title, 80) || 'New trip';
+  const plan = input.plan === true && request.length >= 5;
+  const day = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
+  const start = day(input.start);
+  const end = day(input.end) && start && day(input.end)! >= start ? day(input.end) : start;
+  const ref = refFor(ctx, 'e', { kind: 'newtrip', request, title, plan, ...(start ? { start, end } : {}) });
+  return plan
+    ? `${ref}: a "Plan this trip" button that opens the AI trip planner with their request and starts drafting (they review it, then save it as a trip; drafts use Travel credits). Include it in cards; in the reply, say so in a sentence.`
+    : `${ref}: a "Create trip" button that makes "${title}" and opens it. Include it in cards; in the reply, say so in a sentence.`;
 }
 
 /** A side-by-side table (shown as a card). Options keep the card of the ref they came with, for a photo. */
@@ -1661,6 +1690,8 @@ async function runTool(ctx: Ctx, name: string, input: Record<string, unknown>): 
       return showComparison(ctx, input);
     case 'change_trip':
       return changeTrip(ctx, input);
+    case 'new_trip':
+      return newTrip(ctx, input);
     default:
       return 'Unknown tool.';
   }
@@ -1696,7 +1727,7 @@ const claimsSearch = (json: string, ctx: Ctx, question: string) => {
 };
 
 /** Cards that answer the question themselves: a live search, directions, a comparison, a trip change. */
-const TOOL_CARD_KINDS = ['flights', 'hotels', 'directions', 'compare', 'tripchange', 'app'] as const;
+const TOOL_CARD_KINDS = ['flights', 'hotels', 'directions', 'compare', 'tripchange', 'newtrip', 'app'] as const;
 /** A question about choosing or exploring places, where city cards help even beside a search. */
 const EXPLORES =
   /\b(where (should|to|can|could|would)|which (city|cities|place|places|town|towns|island|islands|country|countries|destination|destinations)|best (places?|cities|towns|destinations?|islands?|beaches)|(destination|trip|travel|holiday|vacation) ideas?|recommend|suggest|somewhere|anywhere)\b/i;
@@ -2150,7 +2181,7 @@ export async function POST(request: Request): Promise<Response> {
   // or the reply says "I've set up a search" with nothing under it.
   if (!offTopic) {
     for (const [ref, c] of ctx.cards) {
-      if (['flights', 'hotels', 'directions', 'compare', 'tripchange'].includes(c.kind) && !seen.has(ref) && cards.length < MAX_CARDS) {
+      if (['flights', 'hotels', 'directions', 'compare', 'tripchange', 'newtrip'].includes(c.kind) && !seen.has(ref) && cards.length < MAX_CARDS) {
         seen.add(ref);
         cards.push(c);
       }

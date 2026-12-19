@@ -66,7 +66,8 @@ export default function PlanWithAiScreen() {
   const theme = useTheme();
   // ?q= fills the box (the first-run welcome's "Plan Kyoto with AI"); nothing is drafted until they tap.
   // ?route= (a route page or the route builder's ✨ Plan it with AI) starts the brief from that route.
-  const { q, route } = useLocalSearchParams<{ q?: string; route?: string }>();
+  // ?go=1 (Ask AI's "Plan this trip") starts drafting from ?q= straight away.
+  const { q, route, go } = useLocalSearchParams<{ q?: string; route?: string; go?: string }>();
   const [prompt, setPrompt] = useState(() => (q ?? (route ? `A trip along this route: ${route}. ` : '')).slice(0, 500));
   const [draft, setDraft] = useState<TripDraft | null>(null);
   const [busy, setBusy] = useState<'drafting' | 'refining' | 'saving' | null>(null);
@@ -272,7 +273,7 @@ export default function PlanWithAiScreen() {
     setError(null);
     try {
       const coming = myFamily.list.filter((m) => details.family.includes(m.id));
-      const id = await saveDraft(draft, coverUrl, coming, details.friends);
+      const id = await saveDraft(draft, coverUrl, coming, details.friends, prompt);
       router.replace(`/trips/${id}`);
     } catch (e) {
       if (e instanceof PlanLimitError) router.replace('/pricing?show=trips');
@@ -341,68 +342,71 @@ export default function PlanWithAiScreen() {
   if (!draft || briefOpen) {
     // Keyed, so switching between the start page and a draft starts at the top.
     return (
-      <Screen
-        key="start"
-        overlay={
-          // Phones: the details fly up over the page, so it's clear they opened.
-          phone && detailsOpen && busy !== 'drafting' ? (
-            <FlyUpSheet onClose={() => setDetailsOpen(false)} label="Trip details">
-              {detailsPanel}
-            </FlyUpSheet>
-          ) : undefined
-        }>
-        {draft ? (
-          <Pressable onPress={() => setBriefOpen(false)} accessibilityRole="link" style={{ alignSelf: 'flex-start' }} hitSlop={6}>
-            <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>← Back to this draft</ThemedText>
-          </Pressable>
-        ) : null}
-        <AiHero
-          prompt={prompt}
-          onPrompt={setPrompt}
-          max={AI_PROMPT_MAX}
-          chips={chips}
-          detailsOpen={detailsOpen}
-          onDetails={() => setDetailsOpen((o) => !o)}
-          detailCount={detailCount}
-          editing={!!draft}
-          tabs={draft ? undefined : <AiModeTabs current="plan" />}
-          badge={credits ? <CreditsBadge credits={credits} perDraft={perDraft} onDark /> : null}
-          loading={busy === 'drafting' ? <DraftingLoader brief={brief} onHero /> : undefined}
-          action={
-            <View style={[styles.actions, phone && { flexGrow: 1, flexWrap: 'nowrap' }]}>
-              {draft ? <DraftButton label="Cancel" quiet onPress={() => setBriefOpen(false)} disabled={!!busy} /> : null}
-              <DraftButton
-                label={busy === 'drafting' ? 'Planning...' : draft ? `Redraft whole trip · ~${formatCredits(perDraft)}` : '✨ Draft my trip'}
-                onPress={run}
-                disabled={!!busy}
-                block={phone}
-              />
-            </View>
-          }
-        />
-        {detailsOpen && busy !== 'drafting' && !phone ? detailsPanel : null}
-        <ErrorText message={error} />
-        {busy === 'drafting' ? <DraftingDays /> : null}
-        {busy === 'drafting' || draft ? null : (
-          <>
-            {recent.length ? (
-              <RecentDraftCards
-                drafts={recent}
-                onOpen={resume}
-                onRemove={(r) => {
-                  setRecent((all) => all.filter((x) => x.id !== r.id));
-                  void deleteDraft(r.id);
-                }}
-              />
-            ) : null}
-            <AiTripCards />
-            <ExampleCards selected={prompt} onPick={setPrompt} />
-            <HowItWorks />
-            <DraftTips />
-            <QuietLinks />
-          </>
-        )}
-      </Screen>
+      <>
+        {go === '1' && !draft && !briefOpen && allowed && prompt.trim().length >= 5 ? <AutoStart onStart={run} /> : null}
+        <Screen
+          key="start"
+          overlay={
+            // Phones: the details fly up over the page, so it's clear they opened.
+            phone && detailsOpen && busy !== 'drafting' ? (
+              <FlyUpSheet onClose={() => setDetailsOpen(false)} label="Trip details">
+                {detailsPanel}
+              </FlyUpSheet>
+            ) : undefined
+          }>
+          {draft ? (
+            <Pressable onPress={() => setBriefOpen(false)} accessibilityRole="link" style={{ alignSelf: 'flex-start' }} hitSlop={6}>
+              <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>← Back to this draft</ThemedText>
+            </Pressable>
+          ) : null}
+          <AiHero
+            prompt={prompt}
+            onPrompt={setPrompt}
+            max={AI_PROMPT_MAX}
+            chips={chips}
+            detailsOpen={detailsOpen}
+            onDetails={() => setDetailsOpen((o) => !o)}
+            detailCount={detailCount}
+            editing={!!draft}
+            tabs={draft ? undefined : <AiModeTabs current="plan" />}
+            badge={credits ? <CreditsBadge credits={credits} perDraft={perDraft} onDark /> : null}
+            loading={busy === 'drafting' ? <DraftingLoader brief={brief} onHero /> : undefined}
+            action={
+              <View style={[styles.actions, phone && { flexGrow: 1, flexWrap: 'nowrap' }]}>
+                {draft ? <DraftButton label="Cancel" quiet onPress={() => setBriefOpen(false)} disabled={!!busy} /> : null}
+                <DraftButton
+                  label={busy === 'drafting' ? 'Planning...' : draft ? `Redraft whole trip · ~${formatCredits(perDraft)}` : '✨ Draft my trip'}
+                  onPress={run}
+                  disabled={!!busy}
+                  block={phone}
+                />
+              </View>
+            }
+          />
+          {detailsOpen && busy !== 'drafting' && !phone ? detailsPanel : null}
+          <ErrorText message={error} />
+          {busy === 'drafting' ? <DraftingDays /> : null}
+          {busy === 'drafting' || draft ? null : (
+            <>
+              {recent.length ? (
+                <RecentDraftCards
+                  drafts={recent}
+                  onOpen={resume}
+                  onRemove={(r) => {
+                    setRecent((all) => all.filter((x) => x.id !== r.id));
+                    void deleteDraft(r.id);
+                  }}
+                />
+              ) : null}
+              <AiTripCards />
+              <ExampleCards selected={prompt} onPick={setPrompt} />
+              <HowItWorks />
+              <DraftTips />
+              <QuietLinks />
+            </>
+          )}
+        </Screen>
+      </>
     );
   }
 
@@ -1125,3 +1129,16 @@ const styles = StyleSheet.create({
   ideasHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: 16, padding: Spacing.two, paddingHorizontal: Spacing.three },
   dayTitle: { fontSize: 18, lineHeight: 24, fontWeight: '800' },
 });
+
+/** Starts the first draft once, when the page was opened to plan straight away (Ask AI's "Plan this trip"). */
+function AutoStart({ onStart }: { onStart: () => void }) {
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current) return;
+    done.current = true;
+    setTimeout(onStart, 0);
+    // Once per page visit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
+}

@@ -7,6 +7,11 @@ export type AskCard =
   | { kind: 'sources'; from: string[] }
   /** Hands a change to the trip assistant on that trip (it shows the edits to apply, with Undo). */
   | { kind: 'tripchange'; tripId: string; tripTitle: string; change: string }
+  /**
+   * Starts a new trip: `plan` opens the AI planner with the request filled in and drafting straight away;
+   * an empty trip (just a name, maybe dates) is made at once and opened.
+   */
+  | { kind: 'newtrip'; request: string; title: string; plan: boolean; start?: string; end?: string }
   /** A side-by-side table: options (with a photo and page when we know them) and rows of short cells. */
   | { kind: 'compare'; title: string; options: { name: string; photo?: string; path?: string }[]; rows: { label: string; values: string[] }[]; verdict?: string }
   /** A city page of ours (/places/<city>): its photo, how many trips go there and things to do. */

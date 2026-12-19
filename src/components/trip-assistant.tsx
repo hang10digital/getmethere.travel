@@ -298,7 +298,8 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
       trip.id,
       to === 'ideas' ? { ...input, day: null, time: null, details: { ...input.details, ...(input.day ? { ideaDay: input.day } : {}) } } : input,
     );
-    if (d.flight?.price) await setItemCost(trip.id, newId, { amount: d.flight.price, currency: d.flight.currency, perPerson: false }).catch(() => undefined);
+    const price = d.flight?.price ? { amount: d.flight.price, currency: d.flight.currency } : d.stayPrice ? { amount: d.stayPrice.total, currency: d.stayPrice.currency } : null;
+    if (price) await setItemCost(trip.id, newId, { ...price, perPerson: false }).catch(() => undefined);
     flashPlan(trip.id, newId);
     return () => deleteItem(trip.id, newId);
   };
@@ -455,7 +456,8 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
         await deleteItem(trip.id, item.id);
       }
       const newId = await addItem(trip.id, next);
-      if (c.with.flight?.price) await setItemCost(trip.id, newId, { amount: c.with.flight.price, currency: c.with.flight.currency, perPerson: false }).catch(() => undefined);
+      const price = c.with.flight?.price ? { amount: c.with.flight.price, currency: c.with.flight.currency } : c.with.stayPrice ? { amount: c.with.stayPrice.total, currency: c.with.stayPrice.currency } : null;
+      if (price) await setItemCost(trip.id, newId, { ...price, perPerson: false }).catch(() => undefined);
       flashPlan(trip.id, newId);
       return remember(async () => {
         await deleteItem(trip.id, newId);

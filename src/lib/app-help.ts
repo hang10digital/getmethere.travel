@@ -583,8 +583,8 @@ const ALL_HELP: AppHelp[] = [
     group: 'ai',
     path: '/ask',
     where: 'The ✨ bubble on every page, or ✨ AI in the top bar',
-    how: 'Ask any travel question and get answers with real trips, places, flights and hotels from getmethere. Questions about using the app are free.',
-    keywords: ['ask ai', 'ai chat', 'chatbot', 'assistant', 'ask a question', 'ai bubble'],
+    how: 'Ask any travel question and get answers with real trips, places, flights and hotels from getmethere. It can also start a trip: “plan a week in Portugal in May” gives a Plan this trip button (the AI planner drafts it), and “start a trip called Euro summer” makes an empty trip and opens it. Questions about using the app are free.',
+    keywords: ['ask ai', 'ai chat', 'chatbot', 'assistant', 'ask a question', 'ai bubble', 'start a trip with ai', 'create trip from chat'],
     ask: 'What can Ask AI do?',
   },
   {

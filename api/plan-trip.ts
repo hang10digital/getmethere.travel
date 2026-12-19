@@ -17,6 +17,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 
 import { fillFlights, flightPrefs, groundProblems, MAX_DRAFT_SEARCHES, type FillResult } from './_draft-flights';
+import { fillStayPrices } from './_draft-stays';
 import { aiBegin, aiClient, aiFinish, aiModel, creditsFor, friendLine, runClaude, communityPicks, fallbackOptions, detailLines, familyLine, ITEM_RULES, ITEM_SCHEMA, linkPlaces, MAX_PROMPT, recordCandidates, minDraftCredits, placesIn, reply, rest, SCOPE_RULES, signedInUser, type AiRun, type ChatTurn, type DraftItem, type Me, type TripDraft } from './_ai';
 
 const SCHEMA = {
@@ -204,14 +205,20 @@ async function draftTrip(user: Me, run: AiRun, model: string, prompt: string, bo
     // around their real times and swap any drive or bus that can't really be done (api/_draft-flights.ts).
     const followable = await makeFollowable(user, run, prompt, today, parsed.items, current?.items, body.details, startedAt, parsed.travellers).catch(() => null);
     const items = followable?.items ?? parsed.items;
-    const extra = followable?.fill.summary ? ` ${followable.fill.summary}${followable.refit ? ' I moved a few plans to fit the real flight times.' : ''}` : '';
+    // Hotel prices for the stays (Stay22): a stay that's the same as before keeps the price it had.
+    for (const i of items) {
+      const was = (current?.items ?? []).find((b) => b?.category === 'stay' && b.title === i.title && b.day === i.day && b.endDay === i.endDay && b.stayPrice);
+      if (i.category === 'stay' && was?.stayPrice) i.stayPrice = was.stayPrice;
+    }
+    await linkPlaces(user, { items }).catch(() => undefined);
+    const stayNote = await fillStayPrices(items.filter((i) => !i.stayPrice), partySize(body.details, parsed.travellers)).catch(() => '');
+    const extra = `${followable?.fill.summary ? ` ${followable.fill.summary}${followable.refit ? ' I moved a few plans to fit the real flight times.' : ''}` : ''}${stayNote ? ` ${stayNote}` : ''}`;
     const draft: TripDraft = {
       title: parsed.title,
       summary: parsed.summary,
       items,
       chat: [...(revising ? [...chat, { role: 'user' as const, content: ask }] : []), { role: 'assistant' as const, content: `${said}${extra}`.slice(0, MAX_TURN * 2) }].slice(-MAX_CHAT),
     };
-    await linkPlaces(user, draft).catch(() => undefined);
     // Places we don't have yet become candidates for the catalog (place-candidates.sql, api/promote-places.ts).
     await recordCandidates(user, draft.items).catch(() => undefined);
     // The fit pass (when it ran) is part of this draft: one charge for both.
@@ -225,6 +232,16 @@ async function draftTrip(user: Me, run: AiRun, model: string, prompt: string, bo
   }
 }
 
+/**
+ * Everyone going, for fares and hotel prices: the Trip details' numbers, the travel friends picked there, or
+ * people their message brings along ("with my friend Crystal"), whichever is most (up to 9, the search's limit).
+ */
+function partySize(details: unknown, travellers?: number) {
+  const friends = details && typeof details === 'object' && Array.isArray((details as { friends?: unknown }).friends) ? (details as { friends: unknown[] }).friends.length : 0;
+  const said = typeof travellers === 'number' && Number.isFinite(travellers) ? Math.round(travellers) : 0;
+  return Math.min(9, Math.max(flightPrefs(details).adults, 1 + friends, said));
+}
+
 /** Longest the whole request may run before we skip the fit pass (the Vercel function stops at 300s). */
 const FIT_DEADLINE_MS = 250_000;
 
@@ -235,11 +252,7 @@ const FIT_DEADLINE_MS = 250_000;
  */
 async function makeFollowable(user: Me, run: AiRun, prompt: string, today: string, raw: DraftItem[], before: unknown, details: unknown, startedAt: number, travellers?: number) {
   const prefs = flightPrefs(details);
-  // Fares for everyone going: the Trip details' numbers, the travel friends picked there, or people their
-  // message brings along ("with my friend Crystal"), whichever is most (up to 9, the search's limit).
-  const friends = details && typeof details === 'object' && Array.isArray((details as { friends?: unknown }).friends) ? (details as { friends: unknown[] }).friends.length : 0;
-  const said = typeof travellers === 'number' && Number.isFinite(travellers) ? Math.round(travellers) : 0;
-  prefs.adults = Math.min(9, Math.max(prefs.adults, 1 + friends, said));
+  prefs.adults = partySize(details, travellers);
   const previous = Array.isArray(before) ? (before as DraftItem[]).filter((i) => i && typeof i === 'object') : [];
   const items = raw.map((i) => ({ ...i }));
   const fill: FillResult = await fillFlights(user, items, prefs, { before: previous });

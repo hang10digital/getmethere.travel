@@ -247,6 +247,8 @@ export type DraftItem = {
   extra?: Partial<Pick<ItemDetails, (typeof EXTRA_KEYS)[number]>>;
   /** The trip assistant: a poll this plan is an option in (its name); options with the same name share one poll. */
   poll?: string;
+  /** Hotel stays: today's price for these nights from Stay22 (api/_draft-stays.ts), when the hotel was found. */
+  stayPrice?: { total: number; currency: string; nights: number; link: string; checkedAt: string };
 };
 
 /** The only keys a DraftItem's `extra` may set on the saved plan. */
@@ -382,6 +384,7 @@ export function draftCosts(draft: TripDraft): Map<string, ItemCost> {
     .filter((d) => d.title.trim())
     .forEach((d, n) => {
       if (d.flight) out.set(`draft-${n}`, { itemId: `draft-${n}`, tripId: 'draft', amount: d.flight.price, currency: d.flight.currency, perPerson: false });
+      else if (d.stayPrice) out.set(`draft-${n}`, { itemId: `draft-${n}`, tripId: 'draft', amount: d.stayPrice.total, currency: d.stayPrice.currency, perPerson: false });
     });
   return out;
 }
@@ -404,6 +407,8 @@ export async function saveDraft(
   family: Pick<FamilyMember, 'id' | 'ownerId'>[] = [],
   /** Travel friends picked under Travelling with: they're invited to the new trip (they answer Going or not). */
   friends: string[] = [],
+  /** What they asked the planner for, so the trip assistant starts with the conversation. */
+  prompt = '',
 ): Promise<string> {
   const trip = await createTrip({ title: clip(draft.title, LIMITS.tripTitle), visibility: 'private', coverEmoji: '✨', coverUrl, destination: mainPlace(draft) });
   for (const d of draft.items) {
@@ -411,6 +416,8 @@ export async function saveDraft(
     const id = await addItem(trip.id, draftInput(d));
     // A real flight's fare goes in the trip budget, like + Add to trip from Flights → Search.
     if (d.flight && id) await setItemCost(trip.id, id, { amount: d.flight.price, currency: d.flight.currency, perPerson: false }).catch(() => undefined);
+    // Today's hotel price (Stay22) goes in the budget too, as a starting figure.
+    else if (d.stayPrice && id) await setItemCost(trip.id, id, { amount: d.stayPrice.total, currency: d.stayPrice.currency, perPerson: false }).catch(() => undefined);
   }
   // The family members picked in Trip details come along on the new trip.
   await addFamilyToTrip(trip.id, family);
@@ -422,8 +429,38 @@ export async function saveDraft(
   if (supabase) {
     await supabase.from('trips').update({ made_with_ai: true }).eq('id', trip.id).then(() => undefined, () => undefined);
     if (draft.id) await supabase.from('ai_drafts').update({ trip_id: trip.id }).eq('id', draft.id).then(() => undefined, () => undefined);
+    await carryChat(trip.id, prompt, draft.chat ?? []).catch(() => undefined);
   }
   return trip.id;
+}
+
+/**
+ * The planner conversation goes with the trip: the request and the last turns of its chat become the first
+ * messages of the trip assistant (trip_ai_messages), so "Crystal hates early mornings" doesn't need saying again.
+ * One at a time, so they keep their order.
+ */
+async function carryChat(tripId: string, prompt: string, chat: { role: 'user' | 'assistant'; content: string }[]) {
+  if (!supabase) return;
+  const me = (await supabase.auth.getUser()).data.user?.id;
+  if (!me) return;
+  const turns = [
+    ...(prompt.trim() ? [{ role: 'user' as const, content: prompt.trim() }] : []),
+    ...chat.filter((t) => t.content?.trim()).slice(-10),
+  ];
+  if (!turns.length) return;
+  for (const t of turns) {
+    const { error } = await supabase
+      .from('trip_ai_messages')
+      .insert({ trip_id: tripId, role: t.role, content: t.content.trim().slice(0, 1500), user_id: t.role === 'user' ? me : null, suggestions: [] });
+    if (error) return;
+  }
+  await supabase.from('trip_ai_messages').insert({
+    trip_id: tripId,
+    role: 'assistant',
+    content: 'That’s our planning chat so far, and I’ll keep it in mind. Ask me anything about this trip, or tell me what to change.',
+    user_id: null,
+    suggestions: [],
+  });
 }
 
 /** One AI plan in the shape addItem takes. */

@@ -144,7 +144,7 @@ const shareId = () => {
 export async function shareAnswer(question: string, answer: AskMessage): Promise<string> {
   if (!supabase) throw new Error('Sharing needs the live database.');
   const id = shareId();
-  const { error } = await supabase.from('ai_ask_shares').insert({ id, question: question.slice(0, 1000) || 'A travel question', reply: answer.content.slice(0, 8000), cards: answer.cards.filter((c) => c.kind !== 'tripchange') });
+  const { error } = await supabase.from('ai_ask_shares').insert({ id, question: question.slice(0, 1000) || 'A travel question', reply: answer.content.slice(0, 8000), cards: answer.cards.filter((c) => c.kind !== 'tripchange' && c.kind !== 'newtrip') });
   if (error) throw new Error(/ai_ask_shares|schema cache/.test(error.message) ? 'Sharing answers needs a quick database update first (ask-ai-v2.sql).' : 'Couldn’t make a link. Try again.');
   return id;
 }

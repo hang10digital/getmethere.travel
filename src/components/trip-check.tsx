@@ -5,7 +5,10 @@ import { ThemedText } from '@/components/themed-text';
 import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { geocode } from '@/lib/geocode';
-import { checkTrip, unknownPlaces, type ExtraCoords, type TripIssue } from '@/lib/trip-check';
+import { checkTrip, hoursIssues, hoursWanted, unknownPlaces, type ExtraCoords, type TripIssue } from '@/lib/trip-check';
+import { usePlaceCoords } from '@/lib/place-coords';
+import { localToday } from '@/lib/local-today';
+import { formatTime } from '@/lib/prefs-core';
 import type { ItineraryItem } from '@/lib/types';
 
 /**
@@ -27,7 +30,17 @@ export function useTripCheck(items: ItineraryItem[]): TripIssue[] {
       live = false;
     };
   }, [sig]);
-  return useMemo(() => checkTrip(items, extra), [items, extra]);
+  // Opening hours from OpenStreetMap for timed places (looked up one a second, kept in the browser).
+  const wanted = useMemo(() => hoursWanted(items, localToday()), [items]);
+  const found = usePlaceCoords(wanted);
+  const hoursKey = wanted.map((w) => found[w.key]?.hours ?? '').join('|');
+  return useMemo(() => {
+    const hours: Record<string, string | undefined> = {};
+    for (const w of wanted) hours[w.key] = found[w.key]?.hours;
+    return [...checkTrip(items, extra), ...hoursIssues(items, hours, (t) => formatTime(t))];
+    // hoursKey stands for the hours found so far.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, extra, hoursKey]);
 }
 
 const IGNORED_KEY = 'getmethere-trip-check-ignored';
@@ -85,7 +98,7 @@ export function useHiddenCheck(tripId: string): [Set<string>, (ids: string[]) =>
   return [hidden, hide];
 }
 
-const ICONS: Record<TripIssue['kind'], string> = { stay: '🛏️', gap: '🧭', clash: '⏰', connection: '✈️', overstay: '🗓️', transit: '✈️', double: '🛏️', airport: '🛫', arrival: '🌙', home: '🏠', car: '🚙', todo: '☑️', entry: '🛂', drive: '🚗', health: '💉' };
+const ICONS: Record<TripIssue['kind'], string> = { stay: '🛏️', gap: '🧭', clash: '⏰', connection: '✈️', overstay: '🗓️', transit: '✈️', double: '🛏️', airport: '🛫', arrival: '🌙', home: '🏠', car: '🚙', todo: '☑️', entry: '🛂', drive: '🚗', health: '💉', hours: '🕒' };
 
 /**
  * The Trip check card: what's missing or won't work, each with its own fixes (`actions`), plus an optional

@@ -43,7 +43,7 @@ export const ITEM_RULES = `How to fill each item:
 - Flights: "from" and "to" are the city plus its main airport code, e.g. "Los Angeles (LAX)", "Bali (DPS)". One flight item per journey, even with connections. The app looks up a real flight for each one afterwards, so give a realistic departure time and a realistic arrival for the whole journey including connections (San Diego to Bali is about 20-24 hours with one or two stops; London to New York about 8 hours nonstop). Never name an airline or flight number, and never say nonstop, direct or how many stops, in the title or notes.
 - Ground and sea travel (train, bus, car = driving, ferry) must be a journey that really exists: a real road, rail line or ferry route, with realistic times. No driving or buses across sea without a car ferry, between continents, or more than about 8 hours at the wheel in a day (split a long road trip with an overnight stop). Name the real operator or service when there is a well-known one ("Shinkansen Nozomi", "Fast boat from Padang Bai"), and use typical times, as timetables are often not out yet.
 - category stay (hotel, hostel, rental, camping): title is a real, well-reviewed place to stay or a clear description ("Machiya townhouse in Gion"). day = check-in, endDay = check-out. location = city.
-- category activity (hike, tour, food, beach, museum, nightlife, other): title names a real place when there is one ("Fushimi Inari at sunrise", "Lunch at Nishiki Market"). location = city or town. time when it matters.
+- category activity (hike, tour, food, beach, museum, nightlife, other): title names a real place when there is one ("Fushimi Inari at sunrise", "Lunch at Nishiki Market"). location = city or town. time when it matters. Mind usual opening days and hours: many museums shut one weekday (often Monday; the Louvre on Tuesday), markets keep their own days, and restaurants open for dinner around 18:00-19:00 (later in Spain). Never put a place on a day or at a time it's usually closed.
 - category other: car-rental, reservation or note. A car-rental: title = company or "Rental car", location = pick-up place (airport with its code), day/time = pick-up, endDay/endTime = drop-off.
 - notes: one short, useful tip (booking ahead, best time, what to bring). Empty if nothing useful.
 - Use "" for any field that doesn't apply. Dates are YYYY-MM-DD, times HH:MM (24h).`;
@@ -117,6 +117,8 @@ export type DraftItem = {
   extra?: DraftExtra;
   /** The trip assistant: a poll this plan is an option in (its name); options with the same name share one poll. */
   poll?: string;
+  /** Hotel stays: today's price for these nights from Stay22 (api/_draft-stays.ts), when the hotel was found. */
+  stayPrice?: { total: number; currency: string; nights: number; link: string; checkedAt: string };
 };
 
 /** What DraftItem.extra may carry: only these keys are ever saved from it (src/lib/ai-trip.ts itemDetails). */

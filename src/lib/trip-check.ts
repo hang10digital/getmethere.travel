@@ -6,6 +6,7 @@ import { placeOf } from './geo';
 import { isCarRental } from './item-types';
 import { formatTime } from './prefs-core';
 import { airportCoords } from './airport-coords';
+import { minKey, openAt } from './opening-hours';
 import type { ItineraryItem } from './types';
 import './geo-now';
 
@@ -30,7 +31,7 @@ import './geo-now';
 export type TripIssue = {
   /** Stable for the same problem, so a dismissed one stays dismissed. */
   id: string;
-  kind: 'stay' | 'gap' | 'clash' | 'connection' | 'overstay' | 'transit' | 'double' | 'airport' | 'arrival' | 'home' | 'car' | 'todo' | 'entry' | 'drive' | 'health';
+  kind: 'stay' | 'gap' | 'clash' | 'connection' | 'overstay' | 'transit' | 'double' | 'airport' | 'arrival' | 'home' | 'car' | 'todo' | 'entry' | 'drive' | 'health' | 'hours';
   /** problem: something will go wrong on the trip. tip: worth a look. */
   level: 'problem' | 'tip';
   title: string;
@@ -587,6 +588,44 @@ export function permitIssues({ idp, yellowFever }: { idp: IdpAnswer[]; yellowFev
       ask: '',
       link: { label: 'Health entry rules', url: '/how-to/health-entry-rules' },
       country: c,
+    });
+  }
+  return out;
+}
+
+/** Activities whose opening hours are worth checking: places with doors, not hikes or beaches. */
+const HOURS_KINDS = new Set(['food', 'museum', 'tour', 'nightlife', 'other', 'reservation']);
+
+/** The plans to look up opening hours for (timed, dated, from today on), with the name and town to search. */
+export function hoursWanted(items: Item[], today: string): { key: string; name: string; town: string }[] {
+  return items
+    .filter((i) => i.day && i.time && i.day >= today && (i.category === 'activity' || i.subtype === 'reservation') && HOURS_KINDS.has(i.subtype) && !i.details.idea)
+    .map((i) => ({ key: i.id, name: (i.details.placeName || i.title.replace(/^.*\b(at|in)\s+/i, '')).trim(), town: (i.details.location ?? '').split(',')[0].trim() }))
+    .filter((p) => p.name.length >= 3 && p.town)
+    .slice(0, 30);
+}
+
+/**
+ * Plans at a time the place is shut, from its OpenStreetMap opening hours ("Tu-Su 10:00-18:00"): the museum
+ * on its closed Monday, dinner before the kitchen opens. Places whose hours we can't read fully never warn.
+ */
+export function hoursIssues(items: Item[], hours: Record<string, string | undefined>, fmt: (t: string) => string = (t) => t): TripIssue[] {
+  const out: TripIssue[] = [];
+  for (const i of items) {
+    const raw = hours[i.id];
+    if (!raw || !i.day || !i.time) continue;
+    const check = openAt(raw, i.day, i.time.slice(0, 5));
+    if (!check || check.open) continue;
+    const when = check.opens != null ? `It opens at ${fmt(minKey(check.opens))} that day.` : check.closes != null ? `It shuts at ${fmt(minKey(check.closes))} that day.` : 'It’s closed all that day.';
+    out.push({
+      id: `hours:${i.id}:${i.day}:${i.time.slice(0, 5)}`,
+      kind: 'hours',
+      level: 'problem',
+      title: `${i.title} looks closed then`,
+      detail: `${when} Opening hours from OpenStreetMap (${raw.slice(0, 60)}), so check before you go.`,
+      day: i.day,
+      itemIds: [i.id],
+      ask: `"${i.title}" on ${i.day} at ${i.time.slice(0, 5)} looks closed then (opening hours: ${raw.slice(0, 80)}). Move it to a time or day it's open, keeping the rest of the day sensible.`,
     });
   }
   return out;

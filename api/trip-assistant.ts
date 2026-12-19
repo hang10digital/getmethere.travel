@@ -35,6 +35,7 @@ import {
   type Me,
 } from './_ai';
 import { fillFlights, flightPrefs } from './_draft-flights';
+import { fillStayPrices } from './_draft-stays';
 import { lookupFlightNumber } from './flight-lookup';
 import { cityOf } from '../src/lib/flight-leg';
 import { airportCodeFor } from '../src/lib/geo';
@@ -593,6 +594,9 @@ async function askAssistant(
       return { category: it.category, subtype: it.subtype, title: c.edit!.title!, location: val(it.details?.location) } as DraftItem;
     });
     await linkPlaces(user, { items: [...suggestions, ...swaps, ...renamedItems] }).catch(() => undefined);
+    // Today's price for suggested hotel stays (Stay22, free to us).
+    const stayNote = await fillStayPrices([...suggestions, ...swaps], people.length).catch(() => '');
+    if (stayNote) replyText = `${replyText}\n\n${stayNote}`;
     renamed.forEach((c, n) => {
       const r = renamedItems[n];
       c.edit = { ...c.edit, placeName: r.placeName ?? '', googlePlaceId: r.googlePlaceId ?? '' };
