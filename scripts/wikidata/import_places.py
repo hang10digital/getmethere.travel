@@ -56,7 +56,9 @@ PACKS: dict[str, dict] = {
     },
     'world-heritage': {
         'title': 'UNESCO World Heritage Sites, worldwide',
-        'where': '?item wdt:P1435 wd:Q9259 .',
+        # The inscribed site itself (WHS id like "274"), not each part of a serial site ("1112-001"):
+        # 45 Inca road segments or 30 Genoa palazzi would swamp the list.
+        'where': '?item wdt:P757 ?whs . FILTER(!CONTAINS(STR(?whs), "-"))',
         'limit': 1500,
         'subtype': 'museum-or-tour',
     },
@@ -137,6 +139,8 @@ PACKS: dict[str, dict] = {
 SETTLEMENT = 'wd:Q486972'  # human settlement (cities, towns, villages, CDPs)
 # Not somewhere a traveller can go: wrecks, military bases, labs, reactors, mines, research institutes.
 NOT_VISITABLE = 'wd:Q852190 wd:Q245016 wd:Q483242 wd:Q80877 wd:Q820477 wd:Q31855'
+# Also not one place to visit: whole regions, prefectures and states, and mountain ranges.
+NOT_VISITABLE += ' wd:Q56061 wd:Q46831'
 SKIP_TYPES = {
     'Q5',  # a person
     'Q11446', 'Q174736',  # ships, destroyers (they move)
@@ -155,7 +159,7 @@ TOWN_ALIASES = {
     'the bronx': 'New York', 'bronx': 'New York', 'staten island': 'New York',
     'washington, d.c.': 'Washington, DC', 'washington': 'Washington, DC',
     'city of london': 'London', 'city of westminster': 'London', 'london borough of camden': 'London',
-    'paris': 'Paris', 'rome': 'Rome', 'vatican city': 'Rome',
+    'paris': 'Paris', 'rome': 'Rome', 'vatican city': 'Rome', 'greater london': 'London',
 }
 # Settlement types that are really parts of a bigger city: keep walking up past them.
 NEIGHBOURHOOD = {'Q123705', 'Q2983893', 'Q17343829', 'Q1394476'}  # neighbourhood, quarter, unincorporated community?, civil township
@@ -379,9 +383,12 @@ def gazetteer() -> list[tuple[str, float, float, int]]:
         else:
             try:
                 rows = sparql(f"SELECT ?t ?l ?c ?pop WHERE {{ ?t wdt:P31 wd:{kind} ; wdt:P1082 ?pop ; wdt:P625 ?c . FILTER(?pop >= 1000) ?t rdfs:label ?l FILTER(lang(?l) = 'en') }}")
-            except Exception as e:  # a kind too big for the query service: the others still count
-                print(f'  towns of kind {kind} skipped: {e}', file=sys.stderr)
-                continue
+            except Exception:  # a kind too big for the query service: keep its bigger towns only
+                try:
+                    rows = sparql(f"SELECT ?t ?l ?c ?pop WHERE {{ ?t wdt:P31 wd:{kind} ; wdt:P1082 ?pop ; wdt:P625 ?c . FILTER(?pop >= 20000) ?t rdfs:label ?l FILTER(lang(?l) = 'en') }}")
+                except Exception as e:  # the others still count
+                    print(f'  towns of kind {kind} skipped: {e}', file=sys.stderr)
+                    continue
             json.dump(rows, open(path, 'w'))
         for r in rows:
             m = re.match(r'Point\(([-\d.eE]+) ([-\d.eE]+)\)', r['c'])

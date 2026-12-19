@@ -25,6 +25,7 @@ import { airportInfo, airportPhoto, airportPlace, commonsUrl } from '../src/lib/
 import { connectionFactsText, connectionHelp, TERMINAL_TRANSFERS } from '../src/lib/terminal-transfers';
 import { isShown, loungeConfidence, withAddedSource } from '../src/lib/data-trust';
 import { GUIDE_SEEDS } from '../src/lib/guides-data';
+import { placeGuide, placeGuideText } from '../src/lib/place-guides';
 import { nextOccurrence, occurrences, rangeLabel, type EventRun } from '../src/lib/event-dates';
 import { isHintSite, tierOf } from '../src/lib/source-tiers';
 import { climateFor , CLIMATE, CLIMATE_KEYS, climateName } from '../src/lib/climate-data';
@@ -151,7 +152,7 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: 'find_places',
     description:
-      'Places in our catalog (sights, restaurants, bars, beaches, hikes, museums, hotels) with how many travellers saved them. With no query it returns the most-loved places in the city. Returns refs (p1…) you can show as cards.',
+      'Places in our catalog (sights, restaurants, bars, beaches, hikes, museums, hotels) with how many travellers saved them. With no query it returns the most-loved places in the city. Returns refs (p1…) you can show as cards. For a named landmark (Eiffel Tower, Colosseum, Statue of Liberty) it also returns our full checked guide (tickets, prices, hours, getting there) when we have one: call it whenever someone asks about visiting a specific sight.',
     input_schema: obj(
       {
         city: s('The city or town, e.g. "San Diego".'),
@@ -594,7 +595,7 @@ async function searchTrips(ctx: Ctx, input: Record<string, unknown>): Promise<st
   return lines.join('\n') || 'No public trips match.';
 }
 
-type PlaceRow = { city_key: string; slug: string; name: string; category: string; subtype: string | null; location: string | null; photo_url: string | null };
+type PlaceRow = { city_key: string; slug: string; name: string; category: string; subtype: string | null; location: string | null; photo_url: string | null; wikidata_id?: string | null };
 type Pick = { name: string; category: string; subtype: string | null; location: string | null; hearts: number; trips: number; ups: number; downs: number; mine: boolean };
 
 async function findPlaces(ctx: Ctx, input: Record<string, unknown>): Promise<string> {
@@ -614,7 +615,7 @@ async function findPlaces(ctx: Ctx, input: Record<string, unknown>): Promise<str
   // Slugs and photos for the cards.
   const names = [...new Set(found.map((f) => f.name))].map((n) => `"${n.replace(/["\\]/g, '')}"`).join(',');
   const hidden = await hiddenPlaceKeys();
-  const rows = ((await rest<PlaceRow[]>(ctx.me, `places?select=city_key,slug,name,category,subtype,location,photo_url&name=in.(${encodeURIComponent(names)})&limit=40`)) ?? []).filter(
+  const rows = ((await rest<PlaceRow[]>(ctx.me, `places?select=city_key,slug,name,category,subtype,location,photo_url,wikidata_id&name=in.(${encodeURIComponent(names)})&limit=40`)) ?? []).filter(
     (r) => !hidden.has(`${r.city_key}/${r.slug}`),
   );
   const wanted = cityKeyOf(city);
@@ -638,7 +639,13 @@ async function findPlaces(ctx: Ctx, input: Record<string, unknown>): Promise<str
       .join(' · ');
   });
   const cityLink = rows.some((r) => r.city_key === wanted) ? `City page link: ${linkRef(ctx, 'c', askCityPath(city))} (${city})\n` : '';
-  return `${cityLink}${lines.join('\n')}`;
+  // A place we wrote a full guide for (Eiffel Tower, Colosseum…): give its checked facts so the answer
+  // can use them (tickets, hours, getting there), and point people to the page for the rest.
+  const guided = query ? rows.map((r) => ({ r, g: placeGuide(r.wikidata_id) })).find((x) => x.g) : undefined;
+  const guideText = guided?.g
+    ? `\n\nOur full guide to ${guided.g.name} (checked on official pages ${guided.g.read}; prefer these facts over your own, and tell them the page has the full guide):\n${placeGuideText(guided.g).slice(0, 8000)}`
+    : '';
+  return `${cityLink}${lines.join('\n')}${guideText}`;
 }
 
 function findExperiences(ctx: Ctx, input: Record<string, unknown>): string {
