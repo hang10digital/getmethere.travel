@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import json
 import math
 import os
@@ -178,10 +179,10 @@ def http_json(url: str, data: dict | None = None, accept='application/json') -> 
         try:
             with urllib.request.urlopen(req, timeout=180) as r:
                 return json.loads(r.read())
-        except json.JSONDecodeError:
+        except (json.JSONDecodeError, http.client.IncompleteRead):
             # The query service hit its time limit part-way through the reply: the caller splits the query.
             if attempt >= 1:
-                raise
+                raise json.JSONDecodeError('reply cut short', '', 0)
             time.sleep(5)
             continue
         except urllib.error.HTTPError as e:
@@ -591,6 +592,11 @@ def build(pack_name: str, out_dir: str) -> str:
         # A town the catalog already has keeps its usual spelling ("New York", "Washington, DC"); a new one
         # gets its state or region and country, so Explore knows which country it is in.
         same_town = next((r['location'] for r in by_town.get(city_key, []) if r.get('location')), None)
+        # The catalog's town of that name is in another country (Camden, New Jersey vs Camden, NSW).
+        if same_town and ',' in same_town and it.get('country') and not same_country(same_town.rsplit(',', 1)[1].strip(), it['country']):
+            if not it['country'] in same_town:
+                clashes.append(f"{it['name']} ({town}, {it.get('region')}, {it.get('country')} vs {same_town})")
+                continue
         if same_town:
             loc = same_town
         else:
