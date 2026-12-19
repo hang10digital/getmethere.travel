@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react
 
 import { ItemRow } from '@/components/item-row';
 import { ThemedText } from '@/components/themed-text';
-import { useMic } from '@/components/mic-button';
+import { micWide, useMic } from '@/components/mic-button';
 import { Button, CharCount, Chip, ErrorText, Row } from '@/components/ui';
 import { Accent, Radius, Spacing } from '@/constants/theme';
 import { flashPlan, unflashPlan } from '@/components/just-changed';
@@ -228,7 +228,7 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
     }
   };
 
-  const { mic, listening, error: micError, stop: stopMic } = useMic(
+  const { mic, listening, wide, error: micError, stop: stopMic } = useMic(
     text,
     (t) => {
       setText(t.slice(0, ASSISTANT_MESSAGE_MAX));
@@ -820,7 +820,7 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
               ))}
             </Row>
           ) : null}
-          <View style={[styles.composer, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+          <View style={[styles.composer, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }, wide && micWide.box]}>
             <TextInput
               ref={boxRef}
               value={text}
@@ -833,7 +833,7 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
               maxLength={ASSISTANT_MESSAGE_MAX}
               placeholder={listening ? 'Listening… say your question' : 'Ask, or tell it what to change…'}
               placeholderTextColor={theme.textSecondary}
-              style={[styles.input, { color: theme.text, height: box.height }]}
+              style={[styles.input, { color: theme.text, height: box.height }, wide && micWide.input]}
               accessibilityLabel="Message the trip assistant"
               onKeyPress={(e) => {
                 const ev = e.nativeEvent as { key: string; shiftKey?: boolean };

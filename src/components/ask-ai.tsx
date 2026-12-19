@@ -37,7 +37,7 @@ import { askToJoin } from '@/lib/join-prompt';
 import { formatTime } from '@/lib/prefs';
 import { standInFor } from '@/lib/stock-photos';
 import { askCardPath, PHOTO_CARD_KINDS } from '@/lib/ask-cards';
-import { useMic } from '@/components/mic-button';
+import { micWide, useMic } from '@/components/mic-button';
 import { useGrowingInput } from '@/hooks/use-growing-input';
 import { nearLimit } from '@/lib/limits';
 import { routeName } from '@/lib/route-name';
@@ -143,7 +143,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
 
   // replacing: the answer Try again replaces.
   // Voice: the shared mic shows only where the browser can turn speech into text.
-  const { mic, listening, error: micError, stop: stopMic } = useMic(text, write, { disabled: busy });
+  const { mic, listening, wide, error: micError, stop: stopMic } = useMic(text, write, { disabled: busy });
   const send = async (message = text, regenerate = false, replacing?: string) => {
     const m = message.trim();
     if (!m || busy) return;
@@ -319,7 +319,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
     outOfCredits ? (
       <TopUpCredits monthly={settings.monthly[user.plan]} what="keep asking" />
     ) : (
-      <View style={[big ? styles.promptCard : styles.composer, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }, !big && small.height <= INPUT_MIN && { alignItems: 'center' }, big && phone && styles.promptCardPhone]}>
+      <View style={[big ? styles.promptCard : styles.composer, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }, !big && small.height <= INPUT_MIN && { alignItems: 'center' }, big && phone && styles.promptCardPhone, wide && micWide.box]}>
         <TextInput
           ref={big ? bigRef : smallRef}
           value={text}
@@ -328,7 +328,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
           maxLength={ASK_MESSAGE_MAX}
           placeholder={listening ? 'Listening… say your question' : big && !phone ? 'Ask anything: where to go, how to get there, what people love…' : messages.length ? 'Ask a follow-up…' : 'Ask anything about travel…'}
           placeholderTextColor={theme.textSecondary}
-          style={[big ? [styles.promptInput, { height: bigBox.height }] : [styles.input, { height: small.height }], { color: theme.text }, big && phone && { fontSize: 17, flexBasis: '100%' }]}
+          style={[big ? [styles.promptInput, { height: bigBox.height }] : [styles.input, { height: small.height }], { color: theme.text }, big && phone && { fontSize: 17, flexBasis: '100%' }, wide && micWide.input]}
           onContentSizeChange={big ? bigBox.onContentSizeChange : small.onContentSizeChange}
           accessibilityLabel="Ask AI a travel question"
           onKeyPress={(e) => {
@@ -341,7 +341,7 @@ export function AskAi({ user, chat, q, panel }: { user: User; chat?: string; q?:
         />
         {/* Big box on wide screens: the mic (and the sound bar while recording) lines up with the middle of the
             taller Ask button (52 high + 4 margin) rather than its bottom edge. */}
-        {big && !phone ? <View style={{ marginBottom: 10 }}>{mic}</View> : mic}
+        {big && !phone && !wide ? <View style={{ marginBottom: 10 }}>{mic}</View> : mic}
         <Pressable
           onPress={() => send()}
           disabled={busy || !text.trim()}
