@@ -6,6 +6,7 @@
  */
 import type { Href } from 'expo-router';
 
+import { CARD_GUIDES, CARD_KIND_LABELS, cardGuideHref, cardName } from './card-guides';
 import { airlineHref, airlineInfo, airlineListCodes } from './airline-guide';
 import { airportHref, airportInfo, guideCodes } from './airport-guide';
 import { findCities, searchCatalog, siteSearchNames } from './api';
@@ -16,12 +17,13 @@ import { norm } from './geo';
 import { hotelBrandHref, hotelBrands, subBrandHref, subBrandsOf } from './hotel-brands';
 import { rewardsHref, rewardsPrograms } from './rewards';
 import { AIRPORTS, LOUNGES } from './lounges';
+import { cardById } from './wallet';
 import { LEARN } from './rewards-learn';
 import { cleanQuery, closeTypo, makeDoc, namedIn, queryTerms, relevance, termWeights, type Doc } from './search-relevance';
 import { TRAVEL_HOWTOS, howtoPath, howtoText } from './travel-howtos';
 import { ALL_TOOLS } from './travel-tools';
 
-export type SearchKind = 'city' | 'country' | 'place' | 'airport' | 'lounge' | 'airline' | 'hotel' | 'rewards' | 'article' | 'tool' | 'shortcut';
+export type SearchKind = 'city' | 'country' | 'place' | 'airport' | 'lounge' | 'airline' | 'hotel' | 'rewards' | 'card' | 'article' | 'tool' | 'shortcut';
 export type SearchHit = { kind: SearchKind; title: string; note?: string; href: Href; icon?: string; score: number };
 export type SearchGroup = { kind: SearchKind; title: string; hits: SearchHit[] };
 
@@ -35,12 +37,13 @@ const GROUP_TITLES: Record<SearchKind, string> = {
   airline: 'Airlines',
   hotel: 'Hotel groups and brands',
   rewards: 'Rewards programs',
+  card: 'Credit cards',
   article: 'Guides and how-tos',
   tool: 'Tools',
 };
 /** Group order on screen. */
-export const GROUP_ORDER: SearchKind[] = ['city', 'country', 'place', 'shortcut', 'airport', 'lounge', 'airline', 'hotel', 'rewards', 'article', 'tool'];
-const CAPS: Record<SearchKind, number> = { city: 5, country: 3, place: 6, shortcut: 3, airport: 4, lounge: 4, airline: 3, hotel: 4, rewards: 3, article: 5, tool: 3 };
+export const GROUP_ORDER: SearchKind[] = ['city', 'country', 'place', 'shortcut', 'airport', 'lounge', 'airline', 'hotel', 'rewards', 'card', 'article', 'tool'];
+const CAPS: Record<SearchKind, number> = { city: 5, country: 3, place: 6, shortcut: 3, airport: 4, lounge: 4, airline: 3, hotel: 4, rewards: 3, card: 4, article: 5, tool: 3 };
 
 /**
  * How well `text` fits the typed words: every word has to appear. 4 for the whole text, 3 when the text
@@ -150,6 +153,16 @@ function entries(): Entry[] {
     }
   }
   for (const r of rewardsPrograms()) push({ hit: { kind: 'rewards', title: r.name, note: r.by, href: rewardsHref(r.id) }, names: [r.name, r.by], named: [r.name] }, { title: r.name, keys: [r.by, 'rewards points'] });
+  // Credit cards: "sapphire", "amex platinum", "venture x", "delta card".
+  for (const g of CARD_GUIDES) {
+    const card = cardById(g.id);
+    if (!card) continue;
+    const name = cardName(card);
+    push(
+      { hit: { kind: 'card', title: name, note: `Credit card · ${CARD_KIND_LABELS[g.kind]} · ${g.fee}`, href: cardGuideHref(g.id) as Href }, names: [name, card.name], named: [name] },
+      { title: name, keys: [card.name, card.issuer, g.bestFor, 'credit card'] },
+    );
+  }
   for (const g of TRAVEL_HOWTOS) {
     // Written guides: title and keywords, then the whole article. A title match counts a point more.
     push(
