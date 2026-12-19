@@ -1,4 +1,4 @@
-import { addItem, createTrip } from './api';
+import { addItem, addTripPeople, createTrip } from './api';
 import { clip, LIMITS } from './limits';
 import { aiSettings, draftCredits, type AiSettings } from './ai-settings';
 import { setItemCost, type ItemCost } from './budget';
@@ -243,7 +243,14 @@ export type DraftItem = {
   flight?: DraftFlight;
   /** Flights with no live fares to pick from: the times are the planner's guess. */
   flightTbd?: boolean;
+  /** Details the server knows for certain: a flight looked up by its number, or a place's address. */
+  extra?: Partial<Pick<ItemDetails, (typeof EXTRA_KEYS)[number]>>;
+  /** The trip assistant: a poll this plan is an option in (its name); options with the same name share one poll. */
+  poll?: string;
 };
+
+/** The only keys a DraftItem's `extra` may set on the saved plan. */
+const EXTRA_KEYS = ['airline', 'flightNumber', 'fromCode', 'toCode', 'fromTerminal', 'toTerminal', 'fromAddress', 'toAddress', 'legs', 'address'] as const;
 
 /** A real flight on a draft's flight plan, with its fare for the whole party. */
 export type DraftFlight = {
@@ -343,6 +350,11 @@ function itemDetails(d: DraftItem): ItemDetails {
     timesTypical: d.category === 'travel' && !flight && d.subtype !== 'car' && !!d.day ? true : undefined,
     toBook: d.category === 'travel' && d.subtype !== 'car' && !!d.day ? true : undefined,
   };
+  // A flight looked up by its number is real: not "not picked yet", and its times are the airline's.
+  if (d.extra) {
+    for (const k of EXTRA_KEYS) if (d.extra[k] !== undefined) (details as Record<string, unknown>)[k] = d.extra[k];
+    if (flight && d.extra.flightNumber) details.flightTbd = undefined;
+  }
   return Object.fromEntries(Object.entries(details).filter(([, v]) => v !== undefined)) as ItemDetails;
 }
 
@@ -386,7 +398,13 @@ export function mainPlace(draft: TripDraft): string | undefined {
 }
 
 /** Saves a draft as a normal private trip the traveller can edit. Returns the new trip's id. */
-export async function saveDraft(draft: TripDraft, coverUrl?: string, family: Pick<FamilyMember, 'id' | 'ownerId'>[] = []): Promise<string> {
+export async function saveDraft(
+  draft: TripDraft,
+  coverUrl?: string,
+  family: Pick<FamilyMember, 'id' | 'ownerId'>[] = [],
+  /** Travel friends picked under Travelling with: they're invited to the new trip (they answer Going or not). */
+  friends: string[] = [],
+): Promise<string> {
   const trip = await createTrip({ title: clip(draft.title, LIMITS.tripTitle), visibility: 'private', coverEmoji: '✨', coverUrl, destination: mainPlace(draft) });
   for (const d of draft.items) {
     if (!d.title.trim()) continue;
@@ -396,6 +414,9 @@ export async function saveDraft(draft: TripDraft, coverUrl?: string, family: Pic
   }
   // The family members picked in Trip details come along on the new trip.
   await addFamilyToTrip(trip.id, family);
+  // Friends come along as planners, like New trip's "Who's coming?". Adding people needs a paid planner on the
+  // trip: on Free this quietly does nothing and they can still be invited from the trip page.
+  if (friends.length) await addTripPeople(trip.id, friends, 'planner').catch(() => undefined);
   // Mark it as made with AI (Trips you made with AI) and take the draft out of the drafts in progress.
   // Both need ai-trips.sql; before it's run they quietly do nothing.
   if (supabase) {

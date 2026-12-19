@@ -110,7 +110,17 @@ export type DraftItem = {
   flight?: DraftFlight;
   /** Flights with no live fares to pick from: the times are a guess, the card says "Flight not picked yet". */
   flightTbd?: boolean;
+  /**
+   * Details the server knows for certain (the trip assistant): a flight looked up by its number (airline,
+   * codes, terminals, connections), or a place's street address. Merged over the rest when it's saved.
+   */
+  extra?: DraftExtra;
+  /** The trip assistant: a poll this plan is an option in (its name); options with the same name share one poll. */
+  poll?: string;
 };
+
+/** What DraftItem.extra may carry: only these keys are ever saved from it (src/lib/ai-trip.ts itemDetails). */
+export type DraftExtra = Partial<Pick<ItemDetails, 'airline' | 'flightNumber' | 'fromCode' | 'toCode' | 'fromTerminal' | 'toTerminal' | 'fromAddress' | 'toAddress' | 'legs' | 'address'>>;
 
 /** One turn of the planner chat that refines a draft. */
 export type ChatTurn = { role: 'user' | 'assistant'; content: string };
@@ -119,6 +129,7 @@ export type TripDraft = { title: string; summary: string; items: DraftItem[]; ch
 
 
 import type { DraftFlight } from './_draft-flights';
+import type { ItemDetails } from '../src/lib/types';
 
 export type Me = { id: string; plan: string; homeAirport?: string; homeCity?: string; headers: Record<string, string>; url: string };
 
@@ -499,7 +510,7 @@ export async function linkPlaces(me: Me, draft: { items: DraftItem[] }) {
 }
 
 
-type Pick = { name: string; category: string; subtype: string | null; location: string | null; hearts: number; trips: number; ups: number; downs: number; mine: boolean };
+type CityPick = { name: string; category: string; subtype: string | null; location: string | null; hearts: number; trips: number; ups: number; downs: number; mine: boolean };
 
 const NOT_PLACES = new Set(
   'January February March April May June July August September October November December Monday Tuesday Wednesday Thursday Friday Saturday Sunday Christmas Easter Spring Summer Autumn Fall Winter Weekend Week Days Trip Long Family Two Three Four Five Seven Days Plan'.split(' '),
@@ -518,7 +529,7 @@ export function placesIn(text: string): string[] {
  */
 export async function communityPicks(me: Me, places: string[], limit = 30): Promise<string> {
   if (!places.length) return '';
-  const picks = (await rpc<Pick[]>(me, 'ai_city_picks', { p_cities: places.slice(0, 8), p_limit: limit })) ?? [];
+  const picks = (await rpc<CityPick[]>(me, 'ai_city_picks', { p_cities: places.slice(0, 8), p_limit: limit })) ?? [];
   if (!picks.length) return '';
   const lines = picks.map((p) =>
     [

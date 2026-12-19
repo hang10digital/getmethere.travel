@@ -145,8 +145,8 @@ export function useTripTodos(tripId: string, enabled: boolean): Entry {
 
 export type TodoDraft = { title: string; assignee?: string | null; due?: string | null };
 
-/** Adds a loose to-do. Shows straight away, then saves. */
-export async function addTodo(tripId: string, userId: string, draft: TodoDraft): Promise<void> {
+/** Adds a loose to-do. Shows straight away, then saves. Returns it (for Undo). */
+export async function addTodo(tripId: string, userId: string, draft: TodoDraft): Promise<TripTodo> {
   const title = clip(draft.title.trim(), TODO_TITLE_LIMIT);
   if (!title) throw new Error('Say what needs doing.');
   const before = byTrip.get(tripId) ?? EMPTY;
@@ -160,7 +160,7 @@ export async function addTodo(tripId: string, userId: string, draft: TodoDraft):
     createdAt: new Date().toISOString(),
   };
   setTrip(tripId, { ...before, todos: [...before.todos, temp] });
-  if (!supabase) return;
+  if (!supabase) return temp;
   const { data, error } = await supabase
     .from('trip_todos')
     .insert({ trip_id: tripId, title, assignee: draft.assignee || null, due: draft.due || null, created_by: userId })
@@ -173,6 +173,7 @@ export async function addTodo(tripId: string, userId: string, draft: TodoDraft):
   }
   const saved = fromRow(data as Row);
   setTrip(tripId, { ...now, todos: [...now.todos.filter((t) => t.id !== temp.id && t.id !== saved.id), saved] });
+  return saved;
 }
 
 /** Changes a to-do's words, person or due date. */

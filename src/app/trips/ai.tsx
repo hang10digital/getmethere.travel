@@ -272,7 +272,7 @@ export default function PlanWithAiScreen() {
     setError(null);
     try {
       const coming = myFamily.list.filter((m) => details.family.includes(m.id));
-      const id = await saveDraft(draft, coverUrl, coming);
+      const id = await saveDraft(draft, coverUrl, coming, details.friends);
       router.replace(`/trips/${id}`);
     } catch (e) {
       if (e instanceof PlanLimitError) router.replace('/pricing?show=trips');

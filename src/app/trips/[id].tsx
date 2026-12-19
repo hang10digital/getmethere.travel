@@ -706,7 +706,7 @@ export default function TripScreen() {
       days={days}
       powers={todoPowers}
       missingTable={todos.missingTable}
-      onAdd={(d) => addTodo(trip.id, user!.id, d)}
+      onAdd={async (d) => void (await addTodo(trip.id, user!.id, d))}
       onTick={tickTodo}
       onUpdate={(t, d) => updateTodo(t, { title: d.title, assignee: d.assignee ?? undefined, due: d.due ?? undefined })}
       onRemove={(t) => run(() => removeTodo(t))}
@@ -1605,7 +1605,7 @@ export default function TripScreen() {
           yellowFever={permits.yellowFever}
           ktn={ktnNotice}
           today={today}
-          onAddTodo={todoPowers.canAdd && user ? (title, due) => addTodo(trip.id, user.id, { title, due, assignee: user.id }) : undefined}
+          onAddTodo={todoPowers.canAdd && user ? async (title, due) => void (await addTodo(trip.id, user.id, { title, due, assignee: user.id })) : undefined}
         /> : null}
       {checkShowing ? checkCard(false) : null}
       {tab === 'itinerary' && view === 'day' && <TodayView trip={trip} today={isTripOngoing(trip) ? tripNow.day : undefined} items={plan.filter(mine)} renderItem={dayPlan} onOpen={(i) => setSheetId(i.id)} />}
