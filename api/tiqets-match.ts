@@ -125,8 +125,17 @@ function isCron(request: Request): boolean {
 }
 
 export async function GET(request: Request): Promise<Response> {
-  if (!isCron(request)) return reply({ error: 'Not allowed.' }, 401);
+  if (!isCron(request)) {
+    console.warn('tiqets-match: not allowed (CRON_SECRET missing or wrong)');
+    return reply({ error: 'Not allowed.' }, 401);
+  }
   const svc = serviceMe();
-  if (!svc) return reply({ error: 'Not set up.' }, 503);
-  return reply(await runMatch(svc));
+  if (!svc) {
+    console.error('tiqets-match: not set up (Supabase service key missing)');
+    return reply({ error: 'Not set up.' }, 503);
+  }
+  const result = await runMatch(svc);
+  // One line in Runtime Logs per run, so a stalled matcher is easy to spot.
+  console.log('tiqets-match', JSON.stringify(result));
+  return reply(result);
 }
