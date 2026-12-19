@@ -22,7 +22,7 @@ import type { Trip, User } from '@/lib/types';
 
 import { Avatar } from './avatar';
 import { BadgeMedal, metalColor, ProfileBadges, RankEmblem, RankPill } from './badge-ui';
-import { coverOf, pinStyleOf, shownTitle } from '@/lib/profile-style';
+import { coverOf, mapColorOf, pinStyleOf, shownTitle } from '@/lib/profile-style';
 import { ListCard, newListHref, useUserLists } from './list-ui';
 import { CardGrid } from './place-card';
 import { ThemedText } from './themed-text';
@@ -202,7 +202,7 @@ export function ProfileView({ user, trips: given, own, actions }: { user: User; 
         </TripRow>
       ) : null}
 
-      <TravelSection summary={summary} own={own} first={first} userId={user.id} trips={trips} narrow={narrow} pinStyle={pinStyleOf(user.profileStyle)} />
+      <TravelSection summary={summary} own={own} first={first} userId={user.id} trips={trips} narrow={narrow} pinStyle={pinStyleOf(user.profileStyle)} mapColor={mapColorOf(user.profileStyle)} />
 
       {badges.earned.length || own ? (
         <Section title={own ? 'Your badges' : `${first}’s badges`}>
@@ -429,6 +429,7 @@ function TravelSection({
   trips,
   narrow,
   pinStyle,
+  mapColor,
 }: {
   summary: TravelSummary;
   own?: boolean;
@@ -437,6 +438,7 @@ function TravelSection({
   trips: Trip[];
   narrow: boolean;
   pinStyle?: string;
+  mapColor?: string;
 }) {
   const theme = useTheme();
   const s = summary;
@@ -465,7 +467,7 @@ function TravelSection({
     .sort((a, b) => a!.name.localeCompare(b!.name));
   return (
     <Section title={own ? 'Your travels' : `${first}’s travels`} more={own ? { label: 'Edit countries', href: '/settings/profile' } : undefined}>
-      <WorldMap visited={s.countries} pins={s.pins} countryTrips={s.countryTrips} pinStyle={pinStyle} />
+      <WorldMap visited={s.countries} pins={s.pins} countryTrips={s.countryTrips} pinStyle={pinStyle} color={mapColor} />
       {names.length ? (
         <ThemedText style={styles.flags} accessibilityLabel={names.map((c) => c!.name).join(', ')}>
           {names.map((c) => flag(c!.code)).join(' ')}

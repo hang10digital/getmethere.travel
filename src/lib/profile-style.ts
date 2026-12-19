@@ -18,6 +18,8 @@ export type ProfileStyle = {
   showcase?: string[];
   /** How cities look on the profile world map (PIN_STYLES id). */
   pins?: string;
+  /** The colour of the countries you've been to on the profile map (MAP_COLORS id), unlocked by rank. */
+  mapColor?: string;
   /** An illustrated profile cover (COVERS id), shown instead of the cover photo. */
   cover?: string;
   /** Stamp stickers on trip cards for badges earned on that trip. */
@@ -138,6 +140,22 @@ export const PIN_STYLES: PinStyle[] = [
   },
 ];
 
+export type MapColor = { id: string; label: string; color: string; unlock: Unlock };
+
+/** Colours for the countries you've been to on your profile map. The app green is free; one more opens at every rank. */
+export const MAP_COLORS: MapColor[] = [
+  { id: 'green', label: 'Teal', color: '#0E9F8B', unlock: null },
+  { id: 'ocean', label: 'Ocean', color: '#2F7FE0', unlock: rank(2, 'Stroller') },
+  { id: 'coral', label: 'Coral', color: '#F0674F', unlock: rank(3, 'Rover') },
+  { id: 'violet', label: 'Violet', color: '#8B5CF6', unlock: rank(4, 'Pathfinder') },
+  { id: 'gold', label: 'Gold', color: '#E2A91E', unlock: rank(5, 'Trailblazer') },
+  { id: 'rose', label: 'Rose', color: '#EC5C9A', unlock: rank(6, 'Navigator') },
+  { id: 'lime', label: 'Lime', color: '#7CC32E', unlock: rank(7, 'Jet-setter') },
+  { id: 'ember', label: 'Ember', color: '#E5532D', unlock: rank(8, 'Nomad') },
+  { id: 'aurora', label: 'Aurora', color: '#2DD4BF', unlock: rank(9, 'Odyssey') },
+  { id: 'diamond', label: 'Diamond', color: '#7DD3FC', unlock: rank(10, 'Legend') },
+];
+
 export type Cover = { id: string; label: string; source: number; unlock: Unlock };
 const cover = (id: string, label: string, source: number, unlock: Unlock): Cover => ({ id, label, source, unlock });
 
@@ -170,6 +188,8 @@ export const COVERS: Cover[] = [
 export const coverOf = (style: ProfileStyle | undefined) => COVERS.find((c) => c.id === style?.cover);
 
 export const ringOf = (style: ProfileStyle | undefined) => RINGS.find((r) => r.id === style?.ring);
+/** The colour for visited countries: their pick, or undefined for the app green. */
+export const mapColorOf = (style: ProfileStyle | undefined) => MAP_COLORS.find((m) => m.id === style?.mapColor && m.unlock !== null)?.color;
 export const pinStyleOf = (style: ProfileStyle | undefined) => PIN_STYLES.find((p) => p.id === style?.pins)?.id ?? 'dot';
 
 /** Whether something is unlocked, for a traveller's own badges. */
@@ -207,6 +227,7 @@ export function cleanStyle(s: ProfileStyle): ProfileStyle {
   const pins = (s.showcase ?? []).filter((id) => /^[a-z0-9-]{1,40}$/.test(id)).slice(0, 3);
   if (pins.length) out.showcase = pins;
   if (s.pins && s.pins !== 'dot' && PIN_STYLES.some((p) => p.id === s.pins)) out.pins = s.pins;
+  if (s.mapColor && s.mapColor !== 'green' && MAP_COLORS.some((m) => m.id === s.mapColor)) out.mapColor = s.mapColor;
   if (s.cover && COVERS.some((c) => c.id === s.cover)) out.cover = s.cover;
   if (s.stickers === true) out.stickers = true;
   return out;

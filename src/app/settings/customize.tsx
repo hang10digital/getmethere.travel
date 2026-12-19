@@ -16,7 +16,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { updateProfile } from '@/lib/api';
 import { unlockNeeds } from '@/lib/avatars';
 import type { BadgeReport } from '@/lib/badges';
-import { COVERS, PIN_STYLES, RINGS, shownTitle, titleChoices, unlocked, type ProfileStyle } from '@/lib/profile-style';
+import { COVERS, MAP_COLORS, PIN_STYLES, RINGS, shownTitle, titleChoices, unlocked, type ProfileStyle } from '@/lib/profile-style';
 import { selectAuthReady, selectCurrentUser, useStore } from '@/lib/store';
 import type { User } from '@/lib/types';
 
@@ -101,6 +101,20 @@ function Customize({ user }: { user: User }) {
 
       <SettingsCard title="Badge showcase" hint="Pin up to three finished badges to the front of your profile's badge row.">
         <Showcase report={report} value={style.showcase ?? []} onChange={(ids) => save({ showcase: ids })} />
+      </SettingsCard>
+
+      <SettingsCard title="Map colour" hint="The colour of the countries you've been to on your profile map. A new one opens with every rank.">
+        <Picks
+          items={MAP_COLORS.map((m) => ({
+            id: m.id,
+            label: m.label,
+            need: m.unlock ? unlockNeeds(m.unlock, report) : 'Free',
+            open: unlocked(m.unlock, report),
+          }))}
+          value={style.mapColor ?? 'green'}
+          onPick={(id) => save({ mapColor: id === 'green' ? undefined : id })}
+          art={(id) => <MapColorPreview color={MAP_COLORS.find((m) => m.id === id)?.color ?? Accent} />}
+        />
       </SettingsCard>
 
       <SettingsCard title="Map pins" hint="How the cities you've been to look on your profile map.">
@@ -356,6 +370,15 @@ function CoverThumb({ id }: { id: string }) {
 }
 
 /** A little map tile with one pin in the style. */
+function MapColorPreview({ color }: { color: string }) {
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 56 56">' +
+    '<circle cx="28" cy="28" r="28" fill="#2b2f33"/>' +
+    '<path d="M8 34 Q14 20 26 24 Q36 14 48 22 Q52 32 44 40 Q32 46 20 42 Q10 44 8 34Z" fill="' + color + '"/>' +
+    '</svg>';
+  return <Image source={{ uri: 'data:image/svg+xml;utf8,' + encodeURIComponent(svg) }} style={{ width: 56, height: 56 }} />;
+}
+
 function PinPreview({ id }: { id: string }) {
   const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 56 56">' +
