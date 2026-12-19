@@ -21,6 +21,7 @@ const KIND_ICONS: Record<SearchKind, LineIconName> = {
   airline: 'plane',
   hotel: 'bed',
   rewards: 'gift',
+  card: 'wallet',
   article: 'lightbulb',
   tool: 'sliders',
 };
