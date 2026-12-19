@@ -36,7 +36,7 @@ const SRC = {
   icelandair: { label: 'Icelandair: stopover in Iceland', url: 'https://www.icelandair.com/flights/campaign/more-than-a-journey/' },
   aeroplan: { label: 'Air Canada: Aeroplan flight reward policy', url: 'https://www.aircanada.com/us/en/aco/home/aeroplan/legal/aeroplan-flight-reward-policy.html' },
   awardStops: { label: 'One Mile at a Time: stopover rules on award tickets (Sep 2026)', url: 'https://onemileatatime.com/guides/stopover-rules-award-tickets/' },
-  rewards: { label: 'Getmethere program guides (each checked against the program’s own pages)', url: 'https://getmetheretravel1.vercel.app/rewards/airlines' },
+  rewards: { label: 'Getmethere program guides (each checked against the program’s own pages)', url: 'https://getmethere.travel/rewards/airlines' },
 };
 
 const BANK_IDS = ['chase-ur', 'amex-mr', 'citi-ty', 'capital-one-miles', 'bilt-points'] as const;

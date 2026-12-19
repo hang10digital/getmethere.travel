@@ -1,6 +1,6 @@
 import { Platform, Share } from 'react-native';
 
-const SITE_URL = process.env.EXPO_PUBLIC_SITE_URL ?? 'https://getmetheretravel1.vercel.app';
+import { SITE_URL } from './site-url';
 
 /** Full URL for a path on this site, e.g. "/join/abc" → "https://…/join/abc". */
 export function siteUrl(path: string): string {

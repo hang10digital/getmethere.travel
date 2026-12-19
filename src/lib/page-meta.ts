@@ -17,6 +17,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { breadcrumbLd, crumbsFor, metaDescription, SITE, siteLd } from './seo';
+import { SITE_URL } from './site-url';
 
 export * from './seo';
 
@@ -41,7 +42,7 @@ const isWeb = () => Platform.OS === 'web' && typeof document !== 'undefined';
 /** This deployment's origin, for absolute URLs in tags and schema. */
 export function siteOrigin(): string {
   if (Platform.OS === 'web' && typeof window !== 'undefined') return window.location.origin;
-  return process.env.EXPO_PUBLIC_SITE_URL ?? 'https://getmetheretravel1.vercel.app';
+  return SITE_URL;
 }
 
 /** The site's own title and description (the same as public/index.html), for pages without their own. */

@@ -12,7 +12,7 @@ import { supabase } from './supabase';
 import { trackEvent } from './tracking';
 import { ticketForExperience } from './ticket-catalog';
 
-const SITE_URL = process.env.EXPO_PUBLIC_SITE_URL ?? 'https://getmetheretravel1.vercel.app';
+import { SITE_URL } from './site-url';
 
 /** Our server functions: same origin on the web, the live site in the apps. */
 export const apiBase = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : SITE_URL);
