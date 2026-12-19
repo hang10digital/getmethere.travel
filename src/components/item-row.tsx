@@ -36,7 +36,7 @@ import { customTitle, FlightLabel, planFacts, usePlanExtras } from './plan-line'
 import { BookingRow, BookingTag, type BookingControls } from './trip-todos';
 import { LineIcon } from './line-icon';
 import { MoveToItinerary } from './move-to-itinerary';
-import { TakeColumn, TakePlanButton, useTakePlan } from './take-plan';
+import { TakeColumn, TakePlanButton } from './take-plan';
 import { hasPlacePage } from './place-card';
 import { AddressEditor, AddressRow, AddressSubline, CancellationEditor, cancelLabel, useNarrow, CONFIRMATION_LIMIT, EditableRow, IdeaDateEditor, type InlineEdit, moveEnd, moveStart, NOTE_LIMIT, payLabel, PriceEditor, TextEditor, TITLE_LIMIT, WhenEditor, WhoRow, withChanges } from './plan-inline-edit';
 
@@ -165,13 +165,19 @@ export function PlanHead({
 }) {
   return (
     <>
-      <View style={styles.flightHead}>
-        <ItemIcon item={item} size={14} />
-        <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flex: 1 }]} numberOfLines={1}>
-          {j ? <FlightLabel j={j} /> : lounge ? 'Lounge' : planLabel(item)}
-        </ThemedText>
-        {right}
-        {faces ? <WhoFaces item={item} /> : null}
+      {/* When the tags and faces don't fit beside the type (a phone card with a photo and Save/+), they wrap
+          to their own line instead of running under the photo. */}
+      <View style={[styles.flightHead, styles.headWrap]}>
+        <View style={styles.headType}>
+          <ItemIcon item={item} size={14} />
+          <ThemedText type="small" themeColor="textSecondary" style={[styles.typeLabel, { flexShrink: 1 }]} numberOfLines={1}>
+            {j ? <FlightLabel j={j} /> : lounge ? 'Lounge' : planLabel(item)}
+          </ThemedText>
+        </View>
+        <View style={styles.flightHead}>
+          {right}
+          {faces ? <WhoFaces item={item} /> : null}
+        </View>
       </View>
       {!j || customTitle(item.title, j) ? (
         <ThemedText type="smallBold" style={styles.title} numberOfLines={oneLine ? 2 : undefined}>
@@ -269,8 +275,6 @@ export function ItemRow({
 }) {
   const theme = useTheme();
   const [openState, setOpen] = useState(defaultOpen);
-  // Someone else's trip: the booking link moves to the right column, above Save and +.
-  const take = !!useTakePlan();
   const open = locked || (onToggle ? !!expanded : openState);
   const addedBy = useStore(selectUser(item.createdBy), item.createdBy);
   const wallet = useStore(selectMyWallet);
@@ -446,7 +450,7 @@ export function ItemRow({
               {badge}
             </ThemedText>
           ) : null}
-          <PlanHead item={item} j={j} lounge={!!lounge} meta={meta} faces={!timeCol} right={<>{statusTag}{open || take ? null : <BookNudge item={item} />}</>} />
+          <PlanHead item={item} j={j} lounge={!!lounge} meta={meta} faces={!timeCol} right={<>{statusTag}{open ? null : <BookNudge item={item} />}</>} />
         </View>
         {timeCol ? (
           <View style={styles.timeCol}>
@@ -465,9 +469,9 @@ export function ItemRow({
         ) : null}
         {showThumb ? <Image source={{ uri: thumbUrl }} style={styles.photo} contentFit="cover" transition={150} /> : null}
       </Pressable>
-      {/* Someone else's trip: its booking link, then Save and + to take this one plan into a trip of yours
-          (the opened plan says it in words). */}
-      {open ? null : <TakeColumn item={item} top={<BookNudge item={item} />} />}
+      {/* Someone else's trip: Save above + to take this one plan into a trip of yours (the opened plan says
+          it in words). The booking link stays on the type line, so this column is one button wide. */}
+      {open ? null : <TakeColumn item={item} />}
       </View>
       {onSchedule && !item.day ? <MoveToItinerary onPress={onSchedule} /> : null}
 
@@ -839,6 +843,8 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 2 },
   title: { fontSize: 16, lineHeight: 22 },
   flightHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  headWrap: { flexWrap: 'wrap', rowGap: 4 },
+  headType: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexGrow: 1, flexShrink: 1, minWidth: 0 },
   flight: { gap: 6, marginTop: 4, marginBottom: 2 },
   timeline: { borderRadius: 12, padding: Spacing.three },
   typeLabel: { fontSize: 11, lineHeight: 15, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.7 },
