@@ -3,11 +3,27 @@
  * kinds are in content-levels.ts. Places are all Listed today (facts from Wikidata / Google, no write-up yet);
  * each one aims for its own size (placeSize: Short, Regular or Full), shown as the "aiming for" counts.
  */
-import { cityLevel, cityPath, group, placeSize, zeroLevels, type LevelGroup, type LevelItem } from './content-levels';
+import { cityLevel, cityPath, group, placeSize, zeroLevels, type Level, type LevelGroup, type LevelItem } from './content-levels';
+import { placeTickets } from './place-booking';
 import { placeGuide, placeGuideConfidence } from './place-guides';
 import { supabase } from './supabase';
+import { loadTicketLinks } from './ticket-links';
 
-type PlaceRow = { city_key: string; slug: string; name: string; category: string | null; subtype: string | null; fame: number | null; wikidata_id: string | null };
+type PlaceRow = {
+  city_key: string;
+  slug: string;
+  name: string;
+  category: string | null;
+  subtype: string | null;
+  fame: number | null;
+  wikidata_id: string | null;
+  photo_url: string | null;
+};
+
+/** One side of the places split: how many, how many written up, with their own photo, with tickets. */
+export type PlaceSide = { total: number; written: number; photo: number | null; tickets: number | null; aim?: Partial<Record<Level, number>> };
+/** Big sights (landmarks, museums, parks: places that aim for a Regular or Full guide) vs local places. */
+export type PlaceSplit = { big: PlaceSide; local: PlaceSide };
 
 async function cityGroup(): Promise<LevelGroup | null> {
   if (!supabase) return null;
@@ -28,44 +44,70 @@ async function cityGroup(): Promise<LevelGroup | null> {
   return { ...g, total, counts: { ...zeroLevels(), full, listed: total - full } };
 }
 
-async function placeGroup(): Promise<LevelGroup | null> {
-  if (!supabase) return null;
-  const head = await supabase.from('places').select('slug', { count: 'exact', head: true });
-  if (head.error || head.count == null) return null;
-  const total = head.count;
-  // Only better-known places and museums can aim above Short, so those are the ones to load.
-  const rows: PlaceRow[] = [];
-  for (let from = 0; from < 20000; from += 1000) {
-    const { data, error } = await supabase
-      .from('places')
-      .select('city_key, slug, name, category, subtype, fame, wikidata_id')
-      .or('fame.gte.8,subtype.eq.museum')
-      .order('fame', { ascending: false, nullsFirst: false })
-      .range(from, from + 999);
-    if (error) return null;
-    rows.push(...((data ?? []) as PlaceRow[]));
-    if ((data ?? []).length < 1000) break;
+type PlaceLoad = { total: number; rows: PlaceRow[] };
+let placeLoad: Promise<PlaceLoad | null> | null = null;
+
+/** Every place that can aim above Short (better-known places and museums), loaded once per page visit. */
+function loadPlaceRows(): Promise<PlaceLoad | null> {
+  placeLoad ??= (async () => {
+    if (!supabase) return null;
+    const head = await supabase.from('places').select('slug', { count: 'exact', head: true });
+    if (head.error || head.count == null) return null;
+    const rows: PlaceRow[] = [];
+    for (let from = 0; from < 50000; from += 1000) {
+      const { data, error } = await supabase
+        .from('places')
+        .select('city_key, slug, name, category, subtype, fame, wikidata_id, photo_url')
+        .or('fame.gte.8,subtype.eq.museum')
+        .order('fame', { ascending: false, nullsFirst: false })
+        .order('slug')
+        .range(from, from + 999);
+      if (error) return null;
+      rows.push(...((data ?? []) as PlaceRow[]));
+      if ((data ?? []).length < 1000) break;
+    }
+    return { total: head.count, rows };
+  })().catch(() => null);
+  return placeLoad.then((r) => {
+    if (!r) placeLoad = null;
+    return r;
+  });
+}
+
+/** A written guide counts at its size once it is verified (place-guides.ts); one guide per Wikidata id. */
+function writtenSizes(rows: PlaceRow[]): Map<string, Level> {
+  const out = new Map<string, Level>();
+  const wrote = new Set<string>();
+  for (const p of rows) {
+    const guide = placeGuide(p.wikidata_id);
+    if (guide && placeGuideConfidence(guide) === 'verified' && !wrote.has(guide.q)) {
+      wrote.add(guide.q);
+      out.set(`${p.city_key}/${p.slug}`, guide.size);
+    }
   }
+  return out;
+}
+
+async function placeGroup(): Promise<LevelGroup | null> {
+  const got = await loadPlaceRows();
+  if (!got) return null;
+  const { total, rows } = got;
   const aim = { ...zeroLevels() };
   const done = { ...zeroLevels() };
-  const wrote = new Set<string>();
+  const written = writtenSizes(rows);
   const items: LevelItem[] = [];
   for (const p of rows) {
     const size = placeSize(p);
     aim[size] += 1;
-    // A written guide counts at its size once it is verified (place-guides.ts); one guide per Wikidata id.
-    const guide = placeGuide(p.wikidata_id);
-    const written = guide && placeGuideConfidence(guide) === 'verified' && !wrote.has(guide.q) ? guide.size : null;
-    if (written) {
-      wrote.add(guide!.q);
-      done[written] += 1;
-    }
-    if (size !== 'short' || written) {
+    const key = `${p.city_key}/${p.slug}`;
+    const w = written.get(key) ?? null;
+    if (w) done[w] += 1;
+    if (size !== 'short' || w) {
       items.push({
-        key: `${p.city_key}/${p.slug}`,
+        key,
         label: p.name,
         path: `${cityPath(p.city_key)}/${p.slug}`,
-        level: written ?? 'listed',
+        level: w ?? 'listed',
         why: `aims for ${size === 'full' ? 'Full' : 'Regular'} · in ${p.fame ?? 0} Wikipedias`,
       });
     }
@@ -76,6 +118,29 @@ async function placeGroup(): Promise<LevelGroup | null> {
   const rank = (i: LevelItem) => (i.why?.includes('Full') ? 1e6 : 0) + (fame.get(i.key) ?? 0);
   const g = group('place', 'Places', items, rank);
   return { ...g, total, counts: { ...done, listed: total - done.short - done.regular - done.full }, aim: { short: aim.short, regular: aim.regular, full: aim.full } };
+}
+
+/**
+ * Places split in two for Admin → Data health: big sights (aim for a Regular or Full guide: landmarks,
+ * museums, parks, icons) and local places (restaurants, cafés, bars, stays, small sights: aim for Short).
+ */
+export async function loadPlaceSplit(): Promise<PlaceSplit | null> {
+  const [got, allPhotos] = await Promise.all([loadPlaceRows(), loadPlacePhotoCount(), loadTicketLinks().catch(() => undefined)]);
+  if (!got) return null;
+  const big = got.rows.filter((p) => placeSize(p) !== 'short');
+  const written = writtenSizes(big);
+  const aim: Partial<Record<Level, number>> = { regular: 0, full: 0 };
+  let photo = 0;
+  let tickets = 0;
+  for (const p of big) {
+    aim[placeSize(p)] = (aim[placeSize(p)] ?? 0) + 1;
+    if (p.photo_url) photo += 1;
+    if (placeTickets({ placeKey: `${p.city_key}/${p.slug}` })) tickets += 1;
+  }
+  return {
+    big: { total: big.length, written: written.size, photo, tickets, aim },
+    local: { total: got.total - big.length, written: 0, photo: allPhotos == null ? null : allPhotos - photo, tickets: null },
+  };
 }
 
 /** Cities and places, loaded for the admin page. Missing groups (no access, no network) are left out. */
