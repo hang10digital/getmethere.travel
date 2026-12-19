@@ -1385,8 +1385,9 @@ export default function TripScreen() {
   };
   return (
     <PlanExtrasContext.Provider value={planExtras}>
-    {/* Not a trip you plan: each plan and idea gets a + to take just that one into a trip of yours. */}
-    <TakePlanContext.Provider value={editable ? null : takePlan}>
+    {/* Not a trip you plan: each plan and idea gets Save and a + to take just that one into a trip of yours.
+        Signed-in viewers only: signed out they'd crowd the cards on phones, so plans look as on your own trips. */}
+    <TakePlanContext.Provider value={editable || !user ? null : takePlan}>
     <Screen
       // An opened plan's pop-up shows the toast itself (it sits above the page).
       overlay={

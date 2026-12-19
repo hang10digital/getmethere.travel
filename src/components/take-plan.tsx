@@ -6,6 +6,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { planHeart } from '@/lib/take-plan';
 import type { ItineraryItem } from '@/lib/types';
 
+import { usePhone } from './explore-ui';
 import { HeartButton } from './heart-button';
 
 import { HoverHint } from './hover-hint';
@@ -28,7 +29,16 @@ const HINT = 'Add to my trip';
  * Real places and lounges also get Save (a bookmark, the same save as the place's own card) beside it,
  * except on photos (no save buttons on photos).
  */
-export function TakePlanButton({ item, look = 'round' }: { item: ItineraryItem; look?: 'round' | 'photo' | 'pill' }) {
+export function TakePlanButton({
+  item,
+  look = 'round',
+  stacked,
+}: {
+  item: ItineraryItem;
+  look?: 'round' | 'photo' | 'pill';
+  /** Save above + instead of beside it (phones), so the column beside a closed plan stays one button wide. */
+  stacked?: boolean;
+}) {
   const take = useTakePlan();
   const theme = useTheme();
   if (!take) return null;
@@ -74,7 +84,7 @@ export function TakePlanButton({ item, look = 'round' }: { item: ItineraryItem; 
     </HoverHint>
   );
   return heart ? (
-    <View style={styles.pair}>
+    <View style={[styles.pair, stacked && styles.stack]}>
       <HeartButton thing={heart} look="round" />
       {plus}
     </View>
@@ -85,6 +95,7 @@ export function TakePlanButton({ item, look = 'round' }: { item: ItineraryItem; 
 
 const styles = StyleSheet.create({
   pair: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  stack: { flexDirection: 'column' },
   column: { alignItems: 'flex-end', gap: Spacing.two },
   round: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   photo: {
@@ -118,11 +129,13 @@ const styles = StyleSheet.create({
  */
 export function TakeColumn({ item, top }: { item: ItineraryItem; top?: ReactNode }) {
   const take = useTakePlan();
+  // Phones: Save and + stack, so the name and photo keep the card's width.
+  const phone = usePhone();
   if (!take) return null;
   return (
     <View style={styles.column}>
       {top}
-      <TakePlanButton item={item} />
+      <TakePlanButton item={item} stacked={phone} />
     </View>
   );
 }
