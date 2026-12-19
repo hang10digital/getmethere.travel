@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext } from 'react';
+import { createContext, useContext } from 'react';
 import { type GestureResponderEvent, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Accent, Spacing } from '@/constants/theme';
@@ -36,7 +36,7 @@ export function TakePlanButton({
 }: {
   item: ItineraryItem;
   look?: 'round' | 'photo' | 'pill';
-  /** Save above + instead of beside it (phones), so the column beside a closed plan stays one button wide. */
+  /** Save above + instead of beside it, so the column beside a closed plan stays one button wide. */
   stacked?: boolean;
 }) {
   const take = useTakePlan();
@@ -123,19 +123,18 @@ const styles = StyleSheet.create({
 });
 
 /**
- * The right-hand column of a closed plan on someone else's trip: its booking link ("See prices ↗") on
- * top, then Save and + under it, so the name and details on the left keep the width. Nothing (not even
- * the link) on your own trips: there the link stays on the type line.
+ * The right-hand column of a closed plan on someone else's trip: Save above +, one button wide, so the
+ * photo stays near the card's edge. Nothing on your own trips, or on phones (the opened plan has them). The booking link stays on the type line.
  */
-export function TakeColumn({ item, top }: { item: ItineraryItem; top?: ReactNode }) {
+export function TakeColumn({ item }: { item: ItineraryItem }) {
   const take = useTakePlan();
-  // Phones: Save and + stack, so the name and photo keep the card's width.
+  // Phones: no room on the closed card. Save and + wait in the opened plan ("Add to my trip").
   const phone = usePhone();
-  if (!take) return null;
+  if (!take || phone) return null;
   return (
     <View style={styles.column}>
-      {top}
-      <TakePlanButton item={item} stacked={phone} />
+      {/* Save above +, so the column stays one button wide and the photo sits close to the edge. */}
+      <TakePlanButton item={item} stacked />
     </View>
   );
 }
