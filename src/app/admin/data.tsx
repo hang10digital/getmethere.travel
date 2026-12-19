@@ -13,7 +13,7 @@ import { loadDataHealth, loadMapPoints, mapPointAction, restoreRecord, runMapChe
 import { contentLevels, LEVEL_LABEL, LEVELS, levelOf, type LevelGroup } from '@/lib/content-levels';
 import { DONE } from '@/lib/data-done';
 import { LOUNGES } from '@/lib/lounges';
-import { loadDbLevels, loadPlacePhotoCount } from '@/lib/place-levels';
+import { loadDbLevels, loadPlacePhotoCount, loadPlaceSplit, type PlaceSide, type PlaceSplit } from '@/lib/place-levels';
 import { HIDE_UNVERIFIED, KIND_LABEL } from '@/lib/data-trust';
 import { hostOf } from '@/lib/source-tiers';
 
@@ -46,6 +46,8 @@ export default function AdminDataHealth() {
   useLoad(() => loadDbLevels().then(setDbLevels).catch(() => setDbLevels([])), 'db-levels');
   const [placePhotos, setPlacePhotos] = useState<number | null>(null);
   useLoad(() => loadPlacePhotoCount().then(setPlacePhotos).catch(() => setPlacePhotos(null)), 'place-photos');
+  const [split, setSplit] = useState<PlaceSplit | null>(null);
+  useLoad(() => loadPlaceSplit().then(setSplit).catch(() => setSplit(null)), 'place-split');
 
   const act = (fn: () => Promise<string | void>) => async () => {
     setError(null);
@@ -129,6 +131,56 @@ export default function AdminDataHealth() {
           />
         </Row>
       </Card>
+
+      {split ? (
+        <Section
+          title="Places: big sights vs local"
+          note="Big sights are the landmarks, museums, parks and icons that aim for a Regular or Full guide (better known, in 8+ Wikipedias, or a museum). Local places are restaurants, cafés, bars, stays and smaller sights, which aim for Short. Written = verified guide at its size."
+        >
+          <View>
+            <ListRow>
+              <ThemedText type="smallBold" style={styles.kindCol}>
+                Kind
+              </ThemedText>
+              {['Places', 'Written', 'Photo', 'Tickets'].map((h) => (
+                <ThemedText key={h} type="smallBold" style={styles.numCol}>
+                  {h}
+                </ThemedText>
+              ))}
+            </ListRow>
+            {(
+              [
+                ['Big sights', split.big, `Aiming for: ${(split.big.aim?.full ?? 0).toLocaleString()} full guide · ${(split.big.aim?.regular ?? 0).toLocaleString()} regular guide`],
+                ['Local places', split.local, 'Aiming for: short guide'],
+              ] as [string, PlaceSide, string][]
+            ).map(([label, side, aim], i) => {
+              const part = (n: number | null) => (n == null ? '–' : `${n.toLocaleString()} (${side.total ? Math.round((n / side.total) * 100) : 0}%)`);
+              return (
+                <ListRow key={label} last={i === 1}>
+                  <View style={[styles.kindCol, { gap: 4 }]}>
+                    <ThemedText type="small">{label}</ThemedText>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {aim}
+                    </ThemedText>
+                  </View>
+                  <ThemedText type="small" style={styles.numCol}>
+                    {side.total.toLocaleString()}
+                  </ThemedText>
+                  <ThemedText type="small" style={styles.numCol}>
+                    {part(side.written)}
+                  </ThemedText>
+                  <ThemedText type="small" style={styles.numCol}>
+                    {part(side.photo)}
+                  </ThemedText>
+                  <ThemedText type="small" style={styles.numCol} themeColor={side.tickets == null ? 'textSecondary' : undefined}>
+                    {part(side.tickets)}
+                  </ThemedText>
+                </ListRow>
+              );
+            })}
+          </View>
+        </Section>
+      ) : null}
 
       <Section title="By kind">
         <View>
