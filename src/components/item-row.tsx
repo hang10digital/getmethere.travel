@@ -21,7 +21,10 @@ import { PriceWatchRow } from './price-watch';
 import { watchStatus } from '@/lib/price-watch-rules';
 import { localToday } from '@/lib/ai-trip';
 import { BookLinks, BookNudge, itemBookLinks } from './book-links';
+import { ConnectionHelp } from './connection-help';
 import { FlightNote, FlightRoute, FlightTimeline } from './flight-card';
+import { formatDuration } from '@/lib/duration';
+import type { Connection } from '@/lib/connections';
 import { SeatMealReminder } from './travel-docs-ui';
 import { FlightLiveStatus } from './flight-status';
 import { DriveStops, isDrive } from './drive-stops';
@@ -194,6 +197,7 @@ export function PlanHead({
 /** One itinerary item as a card: icon circle, title, place, time, optional photo. Tap it to see everything. */
 export function ItemRow({
   item,
+  connection,
   onEdit,
   onDelete,
   defaultOpen = false,
@@ -260,6 +264,8 @@ export function ItemRow({
   locked?: boolean;
   /** A highlighted label above the title, e.g. "Next up". */
   badge?: string;
+  /** The earlier flight plan this flight connects from (flightConnections), for "Changing planes at X". */
+  connection?: Connection;
 }) {
   const theme = useTheme();
   const [openState, setOpen] = useState(defaultOpen);
@@ -486,6 +492,14 @@ export function ItemRow({
               </Pressable>
             ) : null;
           })()}
+          {connection && item.subtype === 'flight' ? (
+            <View style={[styles.timeline, { backgroundColor: theme.backgroundElement }]}>
+              <ThemedText type="small">
+                ⏱ {formatDuration(connection.minutes)} after {connection.prev.title.trim()} lands
+              </ThemedText>
+              <ConnectionHelp code={connection.at.code} inTerminal={connection.inTerminal} outTerminal={connection.outTerminal} fromAbroad={connection.fromAbroad} />
+            </View>
+          ) : null}
           {/* The header already shows a nonstop flight's route and times; the timeline is for connections. */}
           {j && j.segments.length > 1 ? (
             <View style={[styles.timeline, { backgroundColor: theme.backgroundElement }]}>

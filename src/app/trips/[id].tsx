@@ -11,6 +11,7 @@ import { ItemRow, type PlanVotes } from '@/components/item-row';
 import { PlanExtrasContext } from '@/components/plan-line';
 import { TakePlanContext } from '@/components/take-plan';
 import { takePlan } from '@/lib/take-plan';
+import { flightConnections } from '@/lib/connections';
 import { withChanges, type InlineEdit, type PayDraft, type PlanGuest, type PriceDraft } from '@/components/plan-inline-edit';
 import { IDEAS_FIRST, IdeaGroupTitle, IdeaTools, NO_IDEA_FILTERS, organizeIdeas, ShowMoreIdeas, type IdeaFilters } from '@/components/ideas-tools';
 import { LineIcon } from '@/components/line-icon';
@@ -170,6 +171,8 @@ export default function TripScreen() {
   const items = useStore(selectItems(id), id);
   // Options to choose from count once (the pick, or the first until one is picked) everywhere but the day list.
   const plan = useMemo(() => settled(items), [items]);
+  // Flights booked as separate plans that connect (changing planes), for the terminal help on the later one.
+  const connections = useMemo(() => flightConnections(items), [items]);
   // On the trip: "now" in the trip's own time zone, for the Today card and the route's You are here.
   const tripNow = useTripNow(plan);
   // The days the dated plans cover: trip settings keeps exact dates around them.
@@ -869,6 +872,7 @@ export default function TripScreen() {
     <ItemRow
       key={item.id}
       item={item}
+      connection={connections.get(item.id)}
       defaultOpen={opts.open}
       expanded={opts.onToggle ? true : undefined}
       onToggle={opts.onToggle}
@@ -1749,6 +1753,7 @@ export default function TripScreen() {
         <ItemSheet onClose={closeSheet} overlay={toastView}>
           <ItemRow
             item={openItem}
+            connection={connections.get(openItem.id)}
             defaultOpen
             locked
             attachments={filesFor(openItem.id)}

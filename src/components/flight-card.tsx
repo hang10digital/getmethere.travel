@@ -16,7 +16,9 @@ import {
   stopsLabel,
 } from '@/lib/flight-times';
 
+import { ConnectionHelp } from './connection-help';
 import { ThemedText } from './themed-text';
+import { arrivesFromAbroad } from '@/lib/connections';
 import { formatTime } from '@/lib/prefs';
 
 /**
@@ -202,6 +204,14 @@ export function FlightTimeline({ j }: { j: Journey }) {
               <ThemedText type="small" style={{ color: '#C2410C' }}>
                 Tight connection
               </ThemedText>
+            ) : null}
+            {lay.at && !lay.changeAirport ? (
+              <ConnectionHelp
+                code={lay.at.code}
+                inTerminal={j.segments[n].toTerminal}
+                outTerminal={j.segments[n + 1].fromTerminal}
+                fromAbroad={arrivesFromAbroad(j.segments[n].fromAirport, lay.at)}
+              />
             ) : null}
           </View>
         </View>,
