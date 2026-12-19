@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { RewardsTile } from '@/components/award-ui';
 import { InfoTable } from '@/components/article-ui';
 import { CardGuideTiles } from '@/components/card-guide-tiles';
+import { JumpMenu } from '@/components/jump-menu';
 import { LookGroup } from '@/components/look-group';
 import { CitySection } from '@/components/city-ui';
 import { LearnTiles } from '@/components/learn-tiles';
@@ -35,6 +36,7 @@ export function ProgramsTab({ kind }: { kind: 'airline' | 'hotel' }) {
   const howTos = HOW_TOS[kind].map((id) => LEARN.find((g) => g.id === id)).filter((g): g is (typeof LEARN)[number] => !!g);
   return (
     <>
+      <JumpMenu />
       {/* A headline so you know what the grid is (Mark, 2026-12-16). */}
       <CitySection
         title={kind === 'airline' ? 'Airline rewards programs' : 'Hotel rewards programs'}
