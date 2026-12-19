@@ -765,7 +765,7 @@ export function SharedAnswerView({ shared }: { shared: SharedAnswer }) {
             <AnswerText text={shared.reply} />
           </View>
         </View>
-        {shared.cards.length ? <AnswerCards cards={shared.cards.filter((c) => c.kind !== 'tripchange')} narrow={phone} /> : null}
+        {shared.cards.length ? <AnswerCards cards={shared.cards.filter((c) => c.kind !== 'tripchange' && c.kind !== 'newtrip')} narrow={phone} /> : null}
         <View style={{ paddingLeft: phone ? 0 : 44 }}>
           <AnswerSources cards={shared.cards} />
         </View>
@@ -1065,7 +1065,7 @@ function AnswerCards({ cards, narrow, inPanel }: { cards: AskCard[]; narrow?: bo
   // Beside the side panel; over the large popup.
   const bigPanel = useAskBubbleBig();
   const photo = cards.filter((c): c is AskLookCard => (PHOTO_CARD_KINDS as readonly string[]).includes(c.kind));
-  const wide = cards.filter((c) => c.kind === 'flights' || c.kind === 'hotels' || c.kind === 'directions' || c.kind === 'compare' || c.kind === 'tripchange' || c.kind === 'app');
+  const wide = cards.filter((c) => c.kind === 'flights' || c.kind === 'hotels' || c.kind === 'directions' || c.kind === 'compare' || c.kind === 'tripchange' || c.kind === 'newtrip' || c.kind === 'app');
   return (
     <View style={{ gap: Spacing.three, paddingLeft: phone ? 0 : 44 }}>
       {photo.length ? (
@@ -1081,6 +1081,8 @@ function AnswerCards({ cards, narrow, inPanel }: { cards: AskCard[]; narrow?: bo
           <CompareCard key={`w${i}`} card={c} narrow={phone} />
         ) : c.kind === 'tripchange' ? (
           <TripChangeCard key={`w${i}`} card={c} />
+        ) : c.kind === 'newtrip' ? (
+          <NewTripCard key={`w${i}`} card={c} />
         ) : c.kind === 'app' ? (
           <AppPageCard key={`w${i}`} card={c} />
         ) : null,
@@ -1354,9 +1356,49 @@ function TripChangeCard({ card }: { card: Extract<AskCard, { kind: 'tripchange' 
           </ThemedText>
         </Pressable>
         <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
-          The trip assistant shows the exact edits first. Nothing changes until you apply them.
+          The trip assistant makes the change on the trip, with Undo.
         </ThemedText>
       </View>
+    </WideCard>
+  );
+}
+
+/** Starts a new trip: the AI planner drafting from their request, or an empty trip made and opened at once. */
+function NewTripCard({ card }: { card: Extract<AskCard, { kind: 'newtrip' }> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const go = async () => {
+    if (card.plan) return router.push(`/trips/ai?q=${encodeURIComponent(card.request)}&go=1` as never);
+    setBusy(true);
+    setError(null);
+    try {
+      const { createTrip, PlanLimitError } = await import('@/lib/api');
+      try {
+        const trip = await createTrip({ title: card.title, visibility: 'private', ...(card.start ? { plannedStart: card.start, plannedEnd: card.end ?? card.start } : {}) });
+        router.push(`/trips/${trip.id}` as never);
+      } catch (e) {
+        if (e instanceof PlanLimitError) router.push('/pricing?show=trips' as never);
+        else throw e;
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <WideCard icon={card.plan ? '✨' : '🧳'} title={card.title} sub={card.plan ? card.request : card.start ? `${formatDay(card.start)}${card.end && card.end !== card.start ? ` to ${formatDay(card.end)}` : ''}` : 'A new, empty trip'}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three, flexWrap: 'wrap' }}>
+        <Pressable onPress={go} disabled={busy} accessibilityRole="button" style={[styles.bookBtn, { paddingHorizontal: Spacing.three }]}>
+          <ThemedText type="small" style={{ color: '#ffffff', fontWeight: '700' }}>
+            {card.plan ? '✨ Plan this trip' : busy ? 'Creating…' : '＋ Create trip'}
+          </ThemedText>
+        </Pressable>
+        <ThemedText type="small" themeColor="textSecondary" style={{ flexShrink: 1 }}>
+          {card.plan ? 'The AI planner drafts it for you to review, then you save it as a trip.' : 'Makes the trip and opens it, ready for plans.'}
+        </ThemedText>
+      </View>
+      <ErrorText message={error} />
     </WideCard>
   );
 }

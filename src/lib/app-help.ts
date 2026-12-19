@@ -596,8 +596,8 @@ const ALL_HELP: AppHelp[] = [
     group: 'ai',
     path: '/ask',
     where: 'The ✨ bubble on every page, or ✨ AI in the top bar',
-    how: 'Ask any travel question and get answers with real trips, places, flights and hotels from getmethere. Questions about using the app are free.',
-    keywords: ['ask ai', 'ai chat', 'chatbot', 'assistant', 'ask a question', 'ai bubble'],
+    how: 'Ask any travel question and get answers with real trips, places, flights and hotels from getmethere. It can also start a trip: “plan a week in Portugal in May” gives a Plan this trip button (the AI planner drafts it), and “start a trip called Euro summer” makes an empty trip and opens it. Questions about using the app are free.',
+    keywords: ['ask ai', 'ai chat', 'chatbot', 'assistant', 'ask a question', 'ai bubble', 'start a trip with ai', 'create trip from chat'],
     ask: 'What can Ask AI do?',
   },
   {
@@ -628,8 +628,8 @@ const ALL_HELP: AppHelp[] = [
     path: '/trips',
     onTrip: true,
     where: 'On a trip → the ✨ bubble (it becomes that trip’s assistant)',
-    how: 'Ask about the trip you’re on or ask for changes (“add a beach day”, “move dinner to 8”). It shows the edits first and nothing changes until you apply them.',
-    keywords: ['trip assistant', 'change my trip with ai', 'ai edit', 'ai change'],
+    how: 'Planners only. Ask about the trip, or tell it what to change: “add a flight from SAN to JFK on Mar 3” (or give the flight number), “change our hotel on night 2 to the Ace”, “dinner at Bestia on day 3”, “Jess isn’t doing the hike”, “remind Sam to book the ferry”, “push the trip back 2 days”, “rename the trip”, or “let everyone vote between these hotels” (polls need a paid planner on the trip). Direct instructions are made straight away with Undo all; ideas and advice come as cards you add or apply yourself. Flight lookups and live fares use the monthly allowance, then Travel credits.',
+    keywords: ['trip assistant', 'change my trip with ai', 'ai edit', 'ai change', 'ai add flight', 'swap hotel', 'ai to do', 'shift trip dates'],
     ask: 'Can AI change my trip?',
   },
   {

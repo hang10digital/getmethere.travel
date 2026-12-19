@@ -11,13 +11,18 @@ import { flashPlan, unflashPlan } from '@/components/just-changed';
 import { useGrowingInput } from '@/hooks/use-growing-input';
 import { useTheme } from '@/hooks/use-theme';
 import { nearLimit } from '@/lib/limits';
-import { ASSISTANT_MESSAGE_MAX, askAssistant, clearAssistant, deleteAssistantMessage, loadAssistant, type AssistantMessage, type PlanChange, type SaveableCard } from '@/lib/ai-assistant';
+import { ASSISTANT_MESSAGE_MAX, askAssistant, clearAssistant, deleteAssistantMessage, isTripWide, loadAssistant, type AssistantMessage, type PlanChange, type SaveableCard } from '@/lib/ai-assistant';
 import { addTripResource, useTripResources, type ResourceKind, type TripSaveable } from '@/lib/trip-resources';
 import { areaHeartKey, dayHeartKey } from '@/lib/hearts';
 import { ResourceCover } from '@/components/trip-resources-ui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AiPlanError, afterSpend, draftInput, draftItems, formatCredits, getAiCredits, type AiCredits, type DraftItem } from '@/lib/ai-trip';
-import { addItem, deleteItem, updateItem } from '@/lib/api';
+import { addItem, deleteItem, tripCanInvite, updateItem, updateTrip } from '@/lib/api';
+import { costLabel, setItemCost, useTripBudget } from '@/lib/budget';
+import { addTodo, removeTodo, useTripTodos } from '@/lib/trip-todos';
+import { osmDetails, usableAddress } from '@/lib/place-info';
+import { isPro } from '@/lib/pro';
+import { editedInput, pollId, shiftDate, shiftedInput, splitStay } from '@/lib/assistant-edits';
 import { itemInput } from '@/lib/reorder';
 import { formatTime } from '@/lib/prefs';
 import { AiFeedbackBar } from '@/components/ai-feedback-bar';
@@ -138,6 +143,34 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
   // Changes applied in this visit, with what's needed to undo them.
   const [applied, setApplied] = useState<Record<string, { undo: () => Promise<unknown> }>>({});
   const [applying, setApplying] = useState<string | null>(null);
+  // Answers whose changes were made straight away (direct instructions), with every key made, for Undo all.
+  const [batches, setBatches] = useState<Record<string, string[]>>({});
+  // The answer to a direct instruction, waiting to be made (runAll, just below the chat's other actions).
+  const [autoRun, setAutoRun] = useState<AssistantMessage | null>(null);
+  // Changes made straight away and then undone here: offered again (with Apply) rather than shown as done.
+  const [undone, setUndone] = useState<Set<string>>(new Set());
+  // Prices (for Undo of a price edit) and to-dos (to tell which suggested to-dos exist already).
+  const money = useTripBudget(trip.id, true);
+  const todos = useTripTodos(trip.id, true);
+  // Polls need a paid planner on the trip (like invites), or a Professional plan.
+  const [polls, setPolls] = useState(true);
+  useEffect(() => {
+    let live = true;
+    if (isPro(user.plan)) return;
+    tripCanInvite(trip.id)
+      .then((ok) => live && setPolls(ok))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [trip.id, user.plan]);
+  const peopleList = () => {
+    const ids = [trip.ownerId, ...trip.memberIds];
+    return ids.map((id) => {
+      const p = id === user.id ? user : people.find((x) => x.id === id);
+      return { id, name: p ? shortName(p) : 'Someone' };
+    });
+  };
 
   useEffect(() => {
     let live = true;
@@ -183,7 +216,7 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
     setError(null);
     feedback(old, -1, undefined, true);
     try {
-      const res = await askAssistant(trip.id, question, user.id, true, checkLines());
+      const res = await askAssistant(trip.id, question, user.id, true, checkLines(), peopleList(), polls);
       setMessages((all) => (all ?? []).map((x) => (x.id === old.id ? res.answer : x)));
       void deleteAssistantMessage(old.id);
       if (credits && res.credits) setCredits(afterSpend(credits, res.credits.left));
@@ -214,8 +247,10 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
     const pending: AssistantMessage = { id: 'pending', role: 'user', content: m, suggestions: [], changes: [], resources: [], userId: user.id, createdAt: new Date().toISOString() };
     setMessages((all) => [...(all ?? []), pending]);
     try {
-      const res = await askAssistant(trip.id, m, user.id, false, checkLines());
+      const res = await askAssistant(trip.id, m, user.id, false, checkLines(), peopleList(), polls);
       setMessages((all) => [...(all ?? []).filter((x) => x.id !== 'pending'), res.question, res.answer]);
+      // A direct instruction ("add dinner at Bestia on day 3"): make it now, with Undo.
+      if (res.answer.applyNow) setAutoRun(res.answer);
       if (credits && res.credits) {
         const left = res.credits.left;
         setCredits(afterSpend(credits, left));
@@ -243,22 +278,117 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ask, messages === null]);
 
+  /** A suggestion as a plan to save: its poll, and the street address of a named place when OpenStreetMap knows it. */
+  const planOf = async (messageId: string, d: DraftItem) => {
+    const input = draftInput(d);
+    if (d.poll && polls) input.details = { ...input.details, choice: pollId(messageId, d.poll), pollName: d.poll };
+    if ((d.category === 'stay' || d.category === 'activity') && !input.details.address && d.location) {
+      const name = d.placeName || d.title.replace(/^.*\b(at|in)\s+/i, '');
+      const info = await Promise.race([osmDetails(`${name}, ${d.location}`), new Promise<null>((r) => setTimeout(() => r(null), 3000))]).catch(() => null);
+      const address = usableAddress(info?.address, d.location.split(',')[0]);
+      if (address) input.details = { ...input.details, address };
+    }
+    return input;
+  };
+
+  /** Saves one suggestion and returns how to undo it. A real flight's fare goes in the trip budget. */
+  const addOne = async (messageId: string, d: DraftItem, to: 'itinerary' | 'ideas') => {
+    const input = await planOf(messageId, d);
+    const newId = await addItem(
+      trip.id,
+      to === 'ideas' ? { ...input, day: null, time: null, details: { ...input.details, ...(input.day ? { ideaDay: input.day } : {}) } } : input,
+    );
+    const price = d.flight?.price ? { amount: d.flight.price, currency: d.flight.currency } : d.stayPrice ? { amount: d.stayPrice.total, currency: d.stayPrice.currency } : null;
+    if (price) await setItemCost(trip.id, newId, { ...price, perPerson: false }).catch(() => undefined);
+    flashPlan(trip.id, newId);
+    return () => deleteItem(trip.id, newId);
+  };
+
   // To the itinerary (on its day), or to Ideas (no day; a suggested day is kept as the idea's date).
-  const add = async (key: string, d: DraftItem, to: 'itinerary' | 'ideas') => {
+  const add = async (key: string, messageId: string, d: DraftItem, to: 'itinerary' | 'ideas') => {
     setAdding(key);
     setError(null);
     try {
-      const input = draftInput(d);
-      const newId = await addItem(
-        trip.id,
-        to === 'ideas' ? { ...input, day: null, time: null, details: { ...input.details, ...(input.day ? { ideaDay: input.day } : {}) } } : input,
-      );
+      const undo = await addOne(messageId, d, to);
       setAdded((s) => new Map(s).set(key, to));
-      flashPlan(trip.id, newId);
+      setApplied((a) => ({ ...a, [key]: { undo } }));
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setAdding(null);
+    }
+  };
+
+  /** Makes everything a direct instruction asked for: its new plans, then its changes. Undo all takes it back. */
+  const runAll = async (m: AssistantMessage) => {
+    setApplying('all');
+    const keys: string[] = [];
+    try {
+      for (const [n, d] of m.suggestions.entries()) {
+        const key = `${m.id}:${n}`;
+        try {
+          const to = d.day ? 'itinerary' : 'ideas';
+          const undo = await addOne(m.id, d, to);
+          setAdded((s) => new Map(s).set(key, to));
+          setApplied((a) => ({ ...a, [key]: { undo } }));
+          keys.push(key);
+        } catch (e) {
+          setError((e as Error).message);
+        }
+      }
+      for (const [n, c] of m.changes.entries()) {
+        const key = `${m.id}~${n}`;
+        try {
+          await applyOne(key, c, m.id);
+          keys.push(key);
+        } catch (e) {
+          setError((e as Error).message);
+        }
+      }
+    } finally {
+      setBatches((b) => ({ ...b, [m.id]: keys }));
+      setApplying(null);
+    }
+  };
+
+  useEffect(() => {
+    if (!autoRun) return;
+    const t = setTimeout(() => {
+      setAutoRun(null);
+      void runAll(autoRun);
+    }, 0);
+    return () => clearTimeout(t);
+    // runAll is recreated each render; this only needs to run when a new instruction's answer arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoRun]);
+
+  /** Takes back everything an answer made straight away, newest first. */
+  const undoAll = async (messageId: string) => {
+    const keys = [...(batches[messageId] ?? [])].reverse();
+    setApplying('all');
+    setError(null);
+    try {
+      for (const key of keys) {
+        const a = applied[key];
+        if (!a) continue;
+        await a.undo();
+        setUndone((u) => new Set(u).add(key));
+        setApplied((all) => {
+          const next = { ...all };
+          delete next[key];
+          return next;
+        });
+        setAdded((s) => {
+          const next = new Map(s);
+          next.delete(key);
+          return next;
+        });
+      }
+      setBatches((b) => ({ ...b, [messageId]: [] }));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setApplying(null);
     }
   };
 
@@ -281,35 +411,87 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
   };
 
   /** Applies one change and remembers how to undo it. */
-  const applyOne = async (key: string, c: PlanChange) => {
+  const applyOne = async (key: string, c: PlanChange, messageId = '') => {
+    const remember = (undo: () => Promise<unknown>) => setApplied((a) => ({ ...a, [key]: { undo } }));
+    if (c.action === 'todo' && c.todo) {
+      const made = await addTodo(trip.id, user.id, { title: c.todo.title, assignee: c.todo.assignee ?? null, due: c.todo.due ?? null });
+      return remember(() => removeTodo(made));
+    }
+    if (c.action === 'trip' && c.trip) {
+      const was = { title: trip.title, plannedStart: trip.plannedStart, plannedEnd: trip.plannedEnd };
+      await updateTrip(trip.id, {
+        ...(c.trip.title ? { title: c.trip.title } : {}),
+        ...(c.trip.start ? { plannedStart: c.trip.start, plannedEnd: c.trip.end ?? c.trip.start } : {}),
+      });
+      return remember(() => updateTrip(trip.id, { title: was.title, plannedStart: was.plannedStart, plannedEnd: was.plannedEnd }));
+    }
+    if (c.action === 'shift' && c.days) {
+      const days = c.days;
+      const dated = items.filter((i) => i.day);
+      for (const i of dated) await updateItem(trip.id, i.id, shiftedInput(itemInput(i), days));
+      const picked = trip.plannedStart ? { plannedStart: trip.plannedStart, plannedEnd: trip.plannedEnd } : null;
+      if (picked) await updateTrip(trip.id, { plannedStart: shiftDate(picked.plannedStart, days), plannedEnd: shiftDate(picked.plannedEnd, days) });
+      return remember(async () => {
+        for (const i of dated) await updateItem(trip.id, i.id, itemInput(i));
+        if (picked) await updateTrip(trip.id, picked);
+      });
+    }
     const item = items.find((i) => i.id === c.itemId);
     if (!item) return;
     const before = itemInput(item);
     if (c.action === 'remove') {
       await deleteItem(trip.id, item.id);
-      setApplied((a) => ({ ...a, [key]: { undo: () => addItem(trip.id, before) } }));
-    } else {
-      // A change that sets its own end day (extend a stay) wins; otherwise the end day moves with the plan.
-      const endDay = c.endDay !== undefined && c.endDay !== null ? c.endDay : shiftDay(item.details.endDay, item.day ?? null, c.day);
-      await updateItem(trip.id, item.id, { ...before, day: c.day, time: c.time, details: { ...before.details, ...(endDay ? { endDay } : {}) } });
-      flashPlan(trip.id, item.id);
-      setApplied((a) => ({
-        ...a,
-        [key]: {
-          undo: async () => {
-            await updateItem(trip.id, item.id, before);
-            unflashPlan(item.id);
-          },
-        },
-      }));
+      return remember(() => addItem(trip.id, before));
     }
+    if (c.action === 'replace' && c.with) {
+      const next = await planOf(messageId, c.with);
+      const split = next.day ? splitStay(item, { category: next.category, day: next.day, endDay: next.details.endDay ?? '' }) : null;
+      let copyId: string | null = null;
+      if (split) {
+        // Keep the old stay for the nights around the new one: before it on the plan itself, after it as a copy.
+        const first = split.before ?? split.after!;
+        await updateItem(trip.id, item.id, { ...before, day: first[0], details: { ...before.details, endDay: first[1] } });
+        if (split.before && split.after) copyId = await addItem(trip.id, { ...before, day: split.after[0], details: { ...before.details, endDay: split.after[1] } });
+      } else {
+        await deleteItem(trip.id, item.id);
+      }
+      const newId = await addItem(trip.id, next);
+      const price = c.with.flight?.price ? { amount: c.with.flight.price, currency: c.with.flight.currency } : c.with.stayPrice ? { amount: c.with.stayPrice.total, currency: c.with.stayPrice.currency } : null;
+      if (price) await setItemCost(trip.id, newId, { ...price, perPerson: false }).catch(() => undefined);
+      flashPlan(trip.id, newId);
+      return remember(async () => {
+        await deleteItem(trip.id, newId);
+        if (copyId) await deleteItem(trip.id, copyId);
+        if (split) await updateItem(trip.id, item.id, before);
+        else await addItem(trip.id, before);
+      });
+    }
+    if (c.action === 'edit') {
+      const cost = money.costs.find((x) => x.itemId === item.id);
+      await updateItem(trip.id, item.id, editedInput(before, c, item.details.endDay));
+      if (c.edit?.price) await setItemCost(trip.id, item.id, c.edit.price);
+      flashPlan(trip.id, item.id);
+      return remember(async () => {
+        await updateItem(trip.id, item.id, before);
+        if (c.edit?.price) await setItemCost(trip.id, item.id, cost ? { amount: cost.amount, currency: cost.currency, perPerson: cost.perPerson } : null);
+        unflashPlan(item.id);
+      });
+    }
+    // A change that sets its own end day (extend a stay) wins; otherwise the end day moves with the plan.
+    const endDay = c.endDay !== undefined && c.endDay !== null ? c.endDay : shiftDay(item.details.endDay, item.day ?? null, c.day);
+    await updateItem(trip.id, item.id, { ...before, day: c.day, time: c.time, details: { ...before.details, ...(endDay ? { endDay } : {}) } });
+    flashPlan(trip.id, item.id);
+    return remember(async () => {
+      await updateItem(trip.id, item.id, before);
+      unflashPlan(item.id);
+    });
   };
 
-  const apply = async (pending: [string, PlanChange][]) => {
+  const apply = async (pending: [string, PlanChange][], messageId = '') => {
     setApplying(pending.length > 1 ? 'all' : pending[0][0]);
     setError(null);
     try {
-      for (const [key, c] of pending) await applyOne(key, c);
+      for (const [key, c] of pending) await applyOne(key, c, messageId);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -323,6 +505,7 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
     setApplying(key);
     try {
       await a.undo();
+      setUndone((u) => new Set(u).add(key));
       setApplied((all) => {
         const next = { ...all };
         delete next[key];
@@ -335,19 +518,86 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
     }
   };
 
+  /** Takes back one added suggestion. */
+  const undoAdd = async (key: string) => {
+    await undo(key);
+    setAdded((s) => {
+      const next = new Map(s);
+      next.delete(key);
+      return next;
+    });
+  };
+
   /** Done already: applied here, or the trip already looks like the change (applied by someone else). */
   const isDone = (key: string, c: PlanChange) => {
     if (applied[key]) return true;
+    const madeEarlier = !!c.auto && !undone.has(key);
+    if (c.action === 'todo') return todos.todos.some((t) => sameTitle(t.title, c.todo?.title ?? c.title)) || madeEarlier;
+    if (c.action === 'trip') return (!c.trip?.title || trip.title === c.trip.title) && (!c.trip?.start || trip.plannedStart === c.trip.start);
+    // Moving the whole trip can't be told from the trip itself: one made straight away isn't offered again.
+    if (c.action === 'shift') return madeEarlier;
+    if (c.action === 'replace') return items.some((i) => sameTitle(i.title, c.with?.title ?? '') && (i.day ?? '') === (c.with?.day ?? ''));
     const item = items.find((i) => i.id === c.itemId);
     if (!item) return c.action === 'remove';
-    return (
-      c.action === 'move' &&
-      (item.day ?? null) === c.day &&
-      (item.time?.slice(0, 5) ?? null) === c.time &&
-      (!c.endDay || (item.details.endDay ?? null) === c.endDay)
-    );
+    const placed = (item.day ?? null) === c.day && (item.time?.slice(0, 5) ?? null) === c.time && (!c.endDay || (item.details.endDay ?? null) === c.endDay);
+    if (c.action === 'edit') {
+      const e = c.edit ?? {};
+      return (
+        placed &&
+        (e.title === undefined || item.title === e.title) &&
+        (e.notes === undefined || item.details.notes === e.notes) &&
+        (e.confirmation === undefined || item.details.confirmation === e.confirmation) &&
+        (e.who === undefined || [...(item.details.who ?? [])].sort().join() === [...e.who].sort().join()) &&
+        (e.toBook === undefined || !!item.details.toBook === e.toBook)
+      );
+    }
+    return c.action === 'move' && placed;
   };
   const when = (day: string | null, time: string | null) => [day ? formatDay(day) : 'no day', time ? formatTime(time) : ''].filter(Boolean).join(' ');
+
+  /** One change in words: "Swap Hotel A" · "for Hotel B, Jun 3 to Jun 4". */
+  const describe = (c: PlanChange): { verb: string; title: string; detail: string } => {
+    const range = (a?: string | null, b?: string | null) => (a ? `${formatDay(a)}${b && b !== a ? ` to ${formatDay(b)}` : ''}` : '');
+    switch (c.action) {
+      case 'remove':
+        return { verb: 'Remove ', title: c.title, detail: when(c.fromDay, c.fromTime) };
+      case 'replace':
+        return { verb: 'Swap ', title: c.title, detail: `for ${c.with?.title ?? 'a new plan'}${c.with?.day ? `, ${c.with.category === 'stay' ? range(c.with.day, c.with.endDay) : when(c.with.day, c.with.time || null)}` : ''}` };
+      case 'todo':
+        return {
+          verb: 'To do: ',
+          title: c.todo?.title ?? c.title,
+          detail: [c.todo?.assignee ? `for ${nameOf(c.todo.assignee)}` : 'for anyone', c.todo?.due ? `by ${formatDay(c.todo.due)}` : ''].filter(Boolean).join(', '),
+        };
+      case 'trip':
+        return { verb: c.trip?.title ? 'Rename trip: ' : 'Trip dates: ', title: c.trip?.title ?? range(c.trip?.start, c.trip?.end), detail: c.trip?.title && c.trip.start ? range(c.trip.start, c.trip.end) : '' };
+      case 'shift':
+        return { verb: 'Move the whole trip ', title: `${Math.abs(c.days ?? 0)} day${Math.abs(c.days ?? 0) === 1 ? '' : 's'} ${(c.days ?? 0) > 0 ? 'later' : 'earlier'}`, detail: 'every plan and the trip dates' };
+      case 'edit': {
+        const e = c.edit ?? {};
+        const bits = [
+          e.title ? `name: ${e.title}` : '',
+          c.day !== c.fromDay || c.time !== c.fromTime ? `${when(c.fromDay, c.fromTime)} → ${when(c.day, c.time)}` : '',
+          c.endDay ? `ends ${formatDay(c.endDay)}` : '',
+          e.who ? (e.who.length ? `going: ${e.who.map(nameOf).join(', ')}` : 'everyone going') : '',
+          e.price ? `price ${costLabel(e.price)}` : '',
+          e.confirmation ? `confirmation ${e.confirmation}` : '',
+          e.toBook === true ? `to book${e.bookBy ? ` by ${nameOf(e.bookBy)}` : ''}` : e.toBook === false ? 'booked' : '',
+          e.notes ? 'new notes' : '',
+        ].filter(Boolean);
+        return { verb: 'Edit ', title: c.title, detail: bits.join(', ') };
+      }
+      default:
+        return {
+          verb: changeVerb(c),
+          title: c.title,
+          detail:
+            c.endDay && c.day === c.fromDay && c.time === c.fromTime
+              ? `ends ${c.fromEndDay ? formatDay(c.fromEndDay) : 'not set'} → ${formatDay(c.endDay)}`
+              : `${when(c.fromDay, c.fromTime)} → ${when(c.day, c.time)}${c.endDay && c.endDay !== c.fromEndDay ? `, ends ${formatDay(c.endDay)}` : ''}`,
+        };
+    }
+  };
 
   const clear = async () => {
     await clearAssistant(trip.id);
@@ -364,7 +614,7 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
           {inPanel ? null : <ThemedText type="smallBold">✨ Trip assistant</ThemedText>}
           <ThemedText type="small" themeColor="textSecondary">
             {inPanel
-              ? `Ask about ${trip.title}, or ask it to change plans: you review each change, with Undo. Everyone planning it sees this chat.`
+              ? `Ask about ${trip.title}, or tell it what to change ("dinner at Bestia on day 3"): it makes the change, with Undo. Everyone planning it sees this chat.`
               : 'Ask anything about this trip, or for ideas to add. Everyone planning it sees this chat.'}
           </ThemedText>
         </View>
@@ -392,13 +642,32 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
             <View style={[styles.bubble, mine ? { backgroundColor: Accent } : { backgroundColor: theme.backgroundElement }]}>
               <ThemedText style={mine ? { color: '#ffffff' } : undefined}>{m.content}</ThemedText>
             </View>
+            {batches[m.id]?.length ? (
+              <View style={[styles.doneBand, { borderColor: Accent }]}>
+                <ThemedText type="small" style={{ color: Accent, fontWeight: '700', flexShrink: 1 }}>
+                  ✓ Done: {batches[m.id].length === 1 ? '1 change' : `${batches[m.id].length} changes`} made to the trip
+                </ThemedText>
+                <Pressable onPress={() => undoAll(m.id)} disabled={!!applying} hitSlop={6} accessibilityRole="button" accessibilityLabel="Undo all of these changes">
+                  <ThemedText type="small" style={{ fontWeight: '700' }}>
+                    {applying === 'all' ? 'Undoing…' : 'Undo all'}
+                  </ThemedText>
+                </Pressable>
+              </View>
+            ) : !mine && m.id === lastAnswerId && applying === 'all' && m.applyNow ? (
+              <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'center' }}>
+                <ActivityIndicator color={Accent} />
+                <ThemedText type="small" themeColor="textSecondary">
+                  Making the changes…
+                </ThemedText>
+              </View>
+            ) : null}
             {cards.length ? (
               <View style={{ alignSelf: 'stretch', gap: Spacing.two }}>
                 {cards.map((item, n) => {
                   const key = `${m.id}:${n}`;
                   const where = added.get(key) ?? (items.some((i) => sameTitle(i.title, item.title)) ? (items.find((i) => sameTitle(i.title, item.title))?.day ? 'itinerary' : 'ideas') : null);
                   const link = (label: string, to: 'itinerary' | 'ideas') => (
-                    <Pressable onPress={() => add(key, m.suggestions[n], to)} disabled={!!adding} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${label}: ${item.title}`}>
+                    <Pressable onPress={() => add(key, m.id, m.suggestions[n], to)} disabled={!!adding} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${label}: ${item.title}`}>
                       <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
                         {label}
                       </ThemedText>
@@ -412,9 +681,18 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
                           {item.day ? formatDay(item.day) : 'Idea, no day yet'}
                         </ThemedText>
                         {where ? (
-                          <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
-                            {where === 'ideas' ? '✓ In Ideas' : '✓ Added'}
-                          </ThemedText>
+                          <View style={styles.addLinks}>
+                            <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
+                              {where === 'ideas' ? '✓ In Ideas' : '✓ Added'}
+                            </ThemedText>
+                            {applied[key] && !batches[m.id]?.length ? (
+                              <Pressable onPress={() => undoAdd(key)} disabled={!!applying} hitSlop={6} accessibilityRole="button">
+                                <ThemedText type="small" themeColor="textSecondary">
+                                  {applying === key ? 'Undoing…' : 'Undo'}
+                                </ThemedText>
+                              </Pressable>
+                            ) : null}
+                          </View>
                         ) : adding === key ? (
                           <ThemedText type="small" themeColor="textSecondary">
                             Adding…
@@ -452,11 +730,11 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
             {m.changes.length ? (
               <View style={[styles.changes, { borderColor: theme.backgroundSelected }]}>
                 <View style={styles.addRow}>
-                  <ThemedText type="smallBold">Suggested changes</ThemedText>
+                  <ThemedText type="smallBold">{m.changes.every((c, n) => isDone(`${m.id}~${n}`, c)) && m.changes.some((c) => c.auto) ? 'Changes made' : 'Suggested changes'}</ThemedText>
                   {(() => {
-                    const pending = m.changes.map((c, n) => [`${m.id}~${n}`, c] as [string, PlanChange]).filter(([k, c]) => !isDone(k, c) && items.some((i) => i.id === c.itemId));
+                    const pending = m.changes.map((c, n) => [`${m.id}~${n}`, c] as [string, PlanChange]).filter(([k, c]) => !isDone(k, c) && (isTripWide(c) || items.some((i) => i.id === c.itemId)));
                     return pending.length > 1 ? (
-                      <Pressable onPress={() => apply(pending)} disabled={!!applying} hitSlop={6} accessibilityRole="button">
+                      <Pressable onPress={() => apply(pending, m.id)} disabled={!!applying} hitSlop={6} accessibilityRole="button">
                         <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
                           {applying === 'all' ? 'Applying…' : `Apply all ${pending.length}`}
                         </ThemedText>
@@ -467,21 +745,16 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
                 {m.changes.map((c, n) => {
                   const key = `${m.id}~${n}`;
                   const done = isDone(key, c);
-                  const gone = !done && !items.some((i) => i.id === c.itemId);
+                  const gone = !done && !isTripWide(c) && !items.some((i) => i.id === c.itemId);
                   return (
                     <View key={key} style={[styles.change, { borderColor: theme.backgroundSelected }]}>
                       <View style={{ flex: 1, gap: 2 }}>
                         <ThemedText type="small">
-                          <ThemedText type="smallBold">{c.action === 'remove' ? 'Remove ' : changeVerb(c)}</ThemedText>
-                          {c.title}
+                          <ThemedText type="smallBold">{describe(c).verb}</ThemedText>
+                          {describe(c).title}
                         </ThemedText>
                         <ThemedText type="small" themeColor="textSecondary">
-                          {c.action === 'move'
-                            ? c.endDay && c.day === c.fromDay && c.time === c.fromTime
-                              ? `ends ${c.fromEndDay ? formatDay(c.fromEndDay) : 'not set'} → ${formatDay(c.endDay)}`
-                              : `${when(c.fromDay, c.fromTime)} → ${when(c.day, c.time)}${c.endDay && c.endDay !== c.fromEndDay ? `, ends ${formatDay(c.endDay)}` : ''}`
-                            : when(c.fromDay, c.fromTime)}
-                          {c.reason ? ` · ${c.reason}` : ''}
+                          {[describe(c).detail, c.reason].filter(Boolean).join(' · ')}
                         </ThemedText>
                       </View>
                       {gone ? (
@@ -493,7 +766,7 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
                           <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
                             ✓ Done
                           </ThemedText>
-                          {applied[key] ? (
+                          {applied[key] && !batches[m.id]?.length ? (
                             <Pressable onPress={() => undo(key)} disabled={!!applying} hitSlop={6} accessibilityRole="button">
                               <ThemedText type="small" themeColor="textSecondary">
                                 {applying === key ? 'Undoing…' : 'Undo'}
@@ -502,7 +775,7 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
                           ) : null}
                         </View>
                       ) : (
-                        <Pressable onPress={() => apply([[key, c]])} disabled={!!applying} style={[styles.applyBtn, { borderColor: Accent }]} accessibilityRole="button" accessibilityLabel={`Apply: ${c.action} ${c.title}`}>
+                        <Pressable onPress={() => apply([[key, c]], m.id)} disabled={!!applying} style={[styles.applyBtn, { borderColor: Accent }]} accessibilityRole="button" accessibilityLabel={`Apply: ${c.action} ${c.title}`}>
                           <ThemedText type="small" style={{ color: Accent, fontWeight: '700' }}>
                             {applying === key ? '…' : 'Apply'}
                           </ThemedText>
@@ -558,7 +831,7 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
               onContentSizeChange={box.onContentSizeChange}
               multiline
               maxLength={ASSISTANT_MESSAGE_MAX}
-              placeholder={listening ? 'Listening… say your question' : 'Ask about this trip, or for ideas…'}
+              placeholder={listening ? 'Listening… say your question' : 'Ask, or tell it what to change…'}
               placeholderTextColor={theme.textSecondary}
               style={[styles.input, { color: theme.text, height: box.height }]}
               accessibilityLabel="Message the trip assistant"
@@ -594,6 +867,17 @@ function AssistantChat({ trip, items, user, people, ask, onAsked, inPanel }: Ass
 }
 
 const styles = StyleSheet.create({
+  doneBand: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+    borderWidth: 1,
+    borderRadius: Radius.button,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+  },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: Spacing.three },
   bubble: { maxWidth: '85%', borderRadius: 16, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
   changes: { alignSelf: 'stretch', borderWidth: 1, borderRadius: 14, padding: Spacing.three, gap: Spacing.two },

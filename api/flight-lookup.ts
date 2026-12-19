@@ -19,7 +19,7 @@
  * RapidAPI listing. With neither, this answers 503 'not-configured' and the form offers manual entry.
  */
 import { FLIGHT_LOOKUP_LIMITS } from '../src/lib/limits';
-import { rpc, serviceMe, signedInUser } from './_ai';
+import { rpc, serviceMe, signedInUser, type Me } from './_ai';
 import { allowUse, deniedError, type UseCheck } from './_usage';
 import { json } from './_travelpayouts';
 import { adbFlights, aeroDataBoxReady } from './_aerodatabox';
@@ -150,32 +150,40 @@ export async function GET(request: Request): Promise<Response> {
   const params = new URL(request.url).searchParams;
   const user = await signedInUser((request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, ''));
   if (!user) return json({ flights: [], error: 'sign-in' }, 0, 401);
+  const { answer, status } = await lookupFlightNumber(user, params.get('number') ?? '', params.get('date') ?? '');
+  return json(answer, 0, status);
+}
 
-  const number = (params.get('number') ?? '').replace(/[\s-]+/g, '').toUpperCase();
-  const date = params.get('date') ?? '';
-  if (!NUMBER.test(number)) return json({ flights: [], error: 'bad-number' }, 0, 400);
-  if (!DAY.test(date) || date < dayOffset(-365) || date > dayOffset(365)) return json({ flights: [], error: 'bad-date' }, 0, 400);
-  if (!aeroDataBoxReady()) return json({ flights: [], error: 'not-configured' }, 0, 503);
+/**
+ * Looks up one flight number on one day for a signed-in traveller: stored answers first (free), then a paid
+ * AeroDataBox call that counts against their limits, monthly allowance and Travel credits. The trip
+ * assistant uses this too, when someone gives it a flight number ("add UA 123 on March 3").
+ */
+export async function lookupFlightNumber(user: Me, rawNumber: string, date: string): Promise<{ answer: LookupAnswer; status: number }> {
+  const number = rawNumber.replace(/[\s-]+/g, '').toUpperCase();
+  if (!NUMBER.test(number)) return { answer: { flights: [], error: 'bad-number' }, status: 400 };
+  if (!DAY.test(date) || date < dayOffset(-365) || date > dayOffset(365)) return { answer: { flights: [], error: 'bad-date' }, status: 400 };
+  if (!aeroDataBoxReady()) return { answer: { flights: [], error: 'not-configured' }, status: 503 };
 
   const key = `lookup:${number}:${date}`;
   const stored = await readStored(key);
-  if (stored && Date.now() - Date.parse(stored.fetched_at) < freshHours(date, stored.body.flights.length > 0) * 36e5) return json(stored.body, 0);
+  if (stored && Date.now() - Date.parse(stored.fetched_at) < freshHours(date, stored.body.flights.length > 0) * 36e5) return { answer: stored.body, status: 200 };
 
   // A live lookup costs money: count it against this account's limit.
   const sv = serviceMe();
   if (sv) {
     const ok = await rpc<boolean>(sv, 'flight_search_allow', { uid: user.id, per_hour: FLIGHT_LOOKUP_LIMITS.perHour, per_day: FLIGHT_LOOKUP_LIMITS.perDay });
-    if (ok === false) return json({ flights: [], error: 'slow-down', limit: FLIGHT_LOOKUP_LIMITS }, 0, 429);
+    if (ok === false) return { answer: { flights: [], error: 'slow-down', limit: FLIGHT_LOOKUP_LIMITS }, status: 429 };
   }
   // The plan's free lookups this month, then Travel credits.
   const allowed = await allowUse(user, 'flight_lookup', `Flight lookup: ${number} ${date}`);
   const use = { via: allowed.via, freeLeft: allowed.freeLeft, creditsLeft: allowed.creditsLeft, allowance: allowed.allowance, credits: allowed.credits };
-  if (!allowed.ok) return json({ flights: [], error: deniedError(allowed), use } satisfies LookupAnswer, 0, 402);
+  if (!allowed.ok) return { answer: { flights: [], error: deniedError(allowed), use }, status: 402 };
   try {
     const answer: LookupAnswer = { flights: await aeroDataBox(number, date) };
     await writeStored(key, answer);
-    return json({ ...answer, use }, 0);
+    return { answer: { ...answer, use }, status: 200 };
   } catch (e) {
-    return json({ flights: [], error: (e as Error).message }, 0, 502);
+    return { answer: { flights: [], error: (e as Error).message }, status: 502 };
   }
 }

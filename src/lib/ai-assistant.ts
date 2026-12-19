@@ -19,6 +19,11 @@ export type AssistantMessage = {
   followups?: string[];
   /** Who asked (user messages only). */
   userId: string | null;
+  /**
+   * The question was a direct instruction ("add dinner at Bestia on day 3"): the app makes the suggestions and
+   * changes straight away, with Undo. Latest answers only; not saved.
+   */
+  applyNow?: boolean;
   createdAt: string;
 };
 
@@ -27,11 +32,12 @@ export const ASSISTANT_MESSAGE_MAX = 1000;
 /** Something the assistant offers to save to the trip. */
 export type SaveableCard = Extract<AskCard, { kind: 'guide' | 'list' | 'day' | 'area' }>;
 
-/** A change the assistant suggests to a plan already on the trip (api/trip-assistant.ts). */
+/** A change the assistant makes or suggests to a plan already on the trip, or to the trip (api/trip-assistant.ts). */
 export type PlanChange = {
+  /** The plan it changes; "" for to-dos and whole-trip changes. */
   itemId: string;
   title: string;
-  action: 'move' | 'remove';
+  action: 'move' | 'remove' | 'edit' | 'replace' | 'todo' | 'trip' | 'shift';
   fromDay: string | null;
   fromTime: string | null;
   day: string | null;
@@ -42,8 +48,34 @@ export type PlanChange = {
    */
   endDay?: string | null;
   fromEndDay?: string | null;
+  /** edit: what changes on the plan; missing fields stay as they are. */
+  edit?: {
+    title?: string;
+    notes?: string;
+    confirmation?: string;
+    price?: { amount: number; currency: string; perPerson: boolean };
+    /** User ids, [] for everyone. */
+    who?: string[];
+    toBook?: boolean;
+    bookBy?: string | null;
+    placeName?: string;
+    googlePlaceId?: string;
+  };
+  /** replace: the plan that takes its place (a stay can take just some of its nights). */
+  with?: DraftItem;
+  /** todo: a loose to-do for the To do list. */
+  todo?: { title: string; assignee?: string; due?: string };
+  /** trip: a new trip name and/or picked dates. */
+  trip?: { title?: string; start?: string; end?: string };
+  /** shift: move every dated plan (and the picked dates) by this many days. */
+  days?: number;
+  /** Made straight away when it was asked for (a direct instruction), so it isn't offered again later. */
+  auto?: boolean;
   reason: string;
 };
+
+/** Changes that belong to no plan (to-dos, the trip's name and dates, moving the whole trip). */
+export const isTripWide = (c: PlanChange) => c.action === 'todo' || c.action === 'trip' || c.action === 'shift';
 
 /** The trip's assistant conversation, oldest first. Empty when the table isn't set up yet or in demo mode. */
 export async function loadAssistant(tripId: string): Promise<AssistantMessage[]> {
@@ -80,7 +112,17 @@ export type AssistantAnswer = {
 
 /** Asks the trip assistant. Takes 10-40 seconds. */
 /** regenerate: ask the last question again for a new answer (Try again). */
-export async function askAssistant(tripId: string, message: string, userId: string, regenerate = false, checks: string[] = []): Promise<AssistantAnswer> {
+export async function askAssistant(
+  tripId: string,
+  message: string,
+  userId: string,
+  regenerate = false,
+  checks: string[] = [],
+  /** The trip's people ({ id, name }), so it can say who's going or who a to-do is for. */
+  people: { id: string; name: string }[] = [],
+  /** Whether this trip can have polls (a paid planner on it). */
+  polls = true,
+): Promise<AssistantAnswer> {
   const session = await liveSession();
   if (!session && (await storedSignIn())) throw new AiPlanError(SIGN_IN_TROUBLE);
   let res: Response;
@@ -88,7 +130,7 @@ export async function askAssistant(tripId: string, message: string, userId: stri
     res = await fetch('/api/trip-assistant', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(session ? { authorization: `Bearer ${session.access_token}` } : {}) },
-      body: JSON.stringify({ tripId, message, today: localToday(), regenerate, checks: checks.slice(0, 12) }),
+      body: JSON.stringify({ tripId, message, today: localToday(), regenerate, checks: checks.slice(0, 12), people: people.slice(0, 40), polls }),
     });
   } catch {
     throw new AiPlanError('Couldn’t reach the assistant. Check your connection and try again.');
@@ -97,7 +139,7 @@ export async function askAssistant(tripId: string, message: string, userId: stri
     error?: string;
     upgrade?: boolean;
     question?: { id?: number; createdAt?: string };
-    answer?: { id?: number; createdAt?: string; reply?: string; suggestions?: DraftItem[]; changes?: PlanChange[]; resources?: SaveableCard[]; followups?: string[]; model?: string };
+    answer?: { id?: number; createdAt?: string; reply?: string; applyNow?: boolean; suggestions?: DraftItem[]; changes?: PlanChange[]; resources?: SaveableCard[]; followups?: string[]; model?: string };
     credits?: { used: number; left: number };
   };
   if (!res.ok || !body.answer?.reply) throw new AiPlanError(body.error ?? 'The assistant hit a problem. Please try again.', !!body.upgrade);
@@ -112,6 +154,7 @@ export async function askAssistant(tripId: string, message: string, userId: stri
       changes: body.answer.changes ?? [],
       resources: body.answer.resources ?? [],
       followups: body.answer.followups ?? [],
+      applyNow: body.answer.applyNow === true,
       model: body.answer.model,
       userId: null,
       createdAt: body.answer.createdAt ?? now,
