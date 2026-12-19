@@ -152,25 +152,28 @@ export function WorldMap({
   pins = [],
   countryTrips = {},
   pinStyle = 'dot',
+  color,
 }: {
   visited: string[];
   pins?: CityPin[];
   countryTrips?: Trips;
   /** How city pins look (Customize profile → Map pins): dot, heart, flag, plane or star. */
   pinStyle?: string;
+  /** The colour of the countries they've been to (Customize profile → Map colour); the app green when unset. */
+  color?: string;
 }) {
-  if (Platform.OS !== 'web') return <StaticMap visited={visited} pins={pins} />;
-  return <InteractiveMap visited={visited} pins={pins} countryTrips={countryTrips} pinStyle={pinStyle} />;
+  if (Platform.OS !== 'web') return <StaticMap visited={visited} pins={pins} color={color ?? Accent} />;
+  return <InteractiveMap visited={visited} pins={pins} countryTrips={countryTrips} pinStyle={pinStyle} color={color ?? Accent} />;
 }
 
-function StaticMap({ visited, pins }: { visited: string[]; pins: CityPin[] }) {
+function StaticMap({ visited, pins, color }: { visited: string[]; pins: CityPin[]; color: string }) {
   const theme = useTheme();
   const key = [...visited].sort().join(',') + pins.map((p) => p.key).join(',');
   const svg = useMemo(
-    () => worldSvg(new Set(visited.map((c) => c.toUpperCase())), pins, theme.backgroundSelected, Accent, theme.background, theme.text),
+    () => worldSvg(new Set(visited.map((c) => c.toUpperCase())), pins, theme.backgroundSelected, color, theme.background, theme.text),
     // key stands in for visited and pins.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [key, theme.backgroundSelected, theme.background, theme.text],
+    [key, color, theme.backgroundSelected, theme.background, theme.text],
   );
   return (
     <Image
@@ -222,7 +225,7 @@ function loadRegions() {
 type Hint = { x: number; y: number; kind: 'country' | 'city' | 'region'; id: string; tap?: boolean };
 const WORLD: Box = { x: WORLD_X, y: 0, w: WORLD_WIDTH, h: WORLD_HEIGHT };
 
-function InteractiveMap({ visited, pins, countryTrips, pinStyle }: { visited: string[]; pins: CityPin[]; countryTrips: Trips; pinStyle: string }) {
+function InteractiveMap({ visited, pins, countryTrips, pinStyle, color }: { visited: string[]; pins: CityPin[]; countryTrips: Trips; pinStyle: string; color: string }) {
   const theme = useTheme();
   const [width, setWidth] = useState(0);
   const [zoom, setZoom] = useState<string | null>(null);
@@ -404,7 +407,7 @@ function InteractiveMap({ visited, pins, countryTrips, pinStyle }: { visited: st
             key: code,
             d,
             'data-code': code,
-            fill: on ? Accent : land,
+            fill: on ? color : land,
             vectorEffect: 'non-scaling-stroke',
             style: {
               cursor: canZoom(code) ? 'pointer' : 'default',
@@ -424,7 +427,7 @@ function InteractiveMap({ visited, pins, countryTrips, pinStyle }: { visited: st
                 key: code,
                 d: r.d,
                 'data-region': code,
-                fill: Accent,
+                fill: color,
                 fillOpacity: on ? (hover === code ? 0.8 : 1) : hover === code ? 0.32 : 0.2,
                 vectorEffect: 'non-scaling-stroke',
                 style: { transition: 'fill-opacity 150ms' },
@@ -438,7 +441,7 @@ function InteractiveMap({ visited, pins, countryTrips, pinStyle }: { visited: st
           createElement(
             'g',
             { key: code, style: { transform: `translate(${x}px,${y}px) scale(${1 / k})`, transition: ease } },
-            createElement('circle', { r: 5, fill: Accent, stroke: theme.background, strokeWidth: 1.5, 'data-code': code, style: { cursor: 'pointer' } }),
+            createElement('circle', { r: 5, fill: color, stroke: theme.background, strokeWidth: 1.5, 'data-code': code, style: { cursor: 'pointer' } }),
           ),
         ),
       placed.map((p) => {
