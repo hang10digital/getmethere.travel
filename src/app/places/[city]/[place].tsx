@@ -60,6 +60,8 @@ import type { Category, Trip } from '@/lib/types';
 import { usePageMeta } from '@/lib/page-meta';
 import { HScroll } from '@/components/hscroll';
 import { SomethingWrong } from '@/components/something-wrong';
+import { PlaceGuideView } from '@/components/place-guide-view';
+import { placeGuide } from '@/lib/place-guides';
 import { AskTravellers } from '@/components/qa-ui';
 
 type ViewRef = React.ComponentRef<typeof View>;
@@ -104,6 +106,8 @@ export default function PlaceScreen() {
   const row = useStore(selectPlaceRow(placeKey), placeKey);
   const reviews = useStore(selectPlaceReviews(placeKey), placeKey);
   const rowLoad = useLoad(() => loadPlace(placeKey), placeKey);
+  // A written guide (place-guides.ts), found by the row's Wikidata id.
+  const guide = placeGuide(row?.wikidataId);
   const stats = useThingStats('place', placeKey);
   // Who runs it (business accounts): their description, photos, contact and, on the paid plan, a direct booking link.
   const biz = usePlaceBusiness(slug ? placeKey : null).data;
@@ -413,21 +417,28 @@ export default function PlaceScreen() {
           ) : null}
           {owner ? <OwnerSection business={owner} name={name} onTap={(kind) => logPlaceEvent(placeKey, kind)} /> : null}
 
-          <Section title="About">
-            {wiki?.summary ? (
-              <>
-                <ThemedText>{wiki.summary}</ThemedText>
-                <Pressable onPress={() => Linking.openURL(wiki.link)} hitSlop={6}>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    From Wikipedia →
-                  </ThemedText>
-                </Pressable>
-              </>
-            ) : (
-              <ThemedText>{glance({ name, town, category, subtype, typeLabel, osm: info.osm, trips: n, hearts, dayTrip: place?.dayTrip ? city?.name : undefined, time: timeLabel(place?.timeOfDay) })}</ThemedText>
-            )}
-            <InLists placeKey={placeKey} />
-          </Section>
+          {guide ? (
+            <>
+              <PlaceGuideView guide={guide} />
+              <InLists placeKey={placeKey} />
+            </>
+          ) : (
+            <Section title="About">
+              {wiki?.summary ? (
+                <>
+                  <ThemedText>{wiki.summary}</ThemedText>
+                  <Pressable onPress={() => Linking.openURL(wiki.link)} hitSlop={6}>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      From Wikipedia →
+                    </ThemedText>
+                  </Pressable>
+                </>
+              ) : (
+                <ThemedText>{glance({ name, town, category, subtype, typeLabel, osm: info.osm, trips: n, hearts, dayTrip: place?.dayTrip ? city?.name : undefined, time: timeLabel(place?.timeOfDay) })}</ThemedText>
+              )}
+              <InLists placeKey={placeKey} />
+            </Section>
+          )}
 
           <PlaceFacts g={g} osm={info.osm} category={category} name={name} subtype={subtype} owner={owner} onTap={(kind) => logPlaceEvent(placeKey, kind)} />
 

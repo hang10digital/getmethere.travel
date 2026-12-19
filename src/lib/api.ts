@@ -760,7 +760,7 @@ const splitKey = (placeKey: string) => {
 };
 const NEEDS_PLACES_SQL = 'Place ratings need a database update first: run places.sql in the Supabase SQL Editor.';
 
-type PlaceRow = { name: string; category: string | null; subtype: string | null; location: string | null; google_place_id: string | null; info?: unknown };
+type PlaceRow = { name: string; category: string | null; subtype: string | null; location: string | null; google_place_id: string | null; wikidata_id?: string | null; info?: unknown };
 type PlaceReviewRow = { city_key: string; slug: string; user_id: string; rating: number | null; vote?: number | null; note: string | null; created_at: string };
 const toPlaceReview = (r: PlaceReviewRow): PlaceReview => ({
   placeKey: `${r.city_key}/${r.slug}`,
@@ -796,6 +796,7 @@ export async function loadPlace(placeKey: string) {
             subtype: r.subtype ?? undefined,
             location: r.location ?? undefined,
             googlePlaceId: r.google_place_id ?? undefined,
+            wikidataId: r.wikidata_id ?? undefined,
             info: r.info ?? undefined,
           }
         : null,
@@ -823,7 +824,7 @@ export async function loadPlaceRowLite(placeKey: string) {
   const k = splitKey(placeKey);
   const { data, error } = await db()
     .from('places')
-    .select('name, category, subtype, location, google_place_id, info')
+    .select('name, category, subtype, location, google_place_id, wikidata_id, info')
     .eq('city_key', k.city_key)
     .eq('slug', k.slug)
     .maybeSingle<PlaceRow>();
@@ -837,6 +838,7 @@ export async function loadPlaceRowLite(placeKey: string) {
           subtype: data.subtype ?? undefined,
           location: data.location ?? undefined,
           googlePlaceId: data.google_place_id ?? undefined,
+          wikidataId: data.wikidata_id ?? undefined,
           info: data.info ?? undefined,
         }
       : null,
@@ -852,7 +854,7 @@ export async function loadPlaceRowsLite(placeKeys: string[]) {
   want.forEach((k) => placeRowJobs.add(k));
   const { data, error } = await db()
     .from('places')
-    .select('city_key, slug, name, category, subtype, location, google_place_id, info')
+    .select('city_key, slug, name, category, subtype, location, google_place_id, wikidata_id, info')
     .in('slug', [...new Set(want.map((k) => splitKey(k).slug))]);
   const found = new Map(((error ? [] : data) ?? []).map((r) => [`${r.city_key}/${r.slug}`, r as PlaceRow]));
   for (const k of want) {
@@ -866,6 +868,7 @@ export async function loadPlaceRowsLite(placeKeys: string[]) {
             subtype: r.subtype ?? undefined,
             location: r.location ?? undefined,
             googlePlaceId: r.google_place_id ?? undefined,
+            wikidataId: r.wikidata_id ?? undefined,
             info: r.info ?? undefined,
           }
         : null,

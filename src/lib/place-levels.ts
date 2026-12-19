@@ -4,9 +4,10 @@
  * each one aims for its own size (placeSize: Short, Regular or Full), shown as the "aiming for" counts.
  */
 import { cityLevel, cityPath, group, placeSize, zeroLevels, type LevelGroup, type LevelItem } from './content-levels';
+import { placeGuide, placeGuideConfidence } from './place-guides';
 import { supabase } from './supabase';
 
-type PlaceRow = { city_key: string; slug: string; name: string; category: string | null; subtype: string | null; fame: number | null };
+type PlaceRow = { city_key: string; slug: string; name: string; category: string | null; subtype: string | null; fame: number | null; wikidata_id: string | null };
 
 async function cityGroup(): Promise<LevelGroup | null> {
   if (!supabase) return null;
@@ -37,7 +38,7 @@ async function placeGroup(): Promise<LevelGroup | null> {
   for (let from = 0; from < 20000; from += 1000) {
     const { data, error } = await supabase
       .from('places')
-      .select('city_key, slug, name, category, subtype, fame')
+      .select('city_key, slug, name, category, subtype, fame, wikidata_id')
       .or('fame.gte.8,subtype.eq.museum')
       .order('fame', { ascending: false, nullsFirst: false })
       .range(from, from + 999);
@@ -46,16 +47,25 @@ async function placeGroup(): Promise<LevelGroup | null> {
     if ((data ?? []).length < 1000) break;
   }
   const aim = { ...zeroLevels() };
+  const done = { ...zeroLevels() };
+  const wrote = new Set<string>();
   const items: LevelItem[] = [];
   for (const p of rows) {
     const size = placeSize(p);
     aim[size] += 1;
-    if (size !== 'short') {
+    // A written guide counts at its size once it is verified (place-guides.ts); one guide per Wikidata id.
+    const guide = placeGuide(p.wikidata_id);
+    const written = guide && placeGuideConfidence(guide) === 'verified' && !wrote.has(guide.q) ? guide.size : null;
+    if (written) {
+      wrote.add(guide!.q);
+      done[written] += 1;
+    }
+    if (size !== 'short' || written) {
       items.push({
         key: `${p.city_key}/${p.slug}`,
         label: p.name,
         path: `${cityPath(p.city_key)}/${p.slug}`,
-        level: 'listed',
+        level: written ?? 'listed',
         why: `aims for ${size === 'full' ? 'Full' : 'Regular'} · in ${p.fame ?? 0} Wikipedias`,
       });
     }
@@ -65,7 +75,7 @@ async function placeGroup(): Promise<LevelGroup | null> {
   const fame = new Map(rows.map((r) => [`${r.city_key}/${r.slug}`, r.fame ?? 0]));
   const rank = (i: LevelItem) => (i.why?.includes('Full') ? 1e6 : 0) + (fame.get(i.key) ?? 0);
   const g = group('place', 'Places', items, rank);
-  return { ...g, total, counts: { ...zeroLevels(), listed: total }, aim: { short: aim.short, regular: aim.regular, full: aim.full } };
+  return { ...g, total, counts: { ...done, listed: total - done.short - done.regular - done.full }, aim: { short: aim.short, regular: aim.regular, full: aim.full } };
 }
 
 /** Cities and places, loaded for the admin page. Missing groups (no access, no network) are left out. */

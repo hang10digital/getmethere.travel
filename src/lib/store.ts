@@ -85,6 +85,8 @@ export type PlaceRecord = {
   subtype?: string;
   location?: string;
   googlePlaceId?: string;
+  /** Wikidata id ("Q243"): finds the place's written guide (place-guides.ts). */
+  wikidataId?: string;
   /** Stored details from free sources (OpenStreetMap, Wikipedia): see StoredPlaceInfo in place-info.ts. */
   info?: unknown;
 };
