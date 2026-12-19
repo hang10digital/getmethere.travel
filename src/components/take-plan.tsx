@@ -6,6 +6,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { planHeart } from '@/lib/take-plan';
 import type { ItineraryItem } from '@/lib/types';
 
+import { usePhone } from './explore-ui';
 import { HeartButton } from './heart-button';
 
 import { HoverHint } from './hover-hint';
@@ -123,11 +124,13 @@ const styles = StyleSheet.create({
 
 /**
  * The right-hand column of a closed plan on someone else's trip: Save above +, one button wide, so the
- * photo stays near the card's edge. Nothing on your own trips. The booking link stays on the type line.
+ * photo stays near the card's edge. Nothing on your own trips, or on phones (the opened plan has them). The booking link stays on the type line.
  */
 export function TakeColumn({ item }: { item: ItineraryItem }) {
   const take = useTakePlan();
-  if (!take) return null;
+  // Phones: no room on the closed card. Save and + wait in the opened plan ("Add to my trip").
+  const phone = usePhone();
+  if (!take || phone) return null;
   return (
     <View style={styles.column}>
       {/* Save above +, so the column stays one button wide and the photo sits close to the edge. */}

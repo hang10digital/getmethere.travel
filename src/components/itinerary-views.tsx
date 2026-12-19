@@ -27,6 +27,7 @@ import { onPhotoText, PhotoScrim } from './photo-scrim';
 import { ThemedText } from './themed-text';
 import { LineIcon } from './line-icon';
 import { formatTime } from '@/lib/prefs';
+import { usePhone } from './explore-ui';
 import { TakeColumn, TakePlanButton, useTakePlan } from './take-plan';
 export { ItemSheet } from './item-sheet';
 
@@ -285,8 +286,9 @@ function PhotoTileView({
   const facts = planFacts(item, extras, { label: true, booked: false, idea: false, extras: !wide });
   const side = wide ? planExtraFacts(item, extras, { booked: false }) : [];
   const moveButton = !!onSchedule && !item.day;
-  // Someone else's trip: a + to take this plan into a trip of yours.
-  const take = !!useTakePlan();
+  // Someone else's trip: a + to take this plan into a trip of yours (not on phones: the opened plan has it).
+  const phone = usePhone();
+  const take = !!useTakePlan() && !phone;
   const stockTag = stock ? (
     <View style={[styles.stockTag, moveButton && { maxWidth: '45%' }]} pointerEvents="none">
       <ThemedText style={styles.stockText} numberOfLines={1}>
