@@ -125,6 +125,21 @@ export function useAskBubbleLift(up: boolean) {
 }
 export const useAskBubbleLifted = () => useSyncExternalStore(subscribe, () => bannerUp, () => false);
 
+/** A bar floats along the bottom of the page (the place page's Get tickets bar on phones), `height` px tall:
+ * the Ask AI bubble and the Jump to button stack above it. 0 = none. */
+let barHeight = 0;
+export function useAskBubbleBar(height: number) {
+  useEffect(() => {
+    barHeight = height;
+    emit();
+    return () => {
+      barHeight = 0;
+      emit();
+    };
+  }, [height]);
+}
+export const useAskBubbleBarHeight = () => useSyncExternalStore(subscribe, () => barHeight, () => 0);
+
 /** Pages with no bubble: they are AI already, or a form where it would only get in the way. */
 export const NO_BUBBLE = /^\/(ask|trips\/ai|routes\/build|sign-in|reset-password|admin|invite|join|welcome)(\/|$)|^\/messages\/./;
 

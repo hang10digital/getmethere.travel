@@ -11,7 +11,7 @@ import { Accent, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { usePopupEdge } from '@/hooks/use-popup-edge';
 import { ASK_CREDITS, useAiSettings } from '@/lib/ai-settings';
-import { askPageFor, closeAskBubble, newPanelChat, setBubblePageMode, setBubbleTripMode, useBubblePageMode, useBubbleTripMode, usePageAi, NO_BUBBLE, openAskBubble, setAskBubbleBig, useAskBubbleBig, usePanelHasChat, pageStarters, pickIdeas, useAskBubbleHidden, useAskBubbleLifted, useAskBubbleOpen, useAskBubbleUsed } from '@/lib/ask-bubble';
+import { askPageFor, closeAskBubble, newPanelChat, setBubblePageMode, setBubbleTripMode, useBubblePageMode, useBubbleTripMode, usePageAi, NO_BUBBLE, openAskBubble, setAskBubbleBig, useAskBubbleBig, usePanelHasChat, pageStarters, pickIdeas, useAskBubbleHidden, useAskBubbleLifted, useAskBubbleBarHeight, useAskBubbleOpen, useAskBubbleUsed } from '@/lib/ask-bubble';
 import { currentJoinAsk, subscribeJoin } from '@/lib/join-prompt';
 import { canEditTrip, selectAuthReady, selectCurrentUser, selectTrip, useStore } from '@/lib/store';
 
@@ -46,6 +46,7 @@ export function AskBubbleHost() {
   const open = useAskBubbleOpen();
   const hidden = useAskBubbleHidden();
   const lifted = useAskBubbleLifted();
+  const barH = useAskBubbleBarHeight();
   const joinOpen = useSyncExternalStore(subscribeJoin, () => !!currentJoinAsk(), () => false);
   const user = useStore(selectCurrentUser);
   const authReady = useStore(selectAuthReady);
@@ -115,7 +116,7 @@ export function AskBubbleHost() {
 
   if (!authReady || blocked) return null;
   const showButton = !open && !hidden && !joinOpen;
-  const bottom = tabSpace ? (lifted ? 150 : 16) + tabSpace : (lifted ? (phone ? 150 : 104) : phone ? 16 : 24) + insets.bottom;
+  const bottom = barH + (tabSpace ? (lifted ? 150 : 16) + tabSpace : (lifted ? (phone ? 150 : 104) : phone ? 16 : 24) + insets.bottom);
 
   return (
     <>
