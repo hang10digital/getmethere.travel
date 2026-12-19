@@ -241,17 +241,33 @@ async function aviasalesSearch(from: string, to: string, depart: string, ret: st
     token: TOKEN,
   });
   if (ret) q.set('return_at', ret);
-  const [res, airlines] = await Promise.all([fetch(`${API}/aviasales/v3/prices_for_dates?${q}`, { headers: { 'Accept-Encoding': 'gzip' } }), referenceList('airlines')]);
-  const body = (await res.json()) as { success?: boolean; data?: AviaRow[]; error?: string };
-  if (!res.ok || body.success === false) throw new Error(body.error ?? `aviasales ${res.status}`);
+  const rowsFor = async (o: string, d: string): Promise<AviaRow[]> => {
+    q.set('origin', o);
+    q.set('destination', d);
+    const res = await fetch(`${API}/aviasales/v3/prices_for_dates?${q}`, { headers: { 'Accept-Encoding': 'gzip' } });
+    const body = (await res.json()) as { success?: boolean; data?: AviaRow[]; error?: string };
+    if (!res.ok || body.success === false) throw new Error(body.error ?? `aviasales ${res.status}`);
+    return body.data ?? [];
+  };
+  const onDates = (r: AviaRow) => r.departure_at?.slice(0, 10) === depart && (!ret || r.return_at?.slice(0, 10) === ret);
+  const [first, airlines] = await Promise.all([rowsFor(from, to), referenceList('airlines')]);
+  let rows = first;
+  // Recent fares are mostly kept by city (LON, not LHR), so a quiet airport pair often has none. Ask again for the
+  // whole cities (SAN to LON covers Heathrow, Gatwick…); the rows still say which airport each flight uses.
+  if (!rows.some(onDates)) {
+    const airports = await referenceList('airports');
+    const city = (c: string) => airports.get(c)?.city_code || c;
+    const [cf, ct] = [city(from), city(to)];
+    if (cf !== from || ct !== to) rows = await rowsFor(cf, ct).catch(() => rows);
+  }
   // Book still opens the full search for the party and cabin asked for.
   const link = aviasalesLink(from, to, depart, ret, party);
   const seen = new Set<string>();
   const flights: SearchFlight[] = [];
-  for (const r of body.data ?? []) {
+  for (const r of rows) {
     if (!(r.price > 0) || !r.departure_at) continue;
     // Only the dates asked for (Aviasales can return nearby days).
-    if (r.departure_at.slice(0, 10) !== depart || (ret && r.return_at?.slice(0, 10) !== ret)) continue;
+    if (!onDates(r)) continue;
     const id = `${r.airline}${r.flight_number}-${r.departure_at}-${r.return_at ?? ''}`;
     if (seen.has(id)) continue;
     seen.add(id);

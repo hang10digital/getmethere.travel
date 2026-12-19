@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { supabase } from './supabase';
+import { liveSession, supabase } from './supabase';
 
 /** Longest item the database accepts (group-trip-tools.sql checks the same number). */
 export const PACKING_LIMIT = 80;
@@ -95,7 +95,7 @@ export class PackingError extends Error {
 /** Weather-aware ideas for the trip (costs Travel credits). Throws PackingError with a message to show. */
 export async function suggestPacking(tripId: string, have: string[]): Promise<PackingIdeas> {
   if (!supabase) throw new PackingError('Packing ideas need the live site.');
-  const session = (await supabase.auth.getSession()).data.session;
+  const session = (await liveSession());
   let res: Response;
   try {
     res = await fetch('/api/packing-suggest', {

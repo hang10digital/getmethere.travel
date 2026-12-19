@@ -16,7 +16,7 @@ import { apiBase } from './affiliate';
 import { placeCase } from './alert-match';
 import { loadNotifications } from './notifications';
 import { MAX_ALERTS } from './plans';
-import { supabase } from './supabase';
+import { liveSession, supabase } from './supabase';
 
 export type AlertKind = 'points' | 'cash';
 export type AlertCabin = 'Economy' | 'Premium economy' | 'Business' | 'First';
@@ -272,7 +272,7 @@ export type CheckAnswer = { matches: number; sent: number; note: string | null; 
  */
 export async function checkAlertNow(id: string, test = false): Promise<CheckAnswer & { ok?: boolean }> {
   if (!supabase) throw new Error('Alerts need an account.');
-  const session = (await supabase.auth.getSession()).data.session;
+  const session = (await liveSession());
   const res = await fetch(`${apiBase()}/api/alerts-check`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(session ? { authorization: `Bearer ${session.access_token}` } : {}) },
@@ -309,7 +309,7 @@ export type AlertResults = { total: number; fares: AlertFare[]; note: string | n
 /** Every fare that fits one of your alerts right now, cheapest first (api/alerts-check.ts `list`). Sends nothing. */
 export async function listAlertFares(id: string): Promise<AlertResults> {
   if (!supabase) throw new Error('Alerts need an account.');
-  const session = (await supabase.auth.getSession()).data.session;
+  const session = (await liveSession());
   const res = await fetch(`${apiBase()}/api/alerts-check`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(session ? { authorization: `Bearer ${session.access_token}` } : {}) },

@@ -1,5 +1,5 @@
 import { pickScreenshots } from './link-import';
-import { supabase } from './supabase';
+import { liveSession, supabase } from './supabase';
 import type { ExpenseKind } from './budget';
 
 export type ReceiptRead = { title: string; amount: number | null; currency: string; day: string; kind: ExpenseKind };
@@ -18,7 +18,7 @@ export async function scanReceipt(tripId: string): Promise<ReceiptRead | null> {
   if (!supabase) throw new ReceiptError('Scanning receipts needs the live site.');
   const [photo] = await pickScreenshots();
   if (!photo) return null;
-  const session = (await supabase.auth.getSession()).data.session;
+  const session = (await liveSession());
   let res: Response;
   try {
     res = await fetch('/api/receipt-read', {

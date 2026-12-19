@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 
-import { supabase } from './supabase';
+import { liveSession, supabase } from './supabase';
 import type { PlanId, Visibility } from './types';
 
 export type AdminStats = {
@@ -361,7 +361,7 @@ export const decidePlaceCandidate = (id: number, add: boolean) => rpc<void>('adm
 
 /** Runs the nightly place job now (api/promote-places.ts). */
 export async function runPlaceJob(): Promise<{ checked: number; added: number; rejected: number; exceptions: number; googleCalls: number; hidden: number; notes: string[] }> {
-  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  const session = await liveSession();
   const res = await fetch('/api/promote-places', { method: 'POST', headers: session ? { authorization: `Bearer ${session.access_token}` } : {} });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error ?? 'The job didn’t run. Try again.');
@@ -375,7 +375,7 @@ export type NewUserResult = { id: string; emailed: boolean; link?: string; notes
 
 /** Makes an account: with a password (no email goes out), or by emailing them an invite to pick their own. */
 export async function createUser(u: NewUser): Promise<NewUserResult> {
-  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  const session = await liveSession();
   const res = await fetch('/api/admin-users', {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(session ? { authorization: `Bearer ${session.access_token}` } : {}) },

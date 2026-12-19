@@ -1,6 +1,6 @@
 import { AiPlanError, localToday, type DraftItem } from './ai-trip';
 import type { AskCard } from './ask-cards';
-import { supabase } from './supabase';
+import { liveSession, SIGN_IN_TROUBLE, storedSignIn, supabase } from './supabase';
 
 /** One message in a trip's assistant conversation (trip_ai_messages, ai-assistant.sql). */
 export type AssistantMessage = {
@@ -123,7 +123,8 @@ export async function askAssistant(
   /** Whether this trip can have polls (a paid planner on it). */
   polls = true,
 ): Promise<AssistantAnswer> {
-  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  const session = await liveSession();
+  if (!session && (await storedSignIn())) throw new AiPlanError(SIGN_IN_TROUBLE);
   let res: Response;
   try {
     res = await fetch('/api/trip-assistant', {

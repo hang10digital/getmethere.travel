@@ -4,7 +4,7 @@
  */
 import type { DataKind } from './data-trust';
 import type { Confidence } from './source-tiers';
-import { supabase } from './supabase';
+import { liveSession, supabase } from './supabase';
 
 export type HealthCount = { kind: DataKind; verified: number; sourced: number; unverified: number; failing: number; removed: number; oldest: string | null };
 export type HealthRecord = {
@@ -64,7 +64,7 @@ export async function loadDataHealth(): Promise<DataHealth> {
 
 /** Runs the weekly re-check now (api/data-recheck.ts). */
 export async function runRecheck(): Promise<{ synced?: number; checked?: number; passed?: number; failed?: number; removed?: number; confirmed?: number; not_confirmed?: number; error?: string }> {
-  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  const session = await liveSession();
   const res = await fetch('/api/data-recheck', { method: 'POST', headers: session ? { authorization: `Bearer ${session.access_token}` } : {} });
   const body = await res.json().catch(() => ({}));
   if (!res.ok || body.error) throw new Error(body.error ?? 'The re-check didn’t run. Try again.');
@@ -107,7 +107,7 @@ export async function mapPointAction(routeKey: string, index: number, action: 'o
 
 /** Runs the nightly map check now. */
 export async function runMapCheck(): Promise<{ queued?: number; checked?: number; flagged?: number; dropped?: number; failed?: number; error?: string }> {
-  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  const session = await liveSession();
   const res = await fetch('/api/map-check', { method: 'POST', headers: session ? { authorization: `Bearer ${session.access_token}` } : {} });
   const body = await res.json().catch(() => ({}));
   if (!res.ok || body.error) throw new Error(body.error ?? 'The map check didn’t run. Try again.');

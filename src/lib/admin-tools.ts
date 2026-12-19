@@ -4,11 +4,11 @@
  */
 import { Platform } from 'react-native';
 
-import { supabase } from './supabase';
+import { liveSession, supabase } from './supabase';
 import type { PlanId } from './types';
 
 async function authHeaders(): Promise<Record<string, string>> {
-  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  const session = await liveSession();
   return session ? { authorization: `Bearer ${session.access_token}` } : {};
 }
 

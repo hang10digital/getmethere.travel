@@ -9,7 +9,7 @@ import * as WebBrowser from 'expo-web-browser';
 
 import { apiBase } from './affiliate';
 import { formatDay } from './dates';
-import { supabase } from './supabase';
+import { freshSession, liveSession } from './supabase';
 
 export type SearchLeg = {
   from: string;
@@ -84,7 +84,7 @@ export type RouteSearch = { from: string; to: string; depart: string; ret?: stri
 const memo = new Map<string, Promise<SearchAnswer>>();
 
 async function load(s: RouteSearch): Promise<SearchAnswer> {
-  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  const session = await liveSession();
   const q = new URLSearchParams({ from: s.from, to: s.to, depart: s.depart });
   if (s.ret) q.set('return', s.ret);
   if (s.adults && s.adults > 1) q.set('adults', String(s.adults));
@@ -92,9 +92,17 @@ async function load(s: RouteSearch): Promise<SearchAnswer> {
   const key = q.toString();
   let p = memo.get(key);
   if (!p) {
-    p = fetch(`${apiBase()}/api/flight-search?${key}`, { headers: session ? { authorization: `Bearer ${session.access_token}` } : {} })
-      .then(async (r) => (await r.json().catch(() => ({ error: `status ${r.status}` }))) as SearchAnswer)
-      .catch((e) => ({ source: 'recent', from: s.from, to: s.to, depart: s.depart, flights: [], error: (e as Error).message }) as SearchAnswer);
+    const ask = (token?: string) =>
+      fetch(`${apiBase()}/api/flight-search?${key}`, { headers: token ? { authorization: `Bearer ${token}` } : {} })
+        .then(async (r) => (await r.json().catch(() => ({ error: `status ${r.status}` }))) as SearchAnswer)
+        .catch((e) => ({ source: 'recent', from: s.from, to: s.to, depart: s.depart, flights: [], error: (e as Error).message }) as SearchAnswer);
+    p = ask(session?.access_token).then(async (a) => {
+      // Still signed in on this device but the server didn't accept the token (expired while the phone slept,
+      // or no token yet): refresh it for real and ask once more, instead of showing "Create a free account".
+      if (a.error !== 'sign-in') return a;
+      const again = await freshSession();
+      return again ? ask(again.access_token) : a;
+    });
     memo.set(key, p);
     p.then((a) => a.error && !a.flights?.length && memo.delete(key));
   }
@@ -150,7 +158,7 @@ export async function openAirlineSite(bookId: string, fallback: string) {
   const tab = Platform.OS === 'web' && typeof window !== 'undefined' ? window.open('', '_blank') : null;
   let url = fallback;
   try {
-    const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+    const session = await liveSession();
     const r = await fetch(`${apiBase()}/api/flight-search?book=${encodeURIComponent(bookId)}`, { headers: session ? { authorization: `Bearer ${session.access_token}` } : {} });
     const body = (await r.json()) as { links?: BookingLink[] };
     const links = body.links ?? [];
