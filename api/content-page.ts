@@ -25,6 +25,7 @@ import { countryGuideHref, countryHref } from '../src/lib/country-links';
 import { COUNTRIES } from '../src/lib/countries';
 import { GUIDE_SEEDS, type GuideSeed } from '../src/lib/guides-data';
 import { NEWS, type NewsPost } from '../src/lib/news-data';
+import { placeGuide } from '../src/lib/place-guides';
 import { learnById, learnCover, LEARN, type LearnBlock, type LearnGuide } from '../src/lib/rewards-learn';
 import { articleLd, breadcrumbLd, crumbsFor, faqLd, faqsIn, isoDay, metaDescription, SITE, siteLd } from '../src/lib/seo';
 import { howtoById, howtoTab, TRAVEL_HOWTOS } from '../src/lib/travel-howtos';
@@ -343,7 +344,7 @@ function countryGuidePage(countrySlug: string): Page | null {
 
 // ── Pages built from the database (read with the publishable key: only what a signed-out visitor sees) ──
 
-type PlaceRow = { city_key: string; slug: string; name: string; category: string; subtype: string | null; location: string | null; photo_url: string | null; description: string | null; lat: number | null; lng: number | null };
+type PlaceRow = { city_key: string; slug: string; name: string; category: string; subtype: string | null; location: string | null; photo_url: string | null; description: string | null; lat: number | null; lng: number | null; wikidata_id: string | null };
 
 async function rest<T>(path: string, extra: Record<string, string> = {}): Promise<T | null> {
   const c = supabaseConfig();
@@ -356,7 +357,7 @@ async function rest<T>(path: string, extra: Record<string, string> = {}): Promis
   }
 }
 
-const PLACE_COLS = 'city_key,slug,name,category,subtype,location,photo_url,description,lat,lng';
+const PLACE_COLS = 'city_key,slug,name,category,subtype,location,photo_url,description,lat,lng,wikidata_id';
 const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 /** "san-diego" → the places table's city key ("san diego"); "-" matches a space or any one character. */
 async function cityKeyFor(citySlug: string): Promise<string | null> {
@@ -419,18 +420,30 @@ async function placePage(citySlug: string, placeSlug: string): Promise<Page | nu
   if (!p || hidden.has(`${p.city_key}/${p.slug}`)) return null;
   const town = (p.location || titleCase(key)).split(',')[0].trim();
   const nearby = ((await rest<PlaceRow[]>(`places?select=${PLACE_COLS}&city_key=eq.${encodeURIComponent(key)}&category=eq.${p.category}&slug=neq.${placeSlug}&order=fame.desc.nullslast&limit=12`)) ?? []).filter((n) => !hidden.has(`${n.city_key}/${n.slug}`)).slice(0, 8);
-  const description = p.description ?? `${p.name} in ${town}: what travellers say, photos, when to go and how to book. Add it to your trip on getmethere.travel.`;
+  const guide = placeGuide(p.wikidata_id);
+  const fallback = `${p.name} in ${town}: what travellers say, photos, when to go and how to book. Add it to your trip on getmethere.travel.`;
+  const description = (guide ? metaDescription(guide.blurb.replace(/\*\*/g, '')) : p.description) ?? fallback;
+  // A written guide (place-guides.ts): its facts, sections and sources, for crawlers and AI search.
+  const guideHtml = guide
+    ? [
+        `<ul>${guide.glance.map((f) => `<li><strong>${esc(f.label)}:</strong> ${esc(f.value)}</li>`).join('')}</ul>`,
+        ...guide.sections.map((sec) => `<h2>${esc(sec.heading)}</h2>${sec.blocks.map(block).join('')}`),
+        `<h2>Sources</h2><ul>${guide.sources.map((src) => `<li><a href="${esc(src.url)}">${esc(src.label)}</a></li>`).join('')}</ul><p>Read ${esc(guide.read)}.</p>`,
+      ].join('\n')
+    : '';
+  const faq = guide ? faqLd(faqsIn(guide.sections)) : null;
   const body = [
     `<p>${esc(p.category === 'stay' ? 'Place to stay' : isEat(p) ? 'Place to eat and drink' : 'Place to see')} · ${esc(town)}</p>`,
-    `<h1>${esc(p.name)}</h1>`,
+    `<h1>${esc(guide?.name ?? p.name)}</h1>`,
     p.photo_url ? `<img src="${esc(p.photo_url)}" alt="${esc(`${p.name}, ${town}`)}" width="960">` : '',
-    `<p>${esc(description)}</p>`,
+    guide ? `<p>${rich(guide.blurb)}</p>` : `<p>${esc(description)}</p>`,
+    guideHtml,
     nearby.length ? `<h2>More ${p.category === 'stay' ? 'places to stay' : 'places'} in ${esc(town)}</h2><ul>${nearby.map((n) => `<li><a href="${placeHref(n)}">${esc(n.name)}</a></li>`).join('')}</ul>` : '',
     `<h2>Plan your trip</h2>`,
     list([`[${titleCase(key)} travel guide](/places/${citySlug})`, `[Things to see and do in ${titleCase(key)}](/places/${citySlug}/see-and-do)`, `[Where to stay in ${titleCase(key)}](/places/${citySlug}/stays)`]),
   ].join('\n');
   return {
-    title: `${p.name}, ${town}`,
+    title: `${guide?.name ?? p.name}, ${town}`,
     description,
     crumbs: [
       { name: 'Home', path: '/' },
@@ -440,6 +453,7 @@ async function placePage(citySlug: string, placeSlug: string): Promise<Page | nu
     ],
     image: p.photo_url ?? undefined,
     ld: [
+      ...(faq ? [faq] : []),
       {
         '@context': 'https://schema.org',
         '@type': ldType(p),
